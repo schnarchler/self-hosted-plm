@@ -187,6 +187,12 @@ test('Drucker: Kosten und Name lassen sich nachträglich ändern', async () => {
   await api(`/api/printers/${pr.id}`, 'DELETE');
 });
 
+test('Lieferant: Website wird beim Anlegen gespeichert', async () => {
+  const s = await api('/api/suppliers', 'POST', { name: 'Web GmbH', website: ' https://web.ch/ ' });
+  assert.strictEqual(s.website, 'https://web.ch/');
+  await api(`/api/suppliers/${s.id}`, 'DELETE');
+});
+
 test('plm.config: neue Datei enthält die Vorlage für den CAD-Pfad', () => {
   const cfg = fs.readFileSync(path.join(dataDir, 'plm.config'), 'utf8');
   assert.match(cfg, /^#\s+Windows: cad_path=C:\\Program Files\\/m);

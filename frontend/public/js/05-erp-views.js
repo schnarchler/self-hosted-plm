@@ -246,6 +246,21 @@ const _addrLines = p => {
 };
 const _telHref = phone => String(phone || '').replace(/[^\d+]/g, '');
 const _mailLink = email => `<a href="mailto:${esc(email)}" onclick="event.stopPropagation()" title="${_t('E-Mail schreiben')}">✉ ${esc(email)}</a>`;
+// Website als Link: ohne Schema mit https://, nur http(s) — sonst kein Link
+function _webHref(url) {
+  const u = String(url || '').trim();
+  if (!u) return null;
+  if (/^https?:\/\//i.test(u)) return u;
+  return /^[a-z][a-z0-9+.-]*:/i.test(u) && !/^[^:/]+:\d+(\/|$)/.test(u) ? null : 'https://' + u;
+}
+// Angezeigt ohne https:// und ohne Schrägstrich am Ende
+const _webLabel = url => String(url || '').trim().replace(/^https?:\/\//i, '').replace(/\/$/, '');
+const _webLink = (url, icon = true) => {
+  const href = _webHref(url);
+  return href
+    ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="${_t('Website öffnen')}">${icon ? '🌐 ' : ''}${esc(_webLabel(url))}</a>`
+    : esc(url || '');
+};
 const _telLink = phone => `<a href="tel:${esc(_telHref(phone))}" onclick="event.stopPropagation()" title="${_t('Anrufen')}">☎ ${esc(phone)}</a>`;
 const _pill = (cls, text, title) => `<span class="partner-pill ${cls}" title="${esc(title)}">${text}</span>`;
 
@@ -419,13 +434,13 @@ function _partnerGroups(groups, docs, rowFn) {
 }
 
 // Adresse (mit Kopieren), Kontakt und Notizen; extra = weitere Felder vor E-Mail
-function _partnerInfo(p, copyCall, extra = []) {
+function _partnerInfo(p, copyCall, extra = [], after = []) {
   const addr = _addrLines(p);
   const field = (label, html, first) => `<div class="ps-label"${first ? '' : ' style="margin-top:10px"'}>${label}</div><div class="ps-val">${html}</div>`;
   const dash = '<span class="partner-muted">—</span>';
   const contact = [...extra,
     ['E-Mail', p.email ? `<a href="mailto:${esc(p.email)}" style="color:var(--blue)">${esc(p.email)}</a>` : dash],
-    [_t('Telefon'), p.phone ? `<a href="tel:${esc(_telHref(p.phone))}" style="color:var(--blue)">${esc(p.phone)}</a>` : dash]];
+    [_t('Telefon'), p.phone ? `<a href="tel:${esc(_telHref(p.phone))}" style="color:var(--blue)">${esc(p.phone)}</a>` : dash], ...after];
   return `<div class="partner-info">
     <div>
       <div class="ps-label">${_t('Adresse')}</div>

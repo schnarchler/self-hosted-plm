@@ -750,7 +750,7 @@ _registerPartnerKind('supplier', {
   render: () => renderPurchasing(),
   header: () => setLeftHeader(_purchasingTitle(), _purchasingActions()),
   searchHint: _t('Suchen nach Name, Kontaktperson, Ort, E-Mail…'),
-  searchFields: s => [s.name, s.number, s.contact_person, s.email, s.phone, s.street, s.postal_code, s.city, s.country, s.address, s.notes],
+  searchFields: s => [s.name, s.number, s.contact_person, s.email, s.phone, s.website, s.street, s.postal_code, s.city, s.country, s.address, s.notes],
   filters: [['', _t('Alle Lieferanten')], ['open', _t('Mit offenen Bestellungen')], ['none', _t('Ohne Bestellungen')]],
   show: { open: s => s.open_po_count > 0, none: s => !s.po_count },
   sorts: [['name', _t('Name A–Z')], ['recent', _t('Zuletzt aktiv')], ['value', _t('Bestellvolumen')], ['number', _t('Nummer')]],
@@ -761,7 +761,7 @@ _registerPartnerKind('supplier', {
     const open = s.open_po_count || 0, inv = s.inventory_count || 0;
     return {
       contact: [s.contact_person && `<span title="${_t('Kontaktperson')}">👤 ${esc(s.contact_person)}</span>`,
-        s.email && _mailLink(s.email), s.phone && _telLink(s.phone)].filter(Boolean),
+        s.email && _mailLink(s.email), s.phone && _telLink(s.phone), s.website && _webLink(s.website)].filter(Boolean),
       pills: (open ? _pill('amber', short ? open : _t(open === 1 ? '1 offene Bestellung' : '{n} offene Bestellungen', { n: open }),
                 _t('Entwurf oder bestellt, noch nicht erhalten')) : '')
            + (inv && !short ? _pill('', _t('{n} Lagerartikel', { n: inv }), _t('Lagerartikel mit diesem Lieferanten')) : ''),
@@ -849,7 +849,8 @@ async function openSupplierDetail(id) {
         [_t('Letzte Bestellung'), lastDate ? fmtD(lastDate) : '—', s.created_at ? _t('Lieferant seit {date}', { date: fmtD(s.created_at) }) : ''],
       ])}
       ${_partnerInfo(s, `_copySupplierAddress(${s.id})`,
-        [[_t('Kontaktperson'), s.contact_person ? esc(s.contact_person) : '<span class="partner-muted">—</span>']])}
+        [[_t('Kontaktperson'), s.contact_person ? esc(s.contact_person) : '<span class="partner-muted">—</span>']],
+        [[_t('Website'), s.website ? `<span style="color:var(--blue)">${_webLink(s.website, false)}</span>` : '<span class="partner-muted">—</span>']])}
       <div class="sep-label">${_t('Offene Bestellungen')}</div>
       ${open.length ? _partnerList(open.map(_poRowForSupplier))
         : _partnerEmpty(pos.length ? _t('Nichts offen — alle Bestellungen sind erhalten oder storniert.') : _t('Noch keine Bestellungen bei diesem Lieferanten.'))}
@@ -873,7 +874,7 @@ async function openSupplierModal(id) {
   f('edit-id').value = id || '';
   const s = id ? await api('/api/suppliers/' + id) : {};
   f('modal-title').textContent = id ? _t('Lieferant bearbeiten') : _t('Neuer Lieferant');
-  for (const [k, v] of [['name', s.name], ['contact', s.contact_person], ['phone', s.phone], ['email', s.email],
+  for (const [k, v] of [['name', s.name], ['contact', s.contact_person], ['phone', s.phone], ['email', s.email], ['website', s.website],
     ['street', s.street], ['plz', s.postal_code], ['city', s.city], ['notes', s.notes]]) f(k).value = v || '';
   // Land nur bei neuen Lieferanten vorbelegen — bei bestehenden gilt, was gespeichert ist
   f('country').value = id ? (s.country || '') : _t('Schweiz');
@@ -888,7 +889,7 @@ async function saveSupplier() {
   const v = k => document.getElementById('sup-' + k).value.trim();
   const id = v('edit-id');
   const body = {
-    name: v('name'), contact_person: v('contact'), phone: v('phone'), email: v('email'),
+    name: v('name'), contact_person: v('contact'), phone: v('phone'), email: v('email'), website: v('website'),
     street: v('street'), postal_code: v('plz'), city: v('city'), country: v('country'), notes: v('notes'),
   };
   if (!body.name) return toast(_t('Name eingeben'), 'err');

@@ -999,7 +999,9 @@ Navigation → **Einkauf** — verwaltet Lieferanten und Bestellungen bei extern
 
 Navigation → Einkauf → Tab **Lieferanten** → **+ Lieferant** — jeder Lieferant erhält eine automatische Nummer (`LF-0001`).
 
-**Felder:** Name, Kontaktperson, E-Mail, Telefon, Adresse, Notizen.
+**Felder:** Name, Kontaktperson, E-Mail, Telefon, Website, Adresse, Notizen.
+
+**Website:** so eintragen, wie man sie kennt (`www.firma.ch` oder `https://…`). Auf der Karte und in der Detailansicht ist sie ein Link (🌐) und öffnet sich in einem neuen Tab; die Suche findet Lieferanten auch über die Website.
 
 In der Detailansicht des Lieferanten sind alle verknüpften Bestellungen und Lagerartikel aufgelistet.
 

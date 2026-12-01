@@ -167,4 +167,14 @@ test('Lieferanten: Freitext-Adresse aus älterer Datenbank wird in Felder übern
   const ps = by('Postfach SA');
   await api(`/api/suppliers/${ps.id}`, 'PUT', { name: 'Postfach SA', contact_person: 'Neu', country: 'Schweiz' });
   assert.strictEqual((await api(`/api/suppliers/${ps.id}`)).address, 'Postfach irgendwo');
+
+  // Website: in der älteren Datenbank nachgerüstet, ohne Leerzeichen gespeichert,
+  // bleibt beim Speichern ohne das Feld stehen und kommt in den Verlauf
+  assert.strictEqual(ps.website, '', 'Spalte nachgerüstet');
+  await api(`/api/suppliers/${ps.id}`, 'PUT', { name: 'Postfach SA', website: ' www.postfach.ch \n' });
+  assert.strictEqual((await api(`/api/suppliers/${ps.id}`)).website, 'www.postfach.ch');
+  await api(`/api/suppliers/${ps.id}`, 'PUT', { name: 'Postfach SA' });
+  const s = await api(`/api/suppliers/${ps.id}`);
+  assert.strictEqual(s.website, 'www.postfach.ch', 'ohne Feld bleibt sie');
+  assert.ok(s.changelog.some(e => /Website/.test(e.details || '')), 'im Verlauf');
 });

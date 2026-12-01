@@ -953,7 +953,7 @@ function applySchema() {
     created_at TEXT DEFAULT (datetime('now'))
   )`);
   // Adresse wie bei Kunden; das Freitextfeld address bleibt für ältere Einträge
-  for (const col of ['street', 'postal_code', 'city', 'country'])
+  for (const col of ['street', 'postal_code', 'city', 'country', 'website'])
     try { db.run(`ALTER TABLE suppliers ADD COLUMN ${col} TEXT DEFAULT ''`); } catch {}
 
   db.run(`CREATE TABLE IF NOT EXISTS inventory_items (
@@ -2265,7 +2265,7 @@ const ADDRESS_HIST = [
   ['city', 'Ort'], ['country', 'Land'], ['notes', 'Notizen'],
 ];
 const CUSTOMER_HIST = [['name', 'Name'], ...ADDRESS_HIST];
-const SUPPLIER_HIST = [['name', 'Name'], ['contact_person', 'Kontaktperson'], ...ADDRESS_HIST];
+const SUPPLIER_HIST = [['name', 'Name'], ['contact_person', 'Kontaktperson'], ['website', 'Website'], ...ADDRESS_HIST];
 const PO_HIST = [
   ['status', 'Status', 'text', PO_ST_LABEL], ['supplier_id', 'Lieferant', 'supplier'],
   ['supplier_name_free', 'Lieferant (Freitext)'], ['order_date', 'Bestelldatum', 'date'],
@@ -8101,14 +8101,17 @@ app.get('/api/suppliers', (req, res) => {
   res.json(suppliers);
 });
 
+// Website eines Lieferanten: eine Zeile ohne Leerzeichen, so wie eingetippt
+// (www.firma.ch oder https://…) — den Link baut die Oberfläche
+const _website = v => String(v ?? '').replace(/\s+/g, '');
 app.post('/api/suppliers', (req, res) => {
   const { name, contact_person, email, phone, notes } = req.body;
   if (!name) return res.status(400).json({ error: 'Name fehlt' });
   const a = supplierAddressFields(req.body);
   const number = nextSupplierNumber();
-  const id = runGetId(`INSERT INTO suppliers (number,name,contact_person,email,phone,address,street,postal_code,city,country,notes)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    [number, name, contact_person||'', email||'', phone||'', a.address, a.street, a.postal_code, a.city, a.country, notes||'']);
+  const id = runGetId(`INSERT INTO suppliers (number,name,contact_person,email,phone,website,address,street,postal_code,city,country,notes)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [number, name, contact_person||'', email||'', phone||'', _website(req.body.website), a.address, a.street, a.postal_code, a.city, a.country, notes||'']);
   log('supplier', id, 'Erstellt', `${number} – ${name}`);
   res.json(get('SELECT * FROM suppliers WHERE id=?', [id]));
 });
@@ -8132,8 +8135,10 @@ app.put('/api/suppliers/:id', (req, res) => {
   const { name, contact_person, email, phone, notes } = req.body;
   if (!name) return res.status(400).json({ error: 'Name fehlt' });
   const a = supplierAddressFields(req.body, cur);
-  run(`UPDATE suppliers SET name=?,contact_person=?,email=?,phone=?,address=?,street=?,postal_code=?,city=?,country=?,notes=? WHERE id=?`,
-    [name, contact_person||'', email||'', phone||'', a.address, a.street, a.postal_code, a.city, a.country, notes||'', cur.id]);
+  // Ohne Feld website (ältere Oberfläche) bleibt die gespeicherte
+  const website = _website('website' in req.body ? req.body.website : cur.website);
+  run(`UPDATE suppliers SET name=?,contact_person=?,email=?,phone=?,website=?,address=?,street=?,postal_code=?,city=?,country=?,notes=? WHERE id=?`,
+    [name, contact_person||'', email||'', phone||'', website, a.address, a.street, a.postal_code, a.city, a.country, notes||'', cur.id]);
   const after = get('SELECT * FROM suppliers WHERE id=?', [cur.id]);
   logChanges('supplier', cur.id, cur, after, SUPPLIER_HIST);
   res.json(after);

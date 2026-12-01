@@ -131,6 +131,7 @@ const I18N_EN = {
   // ── index.html: Kunden und Adressen ───────────────────────────
   'Name / Firma *': 'Name / company *',
   'Kontaktperson': 'Contact person',
+  'Website öffnen': 'Open website',
   'E-Mail': 'Email',
   'Telefon': 'Phone',
   'Strasse + Nr.': 'Street + no.',

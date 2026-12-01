@@ -661,8 +661,8 @@ test('Revisionsvergleich: Änderungen werden markiert, Gleiches lässt sich ausb
 // Die Helfer sind im Browser globale Konstanten; hier aus dem Ausschnitt holen.
 Object.assign(global, evalPart('js/01-core.js', 'const _pref =', 'function _setPref', '({ _pref })'));
 const PARTNER = evalPart('js/05-erp-views.js', '// ── GESCHÄFTSPARTNER', '// Auftragsphasen',
-  '({ _visiblePartners, _partnerCard, _partnerTable, _partner, _mailLink, _telLink, _pill })');
-Object.assign(global, { _mailLink: PARTNER._mailLink, _telLink: PARTNER._telLink, _pill: PARTNER._pill });
+  '({ _visiblePartners, _partnerCard, _partnerTable, _partner, _mailLink, _telLink, _webLink, _webHref, _pill })');
+Object.assign(global, { _mailLink: PARTNER._mailLink, _telLink: PARTNER._telLink, _webLink: PARTNER._webLink, _pill: PARTNER._pill });
 evalPart('js/13-normteile-einkauf.js', '// ── LIEFERANTEN', 'function _renderSupplierTab', '0');
 const ids = kind => PARTNER._visiblePartners(kind).map(p => p.id);
 
@@ -740,6 +740,23 @@ test('Lieferanten: gleiche Karten wie Kunden, mit Kontaktperson, offenen Bestell
   assert.match(card, /4051 Basel/);
   assert.match(card, /openPoModal\(null,\{supplierId:5\}\)/);
   assert.match(PARTNER._partnerCard('supplier', global.state.suppliers[1]), /Noch keine Bestellungen/);
+});
+
+test('Lieferanten: Website als Link, nur http(s)', () => {
+  assert.strictEqual(PARTNER._webHref('www.zeta.ch'), 'https://www.zeta.ch');
+  assert.strictEqual(PARTNER._webHref('http://zeta.ch/shop'), 'http://zeta.ch/shop');
+  assert.strictEqual(PARTNER._webHref('localhost:8080/x'), 'https://localhost:8080/x');
+  assert.strictEqual(PARTNER._webHref('javascript:alert(1)'), null, 'kein Skript-Link');
+  assert.strictEqual(PARTNER._webHref(''), null);
+  assert.match(PARTNER._webLink('https://www.zeta.ch/'), /href="https:\/\/www\.zeta\.ch\/" target="_blank" rel="noopener noreferrer"/);
+  assert.match(PARTNER._webLink('https://www.zeta.ch/'), />🌐 www\.zeta\.ch<\/a>/, 'ohne https:// angezeigt');
+  assert.ok(!PARTNER._webLink('javascript:alert(1)').includes('<a'), 'nur Text');
+
+  global.state.suppliers = [{ id: 7, number: 'LF-0003', name: 'Web AG', website: 'www.web.ch', po_count: 0, open_po_count: 0, volume: 0 }];
+  assert.match(PARTNER._partnerCard('supplier', global.state.suppliers[0]), /🌐 www\.web\.ch/, 'auf der Karte');
+  PARTNER._partner.supplier.filter.text = 'web.ch';
+  assert.deepStrictEqual(ids('supplier'), [7], 'Suche über die Website');
+  PARTNER._partner.supplier.filter.text = '';
 });
 
 // ── Benutzer ──────────────────────────────────────────────────
