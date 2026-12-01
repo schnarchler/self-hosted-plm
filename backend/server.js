@@ -4123,32 +4123,66 @@ function collectCheckoutDatasets(itemId, types, visited = new Set(), mode = 'lat
   return result;
 }
 
-function deleteFolderRecursive(dirPath) {
-  if (!fs.existsSync(dirPath)) return;
-  // Remove read-only from all files first (required before deletion)
-  function makeWritable(p) {
+// Checkout-Ordner nach dem Einchecken löschen. Unter Windows hält ein noch
+// geöffnetes Programm (CAD, Explorer-Vorschau, Virenscanner) Dateien fest —
+// dann zuerst kurz warten und nochmals versuchen. .checkout.json geht zuletzt:
+// Bleibt etwas hängen, steht der Ordner weiter als Checkout in der Liste und
+// lässt sich nach dem Schliessen des Programms einfach nochmals einchecken.
+// Liefert die Namen, die sich nicht löschen liessen (leer = alles weg).
+const RM_RETRY = { recursive: true, force: true, maxRetries: 3, retryDelay: 100 };
+function _removeCheckoutFolder(dir, keepLast = '.checkout.json') {
+  const left = [];
+  let entries = [];
+  try { entries = fs.readdirSync(dir); } catch (e) { return e.code === 'ENOENT' ? [] : [path.basename(dir)]; }
+  const rm = p => {
+    _makeWritable(p);   // schreibgeschützt (freigegebene Revision)
+    try { fs.rmSync(p, RM_RETRY); return true; } catch { return false; }
+  };
+  for (const e of entries.sort((a, b) => (a === keepLast) - (b === keepLast))) {
+    const p = path.join(dir, e);
+    if (e === keepLast && left.length) break;    // Merker bleibt, solange etwas hängt
+    if (!rm(p)) left.push(e);
+  }
+  if (!left.length) { try { fs.rmSync(dir, RM_RETRY); } catch { left.push(path.basename(dir)); } }
+  return left;
+}
+function _makeWritable(p) {
+  try {
+    if (fs.lstatSync(p).isDirectory()) fs.readdirSync(p).forEach(e => _makeWritable(path.join(p, e)));
+    else fs.chmodSync(p, 0o666);
+  } catch {}
+}
+
+// Reste früherer Check-ins: Ordner eines Items ohne .checkout.json (das
+// Löschen blieb früher mittendrin hängen). Aufgeräumt wird nur, was sicher
+// nichts verliert — leer oder jede Datei liegt inhaltlich schon im PLM.
+// Ordner, die keinem Item gehören (Slicer, eigene), bleiben unberührt.
+const _IGNORED_LEFTOVER = new Set(['thumbs.db', 'desktop.ini', '.ds_store']);
+function _leftoverFiles(dir, out = []) {
+  for (const e of fs.readdirSync(dir)) {
+    const p = path.join(dir, e);
+    const st = fs.lstatSync(p);
+    if (st.isDirectory()) _leftoverFiles(p, out);
+    else if (st.isFile() && !_IGNORED_LEFTOVER.has(e.toLowerCase())) out.push({ p, st });
+    else if (!st.isFile()) out.push({ p, st, other: true });   // Symlink o. ä.: nicht anfassen
+  }
+  return out;
+}
+function _checkinLeftovers() {
+  const root = getCheckoutDir();
+  if (!fs.existsSync(root)) return [];
+  const itemFolders = new Set(all('SELECT item_number FROM items').map(i => i.item_number.replace(/[^a-zA-Z0-9_-]/g, '_')));
+  const result = [];
+  for (const name of fs.readdirSync(root)) {
+    if (!itemFolders.has(name)) continue;
+    const dir = path.join(root, name);
     try {
-      const stat = fs.statSync(p);
-      if (stat.isDirectory()) {
-        fs.readdirSync(p).forEach(e => makeWritable(path.join(p, e)));
-      } else {
-        fs.chmodSync(p, 0o644);
-      }
+      if (!fs.lstatSync(dir).isDirectory() || fs.existsSync(path.join(dir, '.checkout.json'))) continue;
+      const files = _leftoverFiles(dir);
+      if (files.every(f => !f.other && _contentInPlm(f.p, f.st))) result.push({ name, folder: dir, files: files.length });
     } catch {}
   }
-  makeWritable(dirPath);
-  // Use rmSync (Node 14.14+) with fallback
-  try {
-    fs.rmSync(dirPath, { recursive: true, force: true });
-  } catch {
-    // Fallback for older Node
-    for (const entry of fs.readdirSync(dirPath)) {
-      const full = path.join(dirPath, entry);
-      if (fs.statSync(full).isDirectory()) deleteFolderRecursive(full);
-      else fs.unlinkSync(full);
-    }
-    fs.rmdirSync(dirPath);
-  }
+  return result;
 }
 
 // Ordner und Dateien aus einer Anfrage: nur direkt im Checkout-Verzeichnis.
@@ -4216,7 +4250,7 @@ app.post('/api/items/:id/checkout', (req, res) => {
     }
 
     if (!copied.length) {
-      deleteFolderRecursive(outDir);
+      _removeCheckoutFolder(outDir, null);
       return res.json({ folder: null, files: [], warning: 'Keine Dateien vorhanden (Quelldateien fehlen im Datenverzeichnis)' });
     }
 
@@ -4243,9 +4277,9 @@ app.post('/api/items/:id/checkout', (req, res) => {
 app.get('/api/checkout/scan', (req, res) => {
   try {
     const checkoutDir = getCheckoutDir();
-    if (!fs.existsSync(checkoutDir)) return res.json({ item_files: [], root_files: [], in_plm: [] });
+    if (!fs.existsSync(checkoutDir)) return res.json({ item_files: [], root_files: [], in_plm: [], leftovers: [] });
 
-    const result = { item_files: [], root_files: [], in_plm: [] };
+    const result = { item_files: [], root_files: [], in_plm: [], leftovers: _checkinLeftovers().map(({ name, files }) => ({ name, files })) };
     const entries = fs.readdirSync(checkoutDir);
 
     // Root-level files (not directories, not hidden). Was schon im PLM ist —
@@ -4378,11 +4412,15 @@ app.post('/api/checkout/import', (req, res) => {
 });
 
 // Aufräumen: Dateien auf oberster Ebene des Checkout-Verzeichnisses löschen,
-// deren Inhalt schon im PLM liegt (als neues Item angelegt oder angehängt).
-// Was PLM nicht hat, bleibt — ebenso die Ordner der Checkouts.
+// deren Inhalt schon im PLM liegt (als neues Item angelegt oder angehängt),
+// und liegen gebliebene Ordner früherer Check-ins (siehe _checkinLeftovers).
+// Was PLM nicht hat, bleibt — ebenso die Ordner aktiver Checkouts.
 app.post('/api/checkout/cleanup', (req, res) => {
   const checkoutDir = getCheckoutDir();
-  const deleted = [];
+  const deleted = [], folders = [], failed = [];
+  for (const l of _checkinLeftovers()) {
+    if (_removeCheckoutFolder(l.folder, null).length) failed.push(l.name); else folders.push(l.name);
+  }
   if (fs.existsSync(checkoutDir)) {
     for (const e of fs.readdirSync(checkoutDir)) {
       if (e.startsWith('.')) continue;
@@ -4393,7 +4431,7 @@ app.post('/api/checkout/cleanup', (req, res) => {
       } catch {}
     }
   }
-  res.json({ deleted });
+  res.json({ deleted, folders, failed });
 });
 
 app.get('/api/checkout/list', (req, res) => {
@@ -4587,12 +4625,15 @@ app.post('/api/checkout/checkin', (req, res) => {
       }
     }
 
-    // Delete folder
-    deleteFolderRecursive(folder);
-    run('DELETE FROM checkouts WHERE host=? AND folder=?', [_thisPc(), path.basename(folder)]);
+    // Ordner löschen. Hängt eine Datei (noch geöffnet), bleibt der Ordner als
+    // Checkout bestehen — das Hochgeladene ist dann schon in PLM, ein zweiter
+    // Check-in nach dem Schliessen übernimmt nichts doppelt und räumt auf.
+    const left = _removeCheckoutFolder(folder);
+    if (!left.length) run('DELETE FROM checkouts WHERE host=? AND folder=?', [_thisPc(), path.basename(folder)]);
     if (meta) log('item', meta.item_id, 'Eingecheckt', `${uploaded.length} Datei(en) hochgeladen, `
-      + (discarded ? `${discarded} geänderte verworfen, ` : '') + 'Ordner gelöscht');
-    res.json({ success: true, uploaded, revisions, discarded });
+      + (discarded ? `${discarded} geänderte verworfen, ` : '')
+      + (left.length ? `Ordner nicht gelöscht (noch geöffnet: ${left.join(', ')})` : 'Ordner gelöscht'));
+    res.json({ success: true, uploaded, revisions, discarded, folder_left: left.length ? left : undefined });
   } catch (err) {
     res.status(500).json({ error: 'Einchecken fehlgeschlagen: ' + err.message });
   }

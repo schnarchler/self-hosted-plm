@@ -354,6 +354,53 @@ test('Check-in Baugruppe im Entwurf: Dateien eines Unterteils landen in dessen R
   assert.deepStrictEqual(bgDs.map(d => d.original_name.split('.').pop()), ['step'], 'nichts vom Bolzen in der Baugruppe');
 });
 
+test('Check-in: hängt eine Datei, bleibt der Ordner als Checkout; Reste früherer Check-ins räumt „Aufräumen“ weg', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Hängt' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Klemme', item_type: 'prt' });
+  await uploadText(await firstRev(teil.id), 'klemme.stl', 'solid klemme\nendsolid klemme\n');
+  let co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  const file = path.join(co.folder, co.files[0].name);
+  edit(file, 'solid klemme v2\nendsolid klemme\n');
+  // Wie eine im CAD geöffnete Datei unter Windows: lässt sich nicht löschen
+  // (hier ein schreibgeschützter Unterordner, aus dem nichts gelöscht werden kann)
+  const sperre = path.join(co.folder, 'cad-temp');
+  fs.mkdirSync(sperre);
+  fs.writeFileSync(path.join(sperre, 'lock.tmp'), 'x');
+  fs.chmodSync(sperre, 0o555);
+  let r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.deepStrictEqual([r.success, r.uploaded.length, r.folder_left], [true, 1, ['cad-temp']], 'hochgeladen, Ordner bleibt');
+  assert.ok(fs.existsSync(path.join(co.folder, '.checkout.json')), 'Merker bleibt zuletzt stehen');
+  assert.ok(!fs.existsSync(file), 'was ging, ist gelöscht');
+  assert.ok((await api('/api/checkout/list')).some(c => c.folder === co.folder), 'weiter als Checkout gelistet');
+
+  // Programm geschlossen: nochmals einchecken übernimmt nichts doppelt und räumt auf
+  fs.chmodSync(sperre, 0o755);
+  r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.deepStrictEqual([r.uploaded.length, r.folder_left, fs.existsSync(co.folder)], [0, undefined, false]);
+  assert.strictEqual((await api(`/api/items/${teil.id}`)).revisions[0].datasets.length, 1, 'nur einmal hochgeladen');
+
+  // Rest eines früheren Check-ins: Ordner des Items ohne .checkout.json, Inhalt in PLM
+  co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  fs.unlinkSync(path.join(co.folder, '.checkout.json'));
+  fs.writeFileSync(path.join(co.folder, 'Thumbs.db'), 'windows');
+  const root = path.dirname(co.folder);
+  const fremd = path.join(root, 'Eigene Notizen');
+  fs.mkdirSync(fremd, { recursive: true });
+  const leerFremd = path.join(root, 'Leer');
+  fs.mkdirSync(leerFremd, { recursive: true });
+  const scan = await api('/api/checkout/scan');
+  assert.deepStrictEqual(scan.leftovers.map(l => l.name), [path.basename(co.folder)], 'nur der Ordner eines Items');
+  // Ordner eines Items mit Unbekanntem darin bleibt
+  const anderes = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Feder', item_type: 'prt' });
+  const eigen = path.join(root, anderes.item_number.replace(/[^a-zA-Z0-9_-]/g, '_'));
+  fs.mkdirSync(eigen, { recursive: true });
+  fs.writeFileSync(path.join(eigen, 'skizze.txt'), 'nicht in PLM');
+  const c = await api('/api/checkout/cleanup', 'POST', {});
+  assert.deepStrictEqual([c.folders, c.failed], [[path.basename(co.folder)], []]);
+  assert.deepStrictEqual([fs.existsSync(co.folder), fs.existsSync(fremd), fs.existsSync(leerFremd), fs.existsSync(eigen)], [false, true, true, true]);
+  fs.rmSync(fremd, { recursive: true }); fs.rmSync(leerFremd, { recursive: true }); fs.rmSync(eigen, { recursive: true });
+});
+
 test('Dashboard: nur Offenes, die dringendsten Fristen zuerst', async () => {
   const k = await api('/api/customers', 'POST', { name: 'Dash AG' });
   const tag = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);

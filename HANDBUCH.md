@@ -744,6 +744,8 @@ Entscheidend ist der **heutige** Stand in PLM, nicht der beim Auschecken:
 
 Bei der Rückfrage: **Als neue Revision hochladen**, **Änderungen verwerfen** (löscht sie mit dem Ordner) oder **Abbrechen** (der Ordner bleibt, in PLM ändert sich nichts).
 
+**Datei noch geöffnet:** Ist eine Datei im Checkout beim Einchecken noch in einem Programm geöffnet (unter Windows meist im CAD), lässt sie sich nicht löschen. Die Änderungen sind dann trotzdem in PLM, der Ordner bleibt aber als Checkout in der Liste — die Meldung nennt die Datei. Programm schliessen und nochmals **⬆ Einchecken**: Schon Übernommenes wird nicht doppelt hochgeladen, der Ordner wird gelöscht.
+
 **Neue Dateien:** PLM erkennt sie automatisch beim Öffnen der Checkout-Übersicht (**⬆ Checkouts**):
 - Im Unterordner eines Items → **⬇ Zum Item hinzufügen**
 - Im Hauptordner → **+ Als neues Item anlegen (mit Datei)** oder **+ An Item anhängen**
@@ -759,7 +761,7 @@ Eingecheckt wird an dem PC, auf dem ausgecheckt wurde. Gibt es den PC oder den O
 mehr, entfernt **Vermerk entfernen** den Eintrag; Dateien werden dabei keine gelöscht. Ordner, die
 auf diesem PC von Hand gelöscht wurden, trägt PLM beim nächsten Öffnen der Übersicht selbst aus.
 
-**Aufräumen:** Dateien im Hauptordner, die schon in PLM sind (als Item angelegt oder angehängt), bleiben zunächst liegen — falls eine Baugruppe im CAD noch auf sie verweist. Die Checkout-Übersicht listet sie unter „… sind schon in PLM“; **🧹 Aufräumen** löscht sie. Gelöscht wird nur, was inhaltlich gleich in PLM liegt (Prüfsumme). Geänderte oder unbekannte Dateien und die Ordner der Checkouts bleiben.
+**Aufräumen:** Dateien im Hauptordner, die schon in PLM sind (als Item angelegt oder angehängt), bleiben zunächst liegen — falls eine Baugruppe im CAD noch auf sie verweist. Die Checkout-Übersicht listet sie unter „… sind schon in PLM“; **🧹 Aufräumen** löscht sie. Gelöscht wird nur, was inhaltlich gleich in PLM liegt (Prüfsumme). Ebenso räumt es **liegen gebliebene Ordner früherer Check-ins** weg (📁 in der Liste): Ordner mit der Nummer eines Items, aber ohne laufenden Checkout, deren Dateien alle schon in PLM sind oder die leer sind. Geänderte oder unbekannte Dateien, eigene Ordner, der Ordner `Slicer` und die Ordner aktiver Checkouts bleiben.
 
 ---
 
@@ -1361,6 +1363,10 @@ Die neuste Revision hat weder STL noch STEP noch eine 3MF mit Bild noch ein Bild
 **„Im Slicer öffnen“ oder „🖥 CAD“ ist grau.**
 Das Programm wurde nicht gefunden. Pfad in `plm.config` eintragen (siehe 20, 3D-Druck bzw. CAD & Checkout).
 Beides funktioniert nur am PLM-PC.
+
+**Nach dem Einchecken bleibt der Ordner stehen.**
+Eine Datei darin war noch geöffnet (meist im CAD) — die Meldung nennt sie. Programm schliessen und
+nochmals einchecken. Ältere Reste ohne Checkout entfernt **⬆ Checkouts → 🧹 Aufräumen**.
 
 **Beim Einchecken kommt eine Rückfrage.**
 Das Teil ist inzwischen nicht mehr im Entwurf. Die Tabelle in Kapitel 9 sagt, was „Als neue

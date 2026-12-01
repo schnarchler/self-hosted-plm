@@ -646,6 +646,9 @@ function _askRelChanged(r) {
 
 function _checkinMessage(r) {
   const count = r.uploaded?.length || 0;
+  // Noch geöffnet (meist im CAD): Hochgeladenes ist in PLM, der Ordner bleibt als Checkout
+  if (r.folder_left) return _t('Eingecheckt, aber der Ordner bleibt — noch geöffnet: {files}. Programm schliessen und nochmals einchecken.',
+    { files: r.folder_left.join(', ') });
   const locked = (r.revisions || []).filter(x => x.was && x.was !== 'DFT');
   if (locked.length) return _t('Eingecheckt — Änderungen in {list}', { list: locked.map(x => `${x.item_number} rev${x.rev}`).join(', ') })
     + (r.discarded ? ', ' + _t('{n} verworfen', { n: r.discarded }) : '') + ', ' + _t('Ordner gelöscht');
@@ -668,7 +671,7 @@ async function doCheckin(folder, btn) {
       toast(_t('Nicht eingecheckt — der Checkout-Ordner bleibt'), 'ok');
       return;
     }
-    toast(_checkinMessage(r), 'ok');
+    toast(_checkinMessage(r), r.folder_left ? 'err' : 'ok');
     await _refreshOpenViews(null, r.revisions?.length ? null : state.activeRevId);
   } catch(e) {
     if (btn) { btn.innerHTML = orig; btn.disabled = false; }
@@ -681,7 +684,7 @@ async function doCheckinAll() {
   if (!confirm(_t('Alle {n} Checkouts einchecken und Ordner löschen?', { n: state.checkouts.length }))) return;
   let kept = 0;
   for (const c of [...state.checkouts]) {
-    try { if (!await _checkin(c.folder)) kept++; } catch {}
+    try { const r = await _checkin(c.folder); if (!r || r.folder_left) kept++; } catch {}
   }
   await loadCheckouts();
   _hideDynModal();
@@ -708,13 +711,18 @@ async function openCheckoutFolder(folder) {
   }
 }
 
-// Dateien löschen, die PLM schon hat — der Server prüft den Inhalt noch einmal
+// Dateien und liegen gebliebene Ordner früherer Check-ins löschen, die PLM
+// schon hat — der Server prüft den Inhalt noch einmal
 async function cleanupCheckoutDir(btn) {
-  const n = _scanResult.in_plm?.length || 0;
-  if (!confirm(_t(n === 1 ? '1 Datei aus dem Checkout-Verzeichnis löschen?' : '{n} Dateien aus dem Checkout-Verzeichnis löschen?', { n }) + '\n\n' + _t('Gelöscht wird nur, was inhaltlich gleich schon in PLM liegt.'))) return;
+  const n = _scanResult.in_plm?.length || 0, f = _scanResult.leftovers?.length || 0;
+  const what = [n && _t(n === 1 ? '1 Datei' : '{n} Dateien', { n }), f && _t(f === 1 ? '1 Ordner' : '{n} Ordner', { n: f })].filter(Boolean).join(' + ');
+  if (!confirm(_t('{what} aus dem Checkout-Verzeichnis löschen?', { what }) + '\n\n' + _t('Gelöscht wird nur, was inhaltlich gleich schon in PLM liegt.'))) return;
   if (btn) btn.disabled = true;
   const r = await api('/api/checkout/cleanup', 'POST', {});
-  toast(_t(r.deleted.length === 1 ? '1 Datei aufgeräumt' : '{n} Dateien aufgeräumt', { n: r.deleted.length }), 'ok');
+  const done = [r.deleted.length && _t(r.deleted.length === 1 ? '1 Datei' : '{n} Dateien', { n: r.deleted.length }),
+    r.folders?.length && _t(r.folders.length === 1 ? '1 Ordner' : '{n} Ordner', { n: r.folders.length })].filter(Boolean).join(' + ');
+  if (r.failed?.length) toast(_t('Nicht gelöscht (noch geöffnet?): {list}', { list: r.failed.join(', ') }), 'err');
+  else toast(done ? _t('Aufgeräumt: {what}', { what: done }) : _t('Nichts aufzuräumen'), 'ok');
   showCheckoutList();
 }
 
@@ -773,14 +781,16 @@ async function showCheckoutList() {
         </div>
       </div>` : ''}
 
-      ${_scanResult.in_plm?.length ? `<div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:10px 12px">
+      ${_scanResult.in_plm?.length || _scanResult.leftovers?.length ? `<div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:10px 12px">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span style="font-size:13px;color:var(--t2);flex:1;min-width:200px">
-            ${_t(_scanResult.in_plm.length === 1 ? '<strong>1 Datei</strong> im Checkout-Verzeichnis ist schon in PLM (als Item angelegt oder angehängt).' : '<strong>{n} Dateien</strong> im Checkout-Verzeichnis sind schon in PLM (als Item angelegt oder angehängt).', { n: _scanResult.in_plm.length })}
+            ${_scanResult.in_plm?.length ? _t(_scanResult.in_plm.length === 1 ? '<strong>1 Datei</strong> im Checkout-Verzeichnis ist schon in PLM (als Item angelegt oder angehängt).' : '<strong>{n} Dateien</strong> im Checkout-Verzeichnis sind schon in PLM (als Item angelegt oder angehängt).', { n: _scanResult.in_plm.length }) : ''}
+            ${_scanResult.leftovers?.length ? _t(_scanResult.leftovers.length === 1 ? '<strong>1 Ordner</strong> eines früheren Check-ins ist liegen geblieben (alles darin ist in PLM).' : '<strong>{n} Ordner</strong> früherer Check-ins sind liegen geblieben (alles darin ist in PLM).', { n: _scanResult.leftovers.length }) : ''}
           </span>
           <button class="btn btn-ghost btn-sm" onclick="cleanupCheckoutDir(this)">${_t('🧹 Aufräumen')}</button>
         </div>
-        <div style="font-family:var(--mono);font-size:12.5px;color:var(--t3);margin-top:6px;line-height:1.6">${_scanResult.in_plm.map(f => esc(f.name)).join(' · ')}</div>
+        <div style="font-family:var(--mono);font-size:12.5px;color:var(--t3);margin-top:6px;line-height:1.6">${[
+          ...(_scanResult.in_plm || []).map(f => esc(f.name)), ...(_scanResult.leftovers || []).map(l => '📁 ' + esc(l.name))].join(' · ')}</div>
       </div>` : ''}
 
       ${list.length ? `<div>
