@@ -603,14 +603,16 @@ async function openCustomerDetail(id) {
 function _selOpts(pairs, cur) {
   return pairs.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('');
 }
-function _filterBar(filterObj, stOpts, clearFn, idPrefix) {
-  const hasFilter = filterObj.text||filterObj.status||filterObj.dateFrom||filterObj.dateTo;
+// withPay: zusätzlich die Auswahl Zahlung (offen / überfällig / bezahlt)
+function _filterBar(filterObj, stOpts, clearFn, idPrefix, withPay = false) {
+  const hasFilter = filterObj.text||filterObj.status||filterObj.dateFrom||filterObj.dateTo||filterObj.pay;
   return `<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
     <input class="fi" style="flex:1;min-width:150px" placeholder="${_t('Suchen…')}" value="${esc(filterObj.text||'')}"
       oninput="${idPrefix}Filter.text=this.value;_render${idPrefix}Rows()">
     <select class="fs" style="width:130px" onchange="${idPrefix}Filter.status=this.value;_render${idPrefix}Rows()">
       <option value="">${_t('Alle Status')}</option>${_selOpts(stOpts,filterObj.status||'')}
     </select>
+    ${withPay ? _paySelect(`${idPrefix}Filter.pay=this.value;_render${idPrefix}Rows()`, filterObj.pay) : ''}
     <input class="fi" type="date" style="width:116px" title="${_t('Von Datum')}" value="${filterObj.dateFrom||''}"
       onchange="${idPrefix}Filter.dateFrom=this.value;_render${idPrefix}Rows()">
     <input class="fi" type="date" style="width:116px" title="${_t('Bis Datum')}" value="${filterObj.dateTo||''}"
@@ -618,15 +620,15 @@ function _filterBar(filterObj, stOpts, clearFn, idPrefix) {
     ${hasFilter?`<button class="btn btn-ghost btn-sm" onclick="${clearFn}()" title="${_t('Filter zurücksetzen')}">✕</button>`:''}
   </div>`;
 }
-let _orderFilter = { text:'', status:'', dateFrom:'', dateTo:'' };
-function _clearOrderFilter(){_orderFilter={text:'',status:'',dateFrom:'',dateTo:''};renderOrders();}
+let _orderFilter = { text:'', status:'', dateFrom:'', dateTo:'', pay:'' };
+function _clearOrderFilter(){_orderFilter={text:'',status:'',dateFrom:'',dateTo:'',pay:''};renderOrders();}
 async function renderOrders() {
   setLeftHeader(_t('Aufträge'), `<button class="btn btn-primary btn-sm" onclick="openOrderModal()">${_t('+ Auftrag')}</button>`);
   setLeftTabs('orders', 'orders');
   const orders = await api('/api/orders');
   state.orders = orders;
   if (!orders.length) { setLeftBody(`<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">${_t('Noch keine Aufträge')}</div></div>`); return; }
-  setLeftBody(_filterBar(_orderFilter,[['DRAFT',_t('Entwurf')],['CONFIRMED',_t('Bestätigt')],['DELIVERED',_t('Geliefert')],['INVOICED',_t('Fakturiert')],['CANCELLED',_t('Storniert')]],'_clearOrderFilter','_order')+
+  setLeftBody(_filterBar(_orderFilter,[['DRAFT',_t('Entwurf')],['CONFIRMED',_t('Bestätigt')],['DELIVERED',_t('Geliefert')],['INVOICED',_t('Fakturiert')],['CANCELLED',_t('Storniert')]],'_clearOrderFilter','_order',true)+
     `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Nummer')}</th><th>${_t('Bezeichnung')}</th><th>${_t('Kunde')}</th><th>${_t('Pos.')}</th><th>Status</th><th>${_t('Datum')}</th><th style="text-align:right">Total</th><th></th></tr></thead>
       <tbody id="_order-tbody"></tbody>
@@ -640,7 +642,8 @@ function _render_orderRows() {
     (!t || o.title.toLowerCase().includes(t) || (o.customer_name||'').toLowerCase().includes(t) || o.number.includes(t)) &&
     (!s || o.status === s) &&
     (!df || (o.order_date||'') >= df) &&
-    (!dt || (o.order_date||'') <= dt)
+    (!dt || (o.order_date||'') <= dt) &&
+    _payMatches(_orderFilter.pay, _payState(o, o.status === 'INVOICED'))
   );
   const el = document.getElementById('_order-tbody');
   if (!el) return;
@@ -663,6 +666,21 @@ function _render_orderRows() {
 // Kundenrechnung (Auftrag, kind 'order') und Lieferantenrechnung (Bestellung,
 // kind 'po'): Rechnungsdatum bzw. Rechnungs-Nr., fällig, bezahlt.
 const _todayIso = () => new Date().toLocaleDateString('sv-SE');
+// Zahlungsstand: 'paid', 'overdue', 'open' — null, solange nichts zu zahlen ist
+// (Auftrag noch nicht fakturiert, Bestellung noch Entwurf oder storniert)
+function _payState(x, due) {
+  if (x.paid_at) return 'paid';
+  if (!due) return null;
+  return x.due_date && x.due_date < _todayIso() ? 'overdue' : 'open';
+}
+// Filter Zahlung: „offen“ zeigt auch die überfälligen
+const _payMatches = (want, st) => !want || st === want || (want === 'open' && st === 'overdue');
+function _paySelect(onchange, value) {
+  const opts = [['open', _t('Offen (nicht bezahlt)')], ['overdue', _t('Überfällig')], ['paid', _t('Bezahlt')]];
+  return `<select class="fs" style="width:170px" title="${_t('Nach Zahlung filtern')}" onchange="${onchange}">
+    <option value="">${_t('Alle Zahlungen')}</option>${_selOpts(opts, value || '')}</select>`;
+}
+
 // Kurz für Listen: bezahlt / überfällig / fällig — leer, solange nichts zu zahlen ist
 function _payBadge(x) {
   if (x.paid_at) return `<span class="chip" style="color:var(--green);border-color:var(--green-line)" title="${_t('Bezahlt am {date}', { date: fmtD(x.paid_at) })}">✓ ${_t('bezahlt')}</span>`;

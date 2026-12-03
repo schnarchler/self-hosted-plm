@@ -417,6 +417,29 @@ async function renderPurchasing() {
   if (_purchasingTab() === 'suppliers') return _renderSupplierTab();
   if (_purchasingTab() === 'costs') return _renderCostsTab();
 
+  state._pos = pos;
+  setLeftBody(`
+    <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center;max-width:860px">
+      <input class="fi" style="flex:1;min-width:150px" placeholder="${_t('Suchen…')}" value="${esc(_poFilter.text)}" oninput="_poFilter.text=this.value;_renderPoRows()">
+      <select class="fs" style="width:130px" onchange="_poFilter.status=this.value;_renderPoRows()">
+        <option value="">${_t('Alle Status')}</option>${_selOpts(Object.entries(PO_ST), _poFilter.status)}</select>
+      ${_paySelect('_poFilter.pay=this.value;_renderPoRows()', _poFilter.pay)}
+      ${_poFilter.text || _poFilter.status || _poFilter.pay ? `<button class="btn btn-ghost btn-sm" onclick="_poFilter={text:'',status:'',pay:''};renderPurchasing()" title="${_t('Filter zurücksetzen')}">✕</button>` : ''}
+    </div>
+    <div id="po-rows" style="display:flex;flex-direction:column;gap:4px;max-width:860px"></div>`);
+  _renderPoRows();
+}
+
+// Bestellliste gefiltert nach Text (Nummer, Lieferant, Rechnungs-Nr.), Status und Zahlung
+let _poFilter = { text: '', status: '', pay: '' };
+function _renderPoRows() {
+  const el = document.getElementById('po-rows');
+  if (!el) return;
+  const t = _poFilter.text.trim().toLowerCase();
+  const pos = (state._pos || []).filter(po =>
+    (!t || [po.number, po.supplier_name, po.supplier_invoice_no].some(v => String(v || '').toLowerCase().includes(t))) &&
+    (!_poFilter.status || po.status === _poFilter.status) &&
+    _payMatches(_poFilter.pay, _payState(po, po.status === 'ORDERED' || po.status === 'RECEIVED')));
   const poRows = pos.map(po => {
     const total = po.total > 0 ? `<span style="font-family:var(--mono);font-size:13px;color:var(--t2)">${fmtCHF(po.total)}</span>` : '';
     return `<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background='var(--bg2)'">
@@ -434,10 +457,8 @@ async function renderPurchasing() {
     </div>`;
   }).join('');
 
-  setLeftBody(`
-    <div style="display:flex;flex-direction:column;gap:4px;max-width:860px">
-      ${poRows || '<div style="color:var(--t3);font-size:13px">' + _t('Noch keine Bestellungen') + '</div>'}
-    </div>`);
+  el.innerHTML = poRows || '<div style="color:var(--t3);font-size:13px">'
+    + ((state._pos || []).length ? _t('Keine Treffer') : _t('Noch keine Bestellungen')) + '</div>';
 }
 
 // ── AUSGABEN ──────────────────────────────────────────────────

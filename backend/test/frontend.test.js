@@ -1253,3 +1253,19 @@ test('Zahlenfelder: Pfeiltasten zählen in ganzen Schritten (kein min="0.001" mi
   }
   assert.deepStrictEqual(bad, []);
 });
+
+test('Filter Zahlung: offen umfasst überfällig, nicht Fälliges zählt nicht', () => {
+  const Z = evalPart('js/05-erp-views.js', '// ── ZAHLUNG', '// Kurz für Listen', '({ _payState, _payMatches })');
+  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+  const auftraege = [
+    { id: 1, status: 'INVOICED', due_date: day(5) },                    // offen
+    { id: 2, status: 'INVOICED', due_date: day(-2) },                   // überfällig
+    { id: 3, status: 'INVOICED', due_date: day(-9), paid_at: day(-1) }, // bezahlt
+    { id: 4, status: 'CONFIRMED' },                                     // noch nicht fakturiert
+  ];
+  const f = want => auftraege.filter(o => Z._payMatches(want, Z._payState(o, o.status === 'INVOICED'))).map(o => o.id);
+  assert.deepStrictEqual(f(''), [1, 2, 3, 4], 'ohne Filter alle');
+  assert.deepStrictEqual(f('open'), [1, 2], 'offen samt überfällig');
+  assert.deepStrictEqual(f('overdue'), [2]);
+  assert.deepStrictEqual(f('paid'), [3]);
+});

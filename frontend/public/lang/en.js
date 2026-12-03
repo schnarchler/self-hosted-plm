@@ -131,6 +131,10 @@ const I18N_EN = {
   // ── index.html: Kunden und Adressen ───────────────────────────
   'Name / Firma *': 'Name / company *',
   'Kontaktperson': 'Contact person',
+  'Offen (nicht bezahlt)': 'Open (not paid)',
+  'Bezahlt': 'Paid',
+  'Nach Zahlung filtern': 'Filter by payment',
+  'Alle Zahlungen': 'All payments',
   'Schon im Lager eingebucht — Korrekturen im Lager buchen': 'Already booked into stock — book corrections in stock',
   'davon {amount} überfällig': '{amount} of it overdue',
   'Kunden schulden': 'Customers owe',
