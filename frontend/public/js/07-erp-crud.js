@@ -208,7 +208,13 @@ async function saveOrder() {
 async function delOrder(id) {
   const o = state.orders.find(x => x.id === id) || await api(`/api/orders/${id}`);
   if(!confirm(_t('Auftrag {number} löschen?', { number: o.number }))) return;
-  await api(`/api/orders/${id}`,'DELETE'); toast(_t('Gelöscht'),'ok'); closeDetail(); renderOrders(); loadStats();
+  const r = await api(`/api/orders/${id}`,'DELETE'); toast(_delOrderMsg(r),'ok'); closeDetail(); renderOrders(); loadStats();
+}
+// Gelöscht — und wie viele Produktionsaufträge ohne Auftrag weiterbestehen
+function _delOrderMsg(r) {
+  const n = r?.deliveries_kept || 0;
+  return n ? _t(n === 1 ? 'Auftrag gelöscht — 1 Produktionsauftrag bleibt ohne Auftrag' : 'Auftrag gelöscht — {n} Produktionsaufträge bleiben ohne Auftrag', { n })
+    : _t('Auftrag gelöscht');
 }
 
 // ── AUFTRAGSPOSITIONEN ────────────────────────────────────────

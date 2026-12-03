@@ -93,6 +93,67 @@ test('Preis-Sync: Auftrag → Produktion', async () => {
   assert.equal(d.items.find(i => i.description === 'Deckel PA12').unit_price, 14.9);
 });
 
+test('Rabatt: Auftrag → Produktion, beim Erzeugen und bei späteren Änderungen', async () => {
+  const k = await api('/api/customers', 'POST', { name: 'Rabatt AG' });
+  const o = await api('/api/orders', 'POST', { title: 'Rabatt', customer_id: k.id, discount_pct: 5 });
+  const oi = await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Halter', quantity: 2, unit: 'Stk', unit_price: 100, discount_pct: 10 });
+  const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  let dd = await api(`/api/deliveries/${d.id}`);
+  assert.strictEqual(dd.discount_pct, 5, 'Auftragsrabatt übernommen');
+  assert.deepStrictEqual([dd.items[0].discount_pct, dd.items[0].net_price], [10, 85.5], 'Positionsrabatt: 100 × 0.9 × 0.95');
+
+  // Nachträglich angepasst: Auftrag und Position
+  const full = await api(`/api/orders/${o.id}`);
+  await api(`/api/orders/${o.id}`, 'PUT', { ...full, discount_pct: 20 });
+  await api(`/api/order-items/${oi.id}`, 'PUT', { description: 'Halter', quantity: 2, unit: 'Stk', unit_price: 100, discount_pct: 0 });
+  dd = await api(`/api/deliveries/${d.id}`);
+  assert.deepStrictEqual([dd.discount_pct, dd.items[0].discount_pct, dd.items[0].net_price], [20, 0, 80]);
+  assert.ok(dd.changelog === undefined || dd.changelog.some(e => /Rabatt/.test(e.details || '')), 'im Verlauf');
+
+  // Bearbeiten in der Produktion lässt den Rabatt stehen; Summe beim Kunden mit Rabatt
+  await api(`/api/order-items/${oi.id}`, 'PUT', { description: 'Halter', quantity: 2, unit: 'Stk', unit_price: 100, discount_pct: 10 });
+  await api(`/api/delivery-items/${dd.items[0].id}`, 'PUT', { description: 'Halter', quantity: 2, unit: 'Stk', unit_price: 100, notes: 'x' });
+  dd = await api(`/api/deliveries/${d.id}`);
+  assert.strictEqual(dd.items[0].discount_pct, 10);
+  const kunde = await api(`/api/customers/${k.id}`);
+  assert.strictEqual(+kunde.deliveries[0].total.toFixed(2), 144, '2 × 100 × 0.9 × 0.8');
+
+  // Auftrag löschen: der Produktionsauftrag bleibt, ohne Auftrag, mit seinem Rabatt
+  const del = await api(`/api/orders/${o.id}`, 'DELETE');
+  assert.strictEqual(del.deliveries_kept, 1);
+  dd = await api(`/api/deliveries/${d.id}`);
+  assert.deepStrictEqual([dd.order_id, dd.items[0].order_item_id, dd.items[0].net_price], [null, null, 72]);
+  await api(`/api/deliveries/${d.id}`, 'DELETE');
+});
+
+test('Bon: Quittung im Auftrag mit Rabatten und MwSt., Produktions-Bons mit oder ohne Preise', async () => {
+  await api('/api/settings', 'PUT', { company_name: 'Werkstatt', hourly_rate: '' });
+  const o = await api('/api/orders', 'POST', { title: 'Bon', customer_name_free: 'Laufkundschaft', discount_pct: 10, include_tax: 1, tax_rate: 8.1 });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Halter', quantity: 2, unit: 'pcs', unit_price: 50, discount_pct: 20 });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Deckel', quantity: 1, unit: 'pcs', unit_price: 20 });
+  const bon = (await api('/api/print-receipt-order', 'POST', { order_id: o.id, preview: true })).preview;
+  // 2 × 50 = 100, −20 % = 80; + 20 = 100; −10 % = 90; MwSt. 8.1 % = 7.29; Total 97.29 → 97.25
+  for (const line of [/Werkstatt/, /Laufkundschaft/, new RegExp(`Auftrag ${o.number}`), /2 Stk x 50\.00 +100\.00/,
+    /Rabatt 20% +-20\.00/, /Zwischentotal +100\.00/, /Rabatt 10% +-10\.00/, /MwSt\. 8\.1% +7\.29/, /Total CHF 97\.25/])
+    assert.match(bon, line);
+  await assert.rejects(api('/api/print-receipt-order', 'POST', { order_id: 999999, preview: true }), /HTTP 404/);
+
+  const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  const zettel = () => api('/api/print-receipt-delivery', 'POST', { delivery_id: d.id, preview: true }).then(r => r.preview);
+  assert.match(await zettel(), /2 Stk +CHF 72\.00[\s\S]*1 Stk +CHF 18\.00[\s\S]*Total CHF 90\.00/, "Produktion: Preise nach beiden Rabatten (ohne MwSt.)");
+  await api('/api/settings', 'PUT', { receipt_production_prices: '0' });
+  const lauf = await zettel();
+  assert.ok(!/CHF/.test(lauf), 'Laufzettel ohne Preise');
+  assert.match(lauf, /Halter[\s\S]*2 Stk/);
+  const pos = (await api(`/api/deliveries/${d.id}`)).items[0];
+  assert.ok(!/CHF/.test((await api('/api/print-receipt', 'POST', { delivery_item_id: pos.id, mode: 'short', preview: true })).preview));
+  assert.match((await api('/api/print-receipt-order', 'POST', { order_id: o.id, preview: true })).preview, /Total CHF 97\.25/,
+    'im Auftrag immer mit Preisen');
+  await api('/api/settings', 'PUT', { receipt_production_prices: '1' });
+  await api(`/api/orders/${o.id}`, 'DELETE');
+  await api(`/api/deliveries/${d.id}`, 'DELETE');
+});
+
 test('Preis-Sync: Produktion → Auftrag', async () => {
   const deliveries = await api('/api/deliveries');
   const d = await api(`/api/deliveries/${deliveries[0].id}`);

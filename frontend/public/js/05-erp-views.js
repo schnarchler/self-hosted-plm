@@ -799,7 +799,8 @@ async function openOrderDetail(id) {
         <button class="btn btn-ghost btn-sm" onclick="openOrderModal(${id})">${_t('✏️ Bearbeiten')}</button>
         ${o.status === 'QUOTE'
           ? `<button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'order-quote')">${_t('&#128196; Angebot PDF')}</button>`
-          : `<button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'invoice')">${_t('&#128196; Rechnung PDF')}</button>`}
+          : `<button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'invoice')">${_t('&#128196; Rechnung PDF')}</button>
+             <button class="btn btn-teal btn-sm" onclick="printOrderReceipt(${id})" title="${_t('Quittung mit Preisen und Rabatt auf dem Thermodrucker')}">${_t('🖶 Bon')}</button>`}
         <button class="btn btn-ghost btn-sm" onclick="cloneOrder(${id})">${_t('⧉ Duplizieren')}</button>
         ${o.status === 'QUOTE'
           ? `<button class="btn btn-primary btn-sm" onclick="acceptQuotePhase(${id})">${_t('✓ Angebot angenommen')}</button>

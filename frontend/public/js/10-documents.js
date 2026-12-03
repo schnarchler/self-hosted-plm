@@ -999,6 +999,23 @@ async function printReceiptAll(deliveryId, mode) {
   }
 }
 
+// Quittung zum Auftrag: Positionen mit Preis und Rabatt, Summen wie auf der Rechnung
+async function printOrderReceipt(orderId) {
+  const btn = event.target;
+  const orig = btn.textContent;
+  btn.textContent = '⏳';
+  btn.disabled = true;
+  try {
+    await api('/api/print-receipt-order', 'POST', { order_id: orderId });
+    toast(_t('Bon gedruckt ✓'), 'ok');
+  } catch(e) {
+    showPrinterError(e);
+  } finally {
+    btn.textContent = orig;
+    btn.disabled = false;
+  }
+}
+
 async function printReceipt(deliveryItemId, mode) {
   const btn = event.target;
   const orig = btn.textContent;

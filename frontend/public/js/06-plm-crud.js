@@ -723,9 +723,9 @@ async function _forceDelItem(id, number) {
 }
 
 async function _forceDelOrder(id, number) {
-  if (!confirm(_t('Auftrag {number} unwiderruflich löschen?', { number }))) return;
-  await api(`/api/orders/${id}`,'DELETE');
-  toast(_t('Auftrag gelöscht'),'ok'); _loadDelTab(); loadStats();
+  if (!confirm(_t('Auftrag {number} unwiderruflich löschen?', { number }) + '\n\n' + _t('Produktionsaufträge dazu bleiben erhalten, ohne Auftrag.'))) return;
+  const r = await api(`/api/orders/${id}`,'DELETE');
+  toast(_delOrderMsg(r), 'ok'); _loadDelTab(); loadStats();
 }
 
 async function _forceDelDelivery(id, number) {

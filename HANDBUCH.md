@@ -817,15 +817,18 @@ Status: `Angebot → Bestätigt → Geliefert → Fakturiert`, ohne vorheriges A
 | **✏️ Bearbeiten** | Kopfdaten ändern (Kunde, Daten, Rabatt, MwSt. …) |
 | **+ Position** | Position hinzufügen (siehe 10) |
 | **📄 Rechnung PDF** | Rechnung drucken; danach bietet PLM **Als fakturiert markieren** an |
+| **🖶 Bon** | Quittung auf dem Thermodrucker: alle Positionen mit Preis und Rabatt, Zwischentotal, Auftragsrabatt, Arbeitszeit, MwSt. und Total — dieselben Beträge wie auf der Rechnung |
 | **🔧 Produktionsauftrag anlegen** | Produktionsauftrag zum Auftrag anlegen; bearbeitet wird er im Tab **Produktion** (mehrere für Teillieferungen möglich) |
 | **📦** an einer Position | Bestand im Lager abbuchen (nur wenn genügend Bestand) |
 | **⧉ Duplizieren** | Kopie des Auftrags mit allen Positionen anlegen |
-| **🗑 Löschen** | nur im Status Entwurf; andere nur über **Einstellungen → Datensätze löschen** |
+| **🗑 Löschen** | nur im Status Entwurf; andere nur über **Einstellungen → Datensätze löschen**. Produktionsaufträge dazu bleiben erhalten (ohne Auftrag) — sie halten fest, was an wen geliefert wurde |
 
 **Der Status läuft mit:**
 - Produktionsauftrag anlegen → der Auftrag wird **Bestätigt**
 - letzter Produktionsauftrag geliefert → der Auftrag wird **Geliefert**
 - Rechnung gedruckt → PLM bietet **Fakturiert** an
+
+**Preise und Rabatte laufen mit:** Der Produktionsauftrag übernimmt Preis und Rabatt jeder Position und den Rabatt des ganzen Auftrags. Wird im Auftrag später ein Preis oder Rabatt geändert, ändert er sich auch im Produktionsauftrag (Eintrag im Verlauf). In der Produktion steht der Preis nach Rabatt, darunter der Listenpreis durchgestrichen mit den Rabatten; auch die Belege rechnen mit dem Preis nach Rabatt. Ein in der Produktion geänderter Preis geht zurück in den Auftrag, der Rabatt wird nur im Auftrag geändert.
 
 **Zeit erfassen** — Tab **Zeiten** → **+ Eintrag** (wie 6.14, mit Person). Die Arbeitszeit kann als
 Position auf die Rechnung. Verrechnet wird sie zum **Standard-Stundensatz**, nicht zum Satz der Person.
@@ -893,7 +896,12 @@ sonst aus den Druckparametern des Items, sonst aus dem Teilgewicht.
 ### 12.5 Thermodrucker (Pipsta)
 
 Pro Position: **🖶** Kurzbeleg oder **🖶≡** Vollbeleg mit Druckparametern. Einstellungen unter
-Einstellungen → **Bon & Etiketten**. Einrichtung unter Windows: siehe `README.de.md`, Abschnitt
+Einstellungen → **Bon & Etiketten**.
+
+**Quittung oder Laufzettel:** Die Quittung für den Kunden druckt der Auftrag (**🖶 Bon**, siehe
+Auftrag). Die Bons im Produktionsauftrag zeigen die Preise nach Rabatt — oder gar keine, wenn unter
+Einstellungen → Bon & Etiketten → **Bons im Produktionsauftrag** „Preise drucken“ ausgeschaltet ist.
+Dann dienen sie als Laufzettel zum Teil (mit Kurzcode, Revision und Druckparametern). Einrichtung unter Windows: siehe `README.de.md`, Abschnitt
 „Pipsta Classic – Einrichtung“. Probleme: siehe [24. Häufige Fragen](#24-häufige-fragen).
 
 ### 12.6 Rückverfolgung

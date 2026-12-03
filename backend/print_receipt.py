@@ -184,6 +184,53 @@ def build_multi_receipt(data):
     o+=NL*3
     return o
 
+def money(v): return f'{float(v):.2f}'
+def pct(v): v=float(v); return f'{v:g}%'
+
+def build_order_receipt(data):
+    """Quittung zu einem Auftrag: Positionen mit Preis und Rabatt, Summen wie
+    auf der Rechnung (Zwischentotal, Rabatt, Arbeitszeit, MwSt., Total auf 5 Rappen)"""
+    w   = int(data.get('line_width') or LINE_W)
+    s_dt  = data.get('show_datetime',  True)
+    s_cu  = data.get('show_customer',  True)
+    s_nr  = data.get('show_item_number', True)
+    s_no  = data.get('show_notes',     True)
+    t = data.get('labels') or {}
+    L = lambda k, d: t.get(k) or d
+    now=datetime.now().strftime('%d.%m.%Y  %H:%M')
+    o=NL+ALIGN_L
+    o+=row(data.get('header') or 'PLM & ERP',bold=True,centered=True,w=w)
+    if s_dt: o+=row(now,small=True,centered=True,w=w)
+    if s_cu and data.get('customer'): o+=row(data['customer'],small=True,centered=True,w=w)
+    if data.get('doc'): o+=row(data['doc'],small=True,centered=True,w=w)
+    o+=sep(w)
+    for it in data.get('items') or []:
+        if s_nr and it.get('number'): o+=row(it['number'],small=True,w=w)
+        o+=row(it.get('name') or '-',bold=True,w=w)
+        if s_no and it.get('notes'): o+=row(it['notes'],small=True,w=w)
+        o+=lr(f"{it.get('qty')} {it.get('unit') or ''} x {money(it.get('price') or 0)}".replace('  ',' '), money(it.get('gross') or 0), w=w)
+        if it.get('discount_pct'):
+            o+=lr(f"  {L('discount','Rabatt')} {pct(it['discount_pct'])}", '-'+money(it.get('discount') or 0), w=w)
+    for wk in data.get('work') or []:
+        o+=row(wk.get('label') or 'Arbeitszeit',bold=True,w=w)
+        o+=lr(f"{wk.get('hours'):g} h x {money(wk.get('rate') or 0)}", money(wk.get('total') or 0), w=w)
+    o+=sep(w)
+    if data.get('discount_pct'):
+        o+=lr(L('subtotal','Zwischentotal'), money(data.get('subtotal') or 0), w=w)
+        o+=lr(f"{L('discount','Rabatt')} {pct(data['discount_pct'])}", '-'+money(data.get('discount_amount') or 0), w=w)
+    if data.get('tax_amount') is not None:
+        o+=lr(f"{L('vat','MwSt.')} {pct(data.get('tax_rate') or 0)}", money(data['tax_amount']), w=w)
+    o+=row(f"{L('total','Total')} CHF {rnd5(data.get('total') or 0):.2f}",bold=True,centered=True,w=w)
+    o+=sep(w)
+    if data.get('footer'): o+=row(data['footer'],small=True,centered=True,w=w)
+    o+=NL*3
+    return o
+
+def preview_text(raw):
+    """Beleg als lesbarer Text, ohne Steuerzeichen — zum Prüfen ohne Drucker"""
+    import re
+    return re.sub(rb'\x1b..', b'', raw, flags=re.S).decode('cp437', errors='replace').strip('\n')
+
 # ── Geraetepfade aus Registry ─────────────────────────────────
 def _reg_paths_for_guid(guid):
     try:
@@ -398,6 +445,7 @@ def main():
     parser.add_argument('--data', default=None)
     parser.add_argument('--printer', default='')
     parser.add_argument('--mode', default='single')
+    parser.add_argument('--preview', action='store_true', help='nur als Text ausgeben, nicht drucken')
     args = parser.parse_args()
 
     try:
@@ -413,8 +461,15 @@ def main():
             receipt = build_label(data)
         elif args.mode == 'multi':
             receipt = build_multi_receipt(data)
+        elif args.mode == 'order':
+            receipt = build_order_receipt(data)
         else:
             receipt = build_receipt(data)
+        if args.preview:
+            try: sys.stdout.reconfigure(encoding='utf-8')
+            except Exception: pass
+            sys.stdout.write(preview_text(receipt) + '\n')
+            return
         err1 = err2 = None
         try:
             used = print_winusb(receipt)

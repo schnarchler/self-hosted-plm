@@ -902,6 +902,7 @@ function applySchema() {
     receipt_show_customer: '1',
     receipt_show_item_number: '1',
     receipt_show_notes: '1',
+    receipt_production_prices: '1',
     label_show_qr: '1'
   };
   Object.entries(defaults).forEach(([k, v]) => {
@@ -1151,6 +1152,16 @@ function applySchema() {
   try { db.run('ALTER TABLE purchase_order_items ADD COLUMN raw_material_id INTEGER REFERENCES raw_materials(id)'); } catch {}
   try { db.run('ALTER TABLE raw_material_movements ADD COLUMN article_number TEXT DEFAULT NULL'); } catch {}
   try { db.run('ALTER TABLE delivery_items ADD COLUMN order_item_id INTEGER REFERENCES order_items(id)'); } catch {}
+  // Rabatt aus dem Auftrag: pro Position und für den ganzen Produktionsauftrag.
+  // Folgt dem Auftrag — beim Erzeugen übernommen, bei Änderungen nachgeführt.
+  try { db.run('ALTER TABLE delivery_items ADD COLUMN discount_pct REAL DEFAULT 0'); } catch {}
+  try { db.run('ALTER TABLE deliveries ADD COLUMN discount_pct REAL DEFAULT 0'); } catch {}
+  migrateOnce('delivery-discount-v1', () => {
+    db.run(`UPDATE deliveries SET discount_pct=COALESCE((SELECT o.discount_pct FROM orders o WHERE o.id=deliveries.order_id),0)
+      WHERE order_id IS NOT NULL`);
+    db.run(`UPDATE delivery_items SET discount_pct=COALESCE((SELECT oi.discount_pct FROM order_items oi WHERE oi.id=delivery_items.order_item_id),0)
+      WHERE order_item_id IS NOT NULL`);
+  });
   // Gelieferter Stand: welche Revision des Items in dieser Position steckt.
   // NULL = folgt automatisch der aktiven Revision (bis zur Lieferung).
   // rev_fixed: 'manual' = von Hand gewählt, 'delivery' = beim Status
@@ -1588,6 +1599,7 @@ const DOC_TEXT_EN = {
   Perimeter: 'Perimeters', Infill: 'Infill', Muster: 'Pattern', Support: 'Support', 'Duese °C': 'Nozzle °C',
   'Bett °C': 'Bed °C', 'Luefter %': 'Fan %', Druckzeit: 'Print time', 'Duese mm': 'Nozzle mm', Ja: 'Yes', Nein: 'No',
   DRUCKPARAMETER: 'PRINT PARAMETERS',
+  Auftrag: 'Order', Zwischentotal: 'Subtotal', Rabatt: 'Discount', 'MwSt.': 'VAT', Arbeitszeit: 'Labour',
 };
 const UNIT_LABEL_EN = { pcs: 'pcs', set: 'Set', flat: 'Flat rate' };
 const docLang = () => get("SELECT value FROM settings WHERE key='doc_lang'")?.value === 'en' ? 'en' : 'de';
@@ -2254,10 +2266,11 @@ const DELIVERY_HIST = [
   ['title', 'Bezeichnung'], ['status', 'Status', 'text', DELIVERY_ST_LABEL], ['order_id', 'Auftrag', 'order'],
   ['customer_id', 'Kunde', 'customer'], ['customer_name_free', 'Kunde (Freitext)'],
   ['manufacture_date', 'Fertigungsdatum', 'date'], ['delivery_date', 'Lieferdatum', 'date'], ['notes', 'Notizen'],
+  ['discount_pct', 'Rabatt', 'pct'],
 ];
 const DELIVERY_ITEM_HIST = [
   ['description', 'Beschreibung'], ['item_id', 'Item', 'item'], ['quantity', 'Menge', 'num'], ['unit', 'Einheit'],
-  ['unit_price', 'Preis', 'money'], ['raw_material_id', 'Material', 'material'],
+  ['unit_price', 'Preis', 'money'], ['discount_pct', 'Rabatt', 'pct'], ['raw_material_id', 'Material', 'material'],
   ['print_settings_json', 'Druckparameter', 'blob'], ['notes', 'Notizen'],
 ];
 const ADDRESS_HIST = [
@@ -2712,7 +2725,7 @@ function checkPinLimited(userId, pin, stored, wrongMsg) {
 // Was braucht eine Anfrage? null = niemand muss gewählt sein
 // Diese Anfragen ändern nichts an den Daten
 const NO_CHANGE = [/^(POST|DELETE) \/api\/session$/, /^POST \/api\/shutdown$/, /^POST \/api\/parse-(3mf|step-bom)$/,
-  /^POST \/api\/print-(receipt|receipt-delivery|label)$/, /^POST \/api\/launch-cad$/, /^POST \/api\/checkout\/open$/,
+  /^POST \/api\/print-(receipt|receipt-delivery|receipt-order|label)$/, /^POST \/api\/launch-cad$/, /^POST \/api\/checkout\/open$/,
   /^POST \/api\/datasets\/\d+\/open-in-slicer$/];
 // Einstellungen, die jede Person für sich ändern darf
 const PERSONAL_SETTINGS = ['font_scale', 'theme', 'ui_lang', 'sort_projects', 'sort_items', 'sort_parts', 'project_view',
@@ -5171,7 +5184,7 @@ app.get('/api/customers/:id', (req, res) => {
 
   c.deliveries = all(`
     SELECT d.*, COUNT(di.id) as item_count,
-      SUM(di.quantity * COALESCE(di.unit_price,0)) as total,
+      SUM(di.quantity * COALESCE(di.unit_price,0) * (1 - COALESCE(di.discount_pct,0)/100.0)) * (1 - COALESCE(d.discount_pct,0)/100.0) as total,
       o.number as order_number
     FROM deliveries d
     LEFT JOIN delivery_items di ON di.delivery_id = d.id
@@ -5264,6 +5277,7 @@ app.put('/api/orders/:id', (req, res) => {
      valid_until||null, tax_rate??19, discount_pct??0, payment_terms||'', include_tax?1:0, parseFloat(estimated_hours)||0, include_hours?1:0, req.params.id]);
   const after = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
   if (before) logChanges('order', before.id, before, after, ORDER_HIST);
+  if (after) syncDiscountFromOrder(after.id);
   res.json(after);
 });
 
@@ -5287,15 +5301,22 @@ app.put('/api/orders/:id/status', (req, res) => {
 });
 
 // Gelöschte Belege: Nummer und Titel in die Details, der Datensatz ist danach weg
+// Produktionsaufträge bleiben: Sie halten fest, was an wen geliefert wurde
+// (Rückverfolgung). Sie verlieren nur die Verknüpfung zum Auftrag.
 app.delete('/api/orders/:id', (req, res) => {
   const o = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
-  if (o) log('order', o.id, 'Gelöscht', _histDoc(o));
+  if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
+  log('order', o.id, 'Gelöscht', _histDoc(o));
+  const kept = all('SELECT id FROM deliveries WHERE order_id=?', [o.id]);
   tx(() => {
-    keepTimeOfOrder(req.params.id);
-    run('DELETE FROM order_items WHERE order_id=?', [req.params.id]);
-    run('DELETE FROM orders WHERE id=?', [req.params.id]);
+    keepTimeOfOrder(o.id);
+    run('UPDATE delivery_items SET order_item_id=NULL WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id=?)', [o.id]);
+    run("UPDATE deliveries SET order_id=NULL, updated_at=datetime('now') WHERE order_id=?", [o.id]);
+    run('DELETE FROM order_items WHERE order_id=?', [o.id]);
+    run('DELETE FROM orders WHERE id=?', [o.id]);
   });
-  res.json({ success: true });
+  for (const d of kept) log('delivery', d.id, 'Geändert', `Auftrag ${_histDoc(o)} gelöscht — bleibt ohne Auftrag`);
+  res.json({ success: true, deliveries_kept: kept.length });
 });
 
 app.post('/api/orders/:id/items', (req, res) => {
@@ -5323,12 +5344,34 @@ function linkedDeliveryItemIds(oi) {
   return direct.concat(legacy);
 }
 
+// Preis und Rabatt der Auftragsposition in die Produktionspositionen
 function syncPriceFromOrderItem(orderItemId) {
   const oi = get('SELECT * FROM order_items WHERE id=?', [orderItemId]);
   if (!oi) return 0;
   const ids = linkedDeliveryItemIds(oi);
-  ids.forEach(id => run('UPDATE delivery_items SET unit_price=? WHERE id=?', [oi.unit_price ?? 0, id]));
+  for (const id of ids) {
+    const before = get('SELECT * FROM delivery_items WHERE id=?', [id]);
+    run('UPDATE delivery_items SET unit_price=?, discount_pct=? WHERE id=?', [oi.unit_price ?? 0, oi.discount_pct || 0, id]);
+    const after = get('SELECT * FROM delivery_items WHERE id=?', [id]);
+    if ((before.discount_pct || 0) !== (after.discount_pct || 0))
+      logChanges('delivery', before.delivery_id, before, after, [['discount_pct', 'Rabatt', 'pct']], 'Position geändert', _histPos(before) + ' (aus Auftrag): ');
+  }
   return ids.length;
+}
+// Rabatt des ganzen Auftrags in seine Produktionsaufträge
+function syncDiscountFromOrder(orderId) {
+  const o = get('SELECT discount_pct FROM orders WHERE id=?', [orderId]);
+  if (!o) return;
+  for (const d of all('SELECT * FROM deliveries WHERE order_id=?', [orderId])) {
+    if ((d.discount_pct || 0) === (o.discount_pct || 0)) continue;
+    run('UPDATE deliveries SET discount_pct=? WHERE id=?', [o.discount_pct || 0, d.id]);
+    logChanges('delivery', d.id, d, get('SELECT * FROM deliveries WHERE id=?', [d.id]), [['discount_pct', 'Rabatt', 'pct']], 'Geändert (aus Auftrag)');
+  }
+}
+// Preis einer Produktionsposition nach Rabatt (Position, dann ganzer Auftrag)
+function deliveryNetPrice(unitPrice, itemPct, deliveryPct) {
+  if (unitPrice == null) return null;
+  return unitPrice * (1 - (itemPct || 0) / 100) * (1 - (deliveryPct || 0) / 100);
 }
 
 app.put('/api/order-items/:id', (req, res) => {
@@ -7144,6 +7187,9 @@ app.get('/api/deliveries/:id', (req, res) => {
       try { item.print_settings = JSON.parse(item.print_settings_json); } catch(e) {}
     }
     attachDeliveredRevision(item, d.status === 'DELIVERED');
+    // Rabatt aus dem Auftrag: Position und ganzer Auftrag
+    item.delivery_discount_pct = d.discount_pct || 0;
+    item.net_price = deliveryNetPrice(item.unit_price, item.discount_pct, d.discount_pct);
   });
   d.changelog = erpLog(req, 'delivery', d.id);
   res.json(d);
@@ -7179,6 +7225,11 @@ app.put('/api/deliveries/:id', (req, res) => {
   tx(() => {
     run(`UPDATE deliveries SET title=?,order_id=?,customer_id=?,customer_name_free=?,status=?,delivery_date=?,manufacture_date=?,notes=?,updated_at=datetime('now') WHERE id=?`,
       [title, order_id||null, customer_id||null, customer_name_free||null, status||'DRAFT', delivery_date||null, manufacture_date||null, notes||'', req.params.id]);
+    // Einem anderen Auftrag zugeordnet: dessen Rabatt gilt
+    if ((order_id || null) !== (prev.order_id || null)) {
+      const o = order_id ? get('SELECT discount_pct FROM orders WHERE id=?', [order_id]) : null;
+      run('UPDATE deliveries SET discount_pct=? WHERE id=?', [o?.discount_pct || 0, req.params.id]);
+    }
     onDeliveryStatusChange(req.params.id, prev.status, status || 'DRAFT');
   });
   const after = get('SELECT * FROM deliveries WHERE id=?', [req.params.id]);
@@ -7471,13 +7522,34 @@ app.get('/api/deliveries/:id/delivery-data', (req, res) => {
 // Versuche py (Windows Launcher), dann python, dann python3
 const PYTHON_CMD = process.platform === 'win32' ? 'py' : 'python3';
 
+// Beleg an print_receipt.py. preview: nur als Text zurück, nichts gedruckt
+// (zum Prüfen ohne Drucker, auch in den Tests).
+function runReceipt(res, mode, printData, preview) {
+  const args = [path.join(__dirname, 'print_receipt.py'), '--mode', mode, '--data', JSON.stringify(printData)];
+  if (preview) args.push('--preview');
+  execFile(PYTHON_CMD, args, { timeout: 20000, encoding: 'utf8', windowsHide: true }, (error, stdout, stderr) => {
+    if (error) {
+      const detail = [stderr, stdout, error.message].filter(Boolean).join(' | ').trim();
+      console.error('Pipsta error:', detail);
+      return res.status(500).json({ error: detail || 'Unbekannter Fehler' });
+    }
+    if (preview) return res.json({ ok: true, preview: stdout.replace(/\n$/, '') });
+    console.log('Pipsta:', stdout.trim());
+    res.json({ ok: true });
+  });
+}
+// Bons im Produktionsauftrag mit Preisen (Quittung) oder ohne (Laufzettel) —
+// Einstellungen → Bon & Etiketten
+const productionPrices = () => getSetting('receipt_production_prices', '1') !== '0';
+const RECEIPT_KEYS = "('company_name','receipt_footer','receipt_line_width','receipt_show_datetime','receipt_show_customer','receipt_show_item_number','receipt_show_notes')";
+
 app.post('/api/print-receipt', (req, res) => {
   const { delivery_item_id, mode } = req.body;
   if (!delivery_item_id) return res.status(400).json({ error: 'Position fehlt' });
   const short = mode === 'short';
 
   const item = get(`SELECT di.*, i.item_number, i.item_type, i.name as item_name, i.default_price, i.short_code,
-    d.status as delivery_status, COALESCE(c.name, d.customer_name_free) as customer_name
+    d.status as delivery_status, d.discount_pct as delivery_discount_pct, COALESCE(c.name, d.customer_name_free) as customer_name
     FROM delivery_items di
     LEFT JOIN items i ON di.item_id=i.id
     LEFT JOIN deliveries d ON di.delivery_id=d.id
@@ -7487,7 +7559,7 @@ app.post('/api/print-receipt', (req, res) => {
   attachDeliveredRevision(item, item.delivery_status === 'DELIVERED');
   const rev = item.effective_rev?.rev;
   const rcptSettings = Object.fromEntries(
-    all("SELECT key,value FROM settings WHERE key IN ('company_name','receipt_footer','receipt_line_width','receipt_show_datetime','receipt_show_customer','receipt_show_item_number','receipt_show_notes')")
+    all(`SELECT key,value FROM settings WHERE key IN ${RECEIPT_KEYS}`)
     .map(r => [r.key, r.value])
   );
   const companyName   = rcptSettings.company_name || 'PLM & ERP';
@@ -7522,7 +7594,9 @@ app.post('/api/print-receipt', (req, res) => {
     } catch(e) {}
   }
 
-  const price = item.unit_price != null ? item.unit_price
+  // Rabatt aus dem Auftrag gilt auch auf dem Beleg
+  const price = !productionPrices() ? null
+    : item.unit_price != null ? deliveryNetPrice(item.unit_price, item.discount_pct, item.delivery_discount_pct)
     : (item.default_price != null ? item.default_price : null);
 
   const printData = {
@@ -7545,20 +7619,7 @@ app.post('/api/print-receipt', (req, res) => {
     show_item_number:rcptSettings.receipt_show_item_number !== '0',
     show_notes:      rcptSettings.receipt_show_notes !== '0'
   };
-
-  const scriptPath = path.join(__dirname, 'print_receipt.py');
-  execFile(PYTHON_CMD, [scriptPath, '--data', JSON.stringify(printData)],
-    { timeout: 20000, encoding: 'utf8', windowsHide: true },
-    (error, stdout, stderr) => {
-      if (error) {
-        const detail = [stderr, stdout, error.message].filter(Boolean).join(' | ').trim();
-        console.error('Pipsta error:', detail);
-        return res.status(500).json({ error: detail || 'Unbekannter Fehler' });
-      }
-      console.log('Pipsta:', stdout.trim());
-      res.json({ ok: true });
-    }
-  );
+  runReceipt(res, 'single', printData, !!req.body.preview);
 });
 
 // Rohmaterial-Etikett — identischer Mechanismus wie /api/print-receipt
@@ -7623,7 +7684,7 @@ app.post('/api/print-receipt-delivery', (req, res) => {
     WHERE di.delivery_id=? ORDER BY di.position, di.id`, [delivery_id]);
 
   const rcptSettings = Object.fromEntries(
-    all("SELECT key,value FROM settings WHERE key IN ('company_name','receipt_footer','receipt_line_width','receipt_show_datetime','receipt_show_customer','receipt_show_item_number','receipt_show_notes')")
+    all(`SELECT key,value FROM settings WHERE key IN ${RECEIPT_KEYS}`)
     .map(r => [r.key, r.value])
   );
   const companyName   = rcptSettings.company_name || 'PLM & ERP';
@@ -7631,7 +7692,9 @@ app.post('/api/print-receipt-delivery', (req, res) => {
 
   let total = null;
   const items = rows.map(item => {
-    const price = item.unit_price != null ? item.unit_price : (item.default_price != null ? item.default_price : null);
+    const price = !productionPrices() ? null
+      : item.unit_price != null ? deliveryNetPrice(item.unit_price, item.discount_pct, delivery.discount_pct)
+      : (item.default_price != null ? item.default_price : null);
     if (price != null) total = (total || 0) + price * item.quantity;
     attachDeliveredRevision(item, delivery.status === 'DELIVERED');
     const rev = item.effective_rev?.rev;
@@ -7657,17 +7720,56 @@ app.post('/api/print-receipt-delivery', (req, res) => {
     show_item_number: rcptSettings.receipt_show_item_number !== '0',
     show_notes:       rcptSettings.receipt_show_notes !== '0'
   };
-  const scriptPath = path.join(__dirname, 'print_receipt.py');
-  execFile(PYTHON_CMD, [scriptPath, '--mode', 'multi', '--data', JSON.stringify(printData)],
-    { timeout: 20000, encoding: 'utf8', windowsHide: true },
-    (error, stdout, stderr) => {
-      if (error) {
-        const detail = [stderr, stdout, error.message].filter(Boolean).join(' | ').trim();
-        return res.status(500).json({ error: detail || 'Unbekannter Fehler' });
-      }
-      res.json({ ok: true });
-    }
-  );
+  runReceipt(res, 'multi', printData, !!req.body.preview);
+});
+
+// Quittung zu einem Auftrag: alle Positionen mit Preis und Rabatt, Summen wie
+// auf der Rechnung — Positionsrabatt, Auftragsrabatt, Arbeitszeit, MwSt.
+function orderReceiptData(orderId) {
+  const o = get(`SELECT o.*, COALESCE(c.name, o.customer_name_free) AS customer_name
+    FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?`, [orderId]);
+  if (!o) return null;
+  o.positions = all(`SELECT oi.*, i.item_number FROM order_items oi LEFT JOIN items i ON i.id=oi.item_id
+    WHERE oi.order_id=? ORDER BY COALESCE(oi.position,oi.id), oi.id`, [o.id]);
+  computeTotals(o);
+  const rate = parseFloat(getSetting('hourly_rate', '0')) || 0;
+  const work = [];
+  if (rate > 0 && o.include_hours && o.estimated_hours > 0)
+    work.push({ label: docText('Arbeitszeit'), hours: +o.estimated_hours, rate, total: o.estimated_hours * rate });
+  if (rate > 0 && o.status !== 'QUOTE') {
+    for (const t of all('SELECT * FROM time_entries WHERE order_id=? AND billable=1 AND deleted_at IS NULL ORDER BY date,id', [o.id]))
+      work.push({ label: t.description || docText('Arbeitszeit'), hours: +t.hours || 0, rate, total: (+t.hours || 0) * rate });
+  }
+  const workTotal = work.reduce((s, w) => s + w.total, 0);
+  const workTax = o.include_tax ? workTotal * (o.tax_rate || 0) / 100 : 0;
+  const s = Object.fromEntries(all(`SELECT key,value FROM settings WHERE key IN ${RECEIPT_KEYS}`).map(r => [r.key, r.value]));
+  return {
+    header: s.company_name || 'PLM & ERP',
+    customer: o.customer_name || '',
+    doc: `${docText('Auftrag')} ${o.number}`,
+    items: o.positions.map(p => {
+      const gross = (p.quantity || 0) * (p.unit_price || 0);
+      return { name: p.description, number: p.item_number || '', notes: p.notes || '', qty: p.quantity, unit: docUnit(p.unit),
+        price: p.unit_price || 0, gross, discount_pct: p.discount_pct || 0, discount: gross * (p.discount_pct || 0) / 100 };
+    }),
+    work,
+    subtotal: o.subtotal, discount_pct: o.discount_pct || 0, discount_amount: o.discount_amount,
+    tax_rate: o.tax_rate || 0, tax_amount: o.include_tax ? o.tax_amount + workTax : null,
+    total: o.total + workTotal + workTax,
+    labels: { subtotal: docText('Zwischentotal'), discount: docText('Rabatt'), vat: docText('MwSt.'), total: 'Total' },
+    footer: s.receipt_footer || '',
+    line_width: parseInt(s.receipt_line_width) || 32,
+    show_datetime: s.receipt_show_datetime !== '0',
+    show_customer: s.receipt_show_customer !== '0',
+    show_item_number: s.receipt_show_item_number !== '0',
+    show_notes: s.receipt_show_notes !== '0',
+  };
+}
+app.post('/api/print-receipt-order', (req, res) => {
+  const data = orderReceiptData(req.body.order_id);
+  if (!data) return res.status(404).json({ error: 'Auftrag nicht gefunden' });
+  if (!data.items.length && !data.work.length) return res.status(400).json({ error: 'Keine Positionen' });
+  runReceipt(res, 'order', data, !!req.body.preview);
 });
 
 // -- SHARED HELPERS --------------------------------------------
@@ -7696,17 +7798,17 @@ app.post('/api/orders/:id/to-delivery', (req, res) => {
   const delivId = tx(() => {
     const number = nextDeliveryNumber();
     const id = runGetId(
-      `INSERT INTO deliveries (number,title,order_id,customer_id,customer_name_free,status,delivery_date,notes)
-       VALUES (?,?,?,?,?,?,?,?)`,
+      `INSERT INTO deliveries (number,title,order_id,customer_id,customer_name_free,status,delivery_date,notes,discount_pct)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
       [number, o.title, o.id, o.customer_id||null, o.customer_name_free||null,
-       'DRAFT', o.delivery_date||null, o.notes||'']
+       'DRAFT', o.delivery_date||null, o.notes||'', o.discount_pct||0]
     );
     const oItems = all('SELECT * FROM order_items WHERE order_id=?', [o.id]);
     oItems.forEach((oi, idx) => {
-      run(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,notes,position,order_item_id)
-           VALUES (?,?,?,?,?,?,?,?,?)`,
+      run(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,notes,position,order_item_id,discount_pct)
+           VALUES (?,?,?,?,?,?,?,?,?,?)`,
         [id, oi.item_id||null, oi.description, oi.quantity, normUnit(oi.unit),
-         oi.unit_price||null, oi.notes||'', idx + 1, oi.id]);
+         oi.unit_price||null, oi.notes||'', idx + 1, oi.id, oi.discount_pct||0]);
     });
     // Wer einen Produktionsauftrag erzeugt, hat den Auftrag faktisch bestaetigt.
     // Den Status dafuer von Hand nachzuziehen ist eine Fehlerquelle.

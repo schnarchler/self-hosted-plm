@@ -216,6 +216,8 @@ async function renderSettings(page) {
           ${fck('receipt_show_item_number',_t('Item-Nummer anzeigen'),s.receipt_show_item_number)}
           ${fck('receipt_show_notes',_t('Notizen anzeigen'),s.receipt_show_notes)}
         </div>`)
+      + _stCard(_t('Bons im Produktionsauftrag'), _t('Mit Preisen als Quittung für den Kunden, ohne Preise als Laufzettel zum Teil. Der Bon im Auftrag zeigt die Preise immer.'),
+        fck('receipt_production_prices', _t('Preise drucken'), s.receipt_production_prices ?? '1'))
       + _stCard(_t('Rohmaterial-Etikett'), '', fck('label_show_qr',_t('QR-Code auf Etikett drucken'),s.label_show_qr ?? '1'))
       + _stSave('saveSettings()')),
 
@@ -730,7 +732,7 @@ async function saveSettings() {
     'default_tax_rate','quote_validity_days','default_payment_terms',
     'hourly_rate',
     'invoice_footer','quote_footer','receipt_footer','receipt_line_width','doc_lang'];   // Checkout-Pfad: eigener Knopf
-  const checkboxKeys = ['receipt_show_datetime','receipt_show_customer','receipt_show_item_number','receipt_show_notes','label_show_qr'];
+  const checkboxKeys = ['receipt_show_datetime','receipt_show_customer','receipt_show_item_number','receipt_show_notes','receipt_production_prices','label_show_qr'];
   const body = {};
   keys.forEach(k => {
     const el = document.getElementById('st-' + k);

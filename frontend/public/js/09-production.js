@@ -206,6 +206,22 @@ async function _setDeliveryRev(deliveryItemId, revId, deliveryId) {
   if (!refreshOrderProductionIfOpen()) openDeliveryDetail(deliveryId);
 }
 
+// Preis einer Produktionsposition — mit Rabatt aus dem Auftrag: Preis nach
+// Rabatt, darunter der Listenpreis durchgestrichen und die Rabatte
+function _deliveryPriceHtml(item) {
+  if (item.unit_price == null) return '';
+  const pos = parseFloat(item.discount_pct) || 0, all = parseFloat(item.delivery_discount_pct) || 0;
+  const pct = p => String(+p.toFixed(2));   // 10 → "10", 12.5 → "12.5"
+  const price = `<span style="font-family:var(--mono);font-size:13px;color:var(--green)">${fmtCHF(parseFloat(item.net_price ?? item.unit_price))}</span>`;
+  if (!pos && !all) return price;
+  const title = [pos && _t('Positionsrabatt {pct} %', { pct: pct(pos) }), all && _t('Auftragsrabatt {pct} %', { pct: pct(all) })]
+    .filter(Boolean).join(' · ') + ' — ' + _t('aus dem Auftrag');
+  return `<span style="display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.2;flex-shrink:0" title="${esc(title)}">
+      ${price}
+      <span style="font-size:11px;color:var(--t4)"><s>${fmtCHF(parseFloat(item.unit_price))}</s> −${[pos, all].filter(Boolean).map(p => pct(p) + ' %').join(' −')}</span>
+    </span>`;
+}
+
 function renderDeliveryItems(items, deliveryId, delivered = false) {
   if (!items.length) return `<div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Noch keine Positionen')}</div>`;
   const allBtn = `<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
@@ -232,7 +248,7 @@ function renderDeliveryItems(items, deliveryId, delivered = false) {
         <span style="font-size:13px;font-weight:500;flex:1">${esc(item.description)}</span>
         ${item.rm_name?`<span style="font-size:11px;background:rgba(157,180,255,.12);color:var(--blue);border-radius:3px;padding:1px 6px;font-family:var(--mono);flex-shrink:0">${esc(item.rm_name)}</span>`:''}
         <span style="font-family:var(--mono);font-size:13px;color:var(--t2)">${item.quantity} ${_unit(item.unit)}</span>
-        ${item.unit_price!=null?`<span style="font-family:var(--mono);font-size:13px;color:var(--green)">${fmtCHF(parseFloat(item.unit_price))}</span>`:''}
+        ${_deliveryPriceHtml(item)}
         <button class="btn btn-teal btn-icon btn-sm" onclick="printReceipt(${item.id},'short')" title="${_t('Kurzbeleg')}">🖶</button>
         <button class="btn btn-teal btn-icon btn-sm" onclick="printReceipt(${item.id},'full')" title="${_t('Vollbeleg mit Parametern')}">🖶≡</button>
         <button class="btn btn-ghost btn-icon btn-sm" onclick="openDeliveryItemModal(${deliveryId},${item.id})" title="${_t('Bearbeiten')}">✏</button>
