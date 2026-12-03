@@ -51,8 +51,11 @@ async function openNormteilDetail(id) {
 
   document.getElementById('dp-title').innerHTML =
     `<span style="font-size:11px;color:var(--t4);font-family:var(--mono);display:block">${esc([_stdName(p.standard),p.std_number].filter(Boolean).join(' '))}</span>${esc(p.designation)}`;
+  // 3D-Vorschau wie im Datenblatt: STL zuerst, sonst die STEP (vernetzt der Server)
+  const models = [...files.filter(f => _extOf(f) === 'stl'), ...files.filter(_isStep)];
+  const preview = _stlPreview('nt' + id, models, '0', f => `${API}/api/standard-part-files/${f.id}/mesh`);
   document.getElementById('dp-tabs').innerHTML =
-    `<button class="tab active" onclick="switchTab(this,'nt-info')">${_t('Details')}</button>
+    `<button class="tab active" onclick="switchTab(this,'nt-info');_initVisibleStl()">${_t('Details')}</button>
      <button class="tab" onclick="switchTab(this,'nt-files')">${_t('Dateien')} <span style="font-size:11px">${files.length||''}</span></button>`;
   document.getElementById('dp-body').innerHTML = `
     <div id="nt-info">
@@ -69,6 +72,7 @@ async function openNormteilDetail(id) {
       </div>
       ${p.name  ? `<div style="font-size:13px;color:var(--t3);margin-bottom:6px">${esc(p.name)}</div>` : ''}
       ${p.notes ? `<div style="font-size:13px;color:var(--t3)">${esc(p.notes)}</div>` : ''}
+      ${preview ? `<div style="margin-top:14px">${preview}</div>` : ''}
     </div>
     <div id="nt-files" style="display:none">
       <div style="margin-bottom:12px">
@@ -89,6 +93,7 @@ async function openNormteilDetail(id) {
       </div>` : `<div style="color:var(--t3);font-size:13px">${_t('Noch keine Dateien')}</div>`}
     </div>`;
   showDetail();
+  setTimeout(_initVisibleStl, 0);   // wie im Datenblatt: erst wenn das Panel Breite hat
 }
 
 async function uploadNtFiles(stdPartId, input) {

@@ -636,6 +636,8 @@ Navigation → **Normteile** — Katalog für genormte Bauteile (DIN, ISO, EN, A
 
 Tab **Dateien** pro Normteil: STEP-Dateien, PDFs, Zeichnungen hochladen (Mehrfachauswahl).
 
+**3D-Vorschau:** Liegt eine STL oder STEP beim Normteil, zeigt der Tab **Details** sie als 3D-Vorschau — wie das Datenblatt eines Items (ziehen: drehen, Mausrad: zoomen, Doppelklick: isometrische Ansicht). Bei mehreren Modellen wählt man oben rechts die Datei; die STL steht vor der STEP. Eine STEP wird beim ersten Anzeigen einmal vernetzt, danach geht es sofort.
+
 ### In BOM verwenden
 
 Im BOM-Dialog einer Baugruppe → Tab **⚙ Normteil** → Normteil aus der Liste wählen.

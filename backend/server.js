@@ -5070,20 +5070,32 @@ app.get('/api/datasets/:id/thumb', async (req, res) => {
 });
 
 // Dreiecksnetz für die 3D-Vorschau im Browser: STL wie sie ist, STEP vernetzt
-app.get('/api/datasets/:id/mesh', async (req, res) => {
-  const ds = get('SELECT * FROM datasets WHERE id=?', [req.params.id]);
-  if (!ds) return res.status(404).json({ error: 'Nicht gefunden' });
-  const ext = path.extname(ds.filename).toLowerCase();
-  let fp = ext === '.stl' ? path.join(FILES_DIR, ds.filename) : null;
+// 3D-Netz einer Datei (Item oder Normteil) für die Vorschau: eine STL direkt,
+// eine STEP einmal vernetzt (stepMesh). onStep: wenn das Netz einer STEP da ist.
+async function sendMesh(res, file, onStep) {
+  const ext = path.extname(file.filename).toLowerCase();
+  let fp = ext === '.stl' ? path.join(FILES_DIR, file.filename) : null;
   if (STEP_EXT.includes(ext)) {
-    fp = await stepMesh(ds);
+    fp = await stepMesh(file);
     if (fp === undefined) return res.status(501).json({ error: 'STEP-Vorschau nicht installiert — im Ordner backend „npm install“ ausführen' });
-    // Masse fürs Datenblatt nachtragen, sobald das Netz da ist
-    if (fp && !ds.dims) { try { run('UPDATE datasets SET dims=? WHERE id=?', [JSON.stringify(stlDimensions(fs.readFileSync(fp))), ds.id]); } catch {} }
+    if (fp && onStep) onStep(fp);
   }
   if (!fp || !fs.existsSync(fp)) return res.status(404).json({ error: 'Kein 3D-Modell lesbar' });
   res.setHeader('Cache-Control', 'private, max-age=3600');
   res.type('model/stl').sendFile(fp);
+}
+app.get('/api/datasets/:id/mesh', async (req, res) => {
+  const ds = get('SELECT * FROM datasets WHERE id=?', [req.params.id]);
+  if (!ds) return res.status(404).json({ error: 'Nicht gefunden' });
+  // Masse fürs Datenblatt nachtragen, sobald das Netz da ist
+  await sendMesh(res, ds, fp => {
+    if (!ds.dims) { try { run('UPDATE datasets SET dims=? WHERE id=?', [JSON.stringify(stlDimensions(fs.readFileSync(fp))), ds.id]); } catch {} }
+  });
+});
+app.get('/api/standard-part-files/:id/mesh', async (req, res) => {
+  const f = get('SELECT * FROM standard_part_files WHERE id=?', [req.params.id]);
+  if (!f) return res.status(404).json({ error: 'Nicht gefunden' });
+  await sendMesh(res, f);
 });
 
 app.get('/api/datasets/:id/download', (req, res) => {
@@ -8638,7 +8650,7 @@ app.put('/api/standard-parts/:id', (req, res) => {
 app.delete('/api/standard-parts/:id', (req, res) => {
   // delete associated files from disk
   const files = all('SELECT * FROM standard_part_files WHERE std_part_id=?', [req.params.id]);
-  files.forEach(f => trashFile(f.filename));
+  files.forEach(f => { trashFile(f.filename); try { fs.unlinkSync(meshPath(f)); } catch {} });
   run('DELETE FROM standard_parts WHERE id=?', [req.params.id]);
   res.json({ success: true });
 });
@@ -8667,6 +8679,7 @@ app.delete('/api/standard-part-files/:id', (req, res) => {
   const f = get('SELECT * FROM standard_part_files WHERE id=?', [req.params.id]);
   if (!f) return res.status(404).json({ error: 'Nicht gefunden' });
   trashFile(f.filename);
+  try { fs.unlinkSync(meshPath(f)); } catch {}   // Netz der 3D-Vorschau
   run('DELETE FROM standard_part_files WHERE id=?', [req.params.id]);
   res.json({ success: true });
 });

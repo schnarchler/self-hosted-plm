@@ -890,6 +890,28 @@ async function uploadNamed(revId, content, name) {
   return (await r.json()).id;
 }
 
+test('Normteil: STL und STEP als 3D-Vorschau', async () => {
+  const np = await api('/api/standard-parts', 'POST', { designation: 'Zylinderschraube M5×20', standard: 'ISO', std_number: '4762' });
+  const up = async (content, name) => {
+    const form = new FormData();
+    form.append('file', new Blob([content]), name);
+    const r = await fetch(`${BASE}/api/standard-parts/${np.id}/files`, { method: 'POST', body: form });
+    assert.ok(r.ok);
+    return (await r.json()).id;
+  };
+  const stepId = await up(stepBox(5, 5, 20), 'm5x20.step');
+  const mesh = Buffer.from(await (await fetch(`${BASE}/api/standard-part-files/${stepId}/mesh`)).arrayBuffer());
+  assert.deepStrictEqual([mesh.readUInt32LE(80), mesh.length], [12, 84 + 12 * 50], 'STEP vernetzt');
+  const stl = 'solid s\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid s\n';
+  const stlId = await up(stl, 'm5x20.stl');
+  const r = await fetch(`${BASE}/api/standard-part-files/${stlId}/mesh`);
+  assert.deepStrictEqual([r.status, await r.text()], [200, stl], 'STL direkt');
+  const pdfId = await up('%PDF-1.4', 'datenblatt.pdf');
+  assert.strictEqual((await fetch(`${BASE}/api/standard-part-files/${pdfId}/mesh`)).status, 404, 'kein 3D-Modell');
+  assert.strictEqual((await fetch(`${BASE}/api/standard-part-files/999999/mesh`)).status, 404);
+  await api(`/api/standard-parts/${np.id}`, 'DELETE');
+});
+
 test('STEP: Baugruppe zeigt die STEP statt der 3MF, 3D-Vorschau als Netz', async () => {
   const proj = await api('/api/projects', 'POST', { name: 'STEP' });
   const bg = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Gehäuse', item_type: 'asm' });
