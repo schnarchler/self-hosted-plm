@@ -324,7 +324,15 @@ function fmtN(v, dec = 2) {
   return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, "'") + (decPart !== undefined ? '.' + decPart : '');
 }
 function rnd5(v) { return Math.floor((parseFloat(v) || 0) * 20) / 20; }
-function fmtCHF(v) { return 'CHF ' + fmtN(rnd5(v)); }
+// Beträge auf den Rappen genau — Preise, Kosten, Summen. Unter 1 Franken bei
+// Bedarf bis 4 Stellen (Kleinteile: 0.035), sonst 2.
+function fmtCHF(v) {
+  const n = parseFloat(v) || 0;
+  if (Math.abs(n) < 1 && Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) return 'CHF ' + n.toFixed(4).replace(/0{1,2}$/, '');
+  return 'CHF ' + fmtN(n);
+}
+// Zu bezahlender Rechnungsbetrag (Gesamttotal von Rechnung und Auftrag): auf 5 Rappen
+function fmtPay(v) { return 'CHF ' + fmtN(rnd5(v)); }
 
 // Druckparameter einer Revision: eine Tabelle für Datenblatt und
 // Revisionsvergleich, damit beide dieselben Wörter und Einheiten zeigen.

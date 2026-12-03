@@ -162,7 +162,7 @@ async function _loadNormteilForm(id) {
     </div>
     <div class="form-row cols3">
       <div class="fg"><label class="fl">${_t('Stückpreis (CHF)')}</label>
-        <input class="fi" type="number" id="nt-price" value="${p.unit_price??''}" placeholder="0.00" min="0" step="0.01">
+        <input class="fi" type="number" id="nt-price" value="${p.unit_price??''}" placeholder="0.00" min="0" step="any">
       </div>
       <div class="fg"><label class="fl">${_t('Gewicht pro Stück (g)')}</label>
         <input class="fi" type="number" id="nt-weight" value="${p.weight_g??''}" placeholder="—" min="0" step="0.01"

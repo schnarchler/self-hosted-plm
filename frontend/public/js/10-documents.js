@@ -769,8 +769,8 @@ async function generateDoc(id, type) {
     d.customer_country && d.customer_country !== 'Schweiz' ? d.customer_country : ''
   ].filter(Boolean);
 
-  // fmtP: unrounded price for line items; fmtCHF only for the grand total (5-Rappen rounding)
-  const fmtP = v => 'CHF ' + fmtN(parseFloat(v) || 0);
+  // fmtP: Zeilen und Zwischensummen genau; fmtPay nur für den Gesamtbetrag (5 Rappen)
+  const fmtP = v => fmtCHF(v);
 
   const hourlyRate = d.hourly_rate || 0;
   const hasDiscount = (d.discount_pct||0) > 0 || (d.positions||[]).some(p=>(p.discount_pct||0)>0);
@@ -912,7 +912,7 @@ async function generateDoc(id, type) {
   ${quoteWorkCost > 0 ? '<div class="total-row"><span>' + _d('Arbeitszeit') + '</span><span>'+fmtP(quoteWorkCost)+'</span></div>' : ''}
   ${billableTime.length && hourlyRate > 0 ? '<div class="total-row"><span>' + _d('Arbeitszeit (verrechenbar)') + '</span><span>'+fmtP(timeTotal)+'</span></div>' : ''}
   ${d.include_tax ? '<div class="total-row"><span>MwSt. '+(d.tax_rate ?? 0)+'%</span><span>'+fmtP(d.tax_amount + workTaxExtra)+'</span></div>' : ''}
-  <div class="total-gross"><span>${_d('Gesamtbetrag')}</span><span>${fmtCHF(grandTotal)}</span></div>
+  <div class="total-gross"><span>${_d('Gesamtbetrag')}</span><span>${fmtPay(grandTotal)}</span></div>
 </div>
 
 <div class="footer">

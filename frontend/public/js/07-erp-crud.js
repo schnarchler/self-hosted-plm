@@ -287,7 +287,7 @@ function renderLineItems(items, orderId, taxRate, discountPct, includeTax) {
           <div style="color:var(--amber)">${_t('Rabatt {pct}%:', { pct: discountPct })} <span style="font-family:var(--mono)">-${fmtChf(discAmt)}</span></div>`:''}
           <div style="color:var(--t2)">${_t('Netto:')} <span style="font-family:var(--mono)">${fmtChf(net)}</span></div>
           ${includeTax?`<div style="color:var(--t3)">${_t('MwSt. {rate}%:', { rate: taxRate })} <span style="font-family:var(--mono)">${fmtChf(tax)}</span></div>`:''}
-          <div style="font-size:13px;font-weight:600;margin-top:4px;color:var(--green)">${_t('Total:')} <span style="font-family:var(--mono)">${fmtChf(total)}</span></div>
+          <div style="font-size:13px;font-weight:600;margin-top:4px;color:var(--green)">${_t('Total:')} <span style="font-family:var(--mono)">${fmtPay(total)}</span></div>
         </div>
       </div>
     </div>

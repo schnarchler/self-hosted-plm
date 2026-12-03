@@ -1269,3 +1269,15 @@ test('Filter Zahlung: offen umfasst überfällig, nicht Fälliges zählt nicht',
   assert.deepStrictEqual(f('overdue'), [2]);
   assert.deepStrictEqual(f('paid'), [3]);
 });
+
+test('Beträge: Preise genau (auch unter 5 Rappen), nur der Rechnungsbetrag auf 5 Rappen', () => {
+  const F = evalPart('js/01-core.js', 'function fmtN(', '// Druckparameter einer Revision', '({ fmtCHF, fmtPay })');
+  const n = s => s.replace(/ /g, ' ');
+  assert.strictEqual(n(F.fmtCHF(0.03)), 'CHF 0.03', 'Normteil zu 3 Rappen');
+  assert.strictEqual(n(F.fmtCHF(0.07)), 'CHF 0.07');
+  assert.strictEqual(n(F.fmtCHF(0.035)), 'CHF 0.035', 'Kleinteile mit Bruchteil eines Rappens');
+  assert.strictEqual(n(F.fmtCHF(0.1 + 0.2)), 'CHF 0.30', 'ohne Rechenrauschen');
+  assert.strictEqual(n(F.fmtCHF(97.29)), 'CHF 97.29');
+  assert.strictEqual(n(F.fmtCHF(1234.5)), "CHF 1'234.50");
+  assert.strictEqual(n(F.fmtPay(97.29)), 'CHF 97.25', 'Rechnungsbetrag auf 5 Rappen');
+});

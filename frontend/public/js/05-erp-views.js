@@ -654,7 +654,7 @@ function _render_orderRows() {
     <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${(o.items||[]).length}</td>
     <td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${_stSel('order',o.id,o.status)}${o.status === 'INVOICED' ? _payBadge(o) : ''}</div></td>
     <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(o.order_date)}</td>
-    <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--green)">${o.computed_total != null ? fmtChf(o.computed_total) : '—'}</td>
+    <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--green)">${o.computed_total != null ? fmtPay(o.computed_total) : '—'}</td>
     <td style="display:flex;gap:4px">
       <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();generateDoc(${o.id},'invoice')" title="${_t('Rechnung PDF')}">&#128196;</button>
       ${o.status==='DRAFT' ? `<button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delOrder(${o.id})">&#x2715;</button>` : ''}
@@ -696,7 +696,7 @@ function _payBox(kind, x, total) {
   const state_ = x.paid_at
     ? `<span style="color:var(--green);font-weight:600">${_t('✓ Bezahlt am {date}', { date: fmtD(x.paid_at) })}</span>
        <button class="btn btn-ghost btn-sm" onclick="_savePayment('${kind}',${x.id},'paid_at','')">${_t('Doch nicht bezahlt')}</button>`
-    : `<span style="color:${late ? 'var(--red)' : 'var(--amber)'};font-weight:600">${late ? _t('Überfällig') : _t('Offen')}${total != null ? ' · ' + fmtCHF(total) : ''}</span>
+    : `<span style="color:${late ? 'var(--red)' : 'var(--amber)'};font-weight:600">${late ? _t('Überfällig') : _t('Offen')}${total != null ? ' · ' + (kind === 'order' ? fmtPay(total) : fmtCHF(total)) : ''}</span>
        <button class="btn btn-primary btn-sm" onclick="_savePayment('${kind}',${x.id},'paid_at','${_todayIso()}')">${_t('✓ Heute bezahlt')}</button>`;
   return `<div style="padding:10px 12px;background:var(--bg2);border:1px solid ${late ? 'var(--red)' : 'var(--line)'};border-radius:var(--r-sm);margin-bottom:12px">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:13px">
@@ -750,7 +750,7 @@ function _renderBillableTimeSection(timeEntries, taxRate, discountPct, includeTa
           <div style="color:var(--t3)">${_t('Positionen:')} <span style="font-family:var(--mono)">${fmtCHF(netItems)}</span></div>
           <div style="color:var(--t2)">+ ${_t('Arbeitszeit {time}:', { time: _fmtDur(billableH) })} <span style="font-family:var(--mono)">${fmtCHF(timeCost)}</span></div>
           ${includeTax?`<div style="color:var(--t3)">${_t('MwSt. {rate}%:', { rate: taxRate })} <span style="font-family:var(--mono)">${fmtCHF(tax)}</span></div>`:''}
-          <div style="font-size:13px;font-weight:600;margin-top:4px;color:var(--green)">${_t('Gesamttotal:')} <span style="font-family:var(--mono)">${fmtCHF(grandTotal)}</span></div>
+          <div style="font-size:13px;font-weight:600;margin-top:4px;color:var(--green)">${_t('Gesamttotal:')} <span style="font-family:var(--mono)">${fmtPay(grandTotal)}</span></div>
         </div>
       </div>
     </div>

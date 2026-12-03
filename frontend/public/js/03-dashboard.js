@@ -102,7 +102,7 @@ async function renderDashboard() {
     // Zahlungen: offene Kundenrechnungen und zu bezahlende Lieferantenrechnungen
     section(_t('Offene Rechnungen'), d.payments?.receivable || [], 'orders', o => row(`gotoView('orders');openOrderDetail(${o.id})`,
       '<span style="font-size:15px" title="' + _t('Rechnung an Kunde') + '">🧾</span>', esc(o.title), who(o),
-      money(o.total) + (o.due_date ? _dashDue(o.due_date, 'invoice') : '')),
+      `<span style="font-family:var(--mono);font-size:13px;color:var(--t1)">${fmtPay(o.total)}</span>` + (o.due_date ? _dashDue(o.due_date, 'invoice') : '')),
       `_orderFilter={text:'',status:'',dateFrom:'',dateTo:'',pay:'open'};gotoView('orders')`),
     section(_t('Zu bezahlen'), d.payments?.payable || [], 'purchasing', p => row(`gotoView('purchasing').then(()=>openPoDetail(${p.id}))`,
       '<span style="font-size:15px" title="' + _t('Rechnung vom Lieferanten') + '">💳</span>', esc(p.supplier_name || '—'),
