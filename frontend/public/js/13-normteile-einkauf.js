@@ -389,7 +389,7 @@ async function generatePoDoc(id) {
 const PO_ST = { DRAFT:_t('Entwurf'), ORDERED:_t('Bestellt'), RECEIVED:_t('Erhalten'), CANCELLED:_t('Storniert') };
 const PO_ST_CLS = { DRAFT:'st-DFT', ORDERED:'st-REV', RECEIVED:'st-REL', CANCELLED:'st-OBS' };
 
-// Einkauf hat zwei Reiter: Bestellungen und Lieferanten. Der letzte bleibt gewählt.
+// Einkauf hat drei Reiter: Bestellungen, Lieferanten und Ausgaben. Der letzte bleibt gewählt.
 const _purchasingTab = () => _pref('purchasing_tab', 'orders');
 function _setPurchasingTab(tab, render = true) {
   _setPref('purchasing_tab', tab);
@@ -398,9 +398,11 @@ function _setPurchasingTab(tab, render = true) {
 function _purchasingTitle() {
   const seg = (key, label) =>
     `<button class="${_purchasingTab() === key ? 'active' : ''}" onclick="_setPurchasingTab('${key}')">${label}</button>`;
-  return `<strong>${_t('Einkauf')}</strong><div class="partner-seg" style="margin-left:6px">${seg('orders', _t('Bestellungen'))}${seg('suppliers', _t('Lieferanten'))}</div>`;
+  return `<strong>${_t('Einkauf')}</strong><div class="partner-seg" style="margin-left:6px">${seg('orders', _t('Bestellungen'))}${seg('suppliers', _t('Lieferanten'))}${seg('costs', _t('Ausgaben'))}</div>`;
 }
 function _purchasingActions() {
+  if (_purchasingTab() === 'costs')
+    return `<button class="btn btn-ghost btn-sm" onclick="_exportCostsCsv()" title="${_t('Alle Ausgaben im Zeitraum als Tabelle, z. B. für die Buchhaltung')}">${_t('⬇ CSV')}</button>`;
   return _purchasingTab() === 'suppliers'
     ? `<div style="display:flex;gap:8px;align-items:center">${_partnerViewToggle('supplier')}
         <button class="btn btn-primary btn-sm" onclick="openSupplierModal()">${_t('+ Lieferant')}</button></div>`
@@ -413,6 +415,7 @@ async function renderPurchasing() {
   state._poSuppliers = suppliers;
   state.suppliers = suppliers;
   if (_purchasingTab() === 'suppliers') return _renderSupplierTab();
+  if (_purchasingTab() === 'costs') return _renderCostsTab();
 
   const poRows = pos.map(po => {
     const total = po.total > 0 ? `<span style="font-family:var(--mono);font-size:13px;color:var(--t2)">${fmtCHF(po.total)}</span>` : '';
@@ -422,6 +425,8 @@ async function renderPurchasing() {
         <span style="font-family:var(--mono);font-size:13px;color:var(--blue);flex-shrink:0">${esc(po.number)}</span>
         <span style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(po.supplier_name||'—')}</span>
         <span style="font-size:12px;color:var(--t4)">${_t('{n} Pos.', { n: po.item_count })}</span>
+        ${po.status === 'ORDERED' || po.status === 'RECEIVED' ? _payBadge(po) : ''}
+        ${po.file_count ? `<span style="font-size:12px;color:var(--t4)" title="${_t('Belege')}">📎${po.file_count}</span>` : ''}
         ${total}
         <span style="font-size:12px;color:var(--t4)">${fmtD(po.order_date,'')}</span>
       </div>
@@ -433,6 +438,161 @@ async function renderPurchasing() {
     <div style="display:flex;flex-direction:column;gap:4px;max-width:860px">
       ${poRows || '<div style="color:var(--t3);font-size:13px">' + _t('Noch keine Bestellungen') + '</div>'}
     </div>`);
+}
+
+// ── AUSGABEN ──────────────────────────────────────────────────
+// Was im Einkauf ausgegeben wurde: Bestellungen ab „Bestellt“ und Rohmaterial,
+// das mit Preis direkt im Lager gebucht wurde. Zeitraum wie bei den Zeiten
+// einer Person; „Dieses Jahr“ läuft bis heute, verglichen mit derselben Spanne im Vorjahr.
+let _costs = { preset: 'year', from: '', to: '', data: null };
+const _isoDay = d => d.toISOString().slice(0, 10);
+function _costRange(preset) {
+  const now = new Date(), y = now.getFullYear(), today = _isoDay(now);
+  if (preset === 'year') return [`${y}-01-01`, today];
+  if (preset === 'lastyear') return [`${y - 1}-01-01`, `${y - 1}-12-31`];
+  if (preset === '12m') { const d = new Date(now); d.setFullYear(y - 1); d.setDate(d.getDate() + 1); return [_isoDay(d), today]; }
+  return ['', ''];
+}
+function _costPreset(p) { _costs.preset = p; [_costs.from, _costs.to] = _costRange(p); _renderCostsTab(); }
+function _costDates() {
+  _costs.preset = '';
+  _costs.from = document.getElementById('co-from').value;
+  _costs.to = document.getElementById('co-to').value;
+  _renderCostsTab();
+}
+const _costCat = c => c === 'raw' ? _t('Rohmaterial') : (INV_CAT_LABEL[c] || c || _t('Sonstiges'));
+const _costSupplier = s => s.stock ? _t('Direkt im Lager gebucht') : (s.name || _t('Ohne Lieferant'));
+
+// Monate des Zeitraums lückenlos (auch die ohne Ausgaben), für die Balken
+function _costMonths(d) {
+  const have = new Map(d.months.map(m => [m.month, m.amount]));
+  const first = (d.from || d.months[0]?.month || '').slice(0, 7), last = (d.to || d.months.at(-1)?.month || '').slice(0, 7);
+  if (!first || !last) return [];
+  const out = [];
+  for (let [y, m] = first.split('-').map(Number); `${y}-${String(m).padStart(2, '0')}` <= last; m === 12 ? (y++, m = 1) : m++) {
+    const k = `${y}-${String(m).padStart(2, '0')}`;
+    out.push({ month: k, amount: have.get(k) || 0 });
+    if (out.length > 120) break;
+  }
+  return out;
+}
+
+// Tabelle mit Anteil: Name, Betrag, Balken — eine Farbe, der Anteil steht als Zahl daneben
+function _costShare(title, rows, label, onclick) {
+  if (!rows.length) return '';
+  const total = rows.reduce((s, r) => s + r.amount, 0);
+  return `<div style="flex:1;min-width:280px">
+    <div class="sep-label" style="margin-top:0">${title}</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th></th><th style="text-align:right">${_t('Betrag')}</th><th>${_t('Anteil')}</th></tr></thead>
+      <tbody>${rows.map(r => {
+        const pct = total > 0 ? Math.round(r.amount / total * 100) : 0;
+        const click = onclick?.(r);
+        return `<tr${click ? ` style="cursor:pointer" onclick="${click}"` : ''}>
+          <td style="font-size:13px">${label(r)}</td>
+          <td style="font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap">${fmtCHF(r.amount)}</td>
+          <td><div style="display:flex;align-items:center;gap:8px;min-width:110px" title="${_t('{n} Positionen', { n: r.lines })}">
+            <div style="flex:1;height:6px;border-radius:3px;background:var(--bg3);overflow:hidden"><div style="width:${pct}%;height:100%;background:var(--blue);border-radius:3px"></div></div>
+            <span style="font-size:12px;color:var(--t3);width:34px;text-align:right">${pct}%</span></div></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div></div>`;
+}
+
+async function _renderCostsTab() {
+  if (!_costs.from && !_costs.to && _costs.preset) [_costs.from, _costs.to] = _costRange(_costs.preset);
+  const q = new URLSearchParams(Object.entries({ from: _costs.from, to: _costs.to }).filter(([, v]) => v));
+  const d = _costs.data = await api('/api/purchasing/costs?' + q);
+  if (_purchasingTab() !== 'costs') return;
+  const presets = [['year', _t('Dieses Jahr')], ['lastyear', _t('Letztes Jahr')], ['12m', _t('Letzte 12 Monate')], ['all', _t('Alles')]];
+  const months = _costMonths(d);
+  const nMonths = Math.max(months.length, 1);
+  const maxM = Math.max(...months.map(m => m.amount), 0);
+  const delta = d.previous > 0 ? Math.round((d.total - d.previous) / d.previous * 100) : null;
+  // Noch nicht bezahlt (Bestellungen im Zeitraum), überfällig nach Fälligkeit
+  const unpaid = d.lines.filter(l => l.po_id && !l.paid_at && l.amount != null);
+  const unpaidSum = unpaid.reduce((s, l) => s + l.amount, 0);
+  const lateSum = unpaid.filter(l => l.due_date && l.due_date < _todayIso()).reduce((s, l) => s + l.amount, 0);
+  const unpaidPos = new Set(unpaid.map(l => l.po_id)).size;
+
+  const bars = months.length > 1 ? `<div class="sep-label">${_t('Verlauf')}</div>
+    <div style="display:flex;align-items:flex-end;gap:2px;height:96px;overflow-x:auto;padding-bottom:2px">
+      ${months.map(m => `<div style="flex:1;min-width:26px;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;cursor:default"
+          title="${esc(m.month.slice(5) + '.' + m.month.slice(0, 4))}: ${fmtCHF(m.amount)}">
+        <div style="width:100%;max-width:28px;height:${maxM > 0 && m.amount > 0 ? Math.max(2, Math.round(m.amount / maxM * 70)) : 0}px;background:var(--blue);border-radius:4px 4px 0 0"></div>
+        <div style="width:100%;max-width:28px;height:1px;background:var(--line)"></div>
+        <span style="font-size:10px;color:var(--t4)">${esc(m.month.slice(5))}.${esc(m.month.slice(2, 4))}</span></div>`).join('')}
+    </div>` : '';
+
+  const num = 'font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap';
+  const lineRows = d.lines.map(l => `<tr${l.po_id ? ` style="cursor:pointer" onclick="openPoDetail(${l.po_id})" title="${_t('Bestellung öffnen')}"` : ''}>
+      <td style="font-family:var(--mono);font-size:13px;white-space:nowrap">${fmtD(l.date)}</td>
+      <td style="white-space:nowrap">${l.po_number ? `<span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(l.po_number)}</span>${l.status === 'ORDERED' ? ` <span class="status st-REV" style="font-size:10px">${_t('offen')}</span>` : ''} ${_payBadge(l)}` : `<span style="font-size:12px;color:var(--t3)">${_t('Lager')}</span>`}</td>
+      <td style="font-size:13px">${esc(l.supplier_name || (l.source === 'stock' ? '—' : _t('Ohne Lieferant')))}</td>
+      <td style="font-size:13px">${esc(l.description || '')}${l.note ? `<div style="font-size:12px;color:var(--t4)">${esc(l.note)}</div>` : ''}</td>
+      <td style="font-size:12px;color:var(--t3)">${esc(_costCat(l.category))}</td>
+      <td style="${num}">${fmtN(l.qty, 2)} ${esc(_unit(l.unit))}</td>
+      <td style="${num}">${l.unit_price != null ? fmtN(l.unit_price, 2) : '—'}</td>
+      <td style="${num};font-weight:600">${l.amount != null ? fmtN(l.amount, 2) : '<span style="color:var(--amber)" title="' + _t('Ohne Preis — zählt nicht mit') + '">—</span>'}</td>
+    </tr>`).join('');
+
+  setLeftBody(`<div style="display:flex;flex-direction:column;gap:12px;max-width:1000px">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+      ${presets.map(([k, l]) => `<button class="btn btn-sm ${_costs.preset === k ? 'btn-primary' : 'btn-ghost'}" onclick="_costPreset('${k}')">${l}</button>`).join('')}
+      <span style="display:inline-flex;align-items:center;gap:4px;margin-left:auto">
+        <input type="date" id="co-from" class="fi" style="width:auto" value="${esc(_costs.from)}" onchange="_costDates()" aria-label="${_t('Von')}">
+        <span style="color:var(--t4)">–</span>
+        <input type="date" id="co-to" class="fi" style="width:auto" value="${esc(_costs.to)}" onchange="_costDates()" aria-label="${_t('Bis')}">
+      </span>
+    </div>
+    ${_partnerKpis([
+      [_t('Ausgaben'), fmtCHF(d.total), _t(d.orders === 1 ? '1 Bestellung' : '{n} Bestellungen', { n: d.orders })
+        + (d.stock > 0 ? ' · ' + _t('{amount} direkt im Lager', { amount: fmtCHF(d.stock) }) : ''), ''],
+      [_t('Offen bestellt'), fmtCHF(d.open), _t('bestellt, noch nicht erhalten'), d.open > 0 ? 'var(--amber)' : ''],
+      [_t('Ø pro Monat'), fmtCHF(d.total / nMonths), _t(nMonths === 1 ? 'über 1 Monat' : 'über {n} Monate', { n: nMonths }), ''],
+      [_t('Vorjahr'), d.previous != null ? fmtCHF(d.previous) : '—',
+        d.previous == null ? _t('nur mit Zeitraum') : delta == null ? _t('gleicher Zeitraum') : _t('{pct} % gegenüber Vorjahr', { pct: (delta > 0 ? '+' : '') + delta }), ''],
+    ])}
+    ${unpaidSum > 0 ? `<div style="font-size:13px;color:var(--t2)">💳 ${_t(unpaidPos === 1 ? 'Noch nicht bezahlt: {amount} (1 Bestellung)' : 'Noch nicht bezahlt: {amount} ({n} Bestellungen)', { amount: fmtCHF(unpaidSum), n: unpaidPos })}${
+      lateSum > 0 ? ` · <span style="color:var(--red)">${_t('davon {amount} überfällig', { amount: fmtCHF(lateSum) })}</span>` : ''}</div>` : ''}
+    ${d.unpriced || d.drafts.count ? `<div style="font-size:12.5px;color:var(--t3);line-height:1.6">
+      ${d.unpriced ? `<span style="color:var(--amber)">⚠ ${_t(d.unpriced === 1 ? '1 Position ohne Preis zählt nicht mit.' : '{n} Positionen ohne Preis zählen nicht mit.', { n: d.unpriced })}</span> ` : ''}
+      ${d.drafts.count ? _t(d.drafts.count === 1 ? '1 Bestellung im Entwurf ({amount}) ist noch nicht eingerechnet.' : '{n} Bestellungen im Entwurf ({amount}) sind noch nicht eingerechnet.', { n: d.drafts.count, amount: fmtCHF(d.drafts.amount) }) : ''}
+    </div>` : ''}
+    ${bars}
+    ${d.lines.length ? `<div style="display:flex;flex-wrap:wrap;gap:16px">
+      ${_costShare(_t('Nach Kategorie'), d.categories, r => esc(_costCat(r.category)))}
+      ${_costShare(_t('Nach Lieferant'), d.suppliers, r => esc(_costSupplier(r)), r => r.id ? `_setPurchasingTab('suppliers',false);renderPurchasing().then(()=>openSupplierDetail(${r.id}))` : '')}
+    </div>
+    ${_costShare(_t('Grösste Posten'), d.top, r => `${esc(r.description || '—')} <span style="font-size:12px;color:var(--t4)">· ${esc(_costCat(r.category))}</span>`)}
+    <div class="sep-label">${_t('Alle Ausgaben')} <span style="font-weight:400;color:var(--t4)">${d.lines.length}</span></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>${_t('Datum')}</th><th>${_t('Beleg')}</th><th>${_t('Lieferant')}</th><th>${_t('Beschreibung')}</th><th>${_t('Kategorie')}</th>
+        <th style="text-align:right">${_t('Menge')}</th><th style="text-align:right">${_t('Preis')}</th><th style="text-align:right">${_t('Betrag')}</th></tr></thead>
+      <tbody>${lineRows}</tbody>
+    </table></div>` : `<div style="color:var(--t3);font-size:13px;padding:12px 0">${_t('Keine Ausgaben in diesem Zeitraum')}</div>`}
+    <div style="font-size:12px;color:var(--t4);line-height:1.5">${_t('Gezählt werden Bestellungen ab „Bestellt“ am Bestelldatum (Entwürfe und stornierte nicht) und Rohmaterial, das mit Preis direkt im Lager gebucht wurde. Beträge wie in der Bestellung erfasst.')}</div>
+  </div>`);
+}
+
+// Alle Ausgaben des Zeitraums als CSV (Semikolon, Dezimalkomma — öffnet sich so in Excel)
+function _exportCostsCsv() {
+  const d = _costs.data;
+  if (!d?.lines.length) return toast(_t('Keine Ausgaben in diesem Zeitraum'), 'err');
+  const num = v => v == null ? '' : (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
+  const str = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+  const lines = [
+    [_t('Datum'), _t('Beleg'), 'Status', _t('Lieferant'), _t('Beschreibung'), _t('Kategorie'), _t('Menge'), _t('Einheit'), _t('Einzelpreis (CHF)'), _t('Betrag (CHF)'), _t('Fällig am'), _t('Bezahlt am')].join(';'),
+    ...d.lines.map(l => [l.date, str(l.po_number || _t('Lager')), str(l.status === 'ORDERED' ? _t('Bestellt') : _t('Erhalten')),
+      str(l.supplier_name || ''), str([l.description, l.note].filter(Boolean).join(' – ')), str(_costCat(l.category)),
+      num(l.qty), str(_unit(l.unit)), num(l.unit_price), num(l.amount), l.due_date || '', l.paid_at || ''].join(';')),
+  ];
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${_t('Ausgaben')}_${d.from || 'alle'}_${d.to || _isoDay(new Date())}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 async function openPoDetail(id) {
@@ -483,6 +643,7 @@ async function openPoDetail(id) {
       ${po.supplier_phone ? `<span>${esc(po.supplier_phone)}</span>` : ''}
     </div>
     ${po.notes ? `<div style="font-size:13px;color:var(--t3);margin-bottom:14px;padding:8px 10px;background:var(--bg2);border-radius:var(--r-sm)">${esc(po.notes)}</div>` : ''}
+    ${po.status === 'ORDERED' || po.status === 'RECEIVED' || po.paid_at ? _payBox('po', po, total) : ''}
     <table style="width:100%;border-collapse:collapse;margin-bottom:8px">
       <thead><tr>
         <th style="padding:5px 8px;background:var(--bg2);border:1px solid var(--line);font-size:11px;text-align:left;color:var(--t3)">${_t('Bezeichnung')}</th>
@@ -500,9 +661,48 @@ async function openPoDetail(id) {
       </tr></tfoot>` : ''}
     </table>
     ${editable ? `<button class="btn btn-ghost btn-sm" onclick="openPoItemModal(${po.id})">${_t('+ Position')}</button>` : ''}
+    ${_poFilesHtml(po)}
     </div>`;
 
   showDetail();
+}
+
+// Belege zur Bestellung: Rechnung (PDF oder Foto), Lieferschein, Auftragsbestätigung …
+// Ein Klick zeigt PDF und Bild im Browser, ⬇ lädt herunter.
+function _poFilesHtml(po) {
+  const files = po.files || [];
+  const size = b => b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+  const icon = n => /\.pdf$/i.test(n) ? '📕' : /\.(png|jpe?g|gif|webp|heic)$/i.test(n) ? '🖼' : '📎';
+  return `<div class="sep-label" style="margin-top:18px">${_t('Belege')} <span style="font-weight:400;color:var(--t4)">${files.length || ''}</span></div>
+    <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px">
+      ${files.map(f => `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
+        <span style="font-size:15px">${icon(f.original_name)}</span>
+        <a href="${API}/api/purchase-order-files/${f.id}/view" target="_blank" rel="noopener" style="flex:1;min-width:0;font-size:13px;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${_t('Im Browser ansehen')}">${esc(f.original_name)}</a>
+        <span style="font-size:11px;color:var(--t4);font-family:var(--mono)">${size(f.file_size || 0)} · ${fmtD(f.uploaded_at)}</span>
+        <a class="btn btn-ghost btn-sm btn-icon" href="${API}/api/purchase-order-files/${f.id}/download" title="${_t('Herunterladen')}">⬇</a>
+        <button class="btn btn-red btn-sm btn-icon" onclick="delPoFile(${f.id},${po.id})" title="${_t('Löschen')}">✕</button>
+      </div>`).join('') || `<div style="font-size:13px;color:var(--t3)">${_t('Noch keine Belege — z. B. die Rechnung des Lieferanten als PDF oder Foto.')}</div>`}
+    </div>
+    <label class="btn btn-ghost btn-sm" style="cursor:pointer">${_t('📎 Beleg anhängen')}
+      <input type="file" style="display:none" multiple accept=".pdf,image/*,.doc,.docx,.xls,.xlsx,.txt,.eml,.msg" onchange="uploadPoFiles(${po.id}, this)"></label>`;
+}
+async function uploadPoFiles(poId, input) {
+  const files = Array.from(input.files);
+  if (!files.length) return;
+  try {
+    for (const file of files) {
+      const fd = new FormData(); fd.append('file', file);
+      await apiForm(`/api/purchase-orders/${poId}/files`, fd);
+    }
+  } catch { return; }   // apiForm meldet den Fehler
+  toast(_t(files.length === 1 ? '1 Beleg angehängt' : '{n} Belege angehängt', { n: files.length }), 'ok');
+  openPoDetail(poId);
+}
+async function delPoFile(fileId, poId) {
+  if (!confirm(_t('Beleg löschen?') + '\n\n' + _t('Er kommt in den Papierkorb und lässt sich von dort noch zurückholen.'))) return;
+  await api(`/api/purchase-order-files/${fileId}`, 'DELETE');
+  toast(_t('Beleg gelöscht'), 'ok');
+  openPoDetail(poId);
 }
 
 // preset: { supplierId } — "+ Bestellung" direkt beim Lieferanten

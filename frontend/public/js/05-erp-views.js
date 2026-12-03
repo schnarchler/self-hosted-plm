@@ -649,7 +649,7 @@ function _render_orderRows() {
     <td style="font-weight:500">${esc(o.title)}</td>
     <td style="color:var(--t2)">${o.customer_name||'—'}</td>
     <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${(o.items||[]).length}</td>
-    <td>${_stSel('order',o.id,o.status)}</td>
+    <td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${_stSel('order',o.id,o.status)}${o.status === 'INVOICED' ? _payBadge(o) : ''}</div></td>
     <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(o.order_date)}</td>
     <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--green)">${o.computed_total != null ? fmtChf(o.computed_total) : '—'}</td>
     <td style="display:flex;gap:4px">
@@ -657,6 +657,46 @@ function _render_orderRows() {
       ${o.status==='DRAFT' ? `<button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delOrder(${o.id})">&#x2715;</button>` : ''}
     </td>
   </tr>`).join('') || '<tr><td colspan="8" style="padding:20px;text-align:center;color:var(--t3)">' + _t('Keine Treffer') + '</td></tr>';
+}
+
+// ── ZAHLUNG ───────────────────────────────────────────────────
+// Kundenrechnung (Auftrag, kind 'order') und Lieferantenrechnung (Bestellung,
+// kind 'po'): Rechnungsdatum bzw. Rechnungs-Nr., fällig, bezahlt.
+const _todayIso = () => new Date().toLocaleDateString('sv-SE');
+// Kurz für Listen: bezahlt / überfällig / fällig — leer, solange nichts zu zahlen ist
+function _payBadge(x) {
+  if (x.paid_at) return `<span class="chip" style="color:var(--green);border-color:var(--green-line)" title="${_t('Bezahlt am {date}', { date: fmtD(x.paid_at) })}">✓ ${_t('bezahlt')}</span>`;
+  if (!x.due_date) return '';
+  const late = x.due_date < _todayIso();
+  return `<span class="chip" style="${late ? 'color:var(--red);border-color:var(--red)' : 'color:var(--t3)'}" title="${_t('Fällig am {date}', { date: fmtD(x.due_date) })}">${late ? _t('überfällig') : _t('fällig {date}', { date: fmtD(x.due_date) })}</span>`;
+}
+// Block im Detail: Datumsfelder zum Ändern, „Bezahlt“ mit einem Klick
+function _payBox(kind, x, total) {
+  const late = !x.paid_at && x.due_date && x.due_date < _todayIso();
+  const f = (field, label, val, type = 'date') => `<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--t3)">${label}
+    <input type="${type}" class="fi" style="width:auto;min-width:140px" value="${esc(val || '')}" onchange="_savePayment('${kind}',${x.id},'${field}',this.value)"></label>`;
+  const state_ = x.paid_at
+    ? `<span style="color:var(--green);font-weight:600">${_t('✓ Bezahlt am {date}', { date: fmtD(x.paid_at) })}</span>
+       <button class="btn btn-ghost btn-sm" onclick="_savePayment('${kind}',${x.id},'paid_at','')">${_t('Doch nicht bezahlt')}</button>`
+    : `<span style="color:${late ? 'var(--red)' : 'var(--amber)'};font-weight:600">${late ? _t('Überfällig') : _t('Offen')}${total != null ? ' · ' + fmtCHF(total) : ''}</span>
+       <button class="btn btn-primary btn-sm" onclick="_savePayment('${kind}',${x.id},'paid_at','${_todayIso()}')">${_t('✓ Heute bezahlt')}</button>`;
+  return `<div style="padding:10px 12px;background:var(--bg2);border:1px solid ${late ? 'var(--red)' : 'var(--line)'};border-radius:var(--r-sm);margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:13px">
+      <span style="font-weight:600">${kind === 'order' ? _t('Rechnung an Kunde') : _t('Rechnung vom Lieferanten')}</span>${state_}
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      ${kind === 'order' ? f('invoice_date', _t('Rechnungsdatum'), x.invoice_date) : f('supplier_invoice_no', _t('Rechnungs-Nr.'), x.supplier_invoice_no, 'text')}
+      ${f('due_date', _t('Fällig am'), x.due_date)}
+      ${f('paid_at', _t('Bezahlt am'), x.paid_at)}
+    </div>
+  </div>`;
+}
+async function _savePayment(kind, id, field, value) {
+  try { await api(`/api/${kind === 'order' ? 'orders' : 'purchase-orders'}/${id}/payment`, 'PUT', { [field]: value || null }); }
+  catch { return; }
+  toast(field === 'paid_at' ? (value ? _t('Als bezahlt markiert') : _t('Wieder offen')) : _t('Gespeichert'), 'ok');
+  if (kind === 'order') { openOrderDetail(id); if (state.view === 'orders') renderOrders(); }
+  else { openPoDetail(id); if (state.view === 'purchasing') renderPurchasing(); }
 }
 
 function _renderBillableTimeSection(timeEntries, taxRate, discountPct, includeTax, itemsTotal) {
@@ -778,7 +818,7 @@ async function openOrderDetail(id) {
   const hoursCost = estHours * hourlyRate;
   document.getElementById('dp-body').innerHTML = `
     <div id="od-log" style="display:none">${renderChangelogList(o.changelog)}</div>
-    <div id="od-pos">${_orderPosHtml(o, timeEntries)}</div>
+    <div id="od-pos"><div id="od-pay" data-order="${id}">${o.status === 'INVOICED' || o.paid_at ? _payBox('order', o, o.invoice_total) : ''}</div>${_orderPosHtml(o, timeEntries)}</div>
     <div id="od-fert" style="display:none">
       <div id="od-fert-body"><div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Wird geladen…')}</div></div>
     </div>

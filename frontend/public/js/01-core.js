@@ -93,6 +93,11 @@ async function setDocStatus(type, id, status, el) {
     const rec = arr.find(x => x.id === id);
     if (rec) rec.status = status;
 
+    // Fakturiert: Rechnungsdatum und Fälligkeit stehen jetzt fest — offenes Detail neu zeichnen
+    if (type === 'order' && status === 'INVOICED') {
+      if (+document.getElementById('od-pay')?.dataset.order === id) openOrderDetail(id);
+      if (state.view === 'orders') renderOrders();
+    }
     if (type === 'order' && r.delivery_date) {
       if (rec) rec.delivery_date = r.delivery_date;
       const ddEl = document.getElementById('od-delivery-date');

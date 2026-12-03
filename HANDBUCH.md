@@ -830,6 +830,8 @@ Status: `Angebot → Bestätigt → Geliefert → Fakturiert`, ohne vorheriges A
 - letzter Produktionsauftrag geliefert → der Auftrag wird **Geliefert**
 - Rechnung gedruckt → PLM bietet **Fakturiert** an
 
+**Zahlung der Rechnung:** Wird ein Auftrag **Fakturiert**, setzt PLM das Rechnungsdatum (heute) und die Fälligkeit aus den Zahlungsbedingungen („30 Tage netto“ → in 30 Tagen, „sofort“ → heute, sonst 30 Tage). Oben im Tab **Positionen** steht dann **Rechnung an Kunde** mit Betrag (wie auf der Rechnung) und **✓ Heute bezahlt**; Rechnungsdatum, Fällig am und Bezahlt am lassen sich dort ändern. In der Auftragsliste steht neben dem Status **bezahlt**, **fällig …** oder rot **überfällig**. Das Dashboard listet **Offene Rechnungen**, die fälligsten zuerst.
+
 **Preise und Rabatte laufen mit:** Der Produktionsauftrag übernimmt Preis und Rabatt jeder Position und den Rabatt des ganzen Auftrags. Wird im Auftrag später ein Preis oder Rabatt geändert, ändert er sich auch im Produktionsauftrag (Eintrag im Verlauf). In der Produktion steht der Preis nach Rabatt, darunter der Listenpreis durchgestrichen mit den Rabatten; auch die Belege rechnen mit dem Preis nach Rabatt. Ein in der Produktion geänderter Preis geht zurück in den Auftrag, der Rabatt wird nur im Auftrag geändert.
 
 **Zeit erfassen** — Tab **Zeiten** → **+ Eintrag** (wie 6.14, mit Person). Die Arbeitszeit kann als
@@ -1095,6 +1097,28 @@ Im Modus **Individuelle Lot-Nr.**: Wenn eine Position eine Menge > 1 hat, wird f
 Stücke mit identischer Lot-Nr. werden zu einer gemeinsamen Buchung zusammengefasst. Unterschiedliche Lot-Nr. erzeugen separate Bewegungen in der Buchungshistorie.
 
 **Einbuchen:** Nach Bestätigung wird der Bestand des Rohmaterials aktualisiert und ein Eintrag in der Buchungshistorie erstellt (Typ: Wareneingang, mit Bestellnummer und Lot-Nr.).
+
+### 16.7 Zahlung und Belege
+
+**Rechnung vom Lieferanten:** Ab **Bestellt** zeigt die Bestellung einen Block mit **Rechnungs-Nr.**, **Fällig am** und **Bezahlt am**; **✓ Heute bezahlt** erledigt sie mit einem Klick. In der Bestellliste steht **bezahlt**, **fällig …** oder rot **überfällig**. Das Dashboard listet unter **Zu bezahlen** alle bestellten oder erhaltenen, noch nicht bezahlten Bestellungen, die fälligsten zuerst; oben steht, was Kunden schulden und was zu bezahlen ist, Überfälliges in Rot.
+
+**Belege:** Unten in der Bestellung → **📎 Beleg anhängen** — Rechnung als PDF oder Foto, Lieferschein, Auftragsbestätigung (Mehrfachauswahl). Ein Klick auf den Namen zeigt PDF und Bilder im Browser, **⬇** lädt herunter. Gelöschte Belege — auch mit der ganzen Bestellung — kommen in den Papierkorb. Belege sind in jeder Sicherung enthalten und im benannten Export unter `Einkauf/<Bestellnummer>/`.
+
+Geschäftsbelege müssen in der Schweiz 10 Jahre aufbewahrt werden — mit dem Beleg an der Bestellung liegen sie beim Vorgang und in der Sicherung.
+
+### 16.8 Ausgaben
+
+Navigation → **Einkauf** → Reiter **Ausgaben** — was im Einkauf ausgegeben wurde.
+
+- **Zeitraum:** **Dieses Jahr** (1. Januar bis heute), **Letztes Jahr**, **Letzte 12 Monate**, **Alles** oder eigene Daten (Von – Bis).
+- **Kacheln:** Ausgaben im Zeitraum, davon **offen bestellt** (bestellt, noch nicht erhalten), **Ø pro Monat** und der **Vorjahr**-Vergleich (derselbe Zeitraum ein Jahr früher).
+- **Verlauf:** ein Balken pro Monat; Darüberfahren zeigt den Betrag.
+- **Nach Kategorie** (Rohmaterial, Normteile, Kategorie des Lagerartikels, sonst Sonstiges), **Nach Lieferant** (Klick öffnet den Lieferanten) und **Grösste Posten**.
+- **Alle Ausgaben:** jede Position mit Datum, Bestellung, Lieferant, Menge, Preis und Betrag; Klick öffnet die Bestellung.
+- **⬇ CSV** (oben rechts): alle Ausgaben des Zeitraums als Tabelle für Excel oder die Buchhaltung, mit Fällig am und Bezahlt am.
+- **Noch nicht bezahlt:** Summe der Bestellungen im Zeitraum ohne Zahlung, Überfälliges in Rot; in der Liste steht bei jeder Bestellung bezahlt, fällig oder überfällig.
+
+**Was zählt:** Bestellungen ab **Bestellt** am Bestelldatum — Entwürfe und stornierte nicht (Entwürfe stehen als Hinweis darüber). Dazu Rohmaterial, das **mit Preis direkt im Lager** gebucht wurde, also ohne Bestellung; ein Wareneingang aus einer Bestellung zählt nicht ein zweites Mal. Positionen ohne Preis zählen nicht mit — die Übersicht sagt, wie viele es sind. Die Beträge sind so, wie sie in der Bestellung stehen (MwSt. wird nicht getrennt ausgewiesen).
 
 ---
 

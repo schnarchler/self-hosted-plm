@@ -19,6 +19,14 @@ function _dashDue(date, kind) {
   return `<span style="font-size:13px;color:${col};white-space:nowrap">${txt}</span>`;
 }
 
+// Offene Beträge neben dem Umsatz — überfällig in Rot
+function _dashPayments(p) {
+  if (!p || (!p.receivable_total && !p.payable_total)) return '';
+  const part = (label, total, overdue) => total ? `<span>${label} <span style="font-family:var(--mono);color:var(--t2);margin-left:4px">${fmtCHF(total)}</span>${
+    overdue ? ` <span style="color:var(--red)">${_t('davon {amount} überfällig', { amount: fmtCHF(overdue) })}</span>` : ''}</span>` : '';
+  return part(_t('Kunden schulden'), p.receivable_total, p.receivable_overdue) + part(_t('Zu bezahlen'), p.payable_total, p.payable_overdue);
+}
+
 // Kennzahlen zur Datenbank — ruhig am Ende, die offenen Dinge stehen oben
 function _dashStats(st) {
   if (!st) return '';
@@ -91,6 +99,14 @@ async function renderDashboard() {
       'showFeedbackList()'),
     section(_t('Produktion'), d.openDeliveries, 'deliveries', x => row(`gotoView('deliveries');openDeliveryDetail(${x.id})`,
       stBadge('delivery', x.status), esc(x.title), who(x), _dashDue(x.delivery_date, 'delivery'))),
+    // Zahlungen: offene Kundenrechnungen und zu bezahlende Lieferantenrechnungen
+    section(_t('Offene Rechnungen'), d.payments?.receivable || [], 'orders', o => row(`gotoView('orders');openOrderDetail(${o.id})`,
+      '<span style="font-size:15px" title="' + _t('Rechnung an Kunde') + '">🧾</span>', esc(o.title), who(o),
+      money(o.total) + (o.due_date ? _dashDue(o.due_date, 'invoice') : '')), `gotoView('orders')`),
+    section(_t('Zu bezahlen'), d.payments?.payable || [], 'purchasing', p => row(`gotoView('purchasing').then(()=>openPoDetail(${p.id}))`,
+      '<span style="font-size:15px" title="' + _t('Rechnung vom Lieferanten') + '">💳</span>', esc(p.supplier_name || '—'),
+      [p.number, p.supplier_invoice_no ? _t('Rechnung {nr}', { nr: p.supplier_invoice_no }) : ''].filter(Boolean).map(esc).join(' · '),
+      money(p.total) + (p.due_date ? _dashDue(p.due_date, 'invoice') : `<span style="font-size:13px;color:var(--t4)">${_t('ohne Fälligkeit')}</span>`))),
     section(_t('Aufträge'), d.openOrders, 'orders', o => row(`gotoView('orders');openOrderDetail(${o.id})`,
       stBadge('order', o.status), esc(o.title), who(o), money(o.total) + _dashDue(o.delivery_date, 'order'))),
     section(_t('Angebote'), d.openQuotes, 'orders', q => row(`gotoView('orders');openOrderDetail(${q.id})`,
@@ -114,6 +130,7 @@ async function renderDashboard() {
     <div style="display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;margin-bottom:14px;font-size:13px;color:var(--t3)">
       <span>${_t('Umsatz {month}', { month })} <strong style="font-family:var(--mono);color:var(--t1);font-size:15px;margin-left:4px">${fmtCHF(d.revenueMonth || 0)}</strong></span>
       <span>${_t('gesamt')} <span style="font-family:var(--mono);color:var(--t2);margin-left:4px">${fmtCHF(d.revenueTotal || 0)}</span></span>
+      ${_dashPayments(d.payments)}
     </div>
     ${sections || `<div class="empty"><div class="empty-icon" style="color:var(--green)">✓</div><div class="empty-text">${_t('Nichts offen — alles erledigt.')}</div></div>`}
     ${!d.openFeedback?.length && d.doneFeedback ? `<div style="font-size:13px;color:var(--t3);margin:0 0 12px 2px">
@@ -128,6 +145,7 @@ async function renderDashboard() {
 // es ist. Die Details sind aufgezeichnete Werte und bleiben unverändert.
 const _HISTORY_ACTIONS = [
   _k('Abgelehnt'), _k('Angebot erstellt'), _k('Angelegt'), _k('Artikel-Nr. vergeben'), _k('Ausgecheckt'),
+  _k('Beleg angehängt'), _k('Beleg gelöscht'), _k('Zahlung'),
   _k('BOM importiert'), _k('BOM: Position entfernt'), _k('BOM: Position hinzugefügt'), _k('BOM: Revision'),
   _k('Beschreibung geändert'), _k('Bestätigt'), _k('Datei gelöscht'), _k('Datei hinzugefügt'),
   _k('Dokument gelöscht'), _k('Dokument hochgeladen'), _k('Druckparameter'), _k('Druckparameter geändert'),

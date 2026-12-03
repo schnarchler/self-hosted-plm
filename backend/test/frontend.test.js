@@ -1218,3 +1218,26 @@ test('Auftrag: Positionen mit Arbeitszeit, Zeiten und „Aus BOM kalkulieren“'
     assert.doesNotMatch(_orderPosHtml({ id: 8, items: [] }, []), /Arbeitszeit/, 'ohne Stunden kein Block');
   } finally { global.renderLineItems = prev.r; global._renderBillableTimeSection = prev.b; }
 });
+
+// ── Ausgaben im Einkauf ───────────────────────────────────────
+test('Ausgaben: Monate lückenlos, Zeiträume wie angeboten', () => {
+  const C = evalPart('js/13-normteile-einkauf.js', '// ── AUSGABEN', 'async function _renderCostsTab', '({ _costMonths, _costRange })');
+  const m = C._costMonths({ from: '2025-11-15', to: '2026-02-10', months: [{ month: '2025-11', amount: 40 }, { month: '2026-02', amount: 5 }] });
+  assert.deepStrictEqual(m.map(x => [x.month, x.amount]), [['2025-11', 40], ['2025-12', 0], ['2026-01', 0], ['2026-02', 5]], 'auch über den Jahreswechsel');
+  assert.deepStrictEqual(C._costMonths({ from: null, to: null, months: [{ month: '2024-01', amount: 1 }, { month: '2024-03', amount: 2 }] }).length, 3, 'ohne Zeitraum: erster bis letzter Monat');
+  assert.deepStrictEqual(C._costMonths({ from: null, to: null, months: [] }), []);
+  const y = new Date().getFullYear();
+  assert.deepStrictEqual(C._costRange('lastyear'), [`${y - 1}-01-01`, `${y - 1}-12-31`]);
+  assert.strictEqual(C._costRange('year')[0], `${y}-01-01`);
+  assert.deepStrictEqual(C._costRange('all'), ['', '']);
+});
+
+test('Zahlung: Badge bezahlt, überfällig oder fällig — ohne Fälligkeit nichts', () => {
+  const Z = evalPart('js/05-erp-views.js', '// ── ZAHLUNG', 'function _payBox', '({ _payBadge, _todayIso })');
+  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+  assert.match(Z._payBadge({ paid_at: day(-1), due_date: day(-5) }), /✓ bezahlt/, 'bezahlt geht vor überfällig');
+  assert.match(Z._payBadge({ due_date: day(-1) }), /überfällig/);
+  assert.match(Z._payBadge({ due_date: day(3) }), /fällig/);
+  assert.ok(!/überfällig/.test(Z._payBadge({ due_date: Z._todayIso() })), 'heute fällig ist noch nicht überfällig');
+  assert.strictEqual(Z._payBadge({}), '');
+});

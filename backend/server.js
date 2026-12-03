@@ -1148,6 +1148,21 @@ function applySchema() {
   try { db.run('ALTER TABLE projects ADD COLUMN color TEXT DEFAULT NULL'); } catch {}
   try { db.run('ALTER TABLE orders ADD COLUMN valid_until TEXT DEFAULT NULL'); } catch {}
   try { db.run('ALTER TABLE orders ADD COLUMN origin_quote_number TEXT DEFAULT NULL'); } catch {}
+  // Zahlung: Kundenrechnung (Auftrag) und Lieferantenrechnung (Bestellung).
+  // Rechnungsdatum und Fälligkeit setzt PLM beim Fakturieren, bezahlt von Hand.
+  for (const col of ['invoice_date', 'due_date', 'paid_at'])
+    try { db.run(`ALTER TABLE orders ADD COLUMN ${col} TEXT DEFAULT NULL`); } catch {}
+  for (const col of ['supplier_invoice_no', 'due_date', 'paid_at'])
+    try { db.run(`ALTER TABLE purchase_orders ADD COLUMN ${col} TEXT DEFAULT NULL`); } catch {}
+  // Belege zu einer Bestellung: Rechnung, Lieferschein, Auftragsbestätigung …
+  db.run(`CREATE TABLE IF NOT EXISTS purchase_order_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    po_id INTEGER NOT NULL REFERENCES purchase_orders(id),
+    filename TEXT NOT NULL,
+    original_name TEXT NOT NULL,
+    file_size INTEGER,
+    uploaded_at TEXT DEFAULT (datetime('now'))
+  )`);
   try { db.run('ALTER TABLE quotes ADD COLUMN migrated_to_order_id INTEGER DEFAULT NULL'); } catch {}
   try { db.run('ALTER TABLE purchase_order_items ADD COLUMN raw_material_id INTEGER REFERENCES raw_materials(id)'); } catch {}
   try { db.run('ALTER TABLE raw_material_movements ADD COLUMN article_number TEXT DEFAULT NULL'); } catch {}
@@ -2284,6 +2299,8 @@ const PO_HIST = [
   ['supplier_name_free', 'Lieferant (Freitext)'], ['order_date', 'Bestelldatum', 'date'],
   ['expected_date', 'Erwartet', 'date'], ['notes', 'Notizen'],
 ];
+const PAY_HIST = [['invoice_date', 'Rechnungsdatum', 'date'], ['supplier_invoice_no', 'Rechnungs-Nr.'],
+  ['due_date', 'Fällig', 'date'], ['paid_at', 'Bezahlt', 'date']];
 const PO_ITEM_HIST = [
   ['description', 'Beschreibung'], ['quantity', 'Menge', 'num'], ['unit', 'Einheit'],
   ['unit_price', 'Preis', 'money'], ['notes', 'Notizen'],
@@ -5276,6 +5293,7 @@ app.get('/api/orders/:id', (req, res) => {
   // auskommt und man nicht in die Produktionsliste wechseln muss.
   o.deliveries = all(`SELECT d.*, (SELECT COUNT(*) FROM delivery_items di WHERE di.delivery_id=d.id) as item_count
     FROM deliveries d WHERE d.order_id=? ORDER BY d.id`, [o.id]);
+  o.invoice_total = orderInvoiceAmounts(o.id)?.total ?? null;   // Betrag wie auf der Rechnung, für die Zahlung
   o.changelog = erpLog(req, 'order', o.id);
   res.json(o);
 });
@@ -5309,8 +5327,74 @@ app.put('/api/orders/:id/status', (req, res) => {
     }
   }
   run(`UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=?`, [status, req.params.id]);
+  // Fakturiert: Rechnungsdatum heute, fällig nach den Zahlungsbedingungen —
+  // nur, was noch nicht gesetzt ist (ein zweites Fakturieren ändert nichts)
+  if (status === 'INVOICED') {
+    const o = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
+    if (o) {
+      const inv = o.invoice_date || _today();
+      run('UPDATE orders SET invoice_date=?, due_date=? WHERE id=?', [inv, o.due_date || _addDays(inv, paymentDays(o.payment_terms)), o.id]);
+    }
+  }
   res.json({ success: true });
 });
+
+// ── ZAHLUNGEN ─────────────────────────────────────────────────
+const _today = () => new Date().toLocaleDateString('sv-SE');
+const _addDays = (day, n) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+const _payDay = v => v == null || v === '' ? null : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : undefined;
+// Zahlungsfrist aus den Zahlungsbedingungen: „30 Tage netto“ → 30, „sofort“ → 0, sonst 30
+function paymentDays(terms) {
+  const t = String(terms || '').toLowerCase();
+  const m = t.match(/(\d+)\s*(tage|tagen|tag|days|day|t\b)/);
+  if (m) return parseInt(m[1]);
+  if (/sofort|bar|immediate|cash/.test(t)) return 0;
+  return 30;
+}
+// Felder einer Zahlung übernehmen: nur mitgeschickte, Datum als YYYY-MM-DD oder leer
+function _setPayment(res, table, type, id, body, keys) {
+  const before = get(`SELECT * FROM ${table} WHERE id=?`, [id]);
+  if (!before) { res.status(404).json({ error: 'Nicht gefunden' }); return null; }
+  const set = {};
+  for (const k of keys) {
+    if (!(k in (body || {}))) continue;
+    if (k === 'supplier_invoice_no') { set[k] = String(body[k] ?? '').trim() || null; continue; }
+    const v = _payDay(body[k]);
+    if (v === undefined) { res.status(400).json({ error: 'Datum ungültig' }); return null; }
+    set[k] = v;
+  }
+  if (Object.keys(set).length) {
+    run(`UPDATE ${table} SET ${Object.keys(set).map(k => k + '=?').join(',')}, updated_at=datetime('now') WHERE id=?`, [...Object.values(set), id]);
+    const after = get(`SELECT * FROM ${table} WHERE id=?`, [id]);
+    logChanges(type, id, before, after, PAY_HIST.filter(([k]) => keys.includes(k)), 'Zahlung');
+    return after;
+  }
+  return before;
+}
+app.put('/api/orders/:id/payment', (req, res) => {
+  const o = _setPayment(res, 'orders', 'order', req.params.id, req.body, ['invoice_date', 'due_date', 'paid_at']);
+  if (o) res.json(o);
+});
+
+// Offene Rechnungen: Kundenrechnungen (fakturiert, nicht bezahlt) und
+// Lieferantenrechnungen (bestellt oder erhalten, nicht bezahlt). Fälligste zuerst.
+function openPayments() {
+  const byDue = (a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999') || a.number.localeCompare(b.number);
+  const receivable = all(`SELECT o.id, o.number, o.title, o.invoice_date, o.due_date, COALESCE(c.name, o.customer_name_free) AS customer_name
+    FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.status='INVOICED' AND o.paid_at IS NULL`)
+    .map(o => ({ ...o, total: orderInvoiceAmounts(o.id).total })).sort(byDue);
+  const payable = all(`SELECT po.id, po.number, po.status, po.order_date, po.due_date, po.supplier_invoice_no,
+      COALESCE(s.name, NULLIF(po.supplier_name_free,'')) AS supplier_name,
+      COALESCE((SELECT SUM(quantity * unit_price) FROM purchase_order_items WHERE po_id=po.id), 0) AS total
+    FROM purchase_orders po LEFT JOIN suppliers s ON s.id=po.supplier_id
+    WHERE po.status IN ('ORDERED','RECEIVED') AND po.paid_at IS NULL`).sort(byDue);
+  const today = _today();
+  const sum = (rows, overdue) => rows.filter(r => !overdue || (r.due_date && r.due_date < today)).reduce((s, r) => s + (r.total || 0), 0);
+  return { receivable, payable, today,
+    receivable_total: sum(receivable), receivable_overdue: sum(receivable, true),
+    payable_total: sum(payable), payable_overdue: sum(payable, true) };
+}
+app.get('/api/payments', (req, res) => res.json(openPayments()));
 
 // Gelöschte Belege: Nummer und Titel in die Details, der Datensatz ist danach weg
 // Produktionsaufträge bleiben: Sie halten fest, was an wen geliefert wurde
@@ -5831,7 +5915,7 @@ app.get('/api/dashboard', (req, res) => {
   // Erledigte zählen nur, damit die Liste auch ohne offene erreichbar bleibt
   const doneFeedback = isAdminReq(req) ? n("SELECT COUNT(*) n FROM feedback WHERE status='DONE'") : 0;
 
-  res.json({ openDeliveries, openOrders, openQuotes, inReview, lowStock, openEcrs, openFeedback, doneFeedback,
+  res.json({ openDeliveries, openOrders, openQuotes, inReview, lowStock, openEcrs, openFeedback, doneFeedback, payments: openPayments(),
     revenueMonth: revenue(true), revenueTotal: revenue(false), stats });
 });
 
@@ -7756,9 +7840,9 @@ app.post('/api/print-receipt-delivery', (req, res) => {
   runReceipt(res, 'multi', printData, !!req.body.preview);
 });
 
-// Quittung zu einem Auftrag: alle Positionen mit Preis und Rabatt, Summen wie
-// auf der Rechnung — Positionsrabatt, Auftragsrabatt, Arbeitszeit, MwSt.
-function orderReceiptData(orderId) {
+// Beträge eines Auftrags wie auf der Rechnung: Positionen mit Rabatten,
+// Arbeitszeit (geschätzt und verrechenbar erfasst), MwSt. — total = Gesamtbetrag
+function orderInvoiceAmounts(orderId) {
   const o = get(`SELECT o.*, COALESCE(c.name, o.customer_name_free) AS customer_name
     FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?`, [orderId]);
   if (!o) return null;
@@ -7775,6 +7859,14 @@ function orderReceiptData(orderId) {
   }
   const workTotal = work.reduce((s, w) => s + w.total, 0);
   const workTax = o.include_tax ? workTotal * (o.tax_rate || 0) / 100 : 0;
+  return { o, work, workTax, total: o.total + workTotal + workTax };
+}
+// Quittung zu einem Auftrag: alle Positionen mit Preis und Rabatt, Summen wie
+// auf der Rechnung — Positionsrabatt, Auftragsrabatt, Arbeitszeit, MwSt.
+function orderReceiptData(orderId) {
+  const a = orderInvoiceAmounts(orderId);
+  if (!a) return null;
+  const { o, work, workTax } = a;
   const s = Object.fromEntries(all(`SELECT key,value FROM settings WHERE key IN ${RECEIPT_KEYS}`).map(r => [r.key, r.value]));
   return {
     header: s.company_name || 'PLM & ERP',
@@ -7788,7 +7880,7 @@ function orderReceiptData(orderId) {
     work,
     subtotal: o.subtotal, discount_pct: o.discount_pct || 0, discount_amount: o.discount_amount,
     tax_rate: o.tax_rate || 0, tax_amount: o.include_tax ? o.tax_amount + workTax : null,
-    total: o.total + workTotal + workTax,
+    total: a.total,
     labels: receiptLabels(),
     footer: s.receipt_footer || '',
     line_width: parseInt(s.receipt_line_width) || 32,
@@ -8024,6 +8116,14 @@ app.get('/api/export-named', (req, res) => {
     try { entries.push({ name: `Normteile/${folder}/${fname}`, data: fs.readFileSync(src) }); } catch {}
   }
 
+  // Belege zu Bestellungen: Einkauf/{Bestellnummer}/{original_name}
+  for (const f of all(`SELECT f.filename, f.original_name, po.number FROM purchase_order_files f
+      JOIN purchase_orders po ON po.id=f.po_id`)) {
+    const src = path.join(FILES_DIR, f.filename);
+    if (!fs.existsSync(src)) continue;
+    try { entries.push({ name: `Einkauf/${sanitizeName(f.number)}/${sanitizeName(f.original_name)}`, data: fs.readFileSync(src) }); } catch {}
+  }
+
   const zip = buildZip(entries);
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', `attachment; filename="plm-export-benannt-${today}.zip"`);
@@ -8089,6 +8189,7 @@ function recoverFilesFromTrash() {
     ...all('SELECT filename, original_name FROM datasets'),
     ...all('SELECT filename, original_name FROM documents'),
     ...all('SELECT filename, original_name FROM standard_part_files'),
+    ...all('SELECT filename, original_name FROM purchase_order_files'),
   ].filter(f => f.filename);
   let restored = 0;
   const missing = [];
@@ -8351,12 +8452,84 @@ function poWithItems(po) {
 app.get('/api/purchase-orders', (req, res) => {
   const rows = all(`SELECT po.*, COALESCE(s.name, po.supplier_name_free) as supplier_name,
     COUNT(poi.id) as item_count,
-    COALESCE(SUM(poi.quantity * poi.unit_price), 0) as total
+    COALESCE(SUM(poi.quantity * poi.unit_price), 0) as total,
+    (SELECT COUNT(*) FROM purchase_order_files f WHERE f.po_id=po.id) as file_count
     FROM purchase_orders po
     LEFT JOIN suppliers s ON po.supplier_id=s.id
     LEFT JOIN purchase_order_items poi ON poi.po_id=po.id
     GROUP BY po.id ORDER BY po.id DESC`);
   res.json(rows);
+});
+
+// ── AUSGABEN ──────────────────────────────────────────────────
+// Was im Einkauf ausgegeben wurde, im Zeitraum from..to (YYYY-MM-DD, beide
+// optional). Ausgabe = Bestellung ab „Bestellt“ (Entwürfe und Stornos nicht),
+// Datum = Bestelldatum. Dazu Rohmaterial, das mit Preis direkt im Lager
+// gebucht wurde — ein Wareneingang aus einer Bestellung zählt nicht doppelt.
+function purchaseCostLines(from, to) {
+  const inRange = d => (!from || d >= from) && (!to || d <= to);
+  const po = all(`SELECT poi.id, poi.description, poi.quantity, poi.unit, poi.unit_price,
+      poi.raw_material_id, poi.std_part_id, poi.inventory_item_id, ii.category AS inv_category,
+      po.id AS po_id, po.number AS po_number, po.status, po.supplier_id, po.paid_at, po.due_date,
+      COALESCE(s.name, NULLIF(po.supplier_name_free,'')) AS supplier_name,
+      COALESCE(po.order_date, substr(po.created_at,1,10)) AS date
+    FROM purchase_order_items poi JOIN purchase_orders po ON po.id=poi.po_id
+    LEFT JOIN suppliers s ON s.id=po.supplier_id
+    LEFT JOIN inventory_items ii ON ii.id=poi.inventory_item_id
+    WHERE po.status IN ('ORDERED','RECEIVED')`).map(r => ({
+      source: 'po', date: r.date, po_id: r.po_id, po_number: r.po_number, status: r.status, paid_at: r.paid_at, due_date: r.due_date,
+      supplier_id: r.supplier_id, supplier_name: r.supplier_name, description: r.description,
+      category: r.raw_material_id ? 'raw' : r.std_part_id ? 'std_parts' : r.inventory_item_id ? (r.inv_category || 'other') : 'other',
+      qty: r.quantity, unit: r.unit, unit_price: r.unit_price,
+      amount: r.unit_price != null ? (r.quantity || 0) * r.unit_price : null,
+    }));
+  const stock = all(`SELECT m.id, m.qty, m.unit_price, m.notes, substr(m.created_at,1,10) AS date,
+      rm.name, rm.unit, rm.material_type, rm.color
+    FROM raw_material_movements m JOIN raw_materials rm ON rm.id=m.raw_material_id
+    WHERE m.type='in' AND m.unit_price IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM purchase_orders p WHERE m.notes = 'Wareneingang ' || p.number)`).map(r => ({
+      source: 'stock', date: r.date, po_id: null, po_number: null, status: 'RECEIVED',
+      supplier_id: null, supplier_name: null,
+      description: r.name, note: r.notes || '',
+      category: 'raw', qty: r.qty, unit: r.unit, unit_price: r.unit_price, amount: (r.qty || 0) * r.unit_price,
+    }));
+  return [...po, ...stock].filter(l => inRange(l.date)).sort((a, b) => b.date.localeCompare(a.date) || (b.po_id || 0) - (a.po_id || 0));
+}
+app.get('/api/purchasing/costs', (req, res) => {
+  const day = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null;
+  const from = day(req.query.from), to = day(req.query.to);
+  const lines = purchaseCostLines(from, to);
+  const priced = lines.filter(l => l.amount != null);
+  const sum = rows => rows.reduce((s, l) => s + l.amount, 0);
+  const group = (key, extra) => {
+    const m = new Map();
+    for (const l of priced) {
+      const k = key(l);
+      if (!m.has(k)) m.set(k, { ...extra(l), amount: 0, lines: 0 });
+      const g = m.get(k); g.amount += l.amount; g.lines++;
+    }
+    return [...m.values()].sort((a, b) => b.amount - a.amount);
+  };
+  // Vergleich: derselbe Zeitraum ein Jahr früher
+  const back = d => d && (+d.slice(0, 4) - 1) + d.slice(4);
+  const prev = from && to ? sum(purchaseCostLines(back(from), back(to)).filter(l => l.amount != null)) : null;
+  const drafts = all(`SELECT COUNT(DISTINCT po.id) AS n, COALESCE(SUM(poi.quantity * poi.unit_price),0) AS amount
+    FROM purchase_orders po LEFT JOIN purchase_order_items poi ON poi.po_id=po.id WHERE po.status='DRAFT'`)[0];
+  res.json({
+    from, to, lines,
+    total: sum(priced),
+    open: sum(priced.filter(l => l.status === 'ORDERED')),
+    stock: sum(priced.filter(l => l.source === 'stock')),
+    orders: new Set(lines.filter(l => l.po_id).map(l => l.po_id)).size,
+    unpriced: lines.filter(l => l.amount == null).length,
+    previous: prev,
+    drafts: { count: drafts.n, amount: drafts.amount },
+    months: group(l => l.date.slice(0, 7), l => ({ month: l.date.slice(0, 7) })).sort((a, b) => a.month.localeCompare(b.month)),
+    categories: group(l => l.category, l => ({ category: l.category })),
+    suppliers: group(l => l.supplier_id ? 's' + l.supplier_id : l.source === 'stock' ? 'stock' : 'n:' + (l.supplier_name || ''),
+      l => ({ id: l.supplier_id, name: l.supplier_name, stock: l.source === 'stock' })),
+    top: group(l => l.category + ':' + String(l.description || '').toLowerCase(), l => ({ description: l.description, category: l.category })).slice(0, 10),
+  });
 });
 
 app.post('/api/purchase-orders', (req, res) => {
@@ -8373,6 +8546,7 @@ app.get('/api/purchase-orders/:id', (req, res) => {
     FROM purchase_orders po LEFT JOIN suppliers s ON po.supplier_id=s.id WHERE po.id=?`, [req.params.id]);
   if (!po) return res.status(404).json({ error: 'Nicht gefunden' });
   po.changelog = erpLog(req, 'purchase_order', po.id);
+  po.files = all('SELECT * FROM purchase_order_files WHERE po_id=? ORDER BY uploaded_at DESC, id DESC', [po.id]);
   res.json(poWithItems(po));
 });
 
@@ -8451,9 +8625,60 @@ app.put('/api/purchase-orders/:id/status', (req, res) => {
   res.json({ ok: true });
 });
 
+app.put('/api/purchase-orders/:id/payment', (req, res) => {
+  const po = _setPayment(res, 'purchase_orders', 'purchase_order', req.params.id, req.body, ['supplier_invoice_no', 'due_date', 'paid_at']);
+  if (po) res.json(po);
+});
+
+// Belege einer Bestellung (Rechnung als PDF oder Foto, Lieferschein …)
+app.get('/api/purchase-orders/:id/files', (req, res) => {
+  res.json(all('SELECT * FROM purchase_order_files WHERE po_id=? ORDER BY uploaded_at DESC, id DESC', [req.params.id]));
+});
+app.post('/api/purchase-orders/:id/files', upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Keine Datei' });
+  if (!get('SELECT id FROM purchase_orders WHERE id=?', [req.params.id])) {
+    trashFile(req.file.filename);
+    return res.status(404).json({ error: 'Nicht gefunden' });
+  }
+  const id = runGetId('INSERT INTO purchase_order_files (po_id,filename,original_name,file_size) VALUES (?,?,?,?)',
+    [req.params.id, req.file.filename, req.file.originalname, req.file.size]);
+  log('purchase_order', req.params.id, 'Beleg angehängt', req.file.originalname);
+  res.json(get('SELECT * FROM purchase_order_files WHERE id=?', [id]));
+});
+function _poFile(req, res) {
+  const f = get('SELECT * FROM purchase_order_files WHERE id=?', [req.params.id]);
+  if (!f) { res.status(404).json({ error: 'Nicht gefunden' }); return null; }
+  const fp = path.join(FILES_DIR, f.filename);
+  if (!fs.existsSync(fp)) { res.status(404).json({ error: 'Datei fehlt' }); return null; }
+  return { f, fp };
+}
+app.get('/api/purchase-order-files/:id/download', (req, res) => {
+  const r = _poFile(req, res);
+  if (r) res.download(r.fp, r.f.original_name);
+});
+// Im Browser ansehen (PDF, Bild) statt herunterladen
+app.get('/api/purchase-order-files/:id/view', (req, res) => {
+  const r = _poFile(req, res);
+  if (!r) return;
+  res.setHeader('Content-Type', mimeType(r.f.original_name));
+  res.setHeader('Content-Disposition', 'inline; filename="' + r.f.original_name.replace(/"/g, '') + '"');
+  res.sendFile(r.fp);
+});
+app.delete('/api/purchase-order-files/:id', (req, res) => {
+  const f = get('SELECT * FROM purchase_order_files WHERE id=?', [req.params.id]);
+  if (!f) return res.status(404).json({ error: 'Nicht gefunden' });
+  trashFile(f.filename);
+  run('DELETE FROM purchase_order_files WHERE id=?', [f.id]);
+  log('purchase_order', f.po_id, 'Beleg gelöscht', f.original_name);
+  res.json({ success: true });
+});
+
 app.delete('/api/purchase-orders/:id', (req, res) => {
   const po = get('SELECT * FROM purchase_orders WHERE id=?', [req.params.id]);
   if (po) log('purchase_order', po.id, 'Gelöscht', po.number);
+  // Belege in den Papierkorb — von dort lassen sie sich noch zurückholen
+  for (const f of all('SELECT filename FROM purchase_order_files WHERE po_id=?', [req.params.id])) trashFile(f.filename);
+  run('DELETE FROM purchase_order_files WHERE po_id=?', [req.params.id]);
   run('DELETE FROM purchase_order_items WHERE po_id=?', [req.params.id]);
   run('DELETE FROM purchase_orders WHERE id=?', [req.params.id]);
   res.json({ ok: true });

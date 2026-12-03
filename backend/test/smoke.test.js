@@ -165,6 +165,124 @@ test('Bon: Quittung im Auftrag mit Rabatten und MwSt., Produktions-Bons mit oder
   await api(`/api/projects/${proj.id}`, 'DELETE');
 });
 
+test('Ausgaben: Bestellungen ab „Bestellt“, Lager direkt mit Preis, nichts doppelt', async () => {
+  const lf = await api('/api/suppliers', 'POST', { name: 'Filament GmbH' });
+  const pla = await api('/api/raw-materials', 'POST', { name: 'PLA Schwarz', unit: 'pcs' });
+  const inv = await api('/api/inventory', 'POST', { name: 'Kugellager 608', category: 'hardware' });
+  const po = async (status, date, items) => {
+    const p = await api('/api/purchase-orders', 'POST', { supplier_id: lf.id, order_date: date });
+    for (const it of items) await api(`/api/purchase-orders/${p.id}/items`, 'POST', it);
+    if (status !== 'DRAFT') await api(`/api/purchase-orders/${p.id}/status`, 'PUT', { status: status === 'RECEIVED' ? 'ORDERED' : status });
+    if (status === 'RECEIVED') await api(`/api/purchase-orders/${p.id}/status`, 'PUT', { status: 'RECEIVED' });
+    return p;
+  };
+  const erhalten = await po('RECEIVED', '2019-03-10', [
+    { description: 'PLA Schwarz 1 kg', quantity: 4, unit: 'pcs', unit_price: 25, raw_material_id: pla.id },
+    { description: 'Kugellager 608', quantity: 10, unit: 'pcs', unit_price: 1.5, inventory_item_id: inv.id },
+  ]);
+  await po('ORDERED', '2019-05-02', [{ description: 'Versand', quantity: 1, unit_price: 9 }, { description: 'Muster', quantity: 2 }]);
+  await po('DRAFT', '2019-05-03', [{ description: 'Geplant', quantity: 1, unit_price: 50 }]);
+  await po('CANCELLED', '2019-05-04', [{ description: 'Storniert', quantity: 1, unit_price: 70 }]);
+  await po('ORDERED', '2018-03-01', [{ description: 'Vorjahr', quantity: 1, unit_price: 80 }]);
+
+  const c = await api('/api/purchasing/costs?from=2019-01-01&to=2019-12-31');
+  // 4 × 25 + 10 × 1.5 + 9 — der Wareneingang des Filaments zählt nicht ein zweites Mal
+  assert.deepStrictEqual([c.total, c.open, c.orders, c.unpriced, c.previous], [124, 9, 2, 1, 80]);
+  assert.deepStrictEqual(c.categories.map(k => [k.category, k.amount]), [['raw', 100], ['hardware', 15], ['other', 9]]);
+  assert.deepStrictEqual(c.suppliers.map(x => [x.name, x.amount]), [['Filament GmbH', 124]]);
+  assert.deepStrictEqual(c.months.map(m => [m.month, m.amount]), [['2019-03', 115], ['2019-05', 9]]);
+  assert.ok(c.drafts.count >= 1 && c.drafts.amount >= 50, 'Entwürfe separat');
+  assert.strictEqual(c.lines.find(l => l.po_id === erhalten.id && l.category === 'raw').status, 'RECEIVED');
+  assert.ok(!c.lines.some(l => /Storniert|Geplant/.test(l.description)));
+
+  // Direkt im Lager mit Preis gebucht: zählt, als eigene Quelle
+  await api(`/api/raw-materials/${pla.id}/adjust`, 'POST', { qty: 2, type: 'in', unit_price: 22, notes: 'Messe-Kauf' });
+  await api(`/api/raw-materials/${pla.id}/adjust`, 'POST', { qty: 1, type: 'in', notes: 'ohne Preis' });
+  const today = new Date().toISOString().slice(0, 10);
+  const h = await api(`/api/purchasing/costs?from=${today}&to=${today}`);
+  const direkt = h.lines.filter(l => l.source === 'stock' && l.description === 'PLA Schwarz');
+  assert.deepStrictEqual(direkt.map(l => [l.amount, l.note]), [[44, 'Messe-Kauf']]);
+  assert.ok(h.suppliers.some(x => x.stock && x.amount >= 44));
+  assert.ok((await api('/api/purchasing/costs')).total >= 124 + 80 + 44, 'ohne Zeitraum: alles');
+});
+
+test('Zahlung: Kundenrechnung mit Fälligkeit aus den Zahlungsbedingungen, bezahlt oder offen', async () => {
+  const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+  const o = await api('/api/orders', 'POST', { title: 'Zahlung', customer_name_free: 'Kunde', payment_terms: '10 Tage netto', include_tax: 1, tax_rate: 10 });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Teil', quantity: 2, unit_price: 50 });
+  await api(`/api/orders/${o.id}/status`, 'PUT', { status: 'INVOICED' });
+  let a = await api(`/api/orders/${o.id}`);
+  assert.deepStrictEqual([a.invoice_date, a.due_date, a.paid_at, a.invoice_total], [day(), day(10), null, 110], 'heute fakturiert, in 10 Tagen fällig, mit MwSt.');
+  let p = await api('/api/payments');
+  assert.ok(p.receivable.some(r => r.id === o.id && r.total === 110));
+
+  // Überfällig, dann bezahlt — ein zweites Fakturieren ändert die Daten nicht
+  await api(`/api/orders/${o.id}/payment`, 'PUT', { due_date: day(-3) });
+  p = await api('/api/payments');
+  assert.ok(p.receivable_overdue >= 110);
+  await assert.rejects(api(`/api/orders/${o.id}/payment`, 'PUT', { paid_at: 'gestern' }), /HTTP 400/);
+  await api(`/api/orders/${o.id}/payment`, 'PUT', { paid_at: day() });
+  await api(`/api/orders/${o.id}/status`, 'PUT', { status: 'INVOICED' });
+  a = await api(`/api/orders/${o.id}`);
+  assert.deepStrictEqual([a.due_date, a.paid_at], [day(-3), day()]);
+  assert.ok(!(await api('/api/payments')).receivable.some(r => r.id === o.id), 'bezahlt: nicht mehr offen');
+  assert.ok((await api('/api/dashboard')).payments, 'auf dem Dashboard');
+  assert.ok(a.changelog === undefined || a.changelog.some(e => e.action === 'Zahlung'), 'im Verlauf');
+
+  // Frist: „sofort“ → heute, nichts Erkennbares → 30 Tage
+  for (const [terms, n] of [['sofort zahlbar', 0], ['', 30], ['Zahlbar innert 45 Tagen', 45]]) {
+    const x = await api('/api/orders', 'POST', { title: 'Frist', payment_terms: terms });
+    await api(`/api/orders/${x.id}/status`, 'PUT', { status: 'INVOICED' });
+    assert.strictEqual((await api(`/api/orders/${x.id}`)).due_date, day(n), terms || '(leer)');
+    await api(`/api/orders/${x.id}`, 'DELETE');
+  }
+  await api(`/api/orders/${o.id}`, 'DELETE');
+});
+
+test('Bestellung: Lieferantenrechnung bezahlen, Belege anhängen, ansehen und löschen', async () => {
+  const lf = await api('/api/suppliers', 'POST', { name: 'Beleg AG' });
+  const po = await api('/api/purchase-orders', 'POST', { supplier_id: lf.id, order_date: '2019-06-01' });
+  await api(`/api/purchase-orders/${po.id}/items`, 'POST', { description: 'Schrauben', quantity: 100, unit_price: 0.2 });
+  await api(`/api/purchase-orders/${po.id}/status`, 'PUT', { status: 'ORDERED' });
+  await api(`/api/purchase-orders/${po.id}/payment`, 'PUT', { supplier_invoice_no: ' RE-4711 ', due_date: '2019-07-01' });
+  let p = await api('/api/payments');
+  const offen = p.payable.find(x => x.id === po.id);
+  assert.deepStrictEqual([offen.total, offen.supplier_invoice_no, offen.due_date], [20, 'RE-4711', '2019-07-01']);
+  assert.ok(p.payable_overdue >= 20, 'Fälligkeit vorbei');
+  const cost = (await api('/api/purchasing/costs?from=2019-06-01&to=2019-06-30')).lines.find(l => l.po_id === po.id);
+  assert.deepStrictEqual([cost.paid_at, cost.due_date], [null, '2019-07-01'], 'in den Ausgaben');
+
+  // Beleg anhängen, ansehen, herunterladen
+  const form = new FormData();
+  form.append('file', new Blob(['%PDF-1.4 Rechnung']), 'Rechnung RE-4711.pdf');
+  const up = await fetch(`${BASE}/api/purchase-orders/${po.id}/files`, { method: 'POST', body: form });
+  const f = await up.json();
+  assert.strictEqual(f.original_name, 'Rechnung RE-4711.pdf');
+  let det = await api(`/api/purchase-orders/${po.id}`);
+  assert.deepStrictEqual(det.files.map(x => x.id), [f.id]);
+  assert.strictEqual((await api('/api/purchase-orders')).find(x => x.id === po.id).file_count, 1);
+  const view = await fetch(`${BASE}/api/purchase-order-files/${f.id}/view`);
+  assert.deepStrictEqual([view.headers.get('content-type'), await view.text()], ['application/pdf', '%PDF-1.4 Rechnung']);
+  assert.match((await fetch(`${BASE}/api/purchase-order-files/${f.id}/download`)).headers.get('content-disposition'), /attachment/);
+  const form2 = new FormData();
+  form2.append('file', new Blob(['x']), 'x.txt');
+  assert.strictEqual((await fetch(`${BASE}/api/purchase-orders/999999/files`, { method: 'POST', body: form2 })).status, 404);
+
+  // Bezahlt: nicht mehr offen
+  await api(`/api/purchase-orders/${po.id}/payment`, 'PUT', { paid_at: '2019-06-20' });
+  assert.ok(!(await api('/api/payments')).payable.some(x => x.id === po.id));
+
+  // Beleg löschen: in den Papierkorb; Bestellung löschen nimmt die übrigen mit
+  await api(`/api/purchase-order-files/${f.id}`, 'DELETE');
+  assert.strictEqual((await fetch(`${BASE}/api/purchase-order-files/${f.id}/view`)).status, 404);
+  assert.ok(fs.readdirSync(path.join(dataDir, 'papierkorb')).some(n => n === f.filename), 'im Papierkorb');
+  const form3 = new FormData();
+  form3.append('file', new Blob(['%PDF zwei']), 'Lieferschein.pdf');
+  const f2 = await (await fetch(`${BASE}/api/purchase-orders/${po.id}/files`, { method: 'POST', body: form3 })).json();
+  await api(`/api/purchase-orders/${po.id}`, 'DELETE');
+  assert.ok(fs.readdirSync(path.join(dataDir, 'papierkorb')).includes(f2.filename), 'mit der Bestellung in den Papierkorb');
+});
+
 test('Preis-Sync: Produktion → Auftrag', async () => {
   const deliveries = await api('/api/deliveries');
   const d = await api(`/api/deliveries/${deliveries[0].id}`);
