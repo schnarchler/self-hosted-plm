@@ -135,10 +135,13 @@ function _renderCompare(a, b) {
   const html = `<!DOCTYPE html><html lang="${LANG}"><head><meta charset="UTF-8">
     <title>${_t('Vergleich')} ${escHtml(a.item_number)} ↔ ${escHtml(b.item_number)}</title>
     <style>body{font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#1f2937;margin:0;padding:24px}
-    h1{font-size:16px;font-weight:700;margin:0 0 16px;color:#111827}
+    h1{font-size:16px;font-weight:700;margin:0;color:#111827}
     @media print{body{padding:12px}}</style>
     </head><body>
-    <h1>${_t('Vergleich ↔')}</h1>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px">
+      <h1>${_t('Vergleich ↔')}</h1>
+      <div style="display:flex;flex-direction:column;align-items:flex-end">${_docLogo(state.settings || {}, '')}</div>
+    </div>
     ${metaHtml}${bomHtml}${dsHtml}
     <div style="margin-top:20px;font-size:12px;color:#d1d5db;text-align:right">${new Date().toLocaleDateString(LOCALE)}</div>
     </body></html>`;

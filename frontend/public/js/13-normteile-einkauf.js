@@ -318,7 +318,7 @@ async function generatePoDoc(id) {
 
   <div class="header">
     <div>
-      <div class="company-name">${escHtml(s.company_name||'')}</div>
+      ${_docLogo(s, `<div class="company-name">${escHtml(s.company_name||'')}</div>`)}
       <div style="font-size:13px;color:#6b7280;margin-top:2px;line-height:1.6">
         ${companyLines.map(l=>escHtml(l)).join('<br>')}
         ${s.company_phone?'<br>'+escHtml(s.company_phone):''}

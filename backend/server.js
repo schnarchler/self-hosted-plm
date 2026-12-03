@@ -7541,6 +7541,14 @@ function runReceipt(res, mode, printData, preview) {
 // Bons im Produktionsauftrag mit Preisen (Quittung) oder ohne (Laufzettel) —
 // Einstellungen → Bon & Etiketten
 const productionPrices = () => getSetting('receipt_production_prices', '1') !== '0';
+// Name auf dem Bon ohne die Nummer davor — die steht schon in eigener Zeile.
+// Eine Auftragsposition heisst beim Auswählen eines Items „004-prt-002 – Name“.
+function receiptName(name, number) {
+  const n = String(name || '');
+  if (!number || !n.startsWith(number)) return n;
+  return n.slice(number.length).replace(/^[\s–—:·-]+/, '') || n;
+}
+const receiptLabels = () => ({ subtotal: docText('Zwischentotal'), discount: docText('Rabatt'), vat: docText('MwSt.'), total: 'Total' });
 const RECEIPT_KEYS = "('company_name','receipt_footer','receipt_line_width','receipt_show_datetime','receipt_show_customer','receipt_show_item_number','receipt_show_notes')";
 
 app.post('/api/print-receipt', (req, res) => {
@@ -7594,14 +7602,17 @@ app.post('/api/print-receipt', (req, res) => {
     } catch(e) {}
   }
 
-  // Rabatt aus dem Auftrag gilt auch auf dem Beleg
+  // Rabatte aus dem Auftrag stehen unter dem Preis: Position, dann ganzer Auftrag
   const price = !productionPrices() ? null
-    : item.unit_price != null ? deliveryNetPrice(item.unit_price, item.discount_pct, item.delivery_discount_pct)
+    : item.unit_price != null ? item.unit_price
     : (item.default_price != null ? item.default_price : null);
 
   const printData = {
     header:          companyName,
-    name:            item.item_name || item.description,
+    name:            receiptName(item.item_name || item.description, item.item_number),
+    item_discount_pct:  price != null ? item.discount_pct || 0 : 0,
+    order_discount_pct: price != null ? item.delivery_discount_pct || 0 : 0,
+    labels:          receiptLabels(),
     number:          item.item_number || '',   // Revision steht im Kurzcode (K7M-2)
     code:            printCode(item.short_code, rev),
     desc:            item.item_name ? '' : (item.description || ''),
@@ -7690,29 +7701,39 @@ app.post('/api/print-receipt-delivery', (req, res) => {
   const companyName   = rcptSettings.company_name || 'PLM & ERP';
   const receiptFooter = rcptSettings.receipt_footer || '';
 
-  let total = null;
+  // Wie der Bon im Auftrag: Positionsrabatt unter der Zeile, der Rabatt des
+  // ganzen Auftrags unten nach dem Zwischentotal
+  let subtotal = null;
   const items = rows.map(item => {
-    const price = !productionPrices() ? null
-      : item.unit_price != null ? deliveryNetPrice(item.unit_price, item.discount_pct, delivery.discount_pct)
+    const unitPrice = !productionPrices() ? null
+      : item.unit_price != null ? item.unit_price
       : (item.default_price != null ? item.default_price : null);
-    if (price != null) total = (total || 0) + price * item.quantity;
+    const gross = unitPrice != null ? unitPrice * item.quantity : null;
+    const discount = gross != null ? gross * (item.discount_pct || 0) / 100 : 0;
+    if (gross != null) subtotal = (subtotal || 0) + gross - discount;
     attachDeliveredRevision(item, delivery.status === 'DELIVERED');
     const rev = item.effective_rev?.rev;
     return {
-      name:   item.item_name || item.description,
+      name:   receiptName(item.item_name || item.description, item.item_number),
       number: item.item_number || '',   // Revision steht im Kurzcode
       code:   printCode(item.short_code, rev),
       qty:    item.quantity,
       unit:   docUnit(item.unit),
-      price:  price != null ? price * item.quantity : null,
+      price:  gross,
+      discount_pct: gross != null ? item.discount_pct || 0 : 0,
+      discount,
       notes:  item.notes || ''
     };
   });
+  const orderPct = subtotal != null ? delivery.discount_pct || 0 : 0;
+  const discountAmount = subtotal != null ? subtotal * orderPct / 100 : 0;
+  const total = subtotal != null ? subtotal - discountAmount : null;
 
   const printData = {
     header:           companyName,
     customer:         delivery.customer_name || '',
-    items, total,
+    items, total, subtotal, discount_pct: orderPct, discount_amount: discountAmount,
+    labels:           receiptLabels(),
     footer:           receiptFooter,
     line_width:       parseInt(rcptSettings.receipt_line_width) || 32,
     show_datetime:    rcptSettings.receipt_show_datetime !== '0',
@@ -7749,14 +7770,14 @@ function orderReceiptData(orderId) {
     doc: `${docText('Auftrag')} ${o.number}`,
     items: o.positions.map(p => {
       const gross = (p.quantity || 0) * (p.unit_price || 0);
-      return { name: p.description, number: p.item_number || '', notes: p.notes || '', qty: p.quantity, unit: docUnit(p.unit),
+      return { name: receiptName(p.description, p.item_number), number: p.item_number || '', notes: p.notes || '', qty: p.quantity, unit: docUnit(p.unit),
         price: p.unit_price || 0, gross, discount_pct: p.discount_pct || 0, discount: gross * (p.discount_pct || 0) / 100 };
     }),
     work,
     subtotal: o.subtotal, discount_pct: o.discount_pct || 0, discount_amount: o.discount_amount,
     tax_rate: o.tax_rate || 0, tax_amount: o.include_tax ? o.tax_amount + workTax : null,
     total: o.total + workTotal + workTax,
-    labels: { subtotal: docText('Zwischentotal'), discount: docText('Rabatt'), vat: docText('MwSt.'), total: 'Total' },
+    labels: receiptLabels(),
     footer: s.receipt_footer || '',
     line_width: parseInt(s.receipt_line_width) || 32,
     show_datetime: s.receipt_show_datetime !== '0',

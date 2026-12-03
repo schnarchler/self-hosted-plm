@@ -17,6 +17,8 @@ LINE_W=32  # default, overridden per print job
 
 def e(t): return str(t).encode('cp437', errors='replace')
 def rnd5(v): import math; return math.floor(float(v) * 20) / 20
+def money(v): return f'{float(v):.2f}'
+def pct(v): v=float(v); return f'{v:g}%'
 
 def sep(w=LINE_W): return ALIGN_L+e('-'*w)+NL
 
@@ -63,8 +65,20 @@ def build_receipt(data):
     if desc and desc!=name: o+=row(desc,small=True,w=w)
     if s_no and notes: o+=row(notes,small=True,w=w)
     qty_line = f'{qty} {unit}'.strip() if qty is not None else ''
+    t = data.get('labels') or {}
+    total = None
     if price is not None:
-        o+=lr(qty_line, f'CHF {rnd5(price * qty):.2f}', w=w)
+        # Rabatte aus dem Auftrag unter dem Preis: Position, dann ganzer Auftrag
+        gross = price * (qty or 0); total = gross
+        o+=lr(qty_line, f'CHF {money(gross)}', w=w)
+        ipct = data.get('item_discount_pct') or 0
+        if ipct:
+            d = total * ipct / 100; total -= d
+            o+=lr(f"  {t.get('discount') or 'Rabatt'} {pct(ipct)}", f'-{money(d)}', w=w)
+        opct = data.get('order_discount_pct') or 0
+        if opct:
+            d = total * opct / 100; total -= d
+            o+=lr(f"{t.get('discount') or 'Rabatt'} {pct(opct)}", f'-{money(d)}', w=w)
     elif qty_line:
         o+=row(qty_line, w=w)
     o+=sep(w)
@@ -74,8 +88,8 @@ def build_receipt(data):
             vs=str(v).strip()
             if vs and vs not in ('','-','None'): o+=lr(str(k)[:14],vs[:16],w=w)
         o+=sep(w)
-    if price is not None:
-        o+=row(f'Total CHF {rnd5(price * qty):.2f}',bold=True,centered=True,w=w); o+=sep(w)
+    if total is not None:
+        o+=row(f"{t.get('total') or 'Total'} CHF {rnd5(total):.2f}",bold=True,centered=True,w=w); o+=sep(w)
     if footer: o+=row(footer,small=True,centered=True,w=w)
     o+=NL*3
     return o
@@ -157,6 +171,7 @@ def build_multi_receipt(data):
     customer=data.get('customer') or ''
     items=data.get('items') or []
     total=data.get('total')
+    t=data.get('labels') or {}
     footer=data.get('footer') or ''
     now=datetime.now().strftime('%d.%m.%Y  %H:%M')
     o=NL+ALIGN_L
@@ -173,19 +188,22 @@ def build_multi_receipt(data):
         o+=row(f'{name} ({code})' if code else name,bold=True,w=w)
         if s_no and notes: o+=row(notes,small=True,w=w)
         if price is not None:
-            o+=lr(f'{qty} {unit}',f'CHF {rnd5(price):.2f}',w=w)
+            o+=lr(f'{qty} {unit}',f'CHF {money(price)}',w=w)
+            if item.get('discount_pct'):
+                o+=lr(f"  {t.get('discount') or 'Rabatt'} {pct(item['discount_pct'])}", f"-{money(item.get('discount') or 0)}", w=w)
         else:
             o+=row(f'{qty} {unit}',small=True,w=w)
         o+=sep(w)
     if total is not None:
-        o+=row(f'Total CHF {rnd5(total):.2f}',bold=True,centered=True,w=w)
+        # Rabatt des ganzen Auftrags unten, wie auf der Rechnung
+        if data.get('discount_pct'):
+            o+=lr(t.get('subtotal') or 'Zwischentotal', f"CHF {money(data.get('subtotal') or 0)}", w=w)
+            o+=lr(f"{t.get('discount') or 'Rabatt'} {pct(data['discount_pct'])}", f"-{money(data.get('discount_amount') or 0)}", w=w)
+        o+=row(f"{t.get('total') or 'Total'} CHF {rnd5(total):.2f}",bold=True,centered=True,w=w)
         o+=sep(w)
     if footer: o+=row(footer,small=True,centered=True,w=w)
     o+=NL*3
     return o
-
-def money(v): return f'{float(v):.2f}'
-def pct(v): v=float(v); return f'{v:g}%'
 
 def build_order_receipt(data):
     """Quittung zu einem Auftrag: Positionen mit Preis und Rabatt, Summen wie

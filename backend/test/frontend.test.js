@@ -920,6 +920,20 @@ test('Briefkopf: mit Logo das Logo und der Firmenname, ohne Logo wie bisher', ()
   } finally { global.state.settings = {}; delete global.location; }
 });
 
+test('Briefkopf: jedes Dokument mit Firmennamen zeigt auch das Logo', () => {
+  // Jede Funktion, die ein eigenes Dokument (<!DOCTYPE html>) mit dem Firmennamen
+  // baut, nimmt den Briefkopf aus _docLogo — sonst fehlt dort das Logo
+  const missing = [];
+  for (const f of fs.readdirSync(path.join(FE, 'js')).filter(f => f.endsWith('.js'))) {
+    const src = read('js/' + f);
+    for (const m of src.matchAll(/^(?:async )?function (\w+)\([^)]*\) \{\n([\s\S]*?)^\}$/gm)) {
+      const [, name, body] = m;
+      if (body.includes('<!DOCTYPE html>') && body.includes('company_name') && !body.includes('_docLogo(')) missing.push(`${f}: ${name}`);
+    }
+  }
+  assert.deepStrictEqual(missing, []);
+});
+
 test('PDF-Datenblatt: Teil ohne Angaben zeigt keine leeren Abschnitte', () => {
   const h = pdfOf({ id: 1, item_type: 'prt', item_number: 'X', name: 'Y', revisions: [] }, null);
   for (const sec of ['Druckparameter', 'Notizen', 'Lagerbestand', 'Dateien']) {
