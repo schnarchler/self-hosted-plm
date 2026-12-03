@@ -1045,6 +1045,14 @@ ENTWURF ──► BESTELLT ──► ERHALTEN
 4. Positionen hinzufügen (siehe 16.4)
 5. **Bestellen →** setzt den Status auf **Bestellt**
 
+**Bestellung bearbeiten:** **✏ Bearbeiten** ändert die Kopfdaten (Lieferant, Daten, Notizen) in jedem Status. Die Positionen (✏ an der Zeile):
+
+| Status | Was sich ändern lässt |
+|---|---|
+| Entwurf, Bestellt | alles — Positionen ändern, hinzufügen, entfernen |
+| Erhalten | Bezeichnung, Preis, Notizen. Menge und Einheit sind im Lager eingebucht und bleiben; Korrekturen im Lager buchen. Ein korrigierter Preis gilt auch für das eingebuchte Rohmaterial (Lot-Preis, Kalkulation) |
+| Storniert | nur die Kopfdaten |
+
 ### 16.4 Positionen
 
 **+ Position** — öffnet das Positions-Modal:

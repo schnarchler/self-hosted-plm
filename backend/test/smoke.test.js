@@ -283,6 +283,42 @@ test('Bestellung: Lieferantenrechnung bezahlen, Belege anhängen, ansehen und l�
   assert.ok(fs.readdirSync(path.join(dataDir, 'papierkorb')).includes(f2.filename), 'mit der Bestellung in den Papierkorb');
 });
 
+test('Bestellung bearbeiten: bis zum Wareneingang alles, danach Preis und Text, storniert nur Kopfdaten', async () => {
+  const pla = await api('/api/raw-materials', 'POST', { name: 'PETG Blau', unit: 'pcs' });
+  const po = await api('/api/purchase-orders', 'POST', { supplier_name_free: 'Händler', order_date: '2019-08-01' });
+  const it = await api(`/api/purchase-orders/${po.id}/items`, 'POST', { description: 'PETG Blau', quantity: 2, unit: 'pcs', unit_price: 20, raw_material_id: pla.id });
+  await api(`/api/purchase-orders/${po.id}/status`, 'PUT', { status: 'ORDERED' });
+
+  // Bestellt: Positionen ändern, hinzufügen, entfernen
+  await api(`/api/purchase-orders/${po.id}/items/${it.id}`, 'PUT', { description: 'PETG Blau 1 kg', quantity: 3, unit: 'Stk', unit_price: 20 });
+  const extra = await api(`/api/purchase-orders/${po.id}/items`, 'POST', { description: 'Versand', quantity: 1, unit_price: 7 });
+  await api(`/api/purchase-orders/${po.id}/items/${extra.id}`, 'DELETE');
+  await api(`/api/purchase-orders/${po.id}/status`, 'PUT', { status: 'RECEIVED' });
+  assert.strictEqual((await api('/api/raw-materials')).find(m => m.id === pla.id).stock_qty, 3, 'die geänderte Menge eingebucht');
+
+  // Erhalten: Menge gesperrt, Preis und Text gehen — der Preis auch beim eingebuchten Material
+  const url = `/api/purchase-orders/${po.id}/items/${it.id}`;
+  await assert.rejects(api(url, 'PUT', { description: 'PETG Blau 1 kg', quantity: 5, unit: 'pcs', unit_price: 20 }), /HTTP 409/);
+  await assert.rejects(api(`/api/purchase-orders/${po.id}/items`, 'POST', { description: 'Nachtrag', quantity: 1 }), /HTTP 409/);
+  await assert.rejects(api(url, 'DELETE'), /HTTP 409/);
+  const r = await api(url, 'PUT', { description: 'PETG Blau 1 kg (Rechnung)', quantity: 3, unit: 'Stk', unit_price: 18.5, notes: 'laut Rechnung' });
+  assert.deepStrictEqual([r.description, r.unit_price, r.quantity], ['PETG Blau 1 kg (Rechnung)', 18.5, 3]);
+  const prices = await api(`/api/raw-materials/${pla.id}/prices`);
+  assert.deepStrictEqual(prices.map(p => p.unit_price), [18.5], 'Lot-Preis nachgeführt');
+  const kopf = await api(`/api/purchase-orders/${po.id}`, 'PUT', { supplier_name_free: 'Händler GmbH', order_date: '2019-08-02', notes: 'korrigiert' });
+  assert.deepStrictEqual([kopf.supplier_name, kopf.order_date], ['Händler GmbH', '2019-08-02'], 'Kopfdaten auch nach dem Wareneingang');
+  const c = await api('/api/purchasing/costs?from=2019-08-01&to=2019-08-31');
+  assert.strictEqual(c.total, 55.5, 'Ausgaben mit dem korrigierten Preis, ohne die entfernte Position');
+
+  // Storniert: Positionen gesperrt
+  const st = await api('/api/purchase-orders', 'POST', { supplier_name_free: 'X' });
+  const sti = await api(`/api/purchase-orders/${st.id}/items`, 'POST', { description: 'Y', quantity: 1 });
+  await api(`/api/purchase-orders/${st.id}/status`, 'PUT', { status: 'CANCELLED' });
+  await assert.rejects(api(`/api/purchase-orders/${st.id}/items/${sti.id}`, 'PUT', { description: 'Z', quantity: 1 }), /HTTP 409/);
+  await api(`/api/purchase-orders/${st.id}`, 'DELETE');
+  await api(`/api/purchase-orders/${po.id}`, 'DELETE');
+});
+
 test('Preis-Sync: Produktion → Auftrag', async () => {
   const deliveries = await api('/api/deliveries');
   const d = await api(`/api/deliveries/${deliveries[0].id}`);

@@ -131,6 +131,7 @@ const I18N_EN = {
   // ── index.html: Kunden und Adressen ───────────────────────────
   'Name / Firma *': 'Name / company *',
   'Kontaktperson': 'Contact person',
+  'Schon im Lager eingebucht — Korrekturen im Lager buchen': 'Already booked into stock — book corrections in stock',
   'davon {amount} überfällig': '{amount} of it overdue',
   'Kunden schulden': 'Customers owe',
   'Zu bezahlen': 'To pay',
@@ -2376,6 +2377,9 @@ const I18N_EN = {
   'Auftrag oder Item fehlt': 'Order or item missing',
   'Auftrag nicht gefunden': 'Order not found',
   'Datum ungültig': 'Invalid date',
+  'Die Bestellung ist storniert.': 'The purchase order is cancelled.',
+  'Die Ware ist schon eingebucht — Menge und Einheit bleiben. Korrekturen im Lager buchen.': 'The goods are already booked into stock — quantity and unit stay. Book corrections in stock.',
+  'Die Ware ist schon eingebucht — Positionen lassen sich nicht mehr hinzufügen oder entfernen.': 'The goods are already booked into stock — lines can no longer be added or removed.',
   'Nur eigene Zeiten — Zeiten anderer Personen erfasst der Admin.': 'Own times only — the admin records times for other people.',
   'Beide Revisionen müssen zu diesem Item gehören.': 'Both revisions must belong to this item.',
   'Bereits in der BOM oder ungültig': 'Already in the BOM or invalid',

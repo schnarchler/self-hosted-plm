@@ -932,7 +932,7 @@ async function openRawMatAdjust(id, type) {
     <div class="modal-body">
       ${lotsHtml}
       <div class="form-row cols2">
-        <div class="fg"><label class="fl">${_t('Menge *')}</label><input class="fi" type="number" id="adj-qty" min="0.001" step="any" placeholder="0"></div>
+        <div class="fg"><label class="fl">${_t('Menge *')}</label><input class="fi" type="number" id="adj-qty" min="0" step="any" placeholder="0"></div>
         <div class="fg"><label class="fl">${_t('Notiz')}</label><input class="fi" id="adj-notes" placeholder="${_t('z.B. neue Spule, Produktion XY')}"></div>
       </div>
       ${type==='in' ? `<div class="form-row cols2">

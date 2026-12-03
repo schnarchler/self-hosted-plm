@@ -8684,9 +8684,23 @@ app.delete('/api/purchase-orders/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+// Positionen hinzufügen und entfernen bis zum Wareneingang (Entwurf, Bestellt).
+// Danach ist die Menge im Lager gebucht: nur noch Bezeichnung, Preis, Notizen.
+const PO_ITEMS_OPEN = ['DRAFT', 'ORDERED'];
+function _poForItems(res, poId) {
+  const po = get('SELECT * FROM purchase_orders WHERE id=?', [poId]);
+  if (!po) { res.status(404).json({ error: 'Nicht gefunden' }); return null; }
+  if (!PO_ITEMS_OPEN.includes(po.status)) {
+    res.status(409).json({ error: po.status === 'CANCELLED' ? 'Die Bestellung ist storniert.' : 'Die Ware ist schon eingebucht — Positionen lassen sich nicht mehr hinzufügen oder entfernen.' });
+    return null;
+  }
+  return po;
+}
+
 app.post('/api/purchase-orders/:id/items', (req, res) => {
   const { description, quantity, unit, unit_price, inventory_item_id, raw_material_id, std_part_id, notes } = req.body;
   if (!description) return res.status(400).json({ error: 'Beschreibung fehlt' });
+  if (!_poForItems(res, req.params.id)) return;
   const pos = (get('SELECT MAX(position) as m FROM purchase_order_items WHERE po_id=?', [req.params.id])?.m || 0) + 1;
   const iid = runGetId('INSERT INTO purchase_order_items (po_id,description,quantity,unit,unit_price,inventory_item_id,raw_material_id,std_part_id,notes,position) VALUES (?,?,?,?,?,?,?,?,?,?)',
     [req.params.id, description, parseFloat(quantity)||1, normUnit(unit), unit_price!=null&&unit_price!==''?parseFloat(unit_price):null, inventory_item_id||null, raw_material_id||null, std_part_id||null, notes||'', pos]);
@@ -8698,15 +8712,31 @@ app.post('/api/purchase-orders/:id/items', (req, res) => {
 app.put('/api/purchase-orders/:id/items/:itemId', (req, res) => {
   const { description, quantity, unit, unit_price, notes } = req.body;
   if (!description) return res.status(400).json({ error: 'Beschreibung fehlt' });
+  const po = get('SELECT * FROM purchase_orders WHERE id=?', [req.params.id]);
   const before = get('SELECT * FROM purchase_order_items WHERE id=? AND po_id=?', [req.params.itemId, req.params.id]);
+  if (!po || !before) return res.status(404).json({ error: 'Nicht gefunden' });
+  if (po.status === 'CANCELLED') return res.status(409).json({ error: 'Die Bestellung ist storniert.' });
+  const qty = parseFloat(quantity) || 1, u = normUnit(unit);
+  const price = unit_price != null && unit_price !== '' ? parseFloat(unit_price) : null;
+  // Erhalten: die Menge ist im Lager gebucht und bleibt, wie sie ist
+  if (po.status === 'RECEIVED' && (qty !== before.quantity || u !== before.unit))
+    return res.status(409).json({ error: 'Die Ware ist schon eingebucht — Menge und Einheit bleiben. Korrekturen im Lager buchen.' });
   run(`UPDATE purchase_order_items SET description=?,quantity=?,unit=?,unit_price=?,notes=? WHERE id=? AND po_id=?`,
-    [description, parseFloat(quantity)||1, normUnit(unit), unit_price!=null&&unit_price!==''?parseFloat(unit_price):null, notes||'', req.params.itemId, req.params.id]);
-  const row = get('SELECT * FROM purchase_order_items WHERE id=?', [req.params.itemId]);
-  if (before && row) logChanges('purchase_order', before.po_id, before, row, PO_ITEM_HIST, 'Position geändert', _histPos(before) + ': ');
+    [description, qty, u, price, notes||'', before.id, po.id]);
+  // Preis nachträglich korrigiert: auch beim eingebuchten Rohmaterial, damit
+  // Lot-Preise und Kalkulation stimmen (nur eindeutig — eine Position pro Material)
+  if (po.status === 'RECEIVED' && before.raw_material_id && price !== before.unit_price
+      && get('SELECT COUNT(*) AS n FROM purchase_order_items WHERE po_id=? AND raw_material_id=?', [po.id, before.raw_material_id]).n === 1) {
+    run(`UPDATE raw_material_movements SET unit_price=? WHERE raw_material_id=? AND type='in' AND notes=?`,
+      [price, before.raw_material_id, 'Wareneingang ' + po.number]);
+  }
+  const row = get('SELECT * FROM purchase_order_items WHERE id=?', [before.id]);
+  logChanges('purchase_order', before.po_id, before, row, PO_ITEM_HIST, 'Position geändert', _histPos(before) + ': ');
   res.json(row);
 });
 
 app.delete('/api/purchase-orders/:id/items/:itemId', (req, res) => {
+  if (!_poForItems(res, req.params.id)) return;
   const poi = get('SELECT * FROM purchase_order_items WHERE id=? AND po_id=?', [req.params.itemId, req.params.id]);
   if (poi) log('purchase_order', poi.po_id, 'Position entfernt', `${_histPos(poi)} · ${_histNum(poi.quantity)} ${unitLabel(poi.unit)}`);
   run('DELETE FROM purchase_order_items WHERE id=? AND po_id=?', [req.params.itemId, req.params.id]);

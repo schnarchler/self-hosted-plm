@@ -597,7 +597,10 @@ function _exportCostsCsv() {
 
 async function openPoDetail(id) {
   const po = await api('/api/purchase-orders/' + id);
-  const editable = po.status === 'DRAFT';
+  // Bis zum Wareneingang alles; erhalten nur Bezeichnung, Preis, Notizen (Menge
+  // ist im Lager gebucht); storniert nur die Kopfdaten
+  const editable = po.status === 'DRAFT' || po.status === 'ORDERED';
+  const rowEdit = editable || po.status === 'RECEIVED';
   const canOrder = po.status === 'DRAFT';
   const canReceive = po.status === 'ORDERED';
   const total = (po.items||[]).reduce((s,i) => s + (i.unit_price != null ? i.quantity * i.unit_price : 0), 0);
@@ -611,9 +614,9 @@ async function openPoDetail(id) {
       <td style="padding:5px 8px;border:1px solid var(--line);font-size:12px;color:var(--t3)">
         ${i.inv_name ? esc(i.inv_name) : i.rm_name ? `🧵 ${esc(i.rm_name)}` : ''}
       </td>
-      ${editable ? `<td style="padding:4px 6px;border:1px solid var(--line);white-space:nowrap">
-        <button class="btn btn-ghost btn-sm" style="padding:1px 5px" onclick="openPoItemEditModal(${po.id},${i.id})">✏</button>
-        <button class="btn btn-ghost btn-sm" style="color:var(--red);padding:1px 5px" onclick="deletePoItem(${po.id},${i.id})">✕</button>
+      ${rowEdit ? `<td style="padding:4px 6px;border:1px solid var(--line);white-space:nowrap">
+        <button class="btn btn-ghost btn-sm" style="padding:1px 5px" onclick="openPoItemEditModal(${po.id},${i.id})" title="${_t('Bearbeiten')}">✏</button>
+        ${editable ? `<button class="btn btn-ghost btn-sm" style="color:var(--red);padding:1px 5px" onclick="deletePoItem(${po.id},${i.id})">✕</button>` : ''}
       </td>` : '<td style="border:1px solid var(--line)"></td>'}
     </tr>`).join('');
 
@@ -629,7 +632,7 @@ async function openPoDetail(id) {
     <div id="po-log" style="display:none">${renderChangelogList(po.changelog)}</div>
     <div id="po-main">
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
-      ${editable ? `<button class="btn btn-ghost btn-sm" onclick="openPoModal(${po.id})">${_t('✏ Bearbeiten')}</button>` : ''}
+      <button class="btn btn-ghost btn-sm" onclick="openPoModal(${po.id})">${_t('✏ Bearbeiten')}</button>
       ${canOrder ? `<button class="btn btn-primary btn-sm" onclick="setPoStatus(${po.id},'ORDERED')">${_t('Bestellen →')}</button>` : ''}
       ${canReceive ? `<button class="btn btn-green btn-sm" onclick="setPoStatus(${po.id},'RECEIVED')">${_t('✓ Als erhalten markieren')}</button>` : ''}
       ${po.status !== 'CANCELLED' && po.status !== 'RECEIVED' ? `<button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="setPoStatus(${po.id},'CANCELLED')">${_t('Stornieren')}</button>` : ''}
@@ -825,6 +828,13 @@ async function openPoItemEditModal(poId, itemId) {
   document.getElementById('poie-unit').value = _unit(item.unit);
   document.getElementById('poie-price').value = item.unit_price ?? '';
   document.getElementById('poie-notes').value = item.notes || '';
+  // Erhalten: Menge und Einheit sind im Lager gebucht
+  const locked = po.status === 'RECEIVED';
+  for (const k of ['poie-qty', 'poie-unit']) {
+    const el = document.getElementById(k);
+    el.disabled = locked;
+    el.title = locked ? _t('Schon im Lager eingebucht — Korrekturen im Lager buchen') : '';
+  }
   openModal('poItemEditModal');
   document.getElementById('poie-desc').focus();
 }

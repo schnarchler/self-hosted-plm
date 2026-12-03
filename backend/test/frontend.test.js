@@ -1241,3 +1241,15 @@ test('Zahlung: Badge bezahlt, überfällig oder fällig — ohne Fälligkeit nic
   assert.ok(!/überfällig/.test(Z._payBadge({ due_date: Z._todayIso() })), 'heute fällig ist noch nicht überfällig');
   assert.strictEqual(Z._payBadge({}), '');
 });
+
+test('Zahlenfelder: Pfeiltasten zählen in ganzen Schritten (kein min="0.001" mit step="any")', () => {
+  // Mit step="any" zählen die Pfeile ab dem Mindestwert — min="0.001" ergäbe 1.001, 2.001 …
+  const bad = [];
+  for (const f of ['index.html', ...fs.readdirSync(path.join(FE, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f)]) {
+    for (const m of read(f).matchAll(/<input[^>]*>/g)) {
+      const tag = m[0], min = tag.match(/\bmin="([^"]+)"/)?.[1];
+      if (/step="any"/.test(tag) && min != null && !Number.isInteger(Number(min))) bad.push(`${f}: ${tag.match(/id="([^"]+)"/)?.[1] || tag}`);
+    }
+  }
+  assert.deepStrictEqual(bad, []);
+});
