@@ -2041,19 +2041,22 @@ function rejectIfLocked(res, revId) {
 // Dateien, Druckparameter und Stückliste einer Revision in eine neue
 // übernehmen. „Neue Revision", ECO und Check-in nutzen denselben Weg, damit
 // eine neue Revision immer gleich aussieht.
-function copyRevisionContent(from, toRevId, toRevLabel) {
+// opts.files: false = ohne Dateien; opts.rename: [alteNummer, neueNummer] für
+// die Dateinamen (Kopie in ein neues Item)
+function copyRevisionContent(from, toRevId, toRevLabel, opts = {}) {
   // Gewicht, Preis und Beschreibung übernehmen — in der neuen Revision dann änderbar
   const src = get(`SELECT r.weight_g, r.default_price, COALESCE(r.item_description, i.description) AS item_description
                    FROM revisions r JOIN items i ON i.id=r.item_id WHERE r.id=?`, [from.id]);
   if (src) run('UPDATE revisions SET weight_g=?, default_price=?, item_description=? WHERE id=?',
     [src.weight_g ?? null, src.default_price ?? null, src.item_description ?? null, toRevId]);
   let files = 0;
-  for (const ds of all('SELECT * FROM datasets WHERE revision_id=?', [from.id])) {
+  for (const ds of opts.files === false ? [] : all('SELECT * FROM datasets WHERE revision_id=?', [from.id])) {
     try {
       const ext = path.extname(ds.filename);
       const newFile = Date.now() + '-' + crypto.randomBytes(4).toString('hex') + ext;
       fs.copyFileSync(path.join(FILES_DIR, ds.filename), path.join(FILES_DIR, newFile));
-      const newName = (ds.original_name || '').replace(`_rev${from.rev}`, `_rev${toRevLabel}`);
+      let newName = (ds.original_name || '').replace(`_rev${from.rev}`, `_rev${toRevLabel}`);
+      if (opts.rename && newName.startsWith(opts.rename[0])) newName = opts.rename[1] + newName.slice(opts.rename[0].length);
       runGetId('INSERT INTO datasets (revision_id,ds_type,filename,original_name,file_size,version,notes,sha1,dims) VALUES (?,?,?,?,?,?,?,?,?)',
         [toRevId, ds.ds_type, newFile, newName || ds.original_name, ds.file_size, ds.version, ds.notes, ds.sha1 ?? null, ds.dims ?? null]);
       files++;
@@ -3312,6 +3315,64 @@ app.put('/api/items/:id', (req, res) => {
   // Übrige Felder: nur was sich geändert hat, mit alt → neu
   logChanges('item', before.id, before, after, rev ? ITEM_HIST : [...ITEM_HIST, ['description', 'Beschreibung']]);
   res.json(after);
+});
+
+// Teil oder Baugruppe kopieren: neues Item mit neuer Nummer (gleiche Art,
+// Projekt wählbar), rev1 im Entwurf mit dem Inhalt der gewählten Revision —
+// Gewicht, Preis, Beschreibung, Druckparameter, Stückliste, auf Wunsch die
+// Dateien. Dazu Klassifizierung, Eigenschaften, Hinweise und Notizen. Mit
+// as_variant gleich als Variante verknüpft. Kurzcode: ein neuer.
+//   body: { name, project_id?, rev_id?, with_files?, as_variant? }
+function _linkVariant(aId, bId) {
+  const a = get('SELECT id,variant_group_id FROM items WHERE id=?', [aId]);
+  const b = get('SELECT id,variant_group_id FROM items WHERE id=?', [bId]);
+  const groupId = a.variant_group_id || b.variant_group_id || get('SELECT COALESCE(MAX(variant_group_id),0)+1 as next FROM items').next;
+  if (a.variant_group_id && b.variant_group_id && a.variant_group_id !== b.variant_group_id)
+    run('UPDATE items SET variant_group_id=? WHERE variant_group_id=?', [groupId, b.variant_group_id]);
+  run('UPDATE items SET variant_group_id=? WHERE id IN (?,?)', [groupId, a.id, b.id]);
+}
+app.post('/api/items/:id/copy', (req, res) => {
+  const src = get('SELECT * FROM items WHERE id=?', [req.params.id]);
+  if (!src) return res.status(404).json({ error: 'Nicht gefunden' });
+  const name = String(req.body?.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'Name fehlt' });
+  const project = get('SELECT * FROM projects WHERE id=?', [req.body?.project_id || src.project_id]);
+  if (!project) return res.status(404).json({ error: 'Projekt nicht gefunden' });
+  const rev = (req.body?.rev_id && get('SELECT * FROM revisions WHERE id=? AND item_id=?', [req.body.rev_id, src.id]))
+    || getActiveRevision(src.id) || getLatestRevision(src.id);
+  if (!rev) return res.status(400).json({ error: 'Keine Revision zum Kopieren' });
+  // Nummer wie beim Anlegen; ein Teil einer Baugruppe bleibt im selben Projekt unter ihr
+  const sameProject = project.id === src.project_id;
+  const parentId = sameProject ? src.parent_id : null;
+  let item_number;
+  if (src.item_type === 'asm') item_number = project.number + itemSep() + segAsm() + itemSep() + nextItemSeq(project.id, 'asm');
+  else if (src.item_type === 'doc') item_number = project.number + itemSep() + segDoc() + itemSep() + nextItemSeq(project.id, 'doc');
+  else {
+    const parent = parentId ? get('SELECT item_number FROM items WHERE id=?', [parentId]) : null;
+    const asmNum = parent?.item_number.match(/-asm-(\d+)/)?.[1] || null;
+    item_number = asmNum
+      ? project.number + itemSep() + segAsm() + itemSep() + asmNum + itemSep() + segPrt() + itemSep() + nextPrtNumber(project.id, asmNum)
+      : project.number + itemSep() + segPrt() + itemSep() + nextPrtNumber(project.id, null);
+  }
+  let newId, files = 0;
+  tx(() => {
+    newId = runGetId(`INSERT INTO items (project_id,parent_id,item_type,item_number,name,description,source_url,default_price,classification,attributes,phantom,weight_g,notes,${Object.keys(HINT_LABEL).join(',')})
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,${Object.keys(HINT_LABEL).map(() => '?').join(',')})`,
+      [project.id, parentId, src.item_type, item_number, name, src.description || '', src.source_url || null, src.default_price ?? null,
+       src.classification || null, src.attributes || null, src.phantom || 0, src.weight_g ?? null, src.notes || null,
+       ...Object.keys(HINT_LABEL).map(k => src[k] || null)]);
+    assignShortCode(newId);
+    const label = firstRevLabel();
+    const revId = runGetId('INSERT INTO revisions (item_id,rev,status,description) VALUES (?,?,?,?)',
+      [newId, label, 'DFT', `Kopie von ${src.item_number} rev${rev.rev}`]);
+    files = copyRevisionContent(rev, revId, label, { files: !!req.body?.with_files, rename: [src.item_number, item_number] }).files;
+    if (req.body?.as_variant) _linkVariant(src.id, newId);
+    syncItemFromActiveRev(newId);
+    log('item', newId, 'Erstellt', `${src.item_type} ${item_number} rev${label} · Kopie von ${src.item_number} rev${rev.rev}`
+      + (req.body?.as_variant ? ' · als Variante' : '') + (files ? ` · ${files} Datei(en)` : ''));
+    if (req.body?.as_variant) log('item', src.id, 'Variante verknüpft', item_number);
+  });
+  res.json({ ...get('SELECT * FROM items WHERE id=?', [newId]), files });
 });
 
 app.post('/api/items/:id/link-variant', (req, res) => {
@@ -6006,6 +6067,14 @@ app.get('/api/dashboard', (req, res) => {
     version:    APP_VERSION,
   };
 
+  // Lange ausgecheckt (seit über 14 Tagen) — auf diesem oder einem anderen PC.
+  // Ein vergessener Checkout veraltet still, während im PLM weitergearbeitet wird.
+  const staleCheckouts = all(`SELECT c.host, c.folder, c.root_item_id AS item_id, MIN(c.created_at) AS since,
+      i.item_number, i.name, i.item_type, i.project_id
+    FROM checkouts c JOIN items i ON i.id=c.root_item_id
+    GROUP BY c.host, c.folder HAVING substr(MIN(c.created_at),1,10) < date('now','-14 days')
+    ORDER BY since`).map(c => ({ ...c, this_pc: _isThisPc(c.host) }));
+
   const openEcrs = all(`SELECT e.id, e.number, e.title, e.status,
       (SELECT COUNT(*) FROM ecr_items WHERE ecr_id=e.id) AS item_count
     FROM ecrs e WHERE e.status IN ('OPEN','APPROVED','IN_WORK') ORDER BY e.id DESC`);
@@ -6016,7 +6085,7 @@ app.get('/api/dashboard', (req, res) => {
   // Erledigte zählen nur, damit die Liste auch ohne offene erreichbar bleibt
   const doneFeedback = isAdminReq(req) ? n("SELECT COUNT(*) n FROM feedback WHERE status='DONE'") : 0;
 
-  res.json({ openDeliveries, openOrders, openQuotes, inReview, lowStock, openEcrs, openFeedback, doneFeedback, payments: openPayments(),
+  res.json({ openDeliveries, openOrders, openQuotes, inReview, lowStock, openEcrs, openFeedback, doneFeedback, payments: openPayments(), staleCheckouts,
     revenueMonth: revenue(true), revenueTotal: revenue(false), stats });
 });
 

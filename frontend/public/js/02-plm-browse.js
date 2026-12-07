@@ -633,6 +633,8 @@ function renderItemDetail(item, activeRevId) {
       : `<button class="btn btn-teal btn-sm" style="font-size:13px;padding:2px 8px;flex-shrink:0;margin-left:4px" onclick="openCheckoutModal(${item.id},'${esc(item.item_number)}','${item.item_type}',${(item.revisions||[]).some(r=>r.status==='REL')})">${_t('⬇ Auschecken')}</button>`;
     document.getElementById('dp-title').innerHTML += coBtn;
   }
+  document.getElementById('dp-title').innerHTML += `<button class="btn btn-ghost btn-sm" style="font-size:13px;padding:2px 8px;flex-shrink:0;margin-left:4px"
+    onclick="openItemCopyModal()" title="${_t('Als Kopie oder Variante anlegen — mit Stückliste, Druckparametern und auf Wunsch den Dateien')}">${_t('⧉ Kopieren')}</button>`;
 
   const rev = item.revisions?.find(r => r.id === activeRevId) || item.revisions?.[0];
 

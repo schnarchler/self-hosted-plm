@@ -401,6 +401,64 @@ test('Check-in: hängt eine Datei, bleibt der Ordner als Checkout; Reste früher
   fs.rmSync(fremd, { recursive: true }); fs.rmSync(leerFremd, { recursive: true }); fs.rmSync(eigen, { recursive: true });
 });
 
+test('Kopieren: neues Item als Variante, mit Stückliste und Druckparametern, Dateien auf Wunsch', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Kopie' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Rohrhalter 20', item_type: 'prt' });
+  const rev = await firstRev(teil.id);
+  await api(`/api/items/${teil.id}`, 'PUT', { name: 'Rohrhalter 20', weight_g: 12.5, hint_production: 'PETG drucken', revision_id: rev });
+  await api(`/api/revisions/${rev}/print-settings`, 'PUT', { material: 'PETG', layer_height: 0.2, infill: 30 });
+  await uploadText(rev, 'halter.stl', 'solid halter\nendsolid halter\n');
+
+  // Als Variante, ohne Dateien
+  const v = await api(`/api/items/${teil.id}/copy`, 'POST', { name: 'Rohrhalter 25', as_variant: true });
+  assert.notStrictEqual(v.item_number, teil.item_number);
+  assert.ok(v.short_code && v.short_code !== (await api(`/api/items/${teil.id}`)).short_code, 'eigener Kurzcode');
+  let vi = await api(`/api/items/${v.id}`);
+  assert.deepStrictEqual([vi.name, vi.revisions.length, vi.revisions[0].status, vi.revisions[0].datasets.length, vi.weight_g, vi.hint_production],
+    ['Rohrhalter 25', 1, 'DFT', 0, 12.5, 'PETG drucken']);
+  assert.strictEqual(vi.revisions[0].print_settings.material, 'PETG', 'Druckparameter');
+  assert.deepStrictEqual(vi.variants.map(x => x.id), [teil.id], 'als Variante verknüpft');
+  assert.ok((await api(`/api/items/${teil.id}`)).variants.some(x => x.id === v.id));
+
+  // Mit Dateien: der Dateiname trägt die neue Nummer
+  const k = await api(`/api/items/${teil.id}/copy`, 'POST', { name: 'Rohrhalter 20 (gespiegelt)', with_files: true });
+  const kd = (await api(`/api/items/${k.id}`)).revisions[0].datasets;
+  assert.strictEqual(kd.length, 1);
+  assert.ok(kd[0].original_name.startsWith(k.item_number), kd[0].original_name);
+  assert.strictEqual(k.files, 1);
+  assert.strictEqual((await api(`/api/items/${k.id}`)).variants.length, 0, 'ohne Variante');
+
+  // Baugruppe: Stückliste kopiert, in ein anderes Projekt mit dessen Nummer
+  const bg = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Halterset', item_type: 'asm' });
+  const bgRev = await firstRev(bg.id);
+  await api(`/api/revisions/${bgRev}/bom`, 'POST', { child_item_id: teil.id, quantity: 4, unit: 'pcs' });
+  const p2 = await api('/api/projects', 'POST', { name: 'Anderes Projekt' });
+  const bk = await api(`/api/items/${bg.id}/copy`, 'POST', { name: 'Halterset gross', project_id: p2.id });
+  assert.ok(bk.item_number.startsWith(p2.number), bk.item_number);
+  const bom = (await api(`/api/items/${bk.id}`)).revisions[0].bom;
+  assert.deepStrictEqual(bom.map(b => [b.child_item_id, b.quantity]), [[teil.id, 4]]);
+  await assert.rejects(api(`/api/items/${teil.id}/copy`, 'POST', { name: ' ' }), /HTTP 400/);
+});
+
+test('Dashboard: Checkouts, die seit über 14 Tagen offen sind', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Alt ausgecheckt' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Vergessen', item_type: 'prt' });
+  await uploadText(await firstRev(teil.id), 'v.stl', 'solid v\nendsolid v\n');
+  const co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  assert.ok(!(await api('/api/dashboard')).staleCheckouts.some(c => c.item_id === teil.id), 'frisch: nicht dabei');
+  // Ein Checkout-Ordner von vor einem Monat (wie nach langem Liegenlassen)
+  const alt = path.join(path.dirname(co.folder), 'ALT_' + path.basename(co.folder));
+  fs.cpSync(co.folder, alt, { recursive: true });
+  const meta = JSON.parse(fs.readFileSync(path.join(alt, '.checkout.json'), 'utf8'));
+  meta.checked_out = new Date(Date.now() - 30 * 86400000).toISOString();
+  fs.writeFileSync(path.join(alt, '.checkout.json'), JSON.stringify(meta));
+  await api('/api/checkout/list');
+  const stale = (await api('/api/dashboard')).staleCheckouts.filter(c => c.item_id === teil.id);
+  assert.deepStrictEqual(stale.map(c => [c.folder, c.this_pc]), [[path.basename(alt), true]]);
+  for (const f of [alt, co.folder]) await api('/api/checkout/checkin', 'POST', { folder: f });
+  assert.ok(!(await api('/api/dashboard')).staleCheckouts.some(c => c.item_id === teil.id), 'eingecheckt: weg');
+});
+
 test('Dashboard: nur Offenes, die dringendsten Fristen zuerst', async () => {
   const k = await api('/api/customers', 'POST', { name: 'Dash AG' });
   const tag = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);

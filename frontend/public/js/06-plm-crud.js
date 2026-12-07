@@ -1695,3 +1695,50 @@ function dimTab(tab) {
     document.getElementById('dim-tab-'+t).classList.toggle('btn-ghost', t!==tab);
   });
 }
+
+
+// ── KOPIEREN / VARIANTE ───────────────────────────────────────
+// Neues Item aus dem offenen: neue Nummer, rev1 im Entwurf mit dem Inhalt der
+// angezeigten Revision (Gewicht, Preis, Druckparameter, Stückliste, auf Wunsch
+// die Dateien), dazu Klassifizierung, Eigenschaften, Hinweise. Als Variante
+// gleich in derselben Variantengruppe — z. B. derselbe Halter für ein anderes Rohr.
+async function openItemCopyModal() {
+  const item = state.item;
+  if (!item) return;
+  const rev = (item.revisions || []).find(r => r.id === state.activeRevId) || item.revisions?.[0];
+  const projects = state.projects?.length ? state.projects : await api('/api/projects').catch(() => []);
+  const files = (rev?.datasets || []).length;
+  _showDynModal(`<div class="modal" style="max-width:480px">
+    <div class="modal-head"><div class="modal-title">${_t('⧉ Kopieren — {number}', { number: esc(item.item_number) })}</div>
+      <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+      <div class="fg"><label class="fl">${_t('Name des neuen Items')}</label>
+        <input class="fi" id="cp-name" value="${esc(item.name)}"></div>
+      <div class="fg"><label class="fl">${_t('Projekt')}</label>
+        <select class="fs" id="cp-project">${projects.map(p => `<option value="${p.id}"${p.id === item.project_id ? ' selected' : ''}>${esc(p.number)} ${esc(p.name)}</option>`).join('')}</select></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:13px">
+        <input type="checkbox" id="cp-variant" checked style="margin-top:2px">
+        <span>${_t('Als Variante verknüpfen')}<div style="font-size:12px;color:var(--t3)">${_t('z. B. dasselbe Teil in einer anderen Grösse — beide erscheinen gegenseitig unter Varianten')}</div></span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:13px${files ? '' : ';opacity:.5'}">
+        <input type="checkbox" id="cp-files" ${files ? '' : 'disabled'} style="margin-top:2px">
+        <span>${_t(files === 1 ? 'Datei mitkopieren (1)' : 'Dateien mitkopieren ({n})', { n: files })}<div style="font-size:12px;color:var(--t3)">${_t('Ohne: das neue Item startet ohne Dateien — meist sinnvoll, wenn die Geometrie anders wird')}</div></span></label>
+      <div style="font-size:12px;color:var(--t3);line-height:1.5">${_t('Übernommen aus rev{rev}: Gewicht, Preis, Beschreibung, Druckparameter, Stückliste, Klassifizierung, Eigenschaften und Hinweise. Das neue Item bekommt eine neue Nummer und einen neuen Kurzcode und startet als rev{first} im Entwurf.', { rev: esc(rev?.rev || ''), first: state.settings?.rev_format === 'letter' ? 'A' : '1' })}</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
+      <button class="btn btn-primary" onclick="_doItemCopy(${item.id},${rev?.id || 'null'})">${_t('⧉ Anlegen')}</button>
+    </div>
+  </div>`);
+  const n = document.getElementById('cp-name'); n.focus(); n.select();
+}
+async function _doItemCopy(itemId, revId) {
+  const name = document.getElementById('cp-name').value.trim();
+  if (!name) return toast(_t('Name fehlt'), 'err');
+  const body = { name, rev_id: revId, project_id: parseInt(document.getElementById('cp-project').value),
+    as_variant: document.getElementById('cp-variant').checked, with_files: document.getElementById('cp-files').checked };
+  let r;
+  try { r = await api(`/api/items/${itemId}/copy`, 'POST', body); } catch { return; }
+  _hideDynModal();
+  toast(_t('{number} angelegt', { number: r.item_number }) + (body.as_variant ? ' · ' + _t('als Variante') : ''), 'ok');
+  openProjectAndItem(r.project_id, r.id);
+}

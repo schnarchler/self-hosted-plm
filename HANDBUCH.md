@@ -278,6 +278,7 @@ gesamt. Darunter folgen die Bereiche — ein Bereich ohne offene Einträge wird 
 | **Angebote** | Aufträge in der Phase Angebot, mit „Gültig bis“ |
 | **Zur Freigabe** | Revisionen in Review (REV) |
 | **Änderungen** | Offene Änderungsanträge |
+| **Lange ausgecheckt** | Checkouts, die seit über 14 Tagen offen sind — auf diesem oder einem anderen PC (gelb, über 30 Tage rot). Ein Klick öffnet das Item zum Einchecken |
 | **Lager nachbestellen** | Lagerartikel und Rohmaterial (🧵) am oder unter dem Mindestbestand — mit **🛒 Nachbestellen** je Zeile und **🛒 Alle … nachbestellen**; schon nachbestellte zeigen ihre Bestellung (🛒 EK-…) |
 
 - Ein Klick auf eine Zeile öffnet den Eintrag, **Liste →** (bzw. **alle … →** bei mehr als acht) den ganzen Bereich.
@@ -332,6 +333,7 @@ Revision im Status DFT und einen Kurzcode (siehe 6.8) — ausser einer virtuelle
 **Ändern:** Item öffnen → **✏ Bearbeiten** (Name, Beschreibung, Quelle, Klassifizierung, Eigenschaften).
 Die **Beschreibung** gehört zur Revision: Sie gilt für die gewählte Revision, die anderen behalten ihren Text. Eine neue Revision übernimmt den Text der vorherigen. Mit **✏** neben der Beschreibung im Datenblatt lässt sie sich in jeder Revision ändern, auch wenn diese freigegeben ist. Die Änderung steht in der Historie.
 **Verschieben:** **↪** im Titel → **Zielprojekt** wählen → **Verschieben**. Die Nummer passt sich dem neuen Projekt an.
+**Kopieren / Variante:** **⧉ Kopieren** im Titel → Name und Projekt wählen → **⧉ Anlegen**. Das neue Item bekommt eine neue Nummer und einen neuen Kurzcode und startet als erste Revision im Entwurf — mit dem Inhalt der angezeigten Revision: Gewicht, Preis, Beschreibung, Druckparameter, Stückliste (samt Normteilen), dazu Klassifizierung, Eigenschaften, Hinweise und Notizen. **Als Variante verknüpfen** (vorgewählt) legt es gleich in dieselbe Variantengruppe (siehe 6.15). **Dateien mitkopieren** ist aus — meist wird die Geometrie anders; mit Häkchen tragen die Dateien die neue Nummer im Namen.
 **Löschen:** Tab **Revisionen** → **🗑 Item löschen**. Freigegebene oder gelieferte Items nur unter **Einstellungen → Datensätze löschen**.
 
 ### 6.3 Nummernschema
@@ -557,6 +559,8 @@ Allein ist man immer Admin.
 ### 6.15 Variantenverwaltung
 
 Items, die in mehreren Ausführungen existieren (z.B. `Halterung M3`, `Halterung M4`, `Halterung M5`) können als Varianten verknüpft werden.
+
+**Neue Variante aus einem bestehenden Item:** **⧉ Kopieren** im Titel mit **Als Variante verknüpfen** (siehe 6.2) — das neue Item übernimmt Stückliste, Druckparameter und Eigenschaften und ist gleich verknüpft.
 
 **Varianten verknüpfen:**
 1. Item öffnen → Tab **Datenblatt** → ganz unten **Varianten**
