@@ -376,7 +376,7 @@ einer gelieferten Revision geändert, fragt PLM nach und legt dafür eine neue R
   Revision setzen (z. B. wenn bewusst noch rev1 gedruckt wird).
 - **Nach der Lieferung** zeigt ein Klick auf das Kennzeichen den gelieferten Stand mit
   der Struktur. Wurde die falsche Revision erfasst, lässt sie sich dort korrigieren.
-- **Status zurück** (z. B. auf „Bereit“): automatisch fixierte Revisionen folgen wieder
+- **Status zurück** (z. B. auf „Hergestellt“): automatisch fixierte Revisionen folgen wieder
   der aktiven, von Hand gewählte bleiben.
 - Gibt es inzwischen eine neuere Revision, steht `↑rev3` daneben.
 - Item → Tab **Aufträge** zeigt pro Produktionsauftrag den gelieferten Stand, auch für

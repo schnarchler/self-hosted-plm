@@ -61,7 +61,7 @@ async function openNormteilDetail(id) {
   document.getElementById('dp-tabs').innerHTML =
     `<button class="tab active" onclick="switchTab(this,'nt-info');_initVisibleStl()">${_t('Details')}</button>
      <button class="tab" onclick="switchTab(this,'nt-files')">${_t('Dateien')} <span style="font-size:11px">${files.length||''}</span></button>
-     <button class="tab" onclick="switchTab(this,'nt-pos')">${_t('Bestellungen')} <span style="font-size:11px">${poLines.length||''}</span></button>`;
+     <button class="tab" onclick="switchTab(this,'nt-pos')">${_t('Bestellungen')}</button>`;
   document.getElementById('dp-body').innerHTML = `
     <div id="nt-pos" style="display:none">${_poLinesHtml(poLines, _t('Dieses Normteil wurde noch nicht bestellt.'))}</div>
     <div id="nt-info">

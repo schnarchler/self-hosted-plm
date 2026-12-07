@@ -1123,7 +1123,7 @@ async function generateDeliveryDoc(id) {
         <span style="font-weight:600;font-size:13px;flex:1">${escHtml(item.description)}</span>
         <span style="background:rgba(255,255,255,.15);padding:3px 10px;border-radius:20px;font-size:13px">${item.quantity} ${_dunit(item.unit)}</span>
       </div>
-      ${item.rm_name?`<div style="padding:6px 14px;background:#f0f9ff;font-size:13px;color:#0369a1;border-bottom:1px solid #bae6fd">${_d('🧵 Rohmaterial:')} <strong>${escHtml(item.rm_name)}</strong>${item.rm_type?' · '+escHtml(item.rm_type):''}${item.rm_color?' · '+escHtml(item.rm_color):''}</div>`:''}
+      ${item.rm_name?`<div style="padding:6px 14px;background:#f0f9ff;font-size:13px;color:#0369a1;border-bottom:1px solid #bae6fd">${_d('🧵 Rohmaterial:')} <strong>${escHtml(item.rm_name)}</strong>${item.rm_type?' · '+escHtml(item.rm_type):''}${item.rm_color?' · '+escHtml(item.rm_color):''}${item.lot_number?' · '+_d('Lot')+' <strong>'+escHtml(item.lot_number)+'</strong>':''}</div>`:''}
       ${item.hint_customer?`<div style="padding:8px 14px;background:#fef2f2;font-size:13px;color:#7f1d1d;border-bottom:2px solid #dc2626;white-space:pre-wrap"><b>${_d('⚠ Hinweis:')}</b> ${escHtml(item.hint_customer)}</div>`:''}
       ${item.notes?`<div style="padding:8px 14px;background:#eff6ff;font-size:13px;color:#374151;border-bottom:1px solid #dbeafe">${_d('Notiz:')} ${escHtml(item.notes)}</div>`:''}
       <div style="padding:12px 14px">
@@ -1217,7 +1217,7 @@ function partLabelHtml(d, it) {
   const rev = it.effective_rev?.rev;
   const code = it.short_code ? it.short_code + (rev ? '-' + rev : '') : '';
   const qr = it.item_number ? qrSvg(it.item_number + (rev ? ' rev' + rev : ''), 90, { quiet: 1 }) : '';
-  const material = [it.rm_name, it.rm_color].filter(Boolean).join(' · ');
+  const material = [it.rm_name, it.rm_color, it.lot_number ? _d('Lot') + ' ' + it.lot_number : ''].filter(Boolean).join(' · ');
   const date = d.manufacture_date || d.delivery_date;
   return `<div class="label">
     <div class="txt">

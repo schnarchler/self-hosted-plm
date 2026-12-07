@@ -95,7 +95,7 @@ function _invRenderTable(items) {
         const plannedTd = planned > 0
           ? `<td style="font-family:var(--mono);font-size:13px;color:var(--amber);${isMulti&&!isLast?borderBottom:''}">${fmtN(planned,0)} ${_unit(i.unit)}</td>`
           : `<td style="font-family:var(--mono);font-size:13px;color:var(--t4);${isMulti&&!isLast?borderBottom:''}">—</td>`;
-        return `<tr onclick="openInventoryDetail(${i.id})" style="cursor:pointer">
+        return `<tr data-id="${i.id}" onclick="openInventoryDetail(${i.id})" style="cursor:pointer">
           ${nameTd}
           ${colorTd}
           <td style="font-family:var(--mono);font-size:13px;color:${stockColor};font-weight:${state!=='ok'?600:400};${isMulti&&!isLast?borderBottom:''}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</td>
@@ -139,6 +139,7 @@ async function openInventoryDetail(id) {
         <div><div class="ps-label">${_t('Kategorie')}</div>${esc(_invCat(item.category))}</div>
         ${item.color?`<div><div class="ps-label">${_t('Farbe')}</div>${esc(item.color)}</div>`:''}
         ${item.material?`<div><div class="ps-label">${_t('Material')}</div>${esc(item.material)}</div>`:''}
+        ${item.rm_name?`<div><div class="ps-label">${_t('Rohmaterial')}</div><span style="color:var(--blue);cursor:pointer" onclick="gotoView('rawmaterials').then(()=>openRawMatDetail(${item.raw_material_id}))" title="${_t('Rohmaterial öffnen')}">🧵 ${esc(item.rm_name)}</span>${item.lot_number ? ` <span style="font-family:var(--mono);font-size:12px;color:var(--t3)">· ${_t('Lot')} ${esc(item.lot_number)}</span>` : ''}</div>`:''}
         <div><div class="ps-label">${_t('Bestand')}</div><span style="font-family:var(--mono);font-weight:600;color:${stockColor}">${fmtN(item.stock_qty,2)} ${_unit(item.unit)}${stockIcon}</span></div>
         <div><div class="ps-label">${_t('Mindestbestand')}</div>${item.min_qty>0?fmtN(item.min_qty,2)+' '+_unit(item.unit):'—'}</div>
         ${item.price_per_unit!=null?`<div><div class="ps-label">${_t('Preis / Einheit')}</div><span style="font-family:var(--mono)">${fmtCHF(item.price_per_unit)}</span></div>`:''}
@@ -165,11 +166,13 @@ async function openInventoryDetail(id) {
         </tr>`).join('')}</tbody>
       </table></div>` : '<div style="color:var(--t3);font-size:13px">' + _t('Noch keine Bewegungen') + '</div>'}
     </div>`;
+  _markActiveRow(id);
   showDetail();
 }
 
 async function openInventoryModal(id) {
   const item = id ? await api(`/api/inventory/${id}`) : null;
+  const rawMats = state.rawMaterials = await api('/api/raw-materials').catch(() => state.rawMaterials || []);
   _showDynModal(`<div class="modal" style="max-width:480px">
     <div class="modal-head"><div class="modal-title">${item ? _t('Artikel bearbeiten') : _t('Neuer Lagerartikel')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
@@ -194,6 +197,15 @@ async function openInventoryModal(id) {
         <div class="fg"><label class="fl">${_t('Material')}</label><input id="inv-material" class="fi" placeholder="${_t('z.B. PLA')}" value="${esc(item?.material||'')}"></div>
       </div>
       <div class="cols2">
+        <div class="fg"><label class="fl">${_t('Rohmaterial')}</label>
+          <select id="inv-rawmat" class="fs" onchange="_invRawMatChanged(this.value)" title="${_t('Woraus das Teil gefertigt ist — für die Rückverfolgung')}">
+            <option value="">${_t('— kein Rohmaterial —')}</option>
+            ${rawMats.map(m => `<option value="${m.id}"${item?.raw_material_id === m.id ? ' selected' : ''}>${esc(m.name)}${[m.material_type, m.color].filter(Boolean).length ? ' (' + esc([m.material_type, m.color].filter(Boolean).join(' · ')) + ')' : ''}</option>`).join('')}
+          </select></div>
+        <div class="fg"><label class="fl">${_t('Lot-Nr.')}</label>
+          <select id="inv-lot" class="fs">${_invLotOptions(rawMats, item?.raw_material_id, item?.lot_number)}</select></div>
+      </div>
+      <div class="cols2">
         <div class="fg"><label class="fl">${_t('Einheit')}</label><input id="inv-unit" class="fi" value="${esc(_unit(item?.unit))}"></div>
         <div class="fg"><label class="fl">${_t('Mindestbestand')}</label><input id="inv-min" type="number" min="0" step="0.01" class="fi" value="${item?.min_qty||0}"></div>
       </div>
@@ -206,6 +218,27 @@ async function openInventoryModal(id) {
       <button class="btn btn-primary" onclick="saveInventoryItem(${id||'null'})">${_t('Speichern')}</button>
     </div>
   </div>`);
+}
+
+// Lot-Nr. eines Lagerartikels: Lots des Rohmaterials (auch verbrauchte — das
+// Teil kann aus einer längst leeren Spule stammen), neuste zuerst
+function _invLotOptions(rawMats, rmId, current) {
+  const rm = (rawMats || []).find(m => m.id == rmId);
+  const lots = [...new Set((rm?.lots || []).map(l => l.lot_number).filter(Boolean))];
+  if (current && !lots.includes(current)) lots.unshift(current);
+  return `<option value="">${rmId ? _t('— ohne Lot-Nr. —') : _t('— zuerst Rohmaterial wählen —')}</option>`
+    + lots.map(l => `<option value="${esc(l)}"${l === current ? ' selected' : ''}>${esc(l)}</option>`).join('');
+}
+function _invRawMatChanged(rmId) {
+  const sel = document.getElementById('inv-lot');
+  if (sel) sel.innerHTML = _invLotOptions(state.rawMaterials, rmId, '');
+  // Material und Farbe vom Rohmaterial, wenn noch leer
+  const rm = (state.rawMaterials || []).find(m => m.id == rmId);
+  if (rm) {
+    const mat = document.getElementById('inv-material'), col = document.getElementById('inv-color');
+    if (mat && !mat.value && rm.material_type) mat.value = rm.material_type;
+    if (col && !col.value && rm.color) col.value = rm.color;
+  }
 }
 
 let _invPlmTimer;
@@ -260,6 +293,8 @@ async function saveInventoryItem(id) {
     min_qty: document.getElementById('inv-min').value,
     price_per_unit: document.getElementById('inv-price').value || null,
     item_id: document.getElementById('inv-item-id').value || null,
+    raw_material_id: document.getElementById('inv-rawmat')?.value || null,
+    lot_number: document.getElementById('inv-lot')?.value || null,
     notes: document.getElementById('inv-notes').value.trim()
   };
   if (!body.name) { toast(_t('Name erforderlich'), 'err'); return; }
@@ -507,7 +542,7 @@ function _renderRawMaterialsTable() {
     const artNrHtml = artNrs.length
       ? artNrs.map(a => `<span style="font-family:var(--mono);font-size:10px;color:var(--blue);background:rgba(157,180,255,.1);border-radius:3px;padding:1px 4px">${esc(a)}</span>`).join(' ')
       : '';
-    return `<tr onclick="openRawMatDetail(${i.id})" style="cursor:pointer;${opacity}">
+    return `<tr data-id="${i.id}" onclick="openRawMatDetail(${i.id})" style="cursor:pointer;${opacity}">
       <td><span style="color:${dotCol};font-size:11px">●</span></td>
       <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.material_type||'—')}</td>
       <td style="font-size:13px">${esc(i.color||'—')}</td>
@@ -558,7 +593,7 @@ async function openRawMatDetail(id) {
   document.getElementById('dp-tabs').innerHTML =
     `<button class="tab active" onclick="switchTab(this,'rm-info')">${_t('Details')}</button>
      <button class="tab" onclick="switchTab(this,'rm-moves')">${_t('Buchungen')}</button>
-     <button class="tab" onclick="switchTab(this,'rm-pos')">${_t('Bestellungen')} <span style="font-size:11px">${poLines.length||''}</span></button>
+     <button class="tab" onclick="switchTab(this,'rm-pos')">${_t('Bestellungen')}</button>
      <button class="tab" onclick="switchTab(this,'rm-trace');loadRawMaterialTrace(${id})">${_t('Verwendet in')}</button>`;
   document.getElementById('dp-body').innerHTML = `
     <div id="rm-trace" style="display:none"></div>
@@ -649,6 +684,7 @@ async function openRawMatDetail(id) {
       <div style="font-size:11px;color:var(--t4);margin-top:6px">${_t(movements.length === 1 ? '1 Buchung total' : '{n} Buchungen total', { n: movements.length })}</div>`
       : `<div style="color:var(--t3);font-size:13px">${_t('Noch keine Buchungen')}</div>`}
     </div>`;
+  _markActiveRow(id);   // Zeile in der Liste markieren, wie bei den Teilen
   showDetail();
 }
 

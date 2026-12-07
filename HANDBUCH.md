@@ -831,6 +831,7 @@ Status: `Angebot → Bestätigt → Geliefert → Fakturiert`, ohne vorheriges A
 **Der Status läuft mit:**
 - Produktionsauftrag anlegen → der Auftrag wird **Bestätigt**
 - letzter Produktionsauftrag geliefert → der Auftrag wird **Geliefert**
+- Auftrag geliefert → seine noch nicht gelieferten Produktionsaufträge werden **Geliefert**
 - Rechnung gedruckt → PLM bietet **Fakturiert** an
 
 **Zahlung der Rechnung:** Wird ein Auftrag **Fakturiert**, setzt PLM das Rechnungsdatum (heute) und die Fälligkeit aus den Zahlungsbedingungen („30 Tage netto“ → in 30 Tagen, „sofort“ → heute, sonst 30 Tage). Oben im Tab **Positionen** steht dann **Rechnung an Kunde** mit Betrag (wie auf der Rechnung) und **✓ Heute bezahlt**; Rechnungsdatum, Fällig am und Bezahlt am lassen sich dort ändern. In der Auftragsliste steht neben dem Status **bezahlt**, **fällig …** oder rot **überfällig**; die Auswahl **Alle Zahlungen** in der Filterzeile zeigt nur **Offen (nicht bezahlt)** — samt überfälligen —, nur **Überfällig** oder nur **Bezahlt**. Das Dashboard listet **Offene Rechnungen**, die fälligsten zuerst; **Liste →** öffnet die Aufträge gleich mit dem Filter „offen“.
@@ -850,7 +851,16 @@ Navigation → **Produktion** — Liste der Produktionsaufträge (`LS-…`). **E
 
 **Neuer Produktionsauftrag (ohne Auftrag):** **+ Produktionsauftrag** → Bezeichnung, Kunde, Lieferdatum, Herstellungsdatum, Status.
 
-Status: `Entwurf → Bereit → Geliefert`
+Status: `Geplant → In Produktion → Hergestellt → Geliefert`
+
+| Status | Bedeutet |
+|---|---|
+| **Geplant** | angelegt, noch nicht begonnen — nur in diesem Status lässt er sich löschen |
+| **In Produktion** | wird gerade gedruckt oder gefertigt |
+| **Hergestellt** | gefertigt, wartet auf Abholung oder Versand |
+| **Geliefert** | beim Kunden — fixiert die gelieferten Revisionen und bietet den Materialabzug an (12.3, 12.4) |
+
+**Geliefert kommt mit dem Auftrag:** Wird ein Auftrag auf **Geliefert** gesetzt (Status oder Bearbeiten), werden alle seine noch nicht gelieferten Produktionsaufträge mitgeliefert — mit Lieferdatum und fixierten Revisionen; der Materialabzug wird danach für jeden der Reihe nach angeboten. Einzeln auf Geliefert setzen geht weiterhin, z. B. bei einer Teillieferung; sind alle Produktionsaufträge geliefert, wird der Auftrag **Geliefert**.
 
 Tabs: **Positionen**, **Details**, **Rückverfolgung**, **Verlauf**.
 
@@ -858,11 +868,11 @@ Tabs: **Positionen**, **Details**, **Rückverfolgung**, **Verlauf**.
 
 **+ Position**:
 - **PLM-Item** verknüpfen
-- **Rohmaterial** zuweisen → übernimmt automatisch Düsentemperatur und Betttemperatur
+- **Rohmaterial** und **Lot-Nr.** — woraus das Teil gedruckt wird (statt Farbe in die Notiz). Zur Wahl stehen die Lots mit Restbestand, die älteste zuerst; die Lot-Nr. kann auch offen bleiben und erst beim Liefern gewählt werden. Das Rohmaterial füllt die manuellen Druckparameter vor (Material, Farbe, Temperaturen) und bietet den Einkaufspreis an. Kommt die Position aus einem Auftrag, ist das Rohmaterial der Auftragsposition schon eingetragen. Ist das Material abgebucht (12.4), stehen Rohmaterial und Lot-Nr. fest
 - **3MF-Import** oder manuelle Druckparameter (Schichthöhe, Füllung, Stützen, Düse, Temperaturen, Filamentgewicht, Druckdauer)
 - **Drucker** und **Düse** separat wählen
 
-Fertigungs- und Kundenhinweise des Items (siehe 6.7) stehen an der Position.
+Fertigungs- und Kundenhinweise des Items (siehe 6.7) stehen an der Position. Rohmaterial und Lot-Nr. stehen als 🧵-Chip in der Zeile, auf dem Lieferschein, auf den Etiketten und auf dem Vollbeleg.
 
 ### 12.2 Drucken
 
@@ -888,7 +898,7 @@ Jede Position mit PLM-Item zeigt neben der Item-Nummer ihre Revision:
 - **Beim Status „Geliefert“** fixiert PLM die Revision jeder Position, bei Baugruppen zusätzlich die Revision jedes Unterteils.
 - **Gelieferte Revisionen sind gesperrt** — keine Datei-, Stücklisten- oder Druckparameteränderung, kein Löschen. Im Item steht ein Hinweis „Geliefert — revN ist fixiert“; weiter geht es mit **＋ Neue Revision**.
 - **Nach der Lieferung:** Klick auf das Kennzeichen zeigt den gelieferten Stand mit Struktur; eine falsch erfasste Revision lässt sich dort korrigieren.
-- **Status zurück** (z. B. auf „Bereit“): automatisch fixierte Positionen folgen wieder der aktiven Revision, von Hand gewählte bleiben.
+- **Status zurück** (z. B. auf „Hergestellt“): automatisch fixierte Positionen folgen wieder der aktiven Revision, von Hand gewählte bleiben.
 - Item → Tab **Aufträge** listet alle Produktionsaufträge mit ihrem Stand, auch Lieferungen als Teil einer Baugruppe. So lässt sich beantworten, welcher Kunde welchen Stand hat.
 
 ### 12.4 Materialabzug beim Abschliessen
@@ -897,7 +907,8 @@ Wird ein Produktionsauftrag auf **Geliefert** gesetzt, rechnet PLM das verbrauch
 und zeigt eine Aufstellung. Das Gewicht pro Stück kommt aus dem Filamentgewicht der Position,
 sonst aus den Druckparametern des Items, sonst aus dem Teilgewicht.
 
-- Mengen und Lot sind im Dialog korrigierbar; das älteste Lot wird zuerst vorgeschlagen.
+- Mengen und Lot sind im Dialog korrigierbar; vorgeschlagen ist die Lot-Nr. der Position, sonst das älteste Lot.
+- Vorgeschlagen wird nur, was Rohmaterial hat; für die Umrechnung in Spulen braucht das Rohmaterial ein **Gewicht** (volle Spule, z. B. 1000 g).
 - **Abbuchen** bucht vom Lot ab, **Nicht abbuchen** lässt alles unverändert.
 - Positionen ohne Gewicht werden getrennt aufgeführt und nicht gebucht.
 - Pro Produktionsauftrag wird nur einmal abgebucht.
@@ -917,7 +928,7 @@ Dann dienen sie als Laufzettel zum Teil (mit Kurzcode, Revision und Druckparamet
 
 Produktionsauftrag → Tab **Rückverfolgung**: je Position die Revision, die verbrauchte Material-Charge (aus dem Materialabzug) und die Prüfung. Die Prüfung wird dort mit **✓ In Ordnung** oder **✗ Nicht in Ordnung** und einer Bemerkung erfasst — mit Name und Datum. **Zurücksetzen** löscht die Prüfung.
 
-Umgekehrt: Rohmaterial → Tab **Verwendet in** zeigt je Charge, in welchen Produktionsaufträgen, bei welchen Kunden und in welchen Teilen sie steckt — für einen Rückruf.
+Umgekehrt: Rohmaterial → Tab **Verwendet in** zeigt je Charge, in welchen Produktionsaufträgen, bei welchen Kunden und in welchen Teilen sie steckt — für einen Rückruf. Ein Eintrag entsteht beim Materialabzug (12.4); Ausbuchen von Hand kennt keinen Produktionsauftrag und erscheint dort nicht. Darunter, unter **Im Lager**, die Lagerartikel aus diesem Rohmaterial mit ihrer Lot-Nr.
 
 ---
 
@@ -995,7 +1006,7 @@ Bei Aufträgen und Angeboten kann der Kunde per Suchfeld gefunden oder als Freit
 
 Navigation → **Lager** — fertige Teile und Zukaufteile mit Bestand. Spalten sind per Klick sortierbar.
 
-**+ Artikel**: Name (Pflicht), Kategorie, SKU / Artikelnr., Farbe, Material, Einheit, Mindestbestand, Preis / Einheit, Anfangsbestand, Notizen, optional **Verknüpftes PLM-Teil**.
+**+ Artikel**: Name (Pflicht), Kategorie, SKU / Artikelnr., Farbe, Material, **Rohmaterial** und **Lot-Nr.** (woraus ein gedrucktes Teil gefertigt ist — für die Rückverfolgung; Material und Farbe werden vom Rohmaterial vorbelegt), Einheit, Mindestbestand, Preis / Einheit, Anfangsbestand, Notizen, optional **Verknüpftes PLM-Teil**. Im Artikel führt das Rohmaterial per Klick zum Rohmaterial; dort steht der Artikel unter **Verwendet in → Im Lager**.
 
 **Buchen:** **+ Zugang** / **− Abgang** → **Typ** wählen, Menge eingeben, optional eine **Referenz** (Freitext oder Auftrag) und eine Notiz → **Buchen**.
 

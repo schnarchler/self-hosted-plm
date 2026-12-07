@@ -194,8 +194,9 @@ async function saveOrder() {
     payment_terms:V('om-terms'), include_tax:document.getElementById('om-include-tax').checked?1:0,
     estimated_hours:parseFloat(V('om-hours'))||0, include_hours:document.getElementById('om-include-hours').checked?1:0};
   if (editingOrderId) {
-    await api(`/api/orders/${editingOrderId}`,'PUT',body);
+    const r = await api(`/api/orders/${editingOrderId}`,'PUT',body);
     toast(_t('Gespeichert'),'ok'); closeModal('orderModal');
+    if (r?.deliveries_delivered?.length) _afterOrderDelivered(r.deliveries_delivered);
     openOrderDetail(editingOrderId);
   } else {
     const o = await api('/api/orders','POST',body);

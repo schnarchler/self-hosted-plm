@@ -26,7 +26,7 @@ async function renderDeliveries() {
   // "Produktion"). Diese Liste zeigt darum standardmaessig nur eigenstaendige
   // Produktionsauftraege — sonst pflegt man dasselbe an zwei Stellen.
   const linked = rows.filter(d => d.order_id).length;
-  setLeftBody(_filterBar(_deliveryFilter,[['DRAFT',_t('Entwurf')],['READY',_t('Bereit')],['DELIVERED',_t('Geliefert')]],'_clearDeliveryFilter','_delivery')+
+  setLeftBody(_filterBar(_deliveryFilter,Object.entries(DELIVERY_ST_LABEL),'_clearDeliveryFilter','_delivery')+
     `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:13px">
       <button class="btn btn-sm ${_deliveryShowLinked ? 'btn-ghost' : 'btn-primary'}"
         onclick="_setDeliveryScope(false)">${_t('Eigenständig')}</button>
@@ -135,7 +135,6 @@ function _deliveryRevBadge(item, deliveryId, delivered) {
       onclick="event.stopPropagation();openDeliveryRevPicker(${item.id},${deliveryId})">
       <span class="status st-${eff.status}" style="font-size:11px${fixed ? '' : ';opacity:.7'}">${fixed ? '🔒 ' : ''}rev${esc(eff.rev)}</span>
       ${item.rev_outdated ? `<span style="font-size:10px;font-family:var(--mono);color:var(--amber)">↑${newest}</span>` : ''}
-      ${item.rev_fixed === 'migration' ? '<span style="font-size:10px;color:var(--t4)">ermittelt</span>' : ''}
       ${item.structure?.length ? `<span class="chip" style="font-size:10px">${_t('{n} Teile', { n: item.structure.filter(r => !r.phantom).length })}</span>` : ''}
     </span>`;
 }
@@ -246,7 +245,7 @@ function renderDeliveryItems(items, deliveryId, delivered = false) {
         ${_deliveryRevBadge(item, deliveryId, delivered)}
         ${item.short_code?`<span class="chip" style="flex-shrink:0" title="${_t('Kurzcode auf dem Teil')}">${esc(item.short_code + (item.effective_rev ? '-' + item.effective_rev.rev : ''))}</span>`:''}
         <span style="font-size:13px;font-weight:500;flex:1">${esc(item.description)}</span>
-        ${item.rm_name?`<span style="font-size:11px;background:rgba(157,180,255,.12);color:var(--blue);border-radius:3px;padding:1px 6px;font-family:var(--mono);flex-shrink:0">${esc(item.rm_name)}</span>`:''}
+        ${item.rm_name?`<span style="font-size:11px;background:rgba(157,180,255,.12);color:var(--blue);border-radius:3px;padding:1px 6px;font-family:var(--mono);flex-shrink:0" title="${esc([_t('Rohmaterial'), item.rm_type, item.rm_color].filter(Boolean).join(' · '))}">🧵 ${esc(item.rm_name)}${item.lot_number ? ` · ${_t('Lot')} ${esc(item.lot_number)}` : ''}</span>`:''}
         <span style="font-family:var(--mono);font-size:13px;color:var(--t2)">${item.quantity} ${_unit(item.unit)}</span>
         ${_deliveryPriceHtml(item)}
         <button class="btn btn-teal btn-icon btn-sm" onclick="printReceipt(${item.id},'short')" title="${_t('Kurzbeleg')}">🖶</button>
@@ -545,8 +544,11 @@ async function openDeliveryItemModal(deliveryId, itemId) {
   document.getElementById('dim-man-sup').value = '';
   document.getElementById('dim-man-nozzle').value = '';
   document.getElementById('dim-man-printer').value = '';
-  document.getElementById('dim-rawmat').value = '';
+  const rmSel = document.getElementById('dim-rawmat');
+  rmSel.value = ''; rmSel.disabled = false;
   set('dim-rawmat-id', '');
+  document.getElementById('dim-rm-hint').textContent = '';
+  _dimLotOptions('', '');
 
   if (itemId) {
     const fresh = await api(`/api/deliveries/${deliveryId}`);
@@ -559,6 +561,12 @@ async function openDeliveryItemModal(deliveryId, itemId) {
         document.getElementById('dim-rawmat').value = it.raw_material_id;
         set('dim-rawmat-id', it.raw_material_id);
       }
+      // Schon abgebucht: Rohmaterial und Lot stehen in der Rückverfolgung fest
+      if (fresh.material_consumed) {
+        rmSel.disabled = true;
+        document.getElementById('dim-rm-hint').textContent = _t('Material ist schon abgebucht — Rohmaterial und Lot-Nr. stehen fest (siehe Rückverfolgung).');
+      }
+      _dimLotOptions(it.raw_material_id || '', it.lot_number || '');
       if (it.item_id && it.item_number) {
         set('dim-linked-plm-id', it.item_id);
         const icon = _itemChip(it.item_type, 18);
@@ -626,6 +634,7 @@ async function saveDeliveryItem() {
     print_settings_json: settingsJson,
     notes: V('dim-notes'),
     raw_material_id: rmVal ? parseInt(rmVal) : null,
+    lot_number: rmVal ? (document.getElementById('dim-lot')?.value || null) : null,
   };
   try {
     if (itemId) {
@@ -665,18 +674,19 @@ const WEIGHT_SOURCE_LABEL = {
 async function offerMaterialConsumption(deliveryId) {
   let data;
   try { data = await api(`/api/deliveries/${deliveryId}/material-usage`); }
-  catch { return; }
-  if (data.delivery.material_consumed) return;
+  catch { return false; }
+  if (data.delivery.material_consumed) return false;
 
   const usable = (data.rows || []).filter(r => r.qty_to_deduct != null);
   const unusable = (data.rows || []).filter(r => r.qty_to_deduct == null);
-  if (!usable.length && !unusable.length) return;   // keine Position mit Rohmaterial
+  if (!usable.length && !unusable.length) return false;   // keine Position mit Rohmaterial
 
   window._matRows = usable;
 
   const row = (r, i) => {
+    // In der Position gewählte Lot vorbelegt, sonst die älteste (FIFO)
     const lotOpts = (r.lots || []).map(l =>
-      `<option value="${esc(l.lot_number || '')}">${l.lot_number ? esc(l.lot_number) : _t('— ohne Lot —')} · ${_t('Rest')} ${fmtN(l.remaining_qty, 2)} ${esc(_unit(r.unit))}</option>`).join('');
+      `<option value="${esc(l.lot_number || '')}"${r.lot_number && l.lot_number === r.lot_number ? ' selected' : ''}>${l.lot_number ? esc(l.lot_number) : _t('— ohne Lot —')} · ${_t('Rest')} ${fmtN(l.remaining_qty, 2)} ${esc(_unit(r.unit))}</option>`).join('');
     const short = r.qty_to_deduct > (parseFloat(r.stock_qty) || 0);
     return `<div style="display:flex;flex-direction:column;gap:5px;padding:9px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -719,9 +729,21 @@ async function offerMaterialConsumption(deliveryId) {
       ${usable.length ? `<button class="btn btn-primary" onclick="_doConsumeMaterial(${deliveryId})">${_t('Abbuchen')}</button>` : ''}
     </div>
   </div>`);
+  return true;   // Dialog offen
 }
 
-function _skipMaterialConsumption() { _hideDynModal(); }
+// Mehrere Produktionsaufträge auf einmal geliefert (mit dem Auftrag): der
+// Materialabzug kommt für jeden nacheinander — nach Abbuchen oder Überspringen der nächste
+let _matQueue = [];
+function offerMaterialConsumptionQueue(ids) { _matQueue = [...ids]; _nextMaterialOffer(); }
+async function _nextMaterialOffer() {
+  while (_matQueue.length) {
+    const id = _matQueue.shift();
+    if (await offerMaterialConsumption(id)) return;   // Dialog offen — weiter, wenn er zu ist
+  }
+}
+
+function _skipMaterialConsumption() { _hideDynModal(); _nextMaterialOffer(); }
 
 async function _doConsumeMaterial(deliveryId) {
   const rows = window._matRows || [];
@@ -742,4 +764,5 @@ async function _doConsumeMaterial(deliveryId) {
   } catch (e) {
     toast(e.message || _t('Abbuchen fehlgeschlagen'), 'err');
   }
+  _nextMaterialOffer();
 }

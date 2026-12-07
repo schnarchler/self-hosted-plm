@@ -402,7 +402,7 @@ revision, PLM asks and creates a new revision for them.
   rev1 is deliberately still being printed).
 - **After delivery**, clicking the badge shows the delivered configuration with its
   structure. If the wrong revision was recorded, it can be corrected there.
-- **Status back** (e.g. to "Ready"): automatically pinned revisions follow the active one
+- **Status back** (e.g. to "Manufactured"): automatically pinned revisions follow the active one
   again, manually chosen ones stay.
 - If a newer revision exists by now, `↑rev3` appears next to it.
 - Item → **Orders** tab shows the delivered configuration per production order, also for

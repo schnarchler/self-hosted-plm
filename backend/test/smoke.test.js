@@ -424,6 +424,83 @@ test('Wareneingang: abschliessen trotz Rest; Verknüpfung vorher änderbar', asy
   await api(`/api/purchase-orders/${p2.id}`, 'DELETE');
 });
 
+test('Material: Auftrag → Produktion, Lot in der Position, Abzug mit dieser Lot, Lagerartikel aus Rohmaterial', async () => {
+  const rm = await api('/api/raw-materials', 'POST', { name: 'PLA Blau', unit: 'pcs', weight_g: 1000 });
+  await api(`/api/raw-materials/${rm.id}/adjust`, 'POST', { qty: 1, type: 'in', lot_number: 'L-OLD' });
+  await api(`/api/raw-materials/${rm.id}/adjust`, 'POST', { qty: 2, type: 'in', lot_number: 'L-NEW' });
+  const o = await api('/api/orders', 'POST', { title: 'Material' });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Halter', quantity: 4, unit: 'pcs', unit_price: 5, raw_material_id: rm.id });
+  const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  let pos = (await api(`/api/deliveries/${d.id}`)).items[0];
+  assert.strictEqual(pos.raw_material_id, rm.id, 'Rohmaterial aus dem Auftrag übernommen');
+
+  // Lot in der Position wählen; ohne Feld bleibt sie beim Bearbeiten stehen
+  const body = { description: 'Halter', quantity: 4, unit: 'pcs', unit_price: 5, raw_material_id: rm.id,
+    print_settings_json: JSON.stringify({ _filament_weight: '50 g' }) };
+  await api(`/api/delivery-items/${pos.id}`, 'PUT', { ...body, lot_number: 'L-NEW' });
+  await api(`/api/delivery-items/${pos.id}`, 'PUT', { ...body, notes: 'blau' });
+  pos = (await api(`/api/deliveries/${d.id}`)).items[0];
+  assert.deepStrictEqual([pos.lot_number, pos.rm_name], ['L-NEW', 'PLA Blau']);
+  const full = (await api('/api/print-receipt', 'POST', { delivery_item_id: pos.id, mode: 'full', preview: true })).preview;
+  assert.match(full, /Rohmaterial +PLA Blau[\s\S]*Lot +L-NEW/, 'auf dem Vollbeleg');
+
+  // Materialabzug: die Lot der Position ist vorbelegt; danach stehen Material und Lot fest
+  const usage = await api(`/api/deliveries/${d.id}/material-usage`);
+  assert.deepStrictEqual([usage.rows[0].lot_number, usage.rows[0].qty_to_deduct], ['L-NEW', 0.2], '4 × 50 g von 1000 g');
+  await api(`/api/deliveries/${d.id}/consume-material`, 'POST', { consumptions: [{ raw_material_id: rm.id, qty: 0.2, lot_number: 'L-NEW', delivery_item_id: pos.id }] });
+  await assert.rejects(api(`/api/delivery-items/${pos.id}`, 'PUT', { ...body, lot_number: 'L-OLD' }), /HTTP 409/);
+  await assert.rejects(api(`/api/delivery-items/${pos.id}`, 'PUT', { ...body, raw_material_id: null }), /HTTP 409/);
+  await api(`/api/delivery-items/${pos.id}`, 'PUT', { ...body, notes: 'nur Notiz', lot_number: 'L-NEW' });
+  const trace = await api(`/api/raw-materials/${rm.id}/trace`);
+  assert.deepStrictEqual(trace.map(t => [t.lot_number, t.delivery_id, t.delivery_item_id]), [['L-NEW', d.id, pos.id]], 'Verwendet in');
+
+  // Lagerartikel aus diesem Rohmaterial, mit Lot
+  const inv = await api('/api/inventory', 'POST', { name: 'Halter (Vorrat)', category: '3d_print', raw_material_id: rm.id, lot_number: 'L-OLD' });
+  let det = await api(`/api/inventory/${inv.id}`);
+  assert.deepStrictEqual([det.raw_material_id, det.lot_number, det.rm_name], [rm.id, 'L-OLD', 'PLA Blau']);
+  await api(`/api/inventory/${inv.id}`, 'PUT', { name: 'Halter (Vorrat)', category: '3d_print', unit: 'pcs' });
+  assert.strictEqual((await api(`/api/inventory/${inv.id}`)).lot_number, 'L-OLD', 'ohne Feld bleibt es');
+  assert.deepStrictEqual((await api(`/api/raw-materials/${rm.id}/stock-items`)).map(x => [x.id, x.lot_number]), [[inv.id, 'L-OLD']]);
+  await api(`/api/inventory/${inv.id}`, 'PUT', { name: 'Halter (Vorrat)', category: '3d_print', unit: 'pcs', raw_material_id: null, lot_number: 'X' });
+  det = await api(`/api/inventory/${inv.id}`);
+  assert.deepStrictEqual([det.raw_material_id, det.lot_number], [null, null], 'ohne Rohmaterial keine Lot-Nr.');
+  await api(`/api/inventory/${inv.id}`, 'DELETE');
+  await api(`/api/orders/${o.id}`, 'DELETE');
+  await api(`/api/deliveries/${d.id}`, 'DELETE');
+});
+
+test('Produktionsauftrag: Geplant → In Produktion → Hergestellt; Geliefert kommt mit dem Auftrag', async () => {
+  const o = await api('/api/orders', 'POST', { title: 'Status' });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Teil', quantity: 1, unit_price: 1 });
+  const d1 = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  const d2 = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});   // Teillieferung
+  assert.strictEqual(d1.status, 'DRAFT', 'neu: geplant');
+  await api(`/api/deliveries/${d1.id}/status`, 'PUT', { status: 'PRODUCTION' });
+  await api(`/api/deliveries/${d1.id}/status`, 'PUT', { status: 'READY' });
+  assert.strictEqual((await api(`/api/deliveries/${d1.id}`)).status, 'READY');
+  await assert.rejects(api(`/api/deliveries/${d1.id}/status`, 'PUT', { status: 'FERTIG' }), /HTTP 400/);
+
+  // Auftrag geliefert: beide Produktionsaufträge mit, mit Lieferdatum
+  const r = await api(`/api/orders/${o.id}/status`, 'PUT', { status: 'DELIVERED' });
+  assert.deepStrictEqual(r.deliveries_delivered.map(x => x.id).sort(), [d1.id, d2.id].sort());
+  for (const id of [d1.id, d2.id]) {
+    const d = await api(`/api/deliveries/${id}`);
+    assert.deepStrictEqual([d.status, !!d.delivery_date], ['DELIVERED', true]);
+  }
+  assert.deepStrictEqual((await api(`/api/orders/${o.id}/status`, 'PUT', { status: 'DELIVERED' })).deliveries_delivered, [], 'nur einmal');
+
+  // Über „Bearbeiten“ ebenso
+  const o2 = await api('/api/orders', 'POST', { title: 'Status 2' });
+  const d3 = await api(`/api/orders/${o2.id}/to-delivery`, 'POST', {});
+  const full = await api(`/api/orders/${o2.id}`);
+  const e = await api(`/api/orders/${o2.id}`, 'PUT', { ...full, status: 'DELIVERED' });
+  assert.deepStrictEqual(e.deliveries_delivered.map(x => x.id), [d3.id]);
+  assert.strictEqual((await api(`/api/deliveries/${d3.id}`)).status, 'DELIVERED');
+  for (const id of [d1.id, d2.id, d3.id]) await api(`/api/deliveries/${id}`, 'DELETE');
+  await api(`/api/orders/${o.id}`, 'DELETE');
+  await api(`/api/orders/${o2.id}`, 'DELETE');
+});
+
 test('Preis-Sync: Produktion → Auftrag', async () => {
   const deliveries = await api('/api/deliveries');
   const d = await api(`/api/deliveries/${deliveries[0].id}`);

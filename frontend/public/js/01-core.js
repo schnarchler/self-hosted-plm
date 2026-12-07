@@ -6,8 +6,9 @@ const API = '';
 // DRAFT bleibt der Einstieg fuer Auftraege ohne vorheriges Angebot.
 const ORDER_ST_MAP   = {QUOTE:'st-DFT',DRAFT:'st-DFT',CONFIRMED:'st-REV',DELIVERED:'st-REL',INVOICED:'st-ECO',DECLINED:'st-OBS',CANCELLED:'st-OBS'};
 const ORDER_ST_LABEL = {QUOTE:_t('Angebot'),DRAFT:_t('Entwurf'),CONFIRMED:_t('Bestätigt'),DELIVERED:_t('Geliefert'),INVOICED:_t('Fakturiert'),DECLINED:_t('Abgelehnt'),CANCELLED:_t('Storniert')};
-const DELIVERY_ST_MAP   = {DRAFT:'st-DFT',READY:'st-REV',DELIVERED:'st-REL'};
-const DELIVERY_ST_LABEL = {DRAFT:_t('Entwurf'),READY:_t('Bereit'),DELIVERED:_t('Geliefert')};
+// Produktionsauftrag: geplant → in Produktion → hergestellt → geliefert (Codes wie bisher)
+const DELIVERY_ST_MAP   = {DRAFT:'st-DFT',PRODUCTION:'st-REV',READY:'st-ECO',DELIVERED:'st-REL'};
+const DELIVERY_ST_LABEL = {DRAFT:_t('Geplant'),PRODUCTION:_t('In Produktion'),READY:_t('Hergestellt'),DELIVERED:_t('Geliefert')};
 // PLM-Status: das Kürzel steht im Badge, die Bezeichnung im Tooltip und im Detail
 const PLM_ST_LABEL = {DFT:_t('Entwurf'),REV:_t('In Review'),REL:_t('Freigegeben'),ECO:_t('Änderung (ECO)'),OBS:_t('Veraltet')};
 // Hinweise am Teil: [Feld, Bezeichnung, wo er erscheint, Platzhalter].
@@ -59,7 +60,7 @@ function revWeightLock(item, rev) {
 // die Sprache der Oberfläche übersetzt)
 const _ST_KEYS = {
   plm: { DFT: _k('Entwurf'), REV: _k('In Review'), REL: _k('Freigegeben'), ECO: _k('Änderung (ECO)'), OBS: _k('Veraltet') },
-  delivery: { DRAFT: _k('Entwurf'), READY: _k('Bereit'), DELIVERED: _k('Geliefert') },
+  delivery: { DRAFT: _k('Geplant'), PRODUCTION: _k('In Produktion'), READY: _k('Hergestellt'), DELIVERED: _k('Geliefert') },
   order: { QUOTE: _k('Angebot'), DRAFT: _k('Entwurf'), CONFIRMED: _k('Bestätigt'), DELIVERED: _k('Geliefert'),
     INVOICED: _k('Fakturiert'), DECLINED: _k('Abgelehnt'), CANCELLED: _k('Storniert') },
 };
@@ -80,6 +81,13 @@ function _stSel(type, id, current) {
     onclick="event.stopPropagation()"
     onchange="setDocStatus('${type}',${id},this.value,this)">${opts}</select>`;
 }
+// Mit dem Auftrag geliefert: melden und den Materialabzug für jeden
+// Produktionsauftrag der Reihe nach anbieten
+function _afterOrderDelivered(list) {
+  toast(list.length === 1 ? _t('Produktionsauftrag {number} ist mitgeliefert', { number: list[0].number })
+    : _t('{n} Produktionsaufträge sind mitgeliefert', { n: list.length }), 'ok');
+  if (typeof offerMaterialConsumptionQueue === 'function') offerMaterialConsumptionQueue(list.map(d => d.id));
+}
 async function setDocStatus(type, id, status, el) {
   const prevValue = el.value;
   const prevClass = el.className;
@@ -98,6 +106,8 @@ async function setDocStatus(type, id, status, el) {
       if (+document.getElementById('od-pay')?.dataset.order === id) openOrderDetail(id);
       if (state.view === 'orders') renderOrders();
     }
+    // Auftrag geliefert: seine Produktionsaufträge sind mitgeliefert
+    if (type === 'order' && r.deliveries_delivered?.length) _afterOrderDelivered(r.deliveries_delivered);
     if (type === 'order' && r.delivery_date) {
       if (rec) rec.delivery_date = r.delivery_date;
       const ddEl = document.getElementById('od-delivery-date');

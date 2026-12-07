@@ -1142,6 +1142,11 @@ function applySchema() {
   try { db.run('ALTER TABLE bom ADD COLUMN child_rev_id INTEGER DEFAULT NULL'); } catch {}
   try { db.run('ALTER TABLE purchase_order_items ADD COLUMN std_part_id INTEGER REFERENCES standard_parts(id)'); } catch {}
   try { db.run('ALTER TABLE inventory_items ADD COLUMN std_part_id INTEGER REFERENCES standard_parts(id)'); } catch {}
+  // Material eines Teils: Produktionsposition und Lagerartikel (z. B. gedruckte
+  // Teile auf Vorrat) mit Rohmaterial und Lot-Nr. — für die Rückverfolgung
+  try { db.run('ALTER TABLE inventory_items ADD COLUMN raw_material_id INTEGER REFERENCES raw_materials(id)'); } catch {}
+  try { db.run('ALTER TABLE inventory_items ADD COLUMN lot_number TEXT DEFAULT NULL'); } catch {}
+  try { db.run('ALTER TABLE delivery_items ADD COLUMN lot_number TEXT DEFAULT NULL'); } catch {}
   // Stückgewicht eines Normteils — zählt in das Gewicht der Baugruppe
   try { db.run('ALTER TABLE standard_parts ADD COLUMN weight_g REAL DEFAULT NULL'); } catch {}
   try { db.run("ALTER TABLE standard_parts ADD COLUMN manufacturer TEXT DEFAULT ''"); } catch {}
@@ -1617,7 +1622,7 @@ const DOC_TEXT_EN = {
   Perimeter: 'Perimeters', Infill: 'Infill', Muster: 'Pattern', Support: 'Support', 'Duese °C': 'Nozzle °C',
   'Bett °C': 'Bed °C', 'Luefter %': 'Fan %', Druckzeit: 'Print time', 'Duese mm': 'Nozzle mm', Ja: 'Yes', Nein: 'No',
   DRUCKPARAMETER: 'PRINT PARAMETERS',
-  Auftrag: 'Order', Zwischentotal: 'Subtotal', Rabatt: 'Discount', 'MwSt.': 'VAT', Arbeitszeit: 'Labour',
+  Rohmaterial: 'Raw material', Auftrag: 'Order', Zwischentotal: 'Subtotal', Rabatt: 'Discount', 'MwSt.': 'VAT', Arbeitszeit: 'Labour',
 };
 const UNIT_LABEL_EN = { pcs: 'pcs', set: 'Set', flat: 'Flat rate' };
 const docLang = () => get("SELECT value FROM settings WHERE key='doc_lang'")?.value === 'en' ? 'en' : 'de';
@@ -2227,7 +2232,9 @@ function log(type, id, action, details) {
 // bleibt so klein. Felder: [Spalte, Bezeichnung, Art, Statusnamen].
 const ORDER_ST_LABEL    = { QUOTE: 'Angebot', DRAFT: 'Entwurf', CONFIRMED: 'Bestätigt', DELIVERED: 'Geliefert',
   INVOICED: 'Fakturiert', DECLINED: 'Abgelehnt', CANCELLED: 'Storniert' };
-const DELIVERY_ST_LABEL = { DRAFT: 'Entwurf', READY: 'Bereit', DELIVERED: 'Geliefert' };
+// Produktionsauftrag wie in der Werkstatt: geplant → in Produktion → hergestellt
+// → geliefert. Die Codes bleiben (DRAFT, READY), nur die Namen sind neu.
+const DELIVERY_ST_LABEL = { DRAFT: 'Geplant', PRODUCTION: 'In Produktion', READY: 'Hergestellt', DELIVERED: 'Geliefert' };
 const PO_ST_LABEL       = { DRAFT: 'Entwurf', ORDERED: 'Bestellt', RECEIVED: 'Erhalten', CANCELLED: 'Storniert' };
 const _histNum = v => String(+(+v).toFixed(4));
 const _histRef = (sql, prefix = '#') => id => get(sql, [id])?.n || prefix + id;
@@ -2288,7 +2295,7 @@ const DELIVERY_HIST = [
 ];
 const DELIVERY_ITEM_HIST = [
   ['description', 'Beschreibung'], ['item_id', 'Item', 'item'], ['quantity', 'Menge', 'num'], ['unit', 'Einheit'],
-  ['unit_price', 'Preis', 'money'], ['discount_pct', 'Rabatt', 'pct'], ['raw_material_id', 'Material', 'material'],
+  ['unit_price', 'Preis', 'money'], ['discount_pct', 'Rabatt', 'pct'], ['raw_material_id', 'Material', 'material'], ['lot_number', 'Lot-Nr.'],
   ['print_settings_json', 'Druckparameter', 'blob'], ['notes', 'Notizen'],
 ];
 const ADDRESS_HIST = [
@@ -5311,6 +5318,8 @@ app.put('/api/orders/:id', (req, res) => {
   const after = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
   if (before) logChanges('order', before.id, before, after, ORDER_HIST);
   if (after) syncDiscountFromOrder(after.id);
+  // Über „Bearbeiten“ auf Geliefert gesetzt: die Produktionsaufträge folgen wie beim Status
+  if (before && after && before.status !== 'DELIVERED' && after.status === 'DELIVERED') after.deliveries_delivered = deliverOrderDeliveries(after.id);
   res.json(after);
 });
 
@@ -5319,14 +5328,23 @@ function logStatus(type, id, labels, from, to, details = '') {
   log(type, id, 'Status → ' + (labels[to] || to), ['von ' + (labels[from] || from), details].filter(Boolean).join(' · '));
 }
 
+// Auftrag geliefert: seine Produktionsaufträge, die noch nicht geliefert sind,
+// werden es mit — Revisionen fixiert, Lieferdatum gesetzt. Liefert die betroffenen.
+function deliverOrderDeliveries(orderId) {
+  const o = get('SELECT number FROM orders WHERE id=?', [orderId]);
+  const list = all("SELECT id, number FROM deliveries WHERE order_id=? AND status!='DELIVERED' ORDER BY id", [orderId]);
+  for (const d of list) setDeliveryStatus(d.id, 'DELIVERED', `automatisch mit Auftrag ${o?.number || ''}`.trim());
+  return list;
+}
 app.put('/api/orders/:id/status', (req, res) => {
   const { status } = req.body;
   const prev = get('SELECT status, delivery_date FROM orders WHERE id=?', [req.params.id]);
   logStatus('order', req.params.id, ORDER_ST_LABEL, prev?.status, status);
+  const delivered = status === 'DELIVERED' && prev?.status !== 'DELIVERED' ? deliverOrderDeliveries(req.params.id) : [];
   if (status === 'DELIVERED') {
     if (!prev?.delivery_date) {
       run(`UPDATE orders SET status=?,delivery_date=date('now'),updated_at=datetime('now') WHERE id=?`, [status, req.params.id]);
-      return res.json({ success: true, delivery_date: new Date().toISOString().slice(0, 10) });
+      return res.json({ success: true, delivery_date: new Date().toISOString().slice(0, 10), deliveries_delivered: delivered });
     }
   }
   run(`UPDATE orders SET status=?,updated_at=datetime('now') WHERE id=?`, [status, req.params.id]);
@@ -5339,7 +5357,7 @@ app.put('/api/orders/:id/status', (req, res) => {
       run('UPDATE orders SET invoice_date=?, due_date=? WHERE id=?', [inv, o.due_date || _addDays(inv, paymentDays(o.payment_terms)), o.id]);
     }
   }
-  res.json({ success: true });
+  res.json({ success: true, deliveries_delivered: delivered });
 });
 
 // ── ZAHLUNGEN ─────────────────────────────────────────────────
@@ -5451,6 +5469,9 @@ function syncPriceFromOrderItem(orderItemId) {
   for (const id of ids) {
     const before = get('SELECT * FROM delivery_items WHERE id=?', [id]);
     run('UPDATE delivery_items SET unit_price=?, discount_pct=? WHERE id=?', [oi.unit_price ?? 0, oi.discount_pct || 0, id]);
+    // Material aus dem Auftrag, solange die Produktion keins hat und noch nichts abgebucht ist
+    if (oi.raw_material_id && !before.raw_material_id && !get('SELECT material_consumed AS c FROM deliveries WHERE id=?', [before.delivery_id])?.c)
+      run('UPDATE delivery_items SET raw_material_id=? WHERE id=?', [oi.raw_material_id, id]);
     const after = get('SELECT * FROM delivery_items WHERE id=?', [id]);
     if ((before.discount_pct || 0) !== (after.discount_pct || 0))
       logChanges('delivery', before.delivery_id, before, after, [['discount_pct', 'Rabatt', 'pct']], 'Position geändert', _histPos(before) + ' (aus Auftrag): ');
@@ -5572,6 +5593,12 @@ app.put('/api/delivery-items/:id/inspection', (req, res) => {
   log('delivery', di.delivery_id, 'Prüfung', `${di.description}: ${
     result === 'OK' ? 'in Ordnung' : result === 'NOK' ? 'nicht in Ordnung' : 'zurückgesetzt'}${note ? ' – ' + note : ''}`);
   res.json(get('SELECT id, inspection_result, inspection_note, inspected_by, inspected_at FROM delivery_items WHERE id=?', [di.id]));
+});
+
+// Lagerartikel aus diesem Rohmaterial (z. B. gedruckte Teile auf Vorrat)
+app.get('/api/raw-materials/:id/stock-items', (req, res) => {
+  res.json(all(`SELECT id, name, category, unit, stock_qty, lot_number FROM inventory_items
+    WHERE raw_material_id=? ORDER BY lot_number, name`, [req.params.id]));
 });
 
 app.get('/api/raw-materials/:id/trace', (req, res) => {
@@ -7321,6 +7348,7 @@ app.put('/api/deliveries/:id', (req, res) => {
   const { title, order_id, customer_id, customer_name_free, status, delivery_date, manufacture_date, notes } = req.body;
   const prev = get('SELECT * FROM deliveries WHERE id=?', [req.params.id]);
   if (!prev) return res.status(404).json({ error: 'Nicht gefunden' });
+  if (status && !DELIVERY_ST_LABEL[status]) return res.status(400).json({ error: 'Ungültiger Status' });
   tx(() => {
     run(`UPDATE deliveries SET title=?,order_id=?,customer_id=?,customer_name_free=?,status=?,delivery_date=?,manufacture_date=?,notes=?,updated_at=datetime('now') WHERE id=?`,
       [title, order_id||null, customer_id||null, customer_name_free||null, status||'DRAFT', delivery_date||null, manufacture_date||null, notes||'', req.params.id]);
@@ -7404,6 +7432,7 @@ app.get('/api/deliveries/:id/material-usage', (req, res) => {
       ORDER BY MIN(created_at)`, [mat.id]);   // aelteste zuerst (FIFO)
     rows.push({
       delivery_item_id: di.id,
+      lot_number: di.lot_number || null,   // in der Position gewählt — im Dialog vorbelegt
       description: di.description,
       quantity: qty,
       raw_material_id: mat.id,
@@ -7460,22 +7489,29 @@ app.post('/api/deliveries/:id/consume-material', (req, res) => {
   res.json({ booked });
 });
 
-app.put('/api/deliveries/:id/status', (req, res) => {
-  const { status } = req.body;
-  const existing = get('SELECT status, delivery_date FROM deliveries WHERE id=?', [req.params.id]);
-  if (!existing) return res.status(404).json({ error: 'Nicht gefunden' });
+// Status eines Produktionsauftrags setzen. Geliefert: Lieferdatum (falls leer),
+// Revisionen fixieren; zurück: wieder lösen. Liefert das neue Lieferdatum oder null.
+function setDeliveryStatus(id, status, details = '') {
+  const existing = get('SELECT status, delivery_date FROM deliveries WHERE id=?', [id]);
+  if (!existing || existing.status === status) return null;
   let deliveryDate = null;
-  logStatus('delivery', req.params.id, DELIVERY_ST_LABEL, existing.status, status);
+  logStatus('delivery', id, DELIVERY_ST_LABEL, existing.status, status, details);
   tx(() => {
     if (status === 'DELIVERED' && !existing.delivery_date) {
       deliveryDate = new Date().toISOString().slice(0, 10);
-      run(`UPDATE deliveries SET status=?,delivery_date=?,updated_at=datetime('now') WHERE id=?`, [status, deliveryDate, req.params.id]);
+      run(`UPDATE deliveries SET status=?,delivery_date=?,updated_at=datetime('now') WHERE id=?`, [status, deliveryDate, id]);
     } else {
-      run(`UPDATE deliveries SET status=?,updated_at=datetime('now') WHERE id=?`, [status, req.params.id]);
+      run(`UPDATE deliveries SET status=?,updated_at=datetime('now') WHERE id=?`, [status, id]);
     }
-    // Beim Liefern die Revisionen fixieren, beim Zurücksetzen wieder lösen
-    onDeliveryStatusChange(req.params.id, existing.status, status);
+    onDeliveryStatusChange(id, existing.status, status);
   });
+  return deliveryDate;
+}
+app.put('/api/deliveries/:id/status', (req, res) => {
+  const { status } = req.body;
+  if (!DELIVERY_ST_LABEL[status]) return res.status(400).json({ error: 'Ungültiger Status' });
+  if (!get('SELECT id FROM deliveries WHERE id=?', [req.params.id])) return res.status(404).json({ error: 'Nicht gefunden' });
+  const deliveryDate = setDeliveryStatus(req.params.id, status);
   if (status === 'DELIVERED') autoDeliverOrder(req.params.id);
   res.json(deliveryDate ? { success: true, delivery_date: deliveryDate } : { success: true });
 });
@@ -7492,14 +7528,14 @@ app.delete('/api/deliveries/:id', (req, res) => {
 });
 
 app.post('/api/deliveries/:id/items', (req, res) => {
-  const { item_id, description, quantity, unit, unit_price, print_settings_json, notes, position, raw_material_id } = req.body;
+  const { item_id, description, quantity, unit, unit_price, print_settings_json, notes, position, raw_material_id, lot_number } = req.body;
   if (!description) return res.status(400).json({ error: 'Beschreibung fehlt' });
   if (rejectPhantom(res, item_id)) return;
-  const id = runGetId(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,print_settings_json,notes,position,raw_material_id)
-    VALUES (?,?,?,?,?,?,?,?,?,?)`,
+  const id = runGetId(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,print_settings_json,notes,position,raw_material_id,lot_number)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     [req.params.id, item_id||null, description, quantity||1, normUnit(unit),
      unit_price!=null ? parseFloat(unit_price) : null,
-     print_settings_json||null, notes||'', position||999, raw_material_id||null]);
+     print_settings_json||null, notes||'', position||999, raw_material_id||null, raw_material_id ? (String(lot_number || '').trim() || null) : null]);
   // Nachträglich in einen gelieferten Auftrag aufgenommen: gleich fixieren
   if (get("SELECT 1 as y FROM deliveries WHERE id=? AND status='DELIVERED'", [req.params.id])) {
     freezeDeliveryItem(get('SELECT * FROM delivery_items WHERE id=?', [id]), 'delivery');
@@ -7511,13 +7547,20 @@ app.post('/api/deliveries/:id/items', (req, res) => {
 app.put('/api/delivery-items/:id', (req, res) => {
   const { item_id, description, quantity, unit, unit_price, print_settings_json, notes, position, raw_material_id } = req.body;
   if (rejectPhantom(res, item_id)) return;
-  const before = get(`SELECT di.*, d.status as delivery_status FROM delivery_items di
+  const before = get(`SELECT di.*, d.status as delivery_status, d.material_consumed FROM delivery_items di
     JOIN deliveries d ON d.id=di.delivery_id WHERE di.id=?`, [req.params.id]);
   if (!before) return res.status(404).json({ error: 'Position nicht gefunden' });
-  run(`UPDATE delivery_items SET item_id=?,description=?,quantity=?,unit=?,unit_price=?,print_settings_json=?,notes=?,position=?,raw_material_id=? WHERE id=?`,
+  // Lot-Nr. nur mitgeschickt ändern; ohne Rohmaterial keine Lot-Nr.
+  const rmId = raw_material_id ? Number(raw_material_id) : null;
+  const lot = !rmId ? null : 'lot_number' in req.body ? (String(req.body.lot_number || '').trim() || null)
+    : (rmId === before.raw_material_id ? before.lot_number : null);
+  // Material schon abgebucht: Rohmaterial und Lot stehen in der Rückverfolgung fest
+  if (before.material_consumed && (rmId !== (before.raw_material_id || null) || lot !== (before.lot_number || null)))
+    return res.status(409).json({ error: 'Das Material ist schon abgebucht — Rohmaterial und Lot-Nr. bleiben, wie sie sind.' });
+  run(`UPDATE delivery_items SET item_id=?,description=?,quantity=?,unit=?,unit_price=?,print_settings_json=?,notes=?,position=?,raw_material_id=?,lot_number=? WHERE id=?`,
     [item_id||null, description, quantity||1, normUnit(unit),
      unit_price!=null ? parseFloat(unit_price) : null,
-     print_settings_json??null, notes||'', position||999, raw_material_id||null, req.params.id]);
+     print_settings_json??null, notes||'', position||999, rmId, lot, req.params.id]);
   // Anderes Item verknüpft: die Revision des alten gilt nicht mehr
   if ((before.item_id || null) !== (item_id || null)) {
     run('UPDATE delivery_items SET revision_id=NULL, rev_fixed=NULL WHERE id=?', [req.params.id]);
@@ -7656,7 +7699,8 @@ app.post('/api/print-receipt', (req, res) => {
   const short = mode === 'short';
 
   const item = get(`SELECT di.*, i.item_number, i.item_type, i.name as item_name, i.default_price, i.short_code,
-    d.status as delivery_status, d.discount_pct as delivery_discount_pct, COALESCE(c.name, d.customer_name_free) as customer_name
+    d.status as delivery_status, d.discount_pct as delivery_discount_pct, COALESCE(c.name, d.customer_name_free) as customer_name,
+    (SELECT name FROM raw_materials WHERE id=di.raw_material_id) as rm_name
     FROM delivery_items di
     LEFT JOIN items i ON di.item_id=i.id
     LEFT JOIN deliveries d ON di.delivery_id=d.id
@@ -7672,8 +7716,11 @@ app.post('/api/print-receipt', (req, res) => {
   const companyName   = rcptSettings.company_name || 'PLM & ERP';
   const receiptFooter = rcptSettings.receipt_footer || '';
 
-  // Extract key print params from stored 3MF settings
+  // Extract key print params from stored 3MF settings — davor das Rohmaterial
+  // mit Lot-Nr. (Rückverfolgung des Teils)
   const params = {};
+  if (item.rm_name) params[docText('Rohmaterial')] = item.rm_name;
+  if (item.rm_name && item.lot_number) params['Lot'] = item.lot_number;
   if (item.print_settings_json) {
     try {
       const s = JSON.parse(item.print_settings_json);
@@ -7933,10 +7980,10 @@ app.post('/api/orders/:id/to-delivery', (req, res) => {
     );
     const oItems = all('SELECT * FROM order_items WHERE order_id=?', [o.id]);
     oItems.forEach((oi, idx) => {
-      run(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,notes,position,order_item_id,discount_pct)
-           VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      run(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,notes,position,order_item_id,discount_pct,raw_material_id)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
         [id, oi.item_id||null, oi.description, oi.quantity, normUnit(oi.unit),
-         oi.unit_price||null, oi.notes||'', idx + 1, oi.id, oi.discount_pct||0]);
+         oi.unit_price||null, oi.notes||'', idx + 1, oi.id, oi.discount_pct||0, oi.raw_material_id||null]);
     });
     // Wer einen Produktionsauftrag erzeugt, hat den Auftrag faktisch bestaetigt.
     // Den Status dafuer von Hand nachzuziehen ist eine Fehlerquelle.
@@ -8906,21 +8953,23 @@ app.get('/api/inventory', (req, res) => {
 });
 
 app.post('/api/inventory', (req, res) => {
-  const { name, category, sku, unit, min_qty, price_per_unit, supplier_id, notes, item_id, color, material } = req.body;
+  const { name, category, sku, unit, min_qty, price_per_unit, supplier_id, notes, item_id, color, material, raw_material_id, lot_number } = req.body;
   if (rejectPhantom(res, item_id)) return;
   if (!name) return res.status(400).json({ error: 'Name fehlt' });
-  const id = runGetId('INSERT INTO inventory_items (name,category,sku,unit,stock_qty,min_qty,price_per_unit,supplier_id,notes,item_id,color,material) VALUES (?,?,?,?,0,?,?,?,?,?,?,?)',
+  const id = runGetId('INSERT INTO inventory_items (name,category,sku,unit,stock_qty,min_qty,price_per_unit,supplier_id,notes,item_id,color,material,raw_material_id,lot_number) VALUES (?,?,?,?,0,?,?,?,?,?,?,?,?,?)',
     [name, normInvCategory(category), sku||'', normUnit(unit), parseFloat(min_qty)||0,
      price_per_unit!=null&&price_per_unit!==''?parseFloat(price_per_unit):null, supplier_id||null, notes||'',
-     item_id||null, color||null, material||null]);
+     item_id||null, color||null, material||null, raw_material_id||null, raw_material_id ? (String(lot_number || '').trim() || null) : null]);
   res.json(get('SELECT * FROM inventory_items WHERE id=?', [id]));
 });
 
 app.get('/api/inventory/:id', (req, res) => {
-  const item = get(`SELECT ii.*, s.name as supplier_name, it.item_number as linked_item_number, it.name as linked_item_name
+  const item = get(`SELECT ii.*, s.name as supplier_name, it.item_number as linked_item_number, it.name as linked_item_name,
+      rm.name as rm_name, rm.material_type as rm_type, rm.color as rm_color
     FROM inventory_items ii
     LEFT JOIN suppliers s ON ii.supplier_id=s.id
     LEFT JOIN items it ON ii.item_id=it.id
+    LEFT JOIN raw_materials rm ON ii.raw_material_id=rm.id
     WHERE ii.id=?`, [req.params.id]);
   if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
   item.movements = all('SELECT * FROM inventory_movements WHERE item_id=? ORDER BY created_at DESC LIMIT 50', [item.id]);
@@ -8930,10 +8979,14 @@ app.get('/api/inventory/:id', (req, res) => {
 app.put('/api/inventory/:id', (req, res) => {
   const { name, category, sku, unit, min_qty, price_per_unit, supplier_id, notes, item_id, color, material } = req.body;
   if (rejectPhantom(res, item_id)) return;
-  run(`UPDATE inventory_items SET name=?,category=?,sku=?,unit=?,min_qty=?,price_per_unit=?,supplier_id=?,notes=?,item_id=?,color=?,material=?,updated_at=datetime('now') WHERE id=?`,
+  // Rohmaterial / Lot nur mitgeschickt ändern (ältere Oberfläche lässt sie stehen)
+  const cur = get('SELECT raw_material_id, lot_number FROM inventory_items WHERE id=?', [req.params.id]) || {};
+  const rmId = 'raw_material_id' in req.body ? (req.body.raw_material_id || null) : cur.raw_material_id ?? null;
+  const lot = !rmId ? null : 'lot_number' in req.body ? (String(req.body.lot_number || '').trim() || null) : cur.lot_number ?? null;
+  run(`UPDATE inventory_items SET name=?,category=?,sku=?,unit=?,min_qty=?,price_per_unit=?,supplier_id=?,notes=?,item_id=?,color=?,material=?,raw_material_id=?,lot_number=?,updated_at=datetime('now') WHERE id=?`,
     [name, normInvCategory(category), sku||'', normUnit(unit), parseFloat(min_qty)||0,
      price_per_unit!=null&&price_per_unit!==''?parseFloat(price_per_unit):null, supplier_id||null, notes||'',
-     item_id||null, color||null, material||null, req.params.id]);
+     item_id||null, color||null, material||null, rmId, lot, req.params.id]);
   res.json(get('SELECT * FROM inventory_items WHERE id=?', [req.params.id]));
 });
 

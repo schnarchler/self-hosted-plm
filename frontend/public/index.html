@@ -731,8 +731,9 @@
         <div class="fg"><label class="fl">Herstellungsdatum</label><input class="fi" id="dm-manufacture-date" type="date"></div>
         <div class="fg"><label class="fl">Status</label>
           <select class="fs" id="dm-status">
-            <option value="DRAFT">Entwurf</option>
-            <option value="READY">Bereit</option>
+            <option value="DRAFT">Geplant</option>
+            <option value="PRODUCTION">In Produktion</option>
+            <option value="READY">Hergestellt</option>
             <option value="DELIVERED">Geliefert</option>
           </select>
         </div>
@@ -783,6 +784,18 @@
       <div class="form-row">
         <div class="fg"><label class="fl">Notizen</label><input class="fi" id="dim-notes" placeholder="optional"></div>
       </div>
+      <!-- Material des Teils: Rohmaterial und Lot-Nr. (Rückverfolgung, Materialabzug) -->
+      <div class="form-row cols2" style="margin-bottom:0">
+        <div class="fg"><label class="fl">Rohmaterial</label>
+          <select class="fs" id="dim-rawmat" onchange="_dimRawMatChanged(this.value)">
+            <option value="">— kein Rohmaterial zuweisen —</option>
+          </select>
+        </div>
+        <div class="fg"><label class="fl">Lot-Nr.</label>
+          <select class="fs" id="dim-lot"><option value="">— beim Liefern wählen —</option></select>
+        </div>
+      </div>
+      <div id="dim-rm-hint" style="font-size:12px;color:var(--t4);margin-top:4px"></div>
       <!-- Print settings: 3MF or Manual -->
       <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
         <div style="display:flex;gap:4px;margin-bottom:10px">
@@ -801,13 +814,6 @@
         </div>
         <!-- Manual entry section -->
         <div id="dim-section-manual" style="display:none">
-          <div class="form-row">
-            <div class="fg"><label class="fl">Rohmaterial</label>
-              <select class="fs" id="dim-rawmat" onchange="applyDimRawMat(this.value)">
-                <option value="">— kein Rohmaterial zuweisen —</option>
-              </select>
-            </div>
-          </div>
           <div class="form-row cols2">
             <div class="fg"><label class="fl">Material</label><input class="fi" id="dim-man-mat" placeholder="z.B. PLA, PETG"></div>
             <div class="fg"><label class="fl">Farbe</label><input class="fi" id="dim-man-color" placeholder="z.B. Schwarz"></div>

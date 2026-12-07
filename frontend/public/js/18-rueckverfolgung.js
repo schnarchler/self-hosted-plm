@@ -96,6 +96,23 @@ function _rawMaterialTraceHtml(rows) {
 async function loadRawMaterialTrace(rawMaterialId) {
   const el = document.getElementById('rm-trace');
   if (!el) return;
-  try { el.innerHTML = _rawMaterialTraceHtml(await api(`/api/raw-materials/${rawMaterialId}/trace`)); }
+  try {
+    const [trace, stock] = await Promise.all([api(`/api/raw-materials/${rawMaterialId}/trace`),
+      api(`/api/raw-materials/${rawMaterialId}/stock-items`).catch(() => [])]);
+    el.innerHTML = _rawMaterialTraceHtml(trace) + _rawMaterialStockHtml(stock);
+  }
   catch { el.innerHTML = '<div style="color:var(--t3);font-size:13px">' + _t('Verwendung konnte nicht geladen werden.') + '</div>'; }
+}
+// Lagerartikel aus diesem Rohmaterial (z. B. gedruckte Teile auf Vorrat), mit Lot-Nr.
+function _rawMaterialStockHtml(rows) {
+  if (!rows.length) return '';
+  return `<div class="sep-label">${_t('Im Lager')} <span style="font-size:11px;color:var(--t4);font-weight:400;margin-left:6px;text-transform:none;letter-spacing:0">${_t('Lagerartikel aus diesem Rohmaterial')}</span></div>
+    <div style="display:flex;flex-direction:column;gap:3px">
+      ${rows.map(r => `<div onclick="gotoView('inventory').then(() => openInventoryDetail(${r.id}))" title="${_t('Lagerartikel öffnen')}"
+          style="display:flex;align-items:center;gap:8px;padding:6px 9px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-xs);cursor:pointer;font-size:13px">
+          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📦 ${esc(r.name)}</span>
+          <span style="font-family:var(--mono);color:var(--t3);flex-shrink:0">${r.lot_number ? _t('Lot') + ' ' + esc(r.lot_number) : '—'}</span>
+          <span style="font-family:var(--mono);color:var(--t3);flex-shrink:0">${fmtN(r.stock_qty, 2).replace(/\.00$/, '')} ${esc(_unit(r.unit))}</span>
+        </div>`).join('')}
+    </div>`;
 }

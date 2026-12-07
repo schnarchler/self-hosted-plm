@@ -702,8 +702,7 @@ async function _loadDelTab() {
 
   const delEl = document.getElementById('st-del-deliveries');
   if (delEl) {
-    const DST = { DRAFT:_t('Entwurf'), READY:_t('Bereit'), DELIVERED:_t('Geliefert') };
-    const DST_CLS = { DRAFT:'st-DFT', READY:'st-REV', DELIVERED:'st-REL' };
+    const DST = DELIVERY_ST_LABEL, DST_CLS = DELIVERY_ST_MAP;
     const locked = deliveries.filter(d => d.status !== 'DRAFT');
     delEl.innerHTML = locked.length
       ? locked.map(d => `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
@@ -1505,6 +1504,24 @@ async function loadPsConfig() {
   ]);
   state._psConfigLoaded = true;
 }
+// Rohmaterial gewählt: Lot-Auswahl neu, Werte für die manuellen Druckparameter
+// vorbelegen (ohne den Reiter zu wechseln) und den Einkaufspreis anbieten
+async function _dimRawMatChanged(val) {
+  _dimLotOptions(val, '');
+  if (val) await applyDimRawMat(val);
+}
+// Lots mit Restbestand — die älteste zuerst, wie beim Materialabzug
+function _dimLotOptions(rmId, current) {
+  const sel = document.getElementById('dim-lot');
+  if (!sel) return;
+  const rm = (state.rawMaterials || []).find(m => m.id == rmId);
+  const lots = (rm?.lots || []).filter(l => l.lot_number && (l.remaining_qty > 0 || l.lot_number === current))
+    .sort((a, b) => String(a.last_date || '').localeCompare(String(b.last_date || '')));
+  if (current && !lots.some(l => l.lot_number === current)) lots.push({ lot_number: current, remaining_qty: null });
+  sel.innerHTML = `<option value="">${_t('— beim Liefern wählen —')}</option>` + lots.map(l =>
+    `<option value="${esc(l.lot_number)}"${l.lot_number === current ? ' selected' : ''}>${esc(l.lot_number)}${l.remaining_qty != null ? ' · ' + _t('Rest') + ' ' + fmtN(l.remaining_qty, 2).replace(/\.00$/, '') + ' ' + esc(_unit(rm?.unit)) : ''}</option>`).join('');
+  sel.disabled = !rmId || document.getElementById('dim-rawmat')?.disabled;
+}
 async function applyDimRawMat(val) {
   if (!val) return;
   const rm = (state.rawMaterials||[]).find(m => m.id == val);
@@ -1513,14 +1530,13 @@ async function applyDimRawMat(val) {
     if (rm.color)         set('dim-man-color',  rm.color);
     if (rm.print_temp)    set('dim-man-temp',  rm.print_temp);
     if (rm.bed_temp)      set('dim-man-bed',   rm.bed_temp);
-    dimTab('manual');
   }
 
   // Load prices from incoming movements
   const prices = await api(`/api/raw-materials/${val}/prices`).catch(() => []);
   if (!prices.length) return;
 
-  const unit = _unit(opt.dataset.unit);
+  const unit = _unit(rm?.unit);
   if (prices.length === 1) {
     set('dim-price', prices[0].unit_price);
     return;
