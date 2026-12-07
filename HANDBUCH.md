@@ -267,24 +267,42 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 
 ## 5. Dashboard
 
-Das Dashboard zeigt nur, was offen ist. Ganz oben steht der **Umsatz** des laufenden Monats und
-gesamt. Darunter folgen die Bereiche — ein Bereich ohne offene Einträge wird nicht angezeigt:
+Das Dashboard zeigt auf einen Blick, wie es steht und was zu tun ist. Bereiche ohne Einträge entfallen.
 
-| Bereich | Inhalt |
-|--------|-----------|
-| **Rückmeldungen** | Offene Fehlermeldungen und Ideen (nur Admins, siehe 20) |
-| **Produktion** | Offene Produktionsaufträge mit Lieferdatum |
-| **Aufträge** | Aufträge im Entwurf oder bestätigt |
-| **Angebote** | Aufträge in der Phase Angebot, mit „Gültig bis“ |
-| **Zur Freigabe** | Revisionen in Review (REV) |
-| **Änderungen** | Offene Änderungsanträge |
-| **Ausgecheckt** | Alle Checkouts — auf diesem oder einem anderen PC, die ältesten zuerst, mit „seit … Tagen“ (ab 14 Tagen gelb, ab 30 rot). Ein Klick öffnet das Item zum Einchecken |
-| **Lager nachbestellen** | Lagerartikel und Rohmaterial (🧵) am oder unter dem Mindestbestand — mit **🛒 Nachbestellen** je Zeile und **🛒 Alle … nachbestellen**; schon nachbestellte zeigen ihre Bestellung (🛒 EK-…) |
+**Kopf:** Begrüssung, Datum und wie viele Dinge **zu erledigen** sind; rechts **+ Auftrag**, **+ Produktion** und **+ Bestellung**. **↺** oben lädt neu.
 
-- Ein Klick auf eine Zeile öffnet den Eintrag, **Liste →** (bzw. **alle … →** bei mehr als acht) den ganzen Bereich.
-- Fristen stehen direkt in der Zeile: „fällig in 5 T.“, „läuft in 3 T. ab“. **Rot** = überfällig bzw. abgelaufen, **gelb** = in den nächsten drei Tagen.
-- Ganz unten: Kennzahlen zur **Datenbank** (Anzahl Projekte, Teile, Aufträge …, letzte Sicherung, PLM-Version).
-- **↺** oben lädt das Dashboard neu.
+**Kennzahlen** (ein Klick öffnet den Bereich):
+
+| Kachel | Zeigt |
+|---|---|
+| **Umsatz** (laufender Monat) | Betrag, Verlauf der letzten sechs Monate und die Veränderung zum Vormonat |
+| **Kunden schulden** | offene Kundenrechnungen, Überfälliges rot — öffnet die Aufträge mit dem Filter „offen“ |
+| **Zu bezahlen** | offene Lieferantenrechnungen und wann die nächste fällig ist |
+| **Werkstatt** | Produktionsaufträge in Produktion, geplant und hergestellt — öffnet das Board |
+
+**Zu erledigen:** das Dringendste aus allen Bereichen in einer Liste, mit dem passenden Knopf je Zeile. Rot vor gelb vor blau vor grau:
+
+| Markierung | Wann |
+|---|---|
+| **ÜBERFÄLLIG** / **ZAHLEN** (rot) | Kundenrechnung bzw. Lieferantenrechnung nach der Fälligkeit; Produktionsauftrag nach dem Liefertermin |
+| **HEUTE** / **MORGEN** / **LIEFERN** (gelb) | Liefertermin heute oder morgen — noch in Arbeit bzw. hergestellt und bereit |
+| **KNAPP** / **LEER** | Lagerartikel oder Rohmaterial unter dem Mindestbestand, noch nicht nachbestellt (**Nachbestellen**) |
+| **ANGEBOT** | Angebot läuft in den nächsten drei Tagen ab |
+| **RECHNUNG** / **FREIGABE** / **RÜCKMELDUNG** (blau) | geliefert und noch nicht fakturiert; Revision wartet auf Prüfung; offene Rückmeldungen (nur Admins) |
+| **CHECKOUT** / **NEU** (grau) | seit über 14 Tagen ausgecheckt; neue Dateien im Checkout-Ordner (oben am Checkout-Knopf als „+n neu“) |
+
+Bis acht Zeilen, darunter „+ … weitere“.
+
+**Darunter, links:**
+- **Werkstatt** — Geplant, In Produktion, Hergestellt, je bis drei Produktionsaufträge, die fälligsten oben (**Board öffnen →**). Ein einzelner hergestellter lässt sich hier gleich **🚚 Liefern**.
+- **Aufträge & Angebote** — offene Angebote und Aufträge (auch geliefert, noch nicht fakturiert) mit einer Fortschrittsleiste wie oben im Auftrag (siehe 11).
+
+**Rechts:**
+- **Geld** — offene Rechnungen und was zu bezahlen ist; überfällig rot, in den nächsten sieben Tagen gelb.
+- **Lager** — unter dem Mindestbestand, mit Füllstand; nachbestellte zeigen ihre Bestellung, **🛒 Nachbestellen** für die übrigen.
+- **PLM** — zur Freigabe, offene Änderungen, ausgecheckt, neu im Checkout; ein Klick öffnet den Bereich.
+
+**Datenbank** (ganz unten): PLM (Projekte, Baugruppen, Teile, Dokumente, freigegeben, Normteile, Revisionen), ERP (Kunden, Aufträge, geliefert, erfasste Zeit), Daten (Dateien, Grösse der Datenbank, letzte Sicherung — grün, wenn sie nicht älter als 36 Stunden ist —, PLM-Version) und seit wann PLM im Einsatz ist.
 
 ---
 

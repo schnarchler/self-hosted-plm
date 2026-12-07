@@ -2,9 +2,9 @@
 // Teil der aufgeteilten app.js; klassische Scripts mit gemeinsamem globalem Scope,
 // Ladereihenfolge siehe index.html.
 // ── DASHBOARD ─────────────────────────────────────────────────
-// Nur was offen ist: Produktion, Aufträge, Angebote, Freigabe, Lager. Leere
-// Bereiche erscheinen nicht, Fristen stehen direkt in der Zeile.
-const DASH_MAX = 8;   // mehr pro Bereich → Link auf die ganze Liste
+// Kopf mit Lage und Schnellaktionen, vier Kennzahlen, „Zu erledigen“ (das
+// Dringende aus allen Bereichen), darunter Werkstatt und Aufträge links,
+// Geld, Lager und PLM rechts, die Datenbank am Ende. Leere Bereiche entfallen.
 
 // Frist als kurzer Hinweis: rot überfällig, gelb in den nächsten drei Tagen
 function _dashDue(date, kind) {
@@ -19,15 +19,68 @@ function _dashDue(date, kind) {
   return `<span style="font-size:13px;color:${col};white-space:nowrap">${txt}</span>`;
 }
 
-// Offene Beträge neben dem Umsatz — überfällig in Rot
-function _dashPayments(p) {
-  if (!p || (!p.receivable_total && !p.payable_total)) return '';
-  const part = (label, total, overdue) => total ? `<span>${label} <span style="font-family:var(--mono);color:var(--t2);margin-left:4px">${fmtCHF(total)}</span>${
-    overdue ? ` <span style="color:var(--red)">${_t('davon {amount} überfällig', { amount: fmtCHF(overdue) })}</span>` : ''}</span>` : '';
-  return part(_t('Kunden schulden'), p.receivable_total, p.receivable_overdue) + part(_t('Zu bezahlen'), p.payable_total, p.payable_overdue);
+// ── Bausteine ──────────────────────────────────────────────────
+const _dbMono = v => `<span class="db-mono">${v}</span>`;
+const _daysFrom = iso => Math.round((new Date(iso) - new Date(new Date().toLocaleDateString('sv-SE'))) / 86400000);
+// Karte mit Titel, Zusatz und Link rechts
+function _dbCard(title, body, { sub = '', link = '', linkLabel = '', cls = '' } = {}) {
+  return `<section class="db-card ${cls}">
+    <div class="db-card-head"><h2>${title}</h2>${sub ? `<span class="db-sub">${sub}</span>` : ''}
+      ${link ? `<a href="#" class="db-link" onclick="event.preventDefault();${link}">${linkLabel || _t('Liste →')}</a>` : ''}</div>
+    ${body}</section>`;
 }
 
-// Kennzahlen zur Datenbank — ruhig am Ende, die offenen Dinge stehen oben
+// Zu erledigen: das Dringende aus allen Bereichen in einer Liste — rot
+// überfällig, gelb bald oder knapp, blau wartet auf dich, grau zum Aufräumen
+function _dashTodo(d, newInCheckout) {
+  const list = [];
+  const add = (sev, tag, title, sub, action, onclick, sort = '') => list.push({ sev, tag, title, sub, action, onclick, sort });
+  const today = new Date().toLocaleDateString('sv-SE');
+  const pay = d.payments || {};
+  for (const r of pay.receivable || []) if (r.due_date && r.due_date < today)
+    add(0, _t('ÜBERFÄLLIG'), `${_t('Rechnung')} ${esc(r.number)} · ${esc(r.customer_name || '—')}`,
+      `${fmtPay(r.total)} · ${_t('seit {n} Tagen fällig', { n: -_daysFrom(r.due_date) })}`, _t('Öffnen'), `gotoView('orders');openOrderDetail(${r.id})`, r.due_date);
+  for (const p of pay.payable || []) if (p.due_date && p.due_date < today)
+    add(0, _t('ZAHLEN'), `${esc(p.supplier_name || '—')}${p.supplier_invoice_no ? ' · ' + esc(p.supplier_invoice_no) : ''}`,
+      `${esc(p.number)} · ${fmtCHF(p.total)} · ${_t('seit {n} Tagen fällig', { n: -_daysFrom(p.due_date) })}`, _t('Öffnen'), `_gotoPo(${p.id})`, p.due_date);
+  for (const x of d.openDeliveries || []) {
+    if (!x.delivery_date) continue;
+    const n = _daysFrom(x.delivery_date);
+    if (n > 1) continue;
+    const st = DELIVERY_ST_LABEL[x.status] || x.status;
+    const go = `gotoView('deliveries').then(()=>openDeliveryDetail(${x.id}))`;
+    if (x.status === 'READY') add(n < 0 ? 0 : 1, _t('LIEFERN'), `${esc(x.number)} · ${esc(x.title)}`,
+      _t('hergestellt — Liefertermin {when}', { when: n < 0 ? _t('überschritten') : n === 0 ? _t('heute') : _t('morgen') }), _t('Öffnen'), go, x.delivery_date);
+    else add(n < 0 ? 0 : 1, n < 0 ? _t('ÜBERFÄLLIG') : n === 0 ? _t('HEUTE') : _t('MORGEN'), `${esc(x.number)} · ${esc(x.title)}`,
+      _t('Liefertermin {date} — noch {status}', { date: fmtD(x.delivery_date), status: st }), _t('Zur Werkstatt'), go, x.delivery_date);
+  }
+  for (const i of d.lowStock || []) if (!i.open_po)
+    add(i.stock_qty <= 0 ? 0 : 1, i.stock_qty <= 0 ? _t('LEER') : _t('KNAPP'), (i.kind === 'rm' ? '🧵 ' : '') + esc(i.name),
+      _t('{stock} {unit} · Mindestbestand {min}', { stock: fmtN(i.stock_qty, 1).replace(/\.0$/, ''), unit: esc(_unit(i.unit)), min: fmtN(i.min_qty, 1).replace(/\.0$/, '') }),
+      _t('Nachbestellen'), `reorderArticles([{kind:'${i.kind}',id:${i.id}}])`, 'z');
+  for (const q of d.openQuotes || []) if (q.valid_until && _daysFrom(q.valid_until) <= 3)
+    add(1, _t('ANGEBOT'), `${esc(q.number)} · ${esc(q.title)}`, `${esc(q.customer_name || '—')} · ` + (_daysFrom(q.valid_until) < 0 ? _t('abgelaufen') : _t('läuft in {n} T. ab', { n: _daysFrom(q.valid_until) })),
+      _t('Öffnen'), `gotoView('orders');openOrderDetail(${q.id})`, q.valid_until);
+  for (const o of d.openOrders || []) if (o.status === 'DELIVERED')
+    add(2, _t('RECHNUNG'), `${esc(o.number)} · ${esc(o.title)}`, _t('geliefert — Rechnung stellen'), _t('Öffnen'), `gotoView('orders');openOrderDetail(${o.id})`);
+  for (const r of d.inReview || [])
+    add(2, _t('FREIGABE'), `${esc(r.name)} · rev${esc(r.rev)}`, _t('{number} wartet auf Prüfung', { number: esc(r.item_number) }), _t('Prüfen'), `gotoPlmItem(${r.id})`);
+  if ((d.openFeedback || []).length)
+    add(2, _t('RÜCKMELDUNG'), _t(d.openFeedback.length === 1 ? '1 offene Rückmeldung' : '{n} offene Rückmeldungen', { n: d.openFeedback.length }),
+      esc(_feedbackTitle(d.openFeedback[0].text)), _t('Ansehen'), 'showFeedbackList()');
+  for (const c of d.checkouts || []) {
+    const days = -_daysFrom(String(c.since).slice(0, 10));
+    if (days > 14) add(3, _t('CHECKOUT'), `${esc(c.item_number)} · ${esc(c.name)}`,
+      _t('seit {n} Tagen ausgecheckt', { n: days }) + ' ' + (c.this_pc ? _t('auf diesem PC') : _t('auf {host}', { host: esc(c.host) })), _t('Einchecken'), `gotoPlmItem(${c.item_id})`, c.since);
+  }
+  const newFiles = newInCheckout.reduce((s, n) => s + (n.kind === 'item' ? n.new_files.length : 1), 0);
+  if (newFiles) add(3, _t('NEU'), _t(newFiles === 1 ? '1 neue Datei im Checkout-Ordner' : '{n} neue Dateien im Checkout-Ordner', { n: newFiles }),
+    _t('einem Item hinzufügen oder als Item anlegen'), _t('Ansehen'), 'showCheckoutList()', 'z');
+  return list.sort((a, b) => a.sev - b.sev || String(a.sort).localeCompare(String(b.sort)));
+}
+const _SEV = ['var(--red)', 'var(--amber)', 'var(--blue)', 'var(--t4)'];
+
+// Datenbank: dieselben Zahlen wie bisher, in drei Gruppen — ruhig am Ende
 function _dashStats(st) {
   if (!st) return '';
   const num = v => fmtN(v || 0, 0);
@@ -40,119 +93,180 @@ function _dashStats(st) {
     if (day === new Date(Date.now() - 86400000).toLocaleDateString('sv-SE')) return _t('gestern {time}', { time: hm });
     return d.toLocaleDateString(LOCALE);
   };
+  const fresh = st.last_backup && Date.now() - new Date(st.last_backup) < 36 * 3600000;
   const v = st.version || {};
-  const group = (title, rows) => `<div>
-      <div style="font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--t4);margin-bottom:4px">${title}</div>
-      ${rows.map(([k, val]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:13px">
-        <span style="color:var(--t3);white-space:nowrap">${k}</span><span style="font-family:var(--mono);color:var(--t2);text-align:right;white-space:nowrap">${val ?? '—'}</span></div>`).join('')}
-    </div>`;
-  return `<div style="background:var(--bg1);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;margin-top:4px">
-    <div style="font-size:13px;font-weight:600;margin-bottom:10px">${_t('Datenbank')}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 28px">
-      ${group('PLM', [[_t('Projekte'), num(st.projects)], [_t('Baugruppen'), num(st.assemblies)], [_t('Teile'), num(st.parts)],
-        [_t('Dokumente'), num(st.documents)], [_t('Freigegeben'), num(st.released)], [_t('Revisionen'), num(st.revisions)],
-        [_t('Normteile'), num(st.standard_parts)]])}
-      ${group('ERP', [[_t('Kunden'), num(st.customers)], [_t('Aufträge'), num(st.orders)], [_t('Geliefert'), num(st.delivered)],
-        [_t('Erfasste Zeit'), _fmtDur(st.hours)]])}
-      ${group(_t('Daten'), [[_t('Dateien'), st.files ? `${num(st.files)} · ${fmtSize(st.files_bytes)}` : '0'],
-        [_t('Datenbank'), fmtSize(st.db_bytes)], [_t('Letzte Sicherung'), when(st.last_backup)],
-        [_t('Im Einsatz seit'), st.since ? fmtD(st.since) : null],
-        [_t('PLM-Version'), v.version ? 'v' + esc(v.version) + (v.dirty ? _t(' · geändert') : '') : null]])}
-    </div>
-  </div>`;
+  const cell = (val, label, color) => `<div class="db-stat"><span class="db-mono"${color ? ` style="color:${color}"` : ''}>${val}</span><span>${label}</span></div>`;
+  const line = (k, val, color) => `<div class="db-line"><span>${k}</span><span class="db-mono"${color ? ` style="color:${color}"` : ''}>${val ?? '—'}</span></div>`;
+  return _dbCard(_t('Datenbank'), `<div class="db-grid3">
+      <div class="db-inset"><div class="db-label">PLM</div><div class="db-stats3">
+        ${cell(num(st.projects), _t('Projekte'))}${cell(num(st.assemblies), _t('Baugruppen'))}${cell(num(st.parts), _t('Teile'))}
+        ${cell(num(st.documents), _t('Dokumente'))}${cell(num(st.released), _t('Freigegeben'), 'var(--green)')}${cell(num(st.standard_parts), _t('Normteile'))}
+        ${cell(num(st.revisions), _t('Revisionen'))}</div></div>
+      <div class="db-inset"><div class="db-label">ERP</div><div class="db-stats3 db-stats2">
+        ${cell(num(st.customers), _t('Kunden'))}${cell(num(st.orders), _t('Aufträge'))}${cell(num(st.delivered), _t('Geliefert'))}${cell(_fmtDur(st.hours), _t('Erfasste Zeit'))}</div></div>
+      <div class="db-inset"><div class="db-label">${_t('Daten')}</div>
+        ${line(_t('Dateien'), st.files ? `${num(st.files)} · ${fmtSize(st.files_bytes)}` : '0')}
+        ${line(_t('Datenbank'), fmtSize(st.db_bytes))}
+        ${line(_t('Letzte Sicherung'), when(st.last_backup), fresh ? 'var(--green)' : st.last_backup ? 'var(--amber)' : '')}
+        ${line(_t('PLM-Version'), v.version ? 'v' + esc(v.version) + (v.dirty ? _t(' · geändert') : '') : null)}</div>
+    </div>`, { sub: st.since ? _t('im Einsatz seit {date}', { date: fmtD(st.since) }) : '' });
+}
+
+// Ein Produktionsauftrag aus dem Dashboard liefern — wie im Board
+async function _dashDeliver(id) {
+  try { await api(`/api/deliveries/${id}/status`, 'PUT', { status: 'DELIVERED' }); } catch { return; }
+  toast(_t('Geliefert'), 'ok');
+  await renderDashboard();
+  offerMaterialConsumption(id);
 }
 
 async function renderDashboard() {
   const today = new Date().toLocaleDateString(LOCALE, { weekday:'long', day:'numeric', month:'long', year:'numeric' });
-  setLeftHeader('Dashboard', `<span style="font-size:13px;color:var(--t3);font-family:var(--mono)">${today}</span><button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="renderDashboard()">↺</button>`);
+  setLeftHeader('Dashboard', `<button class="btn btn-ghost btn-sm" onclick="renderDashboard()" title="${_t('Aktualisieren')}">↺</button>`);
   closeDetail();
   setLeftBody(`<div class="empty"><div class="empty-icon" style="font-size:20px;opacity:.4">⏳</div><div class="empty-text" style="font-size:13px">${_t('Lade…')}</div></div>`);
   const d = await api('/api/dashboard');
+  // Checkout-Ordner dieses PCs frisch einlesen (wie die Anzeige „+n neu“ oben)
+  if (typeof loadCheckouts === 'function') await loadCheckouts();
+  const scan = typeof _scanResult !== 'undefined' ? _scanResult : { item_files: [], root_files: [] };
+  const newInCheckout = [...(scan.item_files || []).map(g => ({ kind: 'item', ...g })), ...(scan.root_files || []).map(f => ({ kind: 'root', ...f }))];
+  const pay = d.payments || {};
+  const todo = _dashTodo(d, newInCheckout);
 
-  const row = (onclick, left, title, sub, right) => `
-    <div onclick="${onclick}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-sm);cursor:pointer;transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-      <div style="flex-shrink:0">${left}</div>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</div>
-        ${sub ? `<div style="font-size:13px;color:var(--t3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div>` : ''}
-      </div>
-      <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:2px">${right}</div>
+  // ── Kopf
+  const h = new Date().getHours();
+  const hello = h < 11 ? _t('Guten Morgen') : h < 17 ? _t('Guten Tag') : _t('Guten Abend');
+  const who = state.session?.user?.name;
+  const head = `<div class="db-head">
+    <div><h1>${hello}${who ? ', ' + esc(who) : ''}</h1>
+      <p>${esc(today)} · ${todo.length ? `<strong style="color:var(--amber)">${_t(todo.length === 1 ? '1 Sache' : '{n} Dinge', { n: todo.length })}</strong> ${_t('zu erledigen')}` : `<strong style="color:var(--green)">${_t('nichts zu erledigen')}</strong>`}</p></div>
+    <div class="db-actions">
+      <button class="btn btn-primary" onclick="gotoView('orders').then(()=>openOrderModal())">${_t('+ Auftrag')}</button>
+      <button class="btn btn-ghost" onclick="gotoView('deliveries').then(()=>openDeliveryModal())">${_t('+ Produktion')}</button>
+      <button class="btn btn-ghost" onclick="_setPurchasingTab('orders',false);gotoView('purchasing').then(()=>openPoModal())">${_t('+ Bestellung')}</button>
+    </div></div>`;
+
+  // ── Kennzahlen
+  const months = d.revenueMonths || [];
+  const maxM = Math.max(...months.map(m => m.total), 0);
+  const cur = months.at(-1)?.total || 0, prev = months.at(-2)?.total || 0;
+  const delta = prev > 0 ? Math.round((cur - prev) / prev * 100) : null;
+  const monthName = new Date().toLocaleDateString(LOCALE, { month: 'long' });
+  const prevName = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toLocaleDateString(LOCALE, { month: 'long' });
+  const spark = months.length ? `<div class="db-spark" aria-hidden="true">${months.map((m, i) =>
+    `<span title="${esc(m.month)}: ${fmtCHF(m.total)}" style="height:${maxM > 0 ? Math.max(3, Math.round(m.total / maxM * 34)) : 3}px${i === months.length - 1 ? ';background:var(--blue)' : ''}"></span>`).join('')}</div>` : '';
+  const prodCount = st => (d.openDeliveries || []).filter(x => x.status === st).length;
+  const nextDue = (pay.payable || []).find(p => p.due_date && p.due_date >= new Date().toLocaleDateString('sv-SE'));
+  const kpi = (label, value, sub, extra = '', onclick = '') => `<${onclick ? `button type="button" onclick="${onclick}"` : 'div'} class="db-kpi">
+      <span class="db-label">${label}</span><div class="db-kpi-row"><span class="db-big">${value}</span>${extra}</div><span class="db-kpi-sub">${sub}</span></${onclick ? 'button' : 'div'}>`;
+  const kpis = `<div class="db-kpis">
+    ${kpi(_t('Umsatz {month}', { month: monthName }), fmtCHF(cur).replace(/\.00$/, ''),
+      delta == null ? `<span style="color:var(--t3)">${_t('gesamt {amount}', { amount: fmtCHF(d.revenueTotal || 0) })}</span>`
+        : `<span style="color:${delta >= 0 ? 'var(--green)' : 'var(--red)'}">${delta >= 0 ? '▲' : '▼'} ${_t('{pct} % gegenüber {month}', { pct: Math.abs(delta), month: prevName })}</span>`, spark)}
+    ${kpi(_t('Kunden schulden'), fmtPay(pay.receivable_total || 0).replace(/\.00$/, ''),
+      pay.receivable_overdue ? `<span style="color:var(--red)">● ${_t('{amount} überfällig', { amount: fmtPay(pay.receivable_overdue) })}</span>`
+        : `<span style="color:var(--t3)">${_t(pay.receivable?.length === 1 ? '1 offene Rechnung' : '{n} offene Rechnungen', { n: pay.receivable?.length || 0 })}</span>`,
+      '', `_orderFilter={text:'',status:'',dateFrom:'',dateTo:'',pay:'open'};gotoView('orders')`)}
+    ${kpi(_t('Zu bezahlen'), fmtCHF(pay.payable_total || 0).replace(/\.00$/, ''),
+      pay.payable_overdue ? `<span style="color:var(--red)">● ${_t('{amount} überfällig', { amount: fmtCHF(pay.payable_overdue) })}</span>`
+        : `<span style="color:${nextDue ? 'var(--amber)' : 'var(--t3)'}">${_t(pay.payable?.length === 1 ? '1 Rechnung' : '{n} Rechnungen', { n: pay.payable?.length || 0 })}${
+          nextDue ? ' · ' + _t('nächste in {n} T.', { n: _daysFrom(nextDue.due_date) }) : ''}</span>`,
+      '', `_poFilter={text:'',status:'',pay:'open'};_setPurchasingTab('orders',false);gotoView('purchasing')`)}
+    ${kpi(_t('Werkstatt'), `${prodCount('PRODUCTION')} <span class="db-kpi-unit">${_t('in Produktion')}</span>`,
+      `<span style="color:var(--t3)">${_t('{a} geplant · {b} hergestellt', { a: prodCount('DRAFT'), b: prodCount('READY') })}</span>`,
+      '', `_setPref('production_view','board');gotoView('deliveries')`)}
+  </div>`;
+
+  // ── Zu erledigen
+  const TODO_MAX = 8;
+  const todoHtml = `<section class="db-card db-todo">
+    <div class="db-card-head"><h2>${_t('Zu erledigen')}</h2>${todo.length ? `<span class="db-count">${todo.length}</span>` : ''}
+      <span class="db-sub">${_t('das Dringendste zuerst — aus Aufträgen, Werkstatt, Lager und PLM')}</span></div>
+    ${todo.length ? todo.slice(0, TODO_MAX).map(t => `<div class="db-todo-row">
+        <span class="db-dot" style="background:${_SEV[t.sev]}" aria-hidden="true"></span>
+        <span class="db-tag" style="color:${_SEV[t.sev]}">${t.tag}</span>
+        <div class="db-todo-text"><div>${t.title}</div><div class="db-sub">${t.sub}</div></div>
+        <button class="btn btn-sm ${t.sev === 1 && t.action === _t('Nachbestellen') ? 'btn-primary' : 'btn-ghost'}" onclick="${t.onclick}">${t.action}</button>
+      </div>`).join('') + (todo.length > TODO_MAX ? `<div class="db-more">${_t('+ {n} weitere', { n: todo.length - TODO_MAX })}</div>` : '')
+      : `<div class="db-empty">✓ ${_t('Nichts offen — alles erledigt.')}</div>`}
+    ${!d.openFeedback?.length && d.doneFeedback ? `<div class="db-more">${_t('Rückmeldungen: alle {n} erledigt', { n: d.doneFeedback })} · <a href="#" onclick="event.preventDefault();showFeedbackList()">${_t('Liste →')}</a></div>` : ''}
+  </section>`;
+
+  // ── Werkstatt: drei Spalten, fälligste oben
+  const wsCol = st => {
+    const list = (d.openDeliveries || []).filter(x => x.status === st);
+    return `<div class="db-ws-col"><div class="db-ws-head"><span class="status ${DELIVERY_ST_MAP[st]}">${esc(DELIVERY_ST_LABEL[st])}</span><span class="db-mono db-sub">${list.length}</span></div>
+      ${list.slice(0, 3).map(x => `<button type="button" class="db-ws-card" onclick="gotoView('deliveries').then(()=>openDeliveryDetail(${x.id}))">
+          <span class="db-ws-top"><span class="db-mono" style="color:var(--blue)">${esc(x.number)}</span>${x.delivery_date ? _dashDue(x.delivery_date, 'delivery') : ''}</span>
+          <span class="db-ws-title">${esc(x.title)}</span>
+          <span class="db-sub">${[x.customer_name ? esc(x.customer_name) : (x.order_id ? '' : _t('eigenständig')), _t(x.item_count === 1 ? '1 Pos.' : '{n} Pos.', { n: x.item_count || 0 })].filter(Boolean).join(' · ')}</span>
+        </button>`).join('') || `<div class="db-ws-empty">${_t('leer')}</div>`}
+      ${list.length > 3 ? `<div class="db-more">${_t('+ {n} weitere', { n: list.length - 3 })}</div>` : ''}
+      ${st === 'READY' && list.length === 1 ? `<button class="btn btn-ghost btn-sm" onclick="_dashDeliver(${list[0].id})">${_t('🚚 Liefern')}</button>` : ''}
     </div>`;
-  // link: Ziel für „Liste →" — ein Ansichtsname oder ein eigener Aufruf
-  const section = (title, list, view, render, link = `gotoView('${view}')`, extra = '') => !list.length ? '' : `
-    <div style="background:var(--bg1);border:1px solid var(--line);border-radius:var(--r);padding:10px 6px 6px;margin-bottom:12px">
-      <div style="display:flex;align-items:baseline;gap:8px;padding:0 10px 6px">
-        <span style="font-size:13px;font-weight:600">${title}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--t3)">${list.length}</span>${extra}
-        ${view ? `<span onclick="${link}" style="margin-left:auto;font-size:13px;color:var(--blue);cursor:pointer">${list.length > DASH_MAX ? _t('alle {n} →', { n: list.length }) : _t('Liste →')}</span>` : ''}
-      </div>
-      ${list.slice(0, DASH_MAX).map(render).join('')}
+  };
+  const werkstatt = (d.openDeliveries || []).length ? _dbCard(_t('Werkstatt'), `<div class="db-ws">${wsCol('DRAFT')}${wsCol('PRODUCTION')}${wsCol('READY')}</div>`,
+    { sub: _t('fälligste zuerst'), link: `_setPref('production_view','board');gotoView('deliveries')`, linkLabel: _t('Board öffnen →') }) : '';
+
+  // ── Aufträge & Angebote mit Fortschritt
+  const ords = [...(d.openQuotes || []), ...(d.openOrders || [])];
+  const progress = o => {
+    if (typeof _orderFlow !== 'function') return '';
+    const f = _orderFlow({ ...o, deliveries: o.deliveries || [] });
+    return `<span class="db-prog" title="${esc(_FLOW_STEPS[Math.min(f.cur, _FLOW_STEPS.length - 1)] || '')}">${_FLOW_STEPS.map((_, i) =>
+      `<span style="background:${f.skip.has(i) ? 'var(--bg3)' : i <= f.done ? 'var(--green)' : i === f.cur ? 'var(--blue)' : 'var(--bg4)'}"></span>`).join('')}</span>`;
+  };
+  const stepLabel = o => typeof _orderFlow === 'function' ? (_FLOW_STEPS[Math.min(_orderFlow({ ...o, deliveries: o.deliveries || [] }).cur, _FLOW_STEPS.length - 1)] || '') : ORDER_ST_LABEL[o.status];
+  const auftraege = ords.length ? _dbCard(_t('Aufträge & Angebote'), ords.slice(0, 6).map(o => `<div class="db-row" onclick="gotoView('orders');openOrderDetail(${o.id})">
+      <span class="db-mono" style="color:var(--blue)">${esc(o.number)}</span>
+      <div class="db-row-text"><div>${esc(o.title)}</div><div class="db-sub">${esc(o.customer_name || '—')}${o.status === 'QUOTE' && o.valid_until ? ' · ' + _dashDue(o.valid_until, 'quote') : o.delivery_date ? ' · ' + _dashDue(o.delivery_date, 'order') : ''}</div></div>
+      ${progress(o)}<span class="db-step">${esc(stepLabel(o))}</span>
+      <span class="db-mono db-amount">${fmtCHF(o.total || 0)}</span>
+    </div>`).join('') + (ords.length > 6 ? `<div class="db-more">${_t('+ {n} weitere', { n: ords.length - 6 })}</div>` : ''),
+    { sub: _t('offen'), link: `gotoView('orders')`, linkLabel: _t('Alle →') }) : '';
+
+  // ── Geld
+  const moneyRow = (label, amount, due, onclick, fmt = fmtCHF) => {
+    const n = due ? _daysFrom(due) : null;
+    return `<div class="db-line db-click" onclick="${onclick}"><span>${label}</span><span class="db-mono" style="color:${n == null ? 'var(--t1)' : n < 0 ? 'var(--red)' : n <= 7 ? 'var(--amber)' : 'var(--t1)'}">${fmt(amount)}</span></div>`;
+  };
+  const rec = pay.receivable || [], pyb = pay.payable || [];
+  const geld = rec.length || pyb.length ? _dbCard(_t('Geld'), `
+    ${rec.length ? `<div class="db-label">${_t('Offene Rechnungen')}</div>${rec.slice(0, 3).map(r => moneyRow(`${esc(r.number)} · ${esc(r.customer_name || '—')}`, r.total, r.due_date, `gotoView('orders');openOrderDetail(${r.id})`, fmtPay)).join('')}` : ''}
+    ${pyb.length ? `<div class="db-label" style="margin-top:10px">${_t('Zu bezahlen')}</div>${pyb.slice(0, 3).map(p => moneyRow(`${esc(p.number)} · ${esc(p.supplier_name || '—')}`, p.total, p.due_date, `_gotoPo(${p.id})`)).join('')}` : ''}`) : '';
+
+  // ── Lager
+  const low = d.lowStock || [];
+  const todoLow = low.filter(i => !i.open_po);
+  const lager = low.length ? _dbCard(_t('Lager'), low.slice(0, 4).map(i => {
+    const pct = i.min_qty > 0 ? Math.max(3, Math.min(100, Math.round(i.stock_qty / i.min_qty * 100))) : 0;
+    const col = i.stock_qty < i.min_qty ? 'var(--red)' : 'var(--amber)';
+    const open = i.kind === 'rm' ? `gotoView('rawmaterials').then(()=>openRawMatDetail(${i.id}))` : `gotoView('inventory');openInventoryDetail(${i.id})`;
+    return `<div class="db-stock db-click" onclick="${open}">
+      <div class="db-line"><span>${i.kind === 'rm' ? '🧵 ' : ''}${esc(i.name)}</span><span class="db-mono" style="color:${col}">${fmtN(i.stock_qty, 1).replace(/\.0$/, '')} / ${fmtN(i.min_qty, 1).replace(/\.0$/, '')}</span></div>
+      <div class="db-bar" aria-hidden="true"><span style="width:${pct}%;background:${col}"></span></div>
+      ${i.open_po ? `<span class="db-sub">🛒 ${_t('bestellt')} · ${esc(i.open_po.number)}</span>` : ''}
     </div>`;
-  const money = v => `<span style="font-family:var(--mono);font-size:13px;color:var(--t1)">${fmtCHF(v || 0)}</span>`;
-  const who = x => `${esc(x.number)} · ${esc(x.customer_name || '—')}`;
+  }).join('') + (todoLow.length ? `<button class="btn btn-ghost btn-sm" style="margin-top:4px" onclick='reorderArticles(${JSON.stringify(todoLow.map(i => ({ kind: i.kind, id: i.id })))})'>${
+      todoLow.length === 1 ? _t('🛒 Nachbestellen') : _t('🛒 Alle {n} nachbestellen', { n: todoLow.length })}</button>` : ''),
+    { sub: _t('unter Mindestbestand'), link: `gotoView('inventory')` }) : '';
 
-  const sections = [
-    section(_t('Rückmeldungen'), d.openFeedback || [], 'feedback', f => row(`openFeedbackDetail(${f.id})`,
-      `<span title="${FEEDBACK_KIND[f.kind].label}">${FEEDBACK_KIND[f.kind].icon}</span>`, esc(_feedbackTitle(f.text)),
-      `${esc(f.user_name || '—')} · ${fmtDate(f.created_at)}`,
-      `<span style="font-size:13px;color:${FEEDBACK_KIND[f.kind].color}">${FEEDBACK_KIND[f.kind].label}</span>`),
-      'showFeedbackList()'),
-    section(_t('Produktion'), d.openDeliveries, 'deliveries', x => row(`gotoView('deliveries');openDeliveryDetail(${x.id})`,
-      stBadge('delivery', x.status), esc(x.title), who(x), _dashDue(x.delivery_date, 'delivery'))),
-    // Zahlungen: offene Kundenrechnungen und zu bezahlende Lieferantenrechnungen
-    section(_t('Offene Rechnungen'), d.payments?.receivable || [], 'orders', o => row(`gotoView('orders');openOrderDetail(${o.id})`,
-      '<span style="font-size:15px" title="' + _t('Rechnung an Kunde') + '">🧾</span>', esc(o.title), who(o),
-      `<span style="font-family:var(--mono);font-size:13px;color:var(--t1)">${fmtPay(o.total)}</span>` + (o.due_date ? _dashDue(o.due_date, 'invoice') : '')),
-      `_orderFilter={text:'',status:'',dateFrom:'',dateTo:'',pay:'open'};gotoView('orders')`),
-    section(_t('Zu bezahlen'), d.payments?.payable || [], 'purchasing', p => row(`gotoView('purchasing').then(()=>openPoDetail(${p.id}))`,
-      '<span style="font-size:15px" title="' + _t('Rechnung vom Lieferanten') + '">💳</span>', esc(p.supplier_name || '—'),
-      [p.number, p.supplier_invoice_no ? _t('Rechnung {nr}', { nr: p.supplier_invoice_no }) : ''].filter(Boolean).map(esc).join(' · '),
-      money(p.total) + (p.due_date ? _dashDue(p.due_date, 'invoice') : `<span style="font-size:13px;color:var(--t4)">${_t('ohne Fälligkeit')}</span>`)),
-      `_poFilter={text:'',status:'',pay:'open'};_setPurchasingTab('orders',false);gotoView('purchasing')`),
-    section(_t('Aufträge'), d.openOrders, 'orders', o => row(`gotoView('orders');openOrderDetail(${o.id})`,
-      stBadge('order', o.status), esc(o.title), who(o), money(o.total) + _dashDue(o.delivery_date, 'order'))),
-    section(_t('Angebote'), d.openQuotes, 'orders', q => row(`gotoView('orders');openOrderDetail(${q.id})`,
-      stBadge('order', q.status), esc(q.title), who(q), money(q.total) + _dashDue(q.valid_until, 'quote'))),
-    section(_t('Zur Freigabe'), d.inReview, '', r => row(`gotoPlmItem(${r.id})`,
-      _itemChip(r.item_type, 18), esc(r.name), `${esc(r.item_number)} · ${esc(r.project_number)}`,
-      `<span class="status st-REV">rev${esc(r.rev)}</span>`)),
-    // Alle Checkouts; ab 14 Tagen gelb, ab 30 rot — damit keiner vergessen geht
-    section(_t('Ausgecheckt'), d.checkouts || [], '', c => {
-      const days = Math.floor((Date.now() - new Date(c.since)) / 86400000);
-      const col = days > 30 ? 'var(--red)' : days > 14 ? 'var(--amber)' : 'var(--t3)';
-      return row(`gotoPlmItem(${c.item_id})`, _itemChip(c.item_type, 18), esc(c.name),
-        `${esc(c.item_number)} · ${c.this_pc ? _t('auf diesem PC') : _t('auf {host}', { host: esc(c.host) })}`,
-        `<span style="font-size:13px;color:${col};white-space:nowrap" title="${_t('Ausgecheckt am {date}', { date: fmtD(c.since) })}">${
-          days < 1 ? _t('seit heute') : days === 1 ? _t('seit gestern') : _t('seit {n} Tagen', { n: days })}</span>`);
-    }),
-    section(_t('Änderungen'), d.openEcrs || [], 'ecr', e => row(`gotoView('ecr').then(() => openEcrDetail(${e.id}))`,
-      ecrBadge(e.status), esc(e.title), `${esc(e.number)} · ${e.item_count} ${e.item_count === 1 ? _t('Teil') : _t('Teile')}`, '')),
-    section(_t('Lager nachbestellen'), d.lowStock, 'inventory', i => {
-      const col = i.stock_qty < i.min_qty ? 'var(--red)' : 'var(--amber)';
-      const open = i.kind === 'rm' ? `gotoView('rawmaterials').then(()=>openRawMatDetail(${i.id}))` : `gotoView('inventory');openInventoryDetail(${i.id})`;
-      return row(open,
-        `<span style="display:block;width:7px;height:7px;border-radius:50%;background:${col}"></span>`,
-        (i.kind === 'rm' ? '🧵 ' : '') + esc(i.name), [i.color, i.material].filter(Boolean).map(esc).join(' · '),
-        `<span style="font-family:var(--mono);font-size:13px;color:${col}">${fmtN(i.stock_qty, 1)} / min ${fmtN(i.min_qty, 1)} ${esc(_unit(i.unit))}</span>`
-        + (i.open_po
-          ? `<span class="chip" style="font-size:11px" onclick="event.stopPropagation();_gotoPo(${i.open_po.id})" title="${_t('Schon nachbestellt — Bestellung öffnen')}">🛒 ${esc(i.open_po.number)}</span>`
-          : `<button class="btn btn-ghost btn-sm" style="font-size:12px;padding:1px 7px" onclick="event.stopPropagation();reorderArticles([{kind:'${i.kind}',id:${i.id}}])" title="${_t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung')}">${_t('🛒 Nachbestellen')}</button>`));
-    }, `gotoView('inventory')`, (() => {
-      const todo = (d.lowStock || []).filter(i => !i.open_po);
-      return todo.length > 1 ? `<button class="btn btn-ghost btn-sm" style="font-size:12px;padding:1px 8px" onclick='reorderArticles(${JSON.stringify(todo.map(i => ({ kind: i.kind, id: i.id })))})'>${_t('🛒 Alle {n} nachbestellen', { n: todo.length })}</button>` : '';
-    })()),
-  ].join('');
+  // ── PLM
+  const newFiles = newInCheckout.reduce((s, n) => s + (n.kind === 'item' ? n.new_files.length : 1), 0);
+  const tile = (n, label, onclick, color) => `<button type="button" class="db-tile" onclick="${onclick}"><span class="db-mono"${n && color ? ` style="color:${color}"` : ''}>${n}</span><span>${label}</span></button>`;
+  const plm = _dbCard('PLM', `<div class="db-tiles">
+    ${tile((d.inReview || []).length, _t('zur Freigabe'), (d.inReview || []).length ? `gotoPlmItem(${d.inReview[0].id})` : `gotoView('projects')`, 'var(--amber)')}
+    ${tile((d.openEcrs || []).length, _t('Änderungen offen'), `gotoView('ecr')`)}
+    ${tile((d.checkouts || []).length, _t('ausgecheckt'), 'showCheckoutList()')}
+    ${tile(newFiles, _t('neu im Checkout'), 'showCheckoutList()', 'var(--amber)')}
+  </div>`);
 
-  const month = new Date().toLocaleDateString(LOCALE, { month: 'long' });
-  setLeftBody(`<div style="max-width:760px;padding-bottom:24px">
-    <div style="display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;margin-bottom:14px;font-size:13px;color:var(--t3)">
-      <span>${_t('Umsatz {month}', { month })} <strong style="font-family:var(--mono);color:var(--t1);font-size:15px;margin-left:4px">${fmtCHF(d.revenueMonth || 0)}</strong></span>
-      <span>${_t('gesamt')} <span style="font-family:var(--mono);color:var(--t2);margin-left:4px">${fmtCHF(d.revenueTotal || 0)}</span></span>
-      ${_dashPayments(d.payments)}
+  setLeftBody(`<div class="db-wrap">
+    ${head}${kpis}${todoHtml}
+    <div class="db-cols">
+      <div class="db-col-main">${werkstatt}${auftraege}</div>
+      <div class="db-col-side">${geld}${lager}${plm}</div>
     </div>
-    ${sections || `<div class="empty"><div class="empty-icon" style="color:var(--green)">✓</div><div class="empty-text">${_t('Nichts offen — alles erledigt.')}</div></div>`}
-    ${!d.openFeedback?.length && d.doneFeedback ? `<div style="font-size:13px;color:var(--t3);margin:0 0 12px 2px">
-      ${_t('Rückmeldungen: alle {n} erledigt', { n: d.doneFeedback })} · <span onclick="showFeedbackList()" style="color:var(--blue);cursor:pointer">${_t('Liste →')}</span></div>` : ''}
     ${_dashStats(d.stats)}
   </div>`);
 }

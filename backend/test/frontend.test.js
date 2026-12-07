@@ -1299,3 +1299,28 @@ test('Ablauf im Auftrag: der nächste Schritt passt zum Stand', () => {
   const fertig = F._orderFlow({ id: 1, status: 'INVOICED', paid_at: '2026-12-01', deliveries: [] });
   assert.deepStrictEqual([fertig.next, fertig.done, [...fertig.skip].sort()], [null, 6, [0, 2, 3]], 'ohne Angebot und Produktion: übersprungen');
 });
+
+test('Dashboard „Zu erledigen“: das Dringende aus allen Bereichen, rot vor gelb vor blau vor grau', () => {
+  global.fmtPay = v => 'CHF ' + (+v).toFixed(2);
+  global.DELIVERY_ST_LABEL = { DRAFT: 'Geplant', PRODUCTION: 'In Produktion', READY: 'Hergestellt', DELIVERED: 'Geliefert' };
+  global._feedbackTitle = t => t;
+  const D = evalPart('js/03-dashboard.js', '// ── Bausteine', '// Datenbank: dieselben', '({ _dashTodo })');
+  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+  const todo = D._dashTodo({
+    payments: { receivable: [{ id: 1, number: 'AUF-9', customer_name: 'Muster AG', total: 310, due_date: day(-6) }, { id: 2, number: 'AUF-8', total: 50, due_date: day(10) }],
+      payable: [{ id: 3, number: 'EK-1', supplier_name: 'Filament GmbH', total: 99, due_date: day(-1) }] },
+    openDeliveries: [{ id: 4, number: 'PRD-14', title: 'Spritzenhalter', status: 'PRODUCTION', delivery_date: day(1) },
+      { id: 5, number: 'PRD-15', title: 'Später', status: 'DRAFT', delivery_date: day(9) }],
+    lowStock: [{ kind: 'rm', id: 6, name: 'PLA Schwarz', stock_qty: 0.4, min_qty: 2, unit: 'pcs', open_po: null },
+      { kind: 'inv', id: 7, name: 'Magnet', stock_qty: 1, min_qty: 5, unit: 'pcs', open_po: { id: 1, number: 'EK-2' } }],
+    openQuotes: [{ id: 8, number: 'AUF-10', title: 'Angebot', valid_until: day(2) }],
+    openOrders: [{ id: 9, number: 'AUF-11', title: 'Geliefert', status: 'DELIVERED' }],
+    inReview: [{ id: 10, name: 'Gehäuse', rev: '3', item_number: '002-prt-001' }],
+    checkouts: [{ item_id: 11, item_number: '002-asm-001', name: 'Halterset', since: day(-20) + 'T08:00:00Z', this_pc: true },
+      { item_id: 12, item_number: 'X', name: 'Frisch', since: day(-2) + 'T08:00:00Z', this_pc: true }],
+  }, [{ kind: 'root', name: 'neu.stl' }]);
+  assert.deepStrictEqual(todo.map(t => t.tag), ['ÜBERFÄLLIG', 'ZAHLEN', 'MORGEN', 'ANGEBOT', 'KNAPP', 'RECHNUNG', 'FREIGABE', 'CHECKOUT', 'NEU']);
+  assert.ok(!todo.some(t => /Magnet|Später|Frisch|AUF-8/.test(t.title)), 'nachbestellt, nicht bald fällig oder frisch: nicht dabei');
+  assert.match(todo[0].sub, /seit 6 Tagen fällig/);
+  assert.match(todo.find(t => t.tag === 'KNAPP').onclick, /reorderArticles\(\[\{kind:'rm',id:6\}\]\)/);
+});

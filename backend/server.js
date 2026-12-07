@@ -5986,7 +5986,7 @@ app.delete('/api/feedback/:id', (req, res) => {
 app.get('/api/dashboard', (req, res) => {
   const thisMonth = new Date().toISOString().slice(0, 7);
   const orders = (statuses, orderBy) => all(`
-    SELECT o.id, o.number, o.title, o.status, o.delivery_date, o.valid_until,
+    SELECT o.id, o.number, o.title, o.status, o.delivery_date, o.valid_until, o.origin_quote_number, o.paid_at,
       COALESCE(c.name, o.customer_name_free) as customer_name,
       SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)) as total
     FROM orders o
@@ -5994,16 +5994,23 @@ app.get('/api/dashboard', (req, res) => {
     LEFT JOIN order_items oi ON oi.order_id = o.id
     WHERE o.status IN (${statuses.map(() => '?').join(',')})
     GROUP BY o.id ORDER BY ${orderBy}`, statuses);
-  const openOrders = orders(['DRAFT', 'CONFIRMED'], 'o.id DESC');
+  // Offen: Entwurf, bestätigt und geliefert (noch zu fakturieren) — mit dem Stand
+  // ihrer Produktionsaufträge für die Fortschrittsleiste
+  const openOrders = orders(['DRAFT', 'CONFIRMED', 'DELIVERED'], 'o.id DESC');
+  const prodOf = {};
+  for (const d of all('SELECT order_id, status FROM deliveries WHERE order_id IS NOT NULL')) (prodOf[d.order_id] ??= []).push({ status: d.status });
+  openOrders.forEach(o => { o.deliveries = prodOf[o.id] || []; });
   // Angebote sind Aufträge in der Phase QUOTE — die bald ablaufenden zuerst
   const openQuotes = orders(['QUOTE'], 'o.valid_until IS NULL, o.valid_until, o.id DESC');
 
   // Produktion: noch nicht geliefert, die fälligsten zuerst
   const openDeliveries = all(`
-    SELECT d.id, d.number, d.title, d.status, d.delivery_date,
-      COALESCE(c.name, d.customer_name_free) as customer_name
+    SELECT d.id, d.number, d.title, d.status, d.delivery_date, d.order_id, o.number AS order_number,
+      COALESCE(c.name, d.customer_name_free) as customer_name,
+      (SELECT COUNT(*) FROM delivery_items di WHERE di.delivery_id = d.id) AS item_count
     FROM deliveries d
     LEFT JOIN customers c ON d.customer_id = c.id
+    LEFT JOIN orders o ON o.id = d.order_id
     WHERE d.status != 'DELIVERED'
     ORDER BY d.delivery_date IS NULL, d.delivery_date, d.id DESC`);
 
@@ -6029,6 +6036,14 @@ app.get('/api/dashboard', (req, res) => {
   ].sort((a, b) => (b.stock_qty < b.min_qty) - (a.stock_qty < a.min_qty) || a.name.localeCompare(b.name))
    .map(x => ({ ...x, open_po: openPoForArticle(x.kind, x.id) }));
 
+  // Umsatz der letzten sechs Monate (wie revenueMonth: nach Anlagedatum), ältester zuerst
+  const revenueMonths = () => Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (5 - i));
+    const m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return { month: m, total: get(`SELECT COALESCE(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)), 0) as total
+      FROM order_items oi JOIN orders o ON oi.order_id = o.id
+      WHERE o.status IN ('CONFIRMED','INVOICED','DELIVERED') AND o.created_at LIKE ?`, [m + '%'])?.total || 0 };
+  });
   const revenue = monthOnly => get(`
     SELECT COALESCE(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)), 0) as total
     FROM order_items oi JOIN orders o ON oi.order_id = o.id
@@ -6085,7 +6100,7 @@ app.get('/api/dashboard', (req, res) => {
   const doneFeedback = isAdminReq(req) ? n("SELECT COUNT(*) n FROM feedback WHERE status='DONE'") : 0;
 
   res.json({ openDeliveries, openOrders, openQuotes, inReview, lowStock, openEcrs, openFeedback, doneFeedback, payments: openPayments(), checkouts,
-    revenueMonth: revenue(true), revenueTotal: revenue(false), stats });
+    revenueMonth: revenue(true), revenueTotal: revenue(false), revenueMonths: revenueMonths(), stats });
 });
 
 // ==============================================================

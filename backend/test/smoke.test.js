@@ -591,6 +591,24 @@ test('Nachbestellen: Rohmaterial auf dem Dashboard, Lieferant und Preis der letz
   for (const id of [po.id, neu.id, mag.id]) await api(`/api/purchase-orders/${id}`, 'DELETE');
 });
 
+test('Dashboard: Umsatz der letzten sechs Monate, Aufträge mit Stand der Produktion', async () => {
+  const o = await api('/api/orders', 'POST', { title: 'Dash-Fortschritt' });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Teil', quantity: 2, unit_price: 10 });
+  const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  await api(`/api/deliveries/${d.id}/status`, 'PUT', { status: 'PRODUCTION' });
+  const dash = await api('/api/dashboard');
+  assert.strictEqual(dash.revenueMonths.length, 6);
+  const now = new Date(), m = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  assert.strictEqual(dash.revenueMonths.at(-1).month, m, 'der laufende Monat zuletzt');
+  assert.ok(dash.revenueMonths.at(-1).total >= 20);
+  const row = dash.openOrders.find(x => x.id === o.id);
+  assert.deepStrictEqual(row.deliveries, [{ status: 'PRODUCTION' }]);
+  const pd = dash.openDeliveries.find(x => x.id === d.id);
+  assert.deepStrictEqual([pd.item_count, pd.order_number], [1, o.number]);
+  await api(`/api/deliveries/${d.id}`, 'DELETE');
+  await api(`/api/orders/${o.id}`, 'DELETE');
+});
+
 test('Preis-Sync: Produktion → Auftrag', async () => {
   const deliveries = await api('/api/deliveries');
   const d = await api(`/api/deliveries/${deliveries[0].id}`);
