@@ -68,6 +68,7 @@ async function openNormteilDetail(id) {
       <div style="display:flex;gap:6px;margin-bottom:14px">
         <button class="btn btn-ghost btn-sm" onclick="openNormteilModal(${id})">${_t('✎ Bearbeiten')}</button>
         <button class="btn btn-ghost btn-sm" onclick="cloneNormteil(${id})">${_t('⧉ Duplizieren')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="reorderArticles([{kind:'std',id:${id}}])" title="${_t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung')}">${_t('🛒 Nachbestellen')}</button>
         <button class="btn btn-red btn-sm" onclick="delNormteil(${id})">🗑</button>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
@@ -397,6 +398,24 @@ async function generatePoDoc(id) {
   const w = window.open('', '_blank', 'width=950,height=750');
   w.document.write(html);
   w.document.close();
+}
+
+// Nachbestellen: Bestellung(en) im Entwurf, pro Lieferant eine — Lieferant,
+// Menge und Preis der letzten Bestellung. Eine Bestellung: gleich öffnen.
+// items: [{ kind: 'inv' | 'rm' | 'std', id }]
+async function reorderArticles(items, force = false) {
+  let r;
+  try { r = await api('/api/purchase-orders/reorder', 'POST', { items, force }); } catch { return; }
+  if (!r.purchase_orders.length && r.skipped.length) {
+    const s = r.skipped[0];
+    if (confirm(_t('{name} ist schon bestellt ({number}). Trotzdem nochmals bestellen?', { name: s.name, number: s.po.number }))) return reorderArticles(items, true);
+    return;
+  }
+  const n = r.purchase_orders.reduce((a, p) => a + p.lines, 0);
+  toast(_t(n === 1 ? '1 Position nachbestellt — Bestellung im Entwurf' : '{n} Positionen nachbestellt — Bestellung im Entwurf', { n })
+    + (r.skipped.length ? ' · ' + _t('{n} schon bestellt', { n: r.skipped.length }) : ''), 'ok');
+  if (r.purchase_orders.length === 1) _gotoPo(r.purchase_orders[0].id);
+  else { _setPurchasingTab('orders', false); gotoView('purchasing'); }
 }
 
 // Bestellungen, in denen ein Normteil oder Rohmaterial verknüpft ist — ein
@@ -1039,6 +1058,9 @@ function _rcvRender() {
           </select>
         </div>
         ${l.link === 'none' && !l.locked ? `<div style="font-size:12px;color:var(--amber);margin-top:4px">${_t('Nicht verknüpft — wird nicht ins Lager gebucht.')}</div>` : ''}
+        ${(() => { const p = _rcvPriceChange(l); return p ? `<label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--t2);margin-top:6px;cursor:pointer">
+          <input type="checkbox" ${l.update_price !== false ? 'checked' : ''} onchange="_rcv.lines[${i}].update_price=this.checked">
+          ${_t('Stückpreis im {what} von {old} auf {new} aktualisieren', { what: p.what, old: fmtCHF(p.old), new: fmtCHF(p.price) })}</label>` : ''; })()}
         ${newFields}${lotRows}
       </div>`;
     }).join('')}
@@ -1050,6 +1072,23 @@ function _rcvRender() {
         ${_t('Bestellung abschliessen — der Rest kommt nicht mehr')}</label>
     </div>` : ''}`;
 }
+// Bezahlter Preis weicht vom Stückpreis im Normteil / Lagerartikel ab? Dann
+// anbieten, ihn zu übernehmen — die Kalkulation rechnet mit dem Stückpreis
+function _rcvPriceChange(l) {
+  const price = l.item.unit_price;
+  if (price == null) return null;
+  const [t, id] = l.locked ? _poItemLink(l.item).split(':') : l.link.split(':');
+  if (t === 'std') {
+    const sp = _rcv.stdParts.find(x => x.id == id);
+    return sp && sp.unit_price !== price ? { what: _t('Normteil'), old: sp.unit_price ?? 0, price } : null;
+  }
+  if (t === 'inv') {
+    const inv = _rcv.invItems.find(x => x.id == id);
+    return inv && inv.price_per_unit !== price ? { what: _t('Lagerartikel'), old: inv.price_per_unit ?? 0, price } : null;
+  }
+  return null;
+}
+
 function _rcvQty(i, v) {
   const l = _rcv.lines[i];
   l.qty = Math.max(0, parseFloat(v) || 0);
@@ -1084,7 +1123,8 @@ async function confirmPoReceive() {
       : l.link === 'new_rm' ? { type: 'new_rm', name: l.name.trim(), material_type: l.material_type.trim(), color: l.color.trim() }
       : l.link === 'new_inv' ? { type: 'new_inv', name: l.name.trim(), category: l.category }
       : l.link === 'none' ? { type: 'none' } : { type: t, id: Number(id) };
-    return { id: l.id, qty: l.qty, link, lots: _isRmLink(l.link) ? l.lots : [] };
+    return { id: l.id, qty: l.qty, link, lots: _isRmLink(l.link) ? l.lots : [],
+      update_price: !!_rcvPriceChange(l) && l.update_price !== false && l.qty > 0 };
   });
   const files = Array.from(document.getElementById('rcv-files')?.files || []);
   let po;

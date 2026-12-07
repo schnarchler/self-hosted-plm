@@ -79,11 +79,11 @@ async function renderDashboard() {
       <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:2px">${right}</div>
     </div>`;
   // link: Ziel für „Liste →" — ein Ansichtsname oder ein eigener Aufruf
-  const section = (title, list, view, render, link = `gotoView('${view}')`) => !list.length ? '' : `
+  const section = (title, list, view, render, link = `gotoView('${view}')`, extra = '') => !list.length ? '' : `
     <div style="background:var(--bg1);border:1px solid var(--line);border-radius:var(--r);padding:10px 6px 6px;margin-bottom:12px">
       <div style="display:flex;align-items:baseline;gap:8px;padding:0 10px 6px">
         <span style="font-size:13px;font-weight:600">${title}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--t3)">${list.length}</span>
+        <span style="font-family:var(--mono);font-size:13px;color:var(--t3)">${list.length}</span>${extra}
         ${view ? `<span onclick="${link}" style="margin-left:auto;font-size:13px;color:var(--blue);cursor:pointer">${list.length > DASH_MAX ? _t('alle {n} →', { n: list.length }) : _t('Liste →')}</span>` : ''}
       </div>
       ${list.slice(0, DASH_MAX).map(render).join('')}
@@ -120,11 +120,18 @@ async function renderDashboard() {
       ecrBadge(e.status), esc(e.title), `${esc(e.number)} · ${e.item_count} ${e.item_count === 1 ? _t('Teil') : _t('Teile')}`, '')),
     section(_t('Lager nachbestellen'), d.lowStock, 'inventory', i => {
       const col = i.stock_qty < i.min_qty ? 'var(--red)' : 'var(--amber)';
-      return row(`gotoView('inventory');openInventoryDetail(${i.id})`,
+      const open = i.kind === 'rm' ? `gotoView('rawmaterials').then(()=>openRawMatDetail(${i.id}))` : `gotoView('inventory');openInventoryDetail(${i.id})`;
+      return row(open,
         `<span style="display:block;width:7px;height:7px;border-radius:50%;background:${col}"></span>`,
-        esc(i.name), [i.color, i.material].filter(Boolean).map(esc).join(' · '),
-        `<span style="font-family:var(--mono);font-size:13px;color:${col}">${fmtN(i.stock_qty, 1)} / min ${fmtN(i.min_qty, 1)} ${esc(_unit(i.unit))}</span>`);
-    }),
+        (i.kind === 'rm' ? '🧵 ' : '') + esc(i.name), [i.color, i.material].filter(Boolean).map(esc).join(' · '),
+        `<span style="font-family:var(--mono);font-size:13px;color:${col}">${fmtN(i.stock_qty, 1)} / min ${fmtN(i.min_qty, 1)} ${esc(_unit(i.unit))}</span>`
+        + (i.open_po
+          ? `<span class="chip" style="font-size:11px" onclick="event.stopPropagation();_gotoPo(${i.open_po.id})" title="${_t('Schon nachbestellt — Bestellung öffnen')}">🛒 ${esc(i.open_po.number)}</span>`
+          : `<button class="btn btn-ghost btn-sm" style="font-size:12px;padding:1px 7px" onclick="event.stopPropagation();reorderArticles([{kind:'${i.kind}',id:${i.id}}])" title="${_t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung')}">${_t('🛒 Nachbestellen')}</button>`));
+    }, `gotoView('inventory')`, (() => {
+      const todo = (d.lowStock || []).filter(i => !i.open_po);
+      return todo.length > 1 ? `<button class="btn btn-ghost btn-sm" style="font-size:12px;padding:1px 8px" onclick='reorderArticles(${JSON.stringify(todo.map(i => ({ kind: i.kind, id: i.id })))})'>${_t('🛒 Alle {n} nachbestellen', { n: todo.length })}</button>` : '';
+    })()),
   ].join('');
 
   const month = new Date().toLocaleDateString(LOCALE, { month: 'long' });
@@ -147,7 +154,7 @@ async function renderDashboard() {
 // es ist. Die Details sind aufgezeichnete Werte und bleiben unverändert.
 const _HISTORY_ACTIONS = [
   _k('Abgelehnt'), _k('Angebot erstellt'), _k('Angelegt'), _k('Artikel-Nr. vergeben'), _k('Ausgecheckt'),
-  _k('Beleg angehängt'), _k('Beleg gelöscht'), _k('Zahlung'),
+  _k('Beleg angehängt'), _k('Beleg gelöscht'), _k('Zahlung'), _k('Preis übernommen'), _k('Teillieferung erhalten'), _k('Wareneingang'),
   _k('BOM importiert'), _k('BOM: Position entfernt'), _k('BOM: Position hinzugefügt'), _k('BOM: Revision'),
   _k('Beschreibung geändert'), _k('Bestätigt'), _k('Datei gelöscht'), _k('Datei hinzugefügt'),
   _k('Dokument gelöscht'), _k('Dokument hochgeladen'), _k('Druckparameter'), _k('Druckparameter geändert'),

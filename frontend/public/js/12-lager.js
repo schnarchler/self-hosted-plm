@@ -151,6 +151,7 @@ async function openInventoryDetail(id) {
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">
         <button class="btn btn-primary btn-sm" onclick="openMovementModal(${id},'in')">${_t('+ Zugang')}</button>
         <button class="btn btn-amber btn-sm" onclick="openMovementModal(${id},'out')">${_t('− Abgang')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="reorderArticles([{kind:'inv',id:${id}}])" title="${_t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung')}">${_t('🛒 Nachbestellen')}</button>
         <button class="btn btn-ghost btn-sm" onclick="openInventoryModal(${id})">${_t('✏️ Bearbeiten')}</button>
         <button class="btn btn-red btn-sm" onclick="delInventoryItem(${id})">${_t('🗑 Löschen')}</button>
       </div>
@@ -601,6 +602,7 @@ async function openRawMatDetail(id) {
     <div id="rm-info">
       <div style="display:flex;gap:6px;margin-bottom:14px">
         <button class="btn btn-ghost btn-sm" onclick="openRawMatModal(${id})">${_t('✎ Bearbeiten')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="reorderArticles([{kind:'rm',id:${id}}])" title="${_t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung')}">${_t('🛒 Nachbestellen')}</button>
         <button class="btn btn-red btn-sm" onclick="delRawMat(${id})">🗑</button>
       </div>
       <div style="display:flex;align-items:center;gap:16px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:14px">

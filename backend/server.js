@@ -5958,10 +5958,15 @@ app.get('/api/dashboard', (req, res) => {
     ORDER BY r.updated_at DESC`);
 
   // Lager auf oder unter dem Mindestbestand, die knappsten zuerst
-  const lowStock = all(`
-    SELECT id, name, color, material, unit, stock_qty, min_qty FROM inventory_items
-    WHERE min_qty > 0 AND stock_qty <= min_qty
-    ORDER BY stock_qty < min_qty DESC, name`);
+  // Lagerartikel und Rohmaterial auf oder unter dem Mindestbestand, die
+  // knappsten zuerst — mit der offenen Bestellung, falls schon nachbestellt
+  const lowStock = [
+    ...all(`SELECT id, name, color, material, unit, stock_qty, min_qty, 'inv' AS kind FROM inventory_items
+      WHERE min_qty > 0 AND stock_qty <= min_qty`),
+    ...all(`SELECT id, name, color, material_type AS material, unit, stock_qty, min_qty, 'rm' AS kind FROM raw_materials
+      WHERE min_qty > 0 AND stock_qty <= min_qty`),
+  ].sort((a, b) => (b.stock_qty < b.min_qty) - (a.stock_qty < a.min_qty) || a.name.localeCompare(b.name))
+   .map(x => ({ ...x, open_po: openPoForArticle(x.kind, x.id) }));
 
   const revenue = monthOnly => get(`
     SELECT COALESCE(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)), 0) as total
@@ -8694,6 +8699,85 @@ app.put('/api/purchase-orders/:id', (req, res) => {
   res.json(poWithItems(po));
 });
 
+// ── NACHBESTELLEN ─────────────────────────────────────────────
+// Artikel: kind 'inv' (Lagerartikel), 'rm' (Rohmaterial), 'std' (Normteil).
+// Spalten der Bestellposition, über die er verknüpft ist — ein Lagerartikel
+// eines Normteils läuft auch über das Normteil.
+function _articleCols(kind, id) {
+  if (kind === 'rm') return [['raw_material_id', id]];
+  if (kind === 'std') return [['std_part_id', id]];
+  const inv = get('SELECT std_part_id FROM inventory_items WHERE id=?', [id]);
+  return [['inventory_item_id', id], ...(inv?.std_part_id ? [['std_part_id', inv.std_part_id]] : [])];
+}
+const _artWhere = cols => '(' + cols.map(([c]) => `poi.${c}=?`).join(' OR ') + ')';
+// Offene Bestellung mit diesem Artikel (Entwurf oder bestellt, noch nicht ganz da)
+function openPoForArticle(kind, id) {
+  const cols = _articleCols(kind, id);
+  return get(`SELECT po.id, po.number, po.status FROM purchase_order_items poi JOIN purchase_orders po ON po.id=poi.po_id
+    WHERE ${_artWhere(cols)} AND po.status IN ('DRAFT','ORDERED') AND COALESCE(poi.received_qty,0) < poi.quantity
+    ORDER BY po.id DESC LIMIT 1`, cols.map(c => c[1])) || null;
+}
+// Letzte Bestellposition dieses Artikels (nicht storniert) — Lieferant, Menge, Preis
+function lastPoLineForArticle(kind, id) {
+  const cols = _articleCols(kind, id);
+  return get(`SELECT poi.*, po.supplier_id, po.supplier_name_free FROM purchase_order_items poi JOIN purchase_orders po ON po.id=poi.po_id
+    WHERE ${_artWhere(cols)} AND po.status!='CANCELLED'
+    ORDER BY COALESCE(po.order_date, substr(po.created_at,1,10)) DESC, po.id DESC LIMIT 1`, cols.map(c => c[1])) || null;
+}
+// Nachbestellen: pro Lieferant eine Bestellung im Entwurf — eine schon offene
+// im Entwurf beim selben Lieferanten bekommt die Positionen dazu. Lieferant,
+// Menge, Bezeichnung und Preis aus der letzten Bestellung des Artikels; ohne
+// eine: Lieferant des Lagerartikels, Menge bis zum Mindestbestand, Preis aus
+// dem Artikel. Schon offen bestellte Artikel werden übersprungen (force: trotzdem).
+//   body: { items: [{ kind, id, qty? }], force? }
+app.post('/api/purchase-orders/reorder', (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  const groups = new Map(), skipped = [];
+  for (const it of items) {
+    const kind = ['inv', 'rm', 'std'].includes(it.kind) ? it.kind : null;
+    const art = kind && get(`SELECT * FROM ${{ inv: 'inventory_items', rm: 'raw_materials', std: 'standard_parts' }[kind]} WHERE id=?`, [it.id]);
+    if (!art) continue;
+    const name = kind === 'std' ? (art.designation || art.name) : art.name;
+    const open = openPoForArticle(kind, art.id);
+    if (open && !req.body?.force) { skipped.push({ kind, id: art.id, name, po: open }); continue; }
+    const last = lastPoLineForArticle(kind, art.id);
+    const supplierId = last ? last.supplier_id : kind === 'inv' ? art.supplier_id : null;
+    const supplierFree = last && !last.supplier_id ? (last.supplier_name_free || '') : '';
+    const qty = parseFloat(it.qty) > 0 ? parseFloat(it.qty)
+      : last ? last.quantity : Math.max(1, Math.ceil((art.min_qty || 0) - (art.stock_qty || 0)));
+    const price = last?.unit_price ?? (kind === 'std' ? art.unit_price : kind === 'inv' ? art.price_per_unit : null) ?? null;
+    const key = supplierId ? 's' + supplierId : 'f:' + supplierFree;
+    if (!groups.has(key)) groups.set(key, { supplierId, supplierFree, lines: [] });
+    groups.get(key).lines.push({ kind, art, name, qty, price, unit: last?.unit || art.unit || 'pcs', description: last?.description || name });
+  }
+  const pos = [];
+  tx(() => {
+    for (const g of groups.values()) {
+      let po = get(`SELECT * FROM purchase_orders WHERE status='DRAFT' AND ${g.supplierId ? 'supplier_id=?' : "supplier_id IS NULL AND COALESCE(supplier_name_free,'')=?"}
+        ORDER BY id DESC LIMIT 1`, [g.supplierId || g.supplierFree]);
+      if (!po) {
+        const number = nextPoNumber();
+        const id = runGetId('INSERT INTO purchase_orders (number,supplier_id,supplier_name_free,notes) VALUES (?,?,?,?)',
+          [number, g.supplierId || null, g.supplierFree, 'Nachbestellung']);
+        log('purchase_order', id, 'Erstellt', `${number} · Nachbestellung`);
+        po = get('SELECT * FROM purchase_orders WHERE id=?', [id]);
+      }
+      let p = get('SELECT COALESCE(MAX(position),0) AS m FROM purchase_order_items WHERE po_id=?', [po.id]).m;
+      for (const l of g.lines) {
+        const link = { rm: null, inv: null, std: null };
+        if (l.kind === 'rm') link.rm = l.art.id;
+        else if (l.kind === 'std') link.std = l.art.id;
+        else { link.inv = l.art.id; link.std = l.art.std_part_id || null; }
+        runGetId('INSERT INTO purchase_order_items (po_id,description,quantity,unit,unit_price,inventory_item_id,raw_material_id,std_part_id,notes,position) VALUES (?,?,?,?,?,?,?,?,?,?)',
+          [po.id, l.description, l.qty, normUnit(l.unit), l.price, link.inv, link.rm, link.std, '', ++p]);
+        log('purchase_order', po.id, 'Position hinzugefügt', `„${HIST_FMT.text(l.description)}" · ${_histNum(l.qty)} ${unitLabel(normUnit(l.unit))} · nachbestellt`);
+      }
+      pos.push({ id: po.id, number: po.number, lines: g.lines.length });
+    }
+  });
+  res.json({ purchase_orders: pos, skipped });
+});
+
 // ── WARENEINGANG ──────────────────────────────────────────────
 // Eine Position (ganz oder teilweise) ins Lager buchen. lots: [{ qty, lot }]
 // für Rohmaterial — ihre Summe ist die Menge; ohne lots eine Buchung ohne Lot.
@@ -8827,6 +8911,23 @@ app.post('/api/purchase-orders/:id/receive', (req, res) => {
       const qty = parseFloat(l.qty) || 0;
       const lots = (l.lots || []).map(x => ({ qty: parseFloat(x.qty) || 0, lot: String(x.lot || '').trim() })).filter(x => x.qty > 0);
       bookPoItemReceipt(po, it, qty, lots, note);
+      // Stückpreis im Artikel auf den bezahlten Preis (Kalkulation rechnet damit)
+      if (l.update_price && it.unit_price != null) {
+        if (it.std_part_id) {
+          const sp = get('SELECT unit_price, designation FROM standard_parts WHERE id=?', [it.std_part_id]);
+          if (sp && sp.unit_price !== it.unit_price) {
+            run('UPDATE standard_parts SET unit_price=? WHERE id=?', [it.unit_price, it.std_part_id]);
+            log('purchase_order', po.id, 'Preis übernommen', `Normteil ${sp.designation}: ${_histNum(sp.unit_price ?? 0)} → ${_histNum(it.unit_price)}`);
+          }
+        }
+        if (it.inventory_item_id) {
+          const inv = get('SELECT price_per_unit, name FROM inventory_items WHERE id=?', [it.inventory_item_id]);
+          if (inv && inv.price_per_unit !== it.unit_price) {
+            run(`UPDATE inventory_items SET price_per_unit=?, updated_at=datetime('now') WHERE id=?`, [it.unit_price, it.inventory_item_id]);
+            log('inventory', it.inventory_item_id, 'Preis geändert', `${_histNum(inv.price_per_unit ?? 0)} → ${_histNum(it.unit_price)} (Wareneingang ${po.number})`);
+          }
+        }
+      }
       if (qty > 0) booked.push(`${_histPos(it)} ${_histNum(qty)} ${unitLabel(it.unit)}${lots.some(x => x.lot) ? ' (Lot ' + lots.map(x => x.lot).filter(Boolean).join(', ') + ')' : ''}`);
     }
     const rest = all('SELECT quantity, received_qty FROM purchase_order_items WHERE po_id=?', [po.id])

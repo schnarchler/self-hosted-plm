@@ -545,6 +545,52 @@ test('Ablauf: fehlende Positionen, Liefertermin nachführen, Produktion des Auft
   await api(`/api/orders/${o.id}`, 'DELETE');
 });
 
+test('Nachbestellen: Rohmaterial auf dem Dashboard, Lieferant und Preis der letzten Bestellung, Preis aus dem Wareneingang', async () => {
+  const lf = await api('/api/suppliers', 'POST', { name: 'Nachschub AG' });
+  const lf2 = await api('/api/suppliers', 'POST', { name: 'Schraubenhandel' });
+  const rm = await api('/api/raw-materials', 'POST', { name: 'PETG Orange', unit: 'pcs', min_qty: 2 });
+  const sp = await api('/api/standard-parts', 'POST', { designation: 'DIN 912 M3x8', unit_price: 0.05 });
+  const inv = await api('/api/inventory', 'POST', { name: 'Magnet 6x3', category: 'hardware', min_qty: 50, supplier_id: lf2.id, price_per_unit: 0.2 });
+
+  // Erste Bestellung bei Nachschub AG: PETG und Schrauben, Preis der Schraube weicht ab
+  const po = await api('/api/purchase-orders', 'POST', { supplier_id: lf.id, order_date: '2019-12-01' });
+  const l1 = await api(`/api/purchase-orders/${po.id}/items`, 'POST', { description: 'PETG Orange 1 kg', quantity: 3, unit: 'pcs', unit_price: 27, raw_material_id: rm.id });
+  const l2 = await api(`/api/purchase-orders/${po.id}/items`, 'POST', { description: 'Zylinderschraube M3x8', quantity: 500, unit: 'pcs', unit_price: 0.035, std_part_id: sp.id });
+  await api(`/api/purchase-orders/${po.id}/status`, 'PUT', { status: 'ORDERED' });
+  // Wareneingang: Preis ins Normteil übernehmen
+  await api(`/api/purchase-orders/${po.id}/receive`, 'POST', { lines: [
+    { id: l1.id, qty: 1, link: { type: 'keep' } },
+    { id: l2.id, qty: 500, link: { type: 'keep' }, update_price: true } ], complete: true });
+  assert.strictEqual((await api('/api/standard-parts')).find(x => x.id === sp.id).unit_price, 0.035, 'Stückpreis aus dem Einkauf');
+  const invStd = (await api('/api/inventory')).find(x => x.std_part_id === sp.id);
+  assert.strictEqual(invStd.price_per_unit, 0.035, 'auch der Lagerartikel des Normteils');
+
+  // PETG unter Mindestbestand: auf dem Dashboard, noch nicht nachbestellt
+  let low = (await api('/api/dashboard')).lowStock;
+  assert.deepStrictEqual(low.filter(x => x.kind === 'rm' && x.id === rm.id).map(x => [x.stock_qty, x.min_qty, x.open_po]), [[1, 2, null]]);
+  assert.ok(low.some(x => x.kind === 'inv' && x.id === inv.id), 'Lagerartikel weiterhin');
+
+  // Nachbestellen: PETG und Schrauben → eine Bestellung bei Nachschub AG; Magnet → Schraubenhandel
+  const r = await api('/api/purchase-orders/reorder', 'POST', { items: [{ kind: 'rm', id: rm.id }, { kind: 'std', id: sp.id }, { kind: 'inv', id: inv.id }] });
+  assert.strictEqual(r.purchase_orders.length, 2);
+  const neu = await api(`/api/purchase-orders/${r.purchase_orders.find(p => p.lines === 2).id}`);
+  assert.deepStrictEqual([neu.status, neu.supplier_id], ['DRAFT', lf.id]);
+  assert.deepStrictEqual(neu.items.map(i => [i.description, i.quantity, i.unit_price, i.raw_material_id, i.std_part_id]),
+    [['PETG Orange 1 kg', 3, 27, rm.id, null], ['Zylinderschraube M3x8', 500, 0.035, null, sp.id]], 'wie die letzte Bestellung');
+  const mag = await api(`/api/purchase-orders/${r.purchase_orders.find(p => p.lines === 1).id}`);
+  assert.deepStrictEqual([mag.supplier_id, mag.items[0].quantity, mag.items[0].unit_price, mag.items[0].inventory_item_id], [lf2.id, 50, 0.2, inv.id],
+    'ohne frühere Bestellung: Lieferant des Artikels, bis zum Mindestbestand');
+  // Schon offen bestellt: übersprungen, auf dem Dashboard mit Bestellnummer — force bestellt trotzdem (in denselben Entwurf)
+  const again = await api('/api/purchase-orders/reorder', 'POST', { items: [{ kind: 'rm', id: rm.id }] });
+  assert.deepStrictEqual([again.purchase_orders.length, again.skipped[0].po.id], [0, neu.id]);
+  low = (await api('/api/dashboard')).lowStock;
+  assert.strictEqual(low.find(x => x.kind === 'rm' && x.id === rm.id).open_po.number, neu.number);
+  const forced = await api('/api/purchase-orders/reorder', 'POST', { items: [{ kind: 'rm', id: rm.id, qty: 1 }], force: true });
+  assert.deepStrictEqual(forced.purchase_orders.map(p => p.id), [neu.id], 'in den offenen Entwurf desselben Lieferanten');
+  assert.strictEqual((await api(`/api/purchase-orders/${neu.id}`)).items.length, 3);
+  for (const id of [po.id, neu.id, mag.id]) await api(`/api/purchase-orders/${id}`, 'DELETE');
+});
+
 test('Preis-Sync: Produktion → Auftrag', async () => {
   const deliveries = await api('/api/deliveries');
   const d = await api(`/api/deliveries/${deliveries[0].id}`);

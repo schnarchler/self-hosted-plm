@@ -278,7 +278,7 @@ gesamt. Darunter folgen die Bereiche — ein Bereich ohne offene Einträge wird 
 | **Angebote** | Aufträge in der Phase Angebot, mit „Gültig bis“ |
 | **Zur Freigabe** | Revisionen in Review (REV) |
 | **Änderungen** | Offene Änderungsanträge |
-| **Lager nachbestellen** | Lagerartikel am oder unter dem Mindestbestand |
+| **Lager nachbestellen** | Lagerartikel und Rohmaterial (🧵) am oder unter dem Mindestbestand — mit **🛒 Nachbestellen** je Zeile und **🛒 Alle … nachbestellen**; schon nachbestellte zeigen ihre Bestellung (🛒 EK-…) |
 
 - Ein Klick auf eine Zeile öffnet den Eintrag, **Liste →** (bzw. **alle … →** bei mehr als acht) den ganzen Bereich.
 - Fristen stehen direkt in der Zeile: „fällig in 5 T.“, „läuft in 3 T. ab“. **Rot** = überfällig bzw. abgelaufen, **gelb** = in den nächsten drei Tagen.
@@ -1136,7 +1136,17 @@ Wenn die Ware ankommt → in der Bestellung **📦 Wareneingang**. Der Dialog is
 
 **Was gebucht wird:** Rohmaterial und Lagerartikel bekommen die erhaltene Menge, Rohmaterial je Lot eine Buchung (mit Preis aus der Bestellung). Ein Normteil bekommt beim ersten Wareneingang automatisch einen Lagerartikel und wird danach über diesen geführt. Neu angelegte Artikel sind fest mit der Bestellung verknüpft — im Rohmaterial unter **Bestellungen**, die Buchung verlinkt die Bestellung.
 
+**Stückpreis übernehmen:** Weicht der Preis einer Position vom Stückpreis im verknüpften **Normteil** oder **Lagerartikel** ab, bietet der Dialog an, ihn zu aktualisieren (vorgewählt) — die Kalkulation von Baugruppen und Aufträgen rechnet dann mit dem bezahlten Preis. Beim Normteil gilt das auch für seinen Lagerartikel. Rohmaterial braucht das nicht: dort trägt jede Lot ihren Einkaufspreis.
+
 **Verknüpfung vorher ändern:** Solange von einer Position nichts eingegangen ist, lässt sich ihre Verknüpfung auch in der Bestellung ändern (✏ an der Position → **Ins Lager als**). Nach einer Teillieferung bleiben Verknüpfung und Einheit; die Menge kann nicht unter das schon Eingegangene, die Position nicht mehr gelöscht werden.
+
+### Nachbestellen
+
+**🛒 Nachbestellen** — im Lagerartikel, Rohmaterial und Normteil sowie auf dem Dashboard unter *Lager nachbestellen* (dort auch für alle knappen auf einmal). PLM legt eine **Bestellung im Entwurf** an und füllt sie aus der **letzten Bestellung** des Artikels: Lieferant, Bezeichnung, Menge und Preis, verknüpft mit dem Artikel (der Wareneingang bucht also ohne Nacharbeit). Ohne frühere Bestellung: der Lieferant des Lagerartikels, die Menge bis zum Mindestbestand und der Preis aus dem Artikel.
+
+- Artikel desselben Lieferanten kommen in **eine** Bestellung; gibt es bei ihm schon eine im Entwurf, kommen sie dorthin.
+- Ist ein Artikel schon offen bestellt (Entwurf oder bestellt, noch nicht ganz erhalten), fragt PLM nach, statt doppelt zu bestellen. Das Dashboard zeigt bei ihm die Bestellnummer.
+- Vor dem Bestellen den Entwurf prüfen (Mengen, Preise) und dann **Bestellen →**.
 
 ### 16.7 Zahlung und Belege
 
