@@ -836,6 +836,7 @@ async function openOrderDetail(id) {
   const hoursCost = estHours * hourlyRate;
   document.getElementById('dp-body').innerHTML = `
     <div id="od-log" style="display:none">${renderChangelogList(o.changelog)}</div>
+    <div id="od-flow" data-keep="1">${_orderFlowHtml(o)}</div>
     <div id="od-pos"><div id="od-pay" data-order="${id}">${o.status === 'INVOICED' || o.paid_at ? _payBox('order', o, o.invoice_total) : ''}</div>${_orderPosHtml(o, timeEntries)}</div>
     <div id="od-fert" style="display:none">
       <div id="od-fert-body"><div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Wird geladen…')}</div></div>
@@ -914,6 +915,91 @@ async function _doCreateDelivery(orderId) {
 }
 
 
+// ── ABLAUF DES AUFTRAGS ───────────────────────────────────────
+// Oben im Auftrag: wo er steht (Angebot › Bestätigt › In Produktion ›
+// Hergestellt › Geliefert › Fakturiert › Bezahlt) und ein Knopf für genau den
+// nächsten Schritt. Die Produktion zählt über alle Produktionsaufträge: der
+// langsamste bestimmt, wie weit der Auftrag ist.
+const _FLOW_STEPS = [_t('Angebot'), _t('Bestätigt'), _t('In Produktion'), _t('Hergestellt'), _t('Geliefert'), _t('Fakturiert'), _t('Bezahlt')];
+const _PROD_RANK_FE = { DRAFT: 0, PRODUCTION: 1, READY: 2, DELIVERED: 3 };
+function _orderFlow(o) {
+  const lose = o.deliveries || [];
+  const ranks = lose.map(d => _PROD_RANK_FE[d.status] ?? 0);
+  const minR = ranks.length ? Math.min(...ranks) : -1;
+  const made = ranks.filter(r => r >= 2).length;
+  const noProd = !lose.length;
+  // done: letzter erledigter Schritt, cur: der laufende; skip: übersprungene
+  const skip = new Set();
+  if (!o.origin_quote_number && o.status !== 'QUOTE') skip.add(0);
+  let done = -1, cur = 0, next = null, note = '';
+  const id = o.id;
+  if (o.status === 'QUOTE') { cur = 0; next = [_t('✓ Angebot angenommen'), `acceptQuotePhase(${id})`]; }
+  else if (o.status === 'DRAFT') { done = 0; cur = 1; next = [_t('✓ Auftrag bestätigen'), `_orderSetStatus(${id},'CONFIRMED')`]; }
+  else if (o.status === 'CONFIRMED') {
+    done = 1; cur = 2;
+    if (noProd) next = [_t('🔧 Produktionsauftrag anlegen'), `orderToDelivery(${id})`];
+    else if (minR === 0 && Math.max(...ranks) === 0) { next = [_t('▶ Produktion starten'), `_orderProdStatus(${id},'PRODUCTION')`]; note = _t('geplant'); }
+    else if (minR < 2) { next = [_t('✓ Hergestellt'), `_orderProdStatus(${id},'READY')`]; note = lose.length > 1 ? _t('{n} von {total} hergestellt', { n: made, total: lose.length }) : _t('läuft'); }
+    else { done = 3; cur = 4; next = [_t('🚚 Liefern'), `_orderSetStatus(${id},'DELIVERED')`]; }
+  }
+  else if (o.status === 'DELIVERED') { done = 4; cur = 5; next = [_t('📄 Rechnung erstellen'), `generateDoc(${id},'invoice')`]; }
+  else if (o.status === 'INVOICED') {
+    if (o.paid_at) { done = 6; cur = 7; }
+    else { done = 5; cur = 6; next = [_t('✓ Bezahlt'), `_savePayment('order',${id},'paid_at','${_todayIso()}')`]; }
+  }
+  if (noProd && done >= 4) { skip.add(2); skip.add(3); }
+  return { done, cur, next, note, skip };
+}
+function _orderFlowHtml(o) {
+  if (o.status === 'DECLINED' || o.status === 'CANCELLED') {
+    return `<div style="font-size:13px;color:var(--t3);padding:8px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:12px">
+      ${esc(ORDER_ST_LABEL[o.status])} — ${_t('dieser Auftrag läuft nicht weiter.')}</div>`;
+  }
+  const f = _orderFlow(o);
+  const step = (label, i) => {
+    const isSkip = f.skip.has(i), isDone = !isSkip && i <= f.done, isCur = i === f.cur;
+    const col = isDone ? 'var(--green)' : isCur ? 'var(--blue)' : 'var(--t4)';
+    return `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;white-space:nowrap;color:${col};${isCur ? 'font-weight:600' : ''}${isSkip ? ';opacity:.5;text-decoration:line-through' : ''}"
+        title="${isSkip ? _t('übersprungen') : isDone ? _t('erledigt') : isCur ? _t('jetzt') : ''}">
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;font-size:10px;border:1.5px solid ${col};${isDone ? 'background:var(--green);color:var(--bg0)' : ''}">${isDone ? '✓' : i + 1}</span>
+      ${esc(label)}${isCur && f.note ? ` <span style="font-weight:400;color:var(--t3)">(${esc(f.note)})</span>` : ''}</span>`;
+  };
+  const missing = o.missing_in_production || [];
+  return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:12px">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0">
+        ${_FLOW_STEPS.map((l, i) => step(l, i)).join('<span style="color:var(--t4);font-size:11px">›</span>')}
+      </div>
+      ${f.next ? `<button class="btn btn-primary btn-sm" onclick="${f.next[1]}" title="${_t('Nächster Schritt')}">${f.next[0]}</button>`
+        : f.done >= 6 ? `<span style="font-size:13px;color:var(--green);font-weight:600">${_t('✓ Abgeschlossen')}</span>` : ''}
+    </div>
+    ${missing.length ? `<div style="font-size:12.5px;color:var(--amber);margin:-6px 0 12px 2px">⚠ ${_t(missing.length === 1 ? '1 Position fehlt in der Produktion' : '{n} Positionen fehlen in der Produktion', { n: missing.length })} —
+      <a href="#" style="color:var(--blue)" onclick="event.preventDefault();document.querySelector('#dp-tabs button[onclick*=&quot;od-fert&quot;]')?.click()">${_t('ansehen')}</a></div>` : ''}`;
+}
+function _renderOrderFlow(o) {
+  const el = document.getElementById('od-flow');
+  if (el && state.orderDetailId === o.id) el.innerHTML = _orderFlowHtml(o);
+}
+// Status des Auftrags aus dem Ablauf heraus; Geliefert nimmt die Produktion mit
+async function _orderSetStatus(id, status) {
+  let r;
+  try { r = await api(`/api/orders/${id}/status`, 'PUT', { status }); } catch { return; }
+  const rec = (state.orders || []).find(x => x.id === id);
+  if (rec) rec.status = status;
+  toast(_t('Status: {status}', { status: ORDER_ST_LABEL[status] || status }), 'ok');
+  if (r?.deliveries_delivered?.length) _afterOrderDelivered(r.deliveries_delivered);
+  if (state.view === 'orders') renderOrders();
+  openOrderDetail(id);
+  loadStats();
+}
+// Produktion des Auftrags weiterschalten (alle seine Produktionsaufträge)
+async function _orderProdStatus(id, status) {
+  let r;
+  try { r = await api(`/api/orders/${id}/production-status`, 'POST', { status }); } catch { return; }
+  toast(r.changed.length === 1 ? _t('{number}: {status}', { number: r.changed[0].number, status: DELIVERY_ST_LABEL[status] })
+    : _t('{n} Produktionsaufträge: {status}', { n: r.changed.length, status: DELIVERY_ST_LABEL[status] }), 'ok');
+  if (!refreshOrderProductionIfOpen()) openOrderDetail(id);
+}
+
 // ── ANGEBOTSPHASE ─────────────────────────────────────────────
 // Ein Angebot ist die erste Phase eines Auftrags. Angenommen heisst: weiter
 // zu "Bestätigt" — ohne neuen Datensatz und ohne Nummernwechsel.
@@ -956,6 +1042,7 @@ async function loadOrderProduction(orderId, losId) {
   catch { host.innerHTML = '<div style="color:var(--red);font-size:13px">' + _t('Konnte nicht geladen werden.') + '</div>'; return; }
 
   const lose = o.deliveries || [];
+  _renderOrderFlow(o);   // Fortschritt oben nachführen (Status der Produktion)
   // Zaehler im Reiter nachfuehren — so bleibt der Tab aktiv und die Seite
   // muss nicht neu aufgebaut werden.
   const tabBtn = document.querySelector('#dp-tabs button[onclick*="od-fert"]');
@@ -988,6 +1075,7 @@ async function loadOrderProduction(orderId, losId) {
 
   host.innerHTML = `
     ${losTabs}
+    ${_missingInProductionHtml(o, d)}
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:12px">
       <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(d.number)}</span>
       ${_stSel('delivery', d.id, d.status)}
@@ -1006,6 +1094,42 @@ async function loadOrderProduction(orderId, losId) {
 }
 
 // Nach Änderungen an einem Los den Tab neu zeichnen, falls er offen ist.
+// Positionen des Auftrags, die in keinem Produktionsauftrag stehen (nach dem
+// Anlegen hinzugefügt): übernehmen, als eigener Produktionsauftrag, oder als
+// „nicht in die Produktion“ abhaken (Versand, Montage …) — dann ist Ruhe
+function _missingInProductionHtml(o, d) {
+  const m = o.missing_in_production || [];
+  if (!m.length) return '';
+  const ids = JSON.stringify(m.map(x => x.id));
+  const open = d.status !== 'DELIVERED';
+  return `<div style="padding:10px 12px;background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:var(--r-sm);margin-bottom:12px;font-size:13px">
+    <div style="font-weight:600;color:var(--amber);margin-bottom:4px">⚠ ${_t(m.length === 1 ? '1 Position des Auftrags fehlt in der Produktion' : '{n} Positionen des Auftrags fehlen in der Produktion', { n: m.length })}</div>
+    <div style="color:var(--t2);margin-bottom:8px">${m.map(x => `${esc(x.description)} <span style="color:var(--t3)">· ${fmtN(x.quantity, 2).replace(/\.00$/, '')} ${esc(_unit(x.unit))}</span>`).join('<br>')}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${open ? `<button class="btn btn-primary btn-sm" onclick='_takeMissing(${o.id},${d.id},${ids})'>${_t('⬇ In {number} übernehmen', { number: esc(d.number) })}</button>` : ''}
+      <button class="btn btn-ghost btn-sm" onclick='_missingAsNewDelivery(${o.id},${ids})'>${_t('＋ Als eigener Produktionsauftrag')}</button>
+      <button class="btn btn-ghost btn-sm" onclick='_skipMissing(${o.id},${ids})' title="${_t('Z. B. Versand oder Montage — der Hinweis erscheint für diese Positionen nicht mehr')}">${_t('Nicht in die Produktion')}</button>
+    </div>
+  </div>`;
+}
+async function _takeMissing(orderId, deliveryId, ids) {
+  try { await api(`/api/deliveries/${deliveryId}/take-order-items`, 'POST', { order_item_ids: ids }); } catch { return; }
+  toast(_t(ids.length === 1 ? '1 Position übernommen' : '{n} Positionen übernommen', { n: ids.length }), 'ok');
+  loadOrderProduction(orderId, deliveryId);
+}
+async function _missingAsNewDelivery(orderId, ids) {
+  let d;
+  try { d = await api(`/api/orders/${orderId}/to-delivery`, 'POST', { order_item_ids: ids }); } catch { return; }
+  toast(_t('Produktionsauftrag {number} angelegt', { number: d.number }), 'ok');
+  _fertLos[orderId] = d.id;
+  loadOrderProduction(orderId, d.id);
+}
+async function _skipMissing(orderId, ids) {
+  try { await api(`/api/orders/${orderId}/skip-production`, 'POST', { order_item_ids: ids }); } catch { return; }
+  toast(_t('Erledigt — diese Positionen gehören nicht in die Produktion'), 'ok');
+  loadOrderProduction(orderId);
+}
+
 function refreshOrderProductionIfOpen() {
   const pane = document.getElementById('od-fert');
   if (!pane || pane.style.display === 'none') return false;

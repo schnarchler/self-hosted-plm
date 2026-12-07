@@ -1281,3 +1281,21 @@ test('Beträge: Preise genau (auch unter 5 Rappen), nur der Rechnungsbetrag auf 
   assert.strictEqual(n(F.fmtCHF(1234.5)), "CHF 1'234.50");
   assert.strictEqual(n(F.fmtPay(97.29)), 'CHF 97.25', 'Rechnungsbetrag auf 5 Rappen');
 });
+
+test('Ablauf im Auftrag: der nächste Schritt passt zum Stand', () => {
+  global._todayIso = () => '2026-12-07';
+  const F = evalPart('js/05-erp-views.js', '// ── ABLAUF DES AUFTRAGS', 'function _orderFlowHtml', '({ _orderFlow })');
+  const next = o => F._orderFlow({ id: 1, deliveries: [], ...o }).next?.[1] || null;
+  assert.match(next({ status: 'QUOTE' }), /acceptQuotePhase/);
+  assert.match(next({ status: 'DRAFT' }), /'CONFIRMED'/);
+  assert.match(next({ status: 'CONFIRMED' }), /orderToDelivery/, 'ohne Produktion: anlegen');
+  assert.match(next({ status: 'CONFIRMED', deliveries: [{ status: 'DRAFT' }] }), /'PRODUCTION'/, 'geplant: starten');
+  const halb = F._orderFlow({ id: 1, status: 'CONFIRMED', deliveries: [{ status: 'READY' }, { status: 'PRODUCTION' }] });
+  assert.match(halb.next[1], /'READY'/);
+  assert.strictEqual(halb.note, '1 von 2 hergestellt');
+  assert.match(next({ status: 'CONFIRMED', deliveries: [{ status: 'READY' }, { status: 'DELIVERED' }] }), /'DELIVERED'/, 'alles hergestellt: liefern');
+  assert.match(next({ status: 'DELIVERED' }), /invoice/);
+  assert.match(next({ status: 'INVOICED' }), /paid_at/);
+  const fertig = F._orderFlow({ id: 1, status: 'INVOICED', paid_at: '2026-12-01', deliveries: [] });
+  assert.deepStrictEqual([fertig.next, fertig.done, [...fertig.skip].sort()], [null, 6, [0, 2, 3]], 'ohne Angebot und Produktion: übersprungen');
+});

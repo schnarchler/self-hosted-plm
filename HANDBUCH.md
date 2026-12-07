@@ -828,6 +828,21 @@ Status: `Angebot → Bestätigt → Geliefert → Fakturiert`, ohne vorheriges A
 | **⧉ Duplizieren** | Kopie des Auftrags mit allen Positionen anlegen |
 | **🗑 Löschen** | nur im Status Entwurf; andere nur über **Einstellungen → Datensätze löschen**. Produktionsaufträge dazu bleiben erhalten (ohne Auftrag) — sie halten fest, was an wen geliefert wurde |
 
+**Ablauf oben im Auftrag:** Über allen Reitern steht, wo der Auftrag steht — *Angebot › Bestätigt › In Produktion › Hergestellt › Geliefert › Fakturiert › Bezahlt* (erledigt grün, der laufende Schritt blau, Übersprungenes durchgestrichen, z. B. ohne Angebot oder ohne Produktion). Rechts der Knopf für den nächsten Schritt:
+
+| Stand | Knopf |
+|---|---|
+| Angebot | **✓ Angebot angenommen** |
+| Entwurf | **✓ Auftrag bestätigen** |
+| Bestätigt, keine Produktion | **🔧 Produktionsauftrag anlegen** |
+| Produktion geplant | **▶ Produktion starten** — alle Produktionsaufträge auf *In Produktion* |
+| In Produktion | **✓ Hergestellt** — alle auf *Hergestellt* (bei mehreren steht „1 von 2 hergestellt“) |
+| Alles hergestellt | **🚚 Liefern** — Auftrag und Produktion geliefert, Materialabzug |
+| Geliefert | **📄 Rechnung erstellen** |
+| Fakturiert | **✓ Bezahlt** |
+
+Fehlt eine Position des Auftrags in der Produktion, steht darunter ein Hinweis (siehe 12).
+
 **Der Status läuft mit:**
 - Produktionsauftrag anlegen → der Auftrag wird **Bestätigt**
 - letzter Produktionsauftrag geliefert → der Auftrag wird **Geliefert**
@@ -847,7 +862,7 @@ Position auf die Rechnung. Verrechnet wird sie zum **Standard-Stundensatz**, nic
 
 ## 12. Produktion
 
-Navigation → **Produktion** — Liste der Produktionsaufträge (`LS-…`). **Eigenständig** zeigt nur die ohne Auftrag (Standard), **Alle** auch die zu Aufträgen. Produktionsaufträge zu einem Auftrag bearbeitest du im Auftrag unter **Produktion**; ein Klick in der Liste springt dorthin.
+Navigation → **Produktion** — Liste der Produktionsaufträge (`LS-…`). **Alle** (Standard) zeigt alle, **Eigenständig** nur die ohne Auftrag. Produktionsaufträge zu einem Auftrag bearbeitest du im Auftrag unter **Produktion**; ein Klick in der Liste springt dorthin.
 
 **Neuer Produktionsauftrag (ohne Auftrag):** **+ Produktionsauftrag** → Bezeichnung, Kunde, Lieferdatum, Herstellungsdatum, Status.
 
@@ -863,6 +878,13 @@ Status: `Geplant → In Produktion → Hergestellt → Geliefert`
 **Geliefert kommt mit dem Auftrag:** Wird ein Auftrag auf **Geliefert** gesetzt (Status oder Bearbeiten), werden alle seine noch nicht gelieferten Produktionsaufträge mitgeliefert — mit Lieferdatum und fixierten Revisionen; der Materialabzug wird danach für jeden der Reihe nach angeboten. Einzeln auf Geliefert setzen geht weiterhin, z. B. bei einer Teillieferung; sind alle Produktionsaufträge geliefert, wird der Auftrag **Geliefert**.
 
 Tabs: **Positionen**, **Details**, **Rückverfolgung**, **Verlauf**.
+
+**Board:** Oben rechts **☰ Liste | ▦ Board** (wird pro Person gemerkt). Das Board ist ein Kanban mit den Spalten **Geplant**, **In Produktion**, **Hergestellt** und **Geliefert** (letzte 14 Tage), die fälligsten oben. Eine Karte ziehen oder mit **‹ ›** verschieben ändert den Status; in **Geliefert** werden die Revisionen fixiert und der Materialabzug angeboten — wie in der Liste. Suche, Alle/Eigenständig und Datum filtern auch das Board.
+
+**Auftrag und Produktion bleiben gleich:**
+- **Positionen, die später in den Auftrag kommen**, fehlen in der Produktion. Der Reiter **Produktion** im Auftrag meldet sie: **⬇ In … übernehmen** (in den gewählten Produktionsauftrag, solange er nicht geliefert ist), **＋ Als eigener Produktionsauftrag** (nur mit diesen Positionen) oder **Nicht in die Produktion** (z. B. Versand, Montage — danach erscheint der Hinweis für sie nicht mehr).
+- **Liefertermin:** Ändert er sich im Auftrag, ziehen die Produktionsaufträge nach, die noch den alten (oder keinen) Termin haben und nicht geliefert sind. Ein eigens gesetzter Termin bleibt.
+- Preis, Rabatt und Material laufen wie bisher mit (siehe 11).
 
 ### 12.1 Position hinzufügen
 

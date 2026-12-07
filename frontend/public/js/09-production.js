@@ -6,7 +6,7 @@
 
 let _deliveryFilter = { text:'', status:'', dateFrom:'', dateTo:'' };
 function _clearDeliveryFilter(){_deliveryFilter={text:'',status:'',dateFrom:'',dateTo:''};renderDeliveries();}
-let _deliveryShowLinked = false;
+let _deliveryShowLinked = true;   // Standard: alle, auch die zu Aufträgen
 function _setDeliveryScope(v) { _deliveryShowLinked = v; renderDeliveries(); }
 
 // Aus der Produktionsliste direkt in den Tab „Produktion" des Auftrags springen.
@@ -17,42 +17,106 @@ async function openOrderFromProduction(orderId) {
   document.querySelector('#dp-tabs button[onclick*="od-fert"]')?.click();
 }
 
+// Ansicht der Produktion: Liste oder Kanban-Board (pro Person gemerkt)
+const _prodView = () => _pref('production_view', 'list');
+function _setProdView(v) { _setPref('production_view', v); renderDeliveries(); }
+
 async function renderDeliveries() {
-  setLeftHeader(_t('Produktion'), `<button class="btn btn-primary btn-sm" onclick="openDeliveryModal()">${_t('+ Produktionsauftrag')}</button>`);
+  const seg = (v, label, title) => `<button class="${_prodView() === v ? 'active' : ''}" onclick="_setProdView('${v}')" title="${title}">${label}</button>`;
+  setLeftHeader(_t('Produktion'), `<div style="display:flex;gap:8px;align-items:center">
+    <div class="partner-seg">${seg('list', _t('☰ Liste'), _t('Als Liste'))}${seg('board', _t('▦ Board'), _t('Als Kanban-Board: Geplant, In Produktion, Hergestellt, Geliefert'))}</div>
+    <button class="btn btn-primary btn-sm" onclick="openDeliveryModal()">${_t('+ Produktionsauftrag')}</button></div>`);
   const rows = await api('/api/deliveries');
   state.deliveries = rows;
   if (!rows.length) { setLeftBody(`<div class="empty"><div class="empty-icon">🔧</div><div class="empty-text">${_t('Noch keine Produktionsaufträge')}</div></div>`); return; }
-  // Produktion zu einem Auftrag wird im Auftrag selbst bearbeitet (Tab
-  // "Produktion"). Diese Liste zeigt darum standardmaessig nur eigenstaendige
-  // Produktionsauftraege — sonst pflegt man dasselbe an zwei Stellen.
+  // Standard: alle Produktionsaufträge — die Werkstatt sieht, was ansteht.
+  // „Eigenständig“ zeigt nur die ohne Auftrag.
   const linked = rows.filter(d => d.order_id).length;
+  const board = _prodView() === 'board';
   setLeftBody(_filterBar(_deliveryFilter,Object.entries(DELIVERY_ST_LABEL),'_clearDeliveryFilter','_delivery')+
     `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:13px">
-      <button class="btn btn-sm ${_deliveryShowLinked ? 'btn-ghost' : 'btn-primary'}"
-        onclick="_setDeliveryScope(false)">${_t('Eigenständig')}</button>
       <button class="btn btn-sm ${_deliveryShowLinked ? 'btn-primary' : 'btn-ghost'}"
         onclick="_setDeliveryScope(true)">${_t('Alle')}${linked ? ` (${_t('{n} zu Aufträgen', { n: linked })})` : ''}</button>
+      <button class="btn btn-sm ${_deliveryShowLinked ? 'btn-ghost' : 'btn-primary'}"
+        onclick="_setDeliveryScope(false)">${_t('Eigenständig')}</button>
       <span style="color:var(--t4);font-size:12.5px">
         ${_t('Produktionsaufträge zu einem Auftrag bearbeitest du im Auftrag unter „Produktion“.')}
       </span>
     </div>
-    <div class="tbl-wrap"><table>
+    ${board ? '<div id="_delivery-board" class="kb-board"></div>' : `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Nummer')}</th><th>${_t('Bezeichnung')}</th><th>${_t('Kunde')}</th><th>${_t('Auftrag')}</th><th>${_t('Pos.')}</th><th>Status</th><th>${_t('Datum')}</th><th></th></tr></thead>
       <tbody id="_delivery-tbody"></tbody>
-    </table></div>`);
+    </table></div>`}`);
   _render_deliveryRows();
+}
+
+// ── KANBAN-BOARD ──────────────────────────────────────────────
+// Eine Spalte pro Status, die fälligsten oben. Ziehen oder ‹ › schiebt einen
+// Produktionsauftrag weiter; „Geliefert“ zeigt die letzten 14 Tage. Liefern
+// hier fixiert die Revisionen und bietet den Materialabzug an — wie in der Liste.
+const _KB_COLS = ['DRAFT', 'PRODUCTION', 'READY', 'DELIVERED'];
+function _renderBoard(rows) {
+  const el = document.getElementById('_delivery-board');
+  if (!el) return;
+  const since = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
+  const byDue = (a, b) => (a.delivery_date || '9999').localeCompare(b.delivery_date || '9999') || a.number.localeCompare(b.number);
+  el.innerHTML = _KB_COLS.map((st, ci) => {
+    let list = rows.filter(d => d.status === st);
+    if (st === 'DELIVERED') list = list.filter(d => (d.delivery_date || String(d.updated_at || '').slice(0, 10)) >= since)
+      .sort((a, b) => String(b.delivery_date || '').localeCompare(String(a.delivery_date || '')));
+    else list.sort(byDue);
+    return `<div class="kb-col" data-status="${st}" ondragover="event.preventDefault();this.classList.add('kb-over')"
+        ondragleave="this.classList.remove('kb-over')" ondrop="_kbDrop(event,'${st}')">
+      <div class="kb-head"><span class="status ${DELIVERY_ST_MAP[st]}">${esc(DELIVERY_ST_LABEL[st])}</span>
+        <span class="kb-count">${list.length}</span>${st === 'DELIVERED' ? `<span class="kb-hint">${_t('letzte 14 Tage')}</span>` : ''}</div>
+      <div class="kb-list">${list.map(d => _kbCard(d, ci)).join('') || `<div class="kb-empty">${_t('leer')}</div>`}</div>
+    </div>`;
+  }).join('');
+  if (state.deliveryDetailId) _markActiveRow(state.deliveryDetailId);
+}
+function _kbCard(d, ci) {
+  const prev = _KB_COLS[ci - 1], next = _KB_COLS[ci + 1];
+  const mv = (st, label, title) => st ? `<button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();_kbMove(${d.id},'${st}')" title="${title}">${label}</button>` : '';
+  return `<div class="kb-card" data-id="${d.id}" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${d.id}')" onclick="openDeliveryDetail(${d.id})">
+    <div class="kb-top"><span style="font-family:var(--mono);font-size:12px;color:var(--blue)">${esc(d.number)}</span>
+      ${d.status !== 'DELIVERED' && d.delivery_date ? _dashDue(d.delivery_date, 'delivery') : d.delivery_date ? `<span style="font-size:12px;color:var(--t3)">${fmtD(d.delivery_date)}</span>` : ''}</div>
+    <div class="kb-title">${esc(d.title)}</div>
+    <div class="kb-meta">${[d.customer_name ? esc(d.customer_name) : '',
+      d.order_id ? `<span style="font-family:var(--mono);color:var(--blue);cursor:pointer" onclick="event.stopPropagation();openOrderFromProduction(${d.order_id})" title="${_t('Im Auftrag bearbeiten')}">${esc(d.order_number || _t('Auftrag'))} ↗</span>` : '',
+      _t(d.item_count === 1 ? '1 Pos.' : '{n} Pos.', { n: d.item_count || 0 })].filter(Boolean).join(' · ')}</div>
+    <div class="kb-move">${mv(prev, '‹', prev ? _t('Zurück: {status}', { status: DELIVERY_ST_LABEL[prev] }) : '')}<span style="flex:1"></span>${mv(next, '›', next ? _t('Weiter: {status}', { status: DELIVERY_ST_LABEL[next] }) : '')}</div>
+  </div>`;
+}
+function _kbDrop(ev, status) {
+  ev.preventDefault();
+  ev.currentTarget.classList.remove('kb-over');
+  const id = parseInt(ev.dataTransfer.getData('text/plain'));
+  const d = (state.deliveries || []).find(x => x.id === id);
+  if (d && d.status !== status) _kbMove(id, status);
+}
+async function _kbMove(id, status) {
+  let r;
+  try { r = await api(`/api/deliveries/${id}/status`, 'PUT', { status }); } catch { return; }
+  const d = (state.deliveries || []).find(x => x.id === id);
+  toast(`${d?.number || ''} → ${DELIVERY_ST_LABEL[status]}`, 'ok');
+  await renderDeliveries();
+  if (state.deliveryDetailId === id && !document.getElementById('detail-panel')?.classList.contains('hidden')) openDeliveryDetail(id);
+  if (status === 'DELIVERED') offerMaterialConsumption(id);
+  loadStats();
 }
 
 function _render_deliveryRows() {
   const t = _deliveryFilter.text.toLowerCase(); const s = _deliveryFilter.status;
   const df = _deliveryFilter.dateFrom; const dt = _deliveryFilter.dateTo;
-  const rows = (state.deliveries||[]).filter(d =>
+  const base = (state.deliveries||[]).filter(d =>
     (_deliveryShowLinked || !d.order_id) &&
     (!t || d.title.toLowerCase().includes(t) || (d.customer_name||'').toLowerCase().includes(t) || d.number.includes(t)) &&
-    (!s || d.status === s) &&
     (!df || (d.delivery_date||'') >= df) &&
     (!dt || (d.delivery_date||'') <= dt)
   );
+  // Board: die Spalten sind die Status — der Status-Filter gilt nur für die Liste
+  if (_prodView() === 'board') return _renderBoard(base);
+  const rows = base.filter(d => !s || d.status === s);
   const el = document.getElementById('_delivery-tbody');
   if (!el) return;
   el.innerHTML = rows.map(d => `<tr data-id="${d.id}" onclick="openDeliveryDetail(${d.id})">
@@ -77,6 +141,7 @@ function _render_deliveryRows() {
 
 async function openDeliveryDetail(id) {
   const d = await api(`/api/deliveries/${id}`);
+  state.deliveryDetailId = d.id;
   _trackRecent('delivery', d.id, d.title, d.number);
   _pushHistory({ view: 'deliveries', detailType: 'delivery', detailId: d.id });
   document.getElementById('dp-title').innerHTML = `<strong>${d.number}</strong>&nbsp;${esc(d.title)}`;

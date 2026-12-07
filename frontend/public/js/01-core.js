@@ -101,10 +101,10 @@ async function setDocStatus(type, id, status, el) {
     const rec = arr.find(x => x.id === id);
     if (rec) rec.status = status;
 
-    // Fakturiert: Rechnungsdatum und Fälligkeit stehen jetzt fest — offenes Detail neu zeichnen
-    if (type === 'order' && status === 'INVOICED') {
-      if (+document.getElementById('od-pay')?.dataset.order === id) openOrderDetail(id);
-      if (state.view === 'orders') renderOrders();
+    // Offenen Auftrag neu zeichnen: Ablauf oben, beim Fakturieren Rechnungsdatum und Fälligkeit
+    if (type === 'order' && +document.getElementById('od-pay')?.dataset.order === id) {
+      openOrderDetail(id);
+      if (status === 'INVOICED' && state.view === 'orders') renderOrders();
     }
     // Auftrag geliefert: seine Produktionsaufträge sind mitgeliefert
     if (type === 'order' && r.deliveries_delivered?.length) _afterOrderDelivered(r.deliveries_delivered);

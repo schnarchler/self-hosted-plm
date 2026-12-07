@@ -89,7 +89,7 @@ document.addEventListener('scroll', _thumbHide, true);
 function _markActiveRow(id) {
   document.querySelectorAll('#left-body .row-active').forEach(r => r.classList.remove('row-active'));
   if (id != null) {
-    const el = document.querySelector(`#left-body tr[data-id="${id}"], #left-body .card[data-id="${id}"]`);
+    const el = document.querySelector(`#left-body tr[data-id="${id}"], #left-body .card[data-id="${id}"], #left-body .kb-card[data-id="${id}"]`);
     if (el) el.classList.add('row-active');
   }
 }

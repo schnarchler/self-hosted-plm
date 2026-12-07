@@ -1147,6 +1147,8 @@ function applySchema() {
   try { db.run('ALTER TABLE inventory_items ADD COLUMN raw_material_id INTEGER REFERENCES raw_materials(id)'); } catch {}
   try { db.run('ALTER TABLE inventory_items ADD COLUMN lot_number TEXT DEFAULT NULL'); } catch {}
   try { db.run('ALTER TABLE delivery_items ADD COLUMN lot_number TEXT DEFAULT NULL'); } catch {}
+  // Auftragsposition gehört bewusst nicht in die Produktion (Versand, Montage …)
+  try { db.run('ALTER TABLE order_items ADD COLUMN skip_production INTEGER DEFAULT 0'); } catch {}
   // Stückgewicht eines Normteils — zählt in das Gewicht der Baugruppe
   try { db.run('ALTER TABLE standard_parts ADD COLUMN weight_g REAL DEFAULT NULL'); } catch {}
   try { db.run("ALTER TABLE standard_parts ADD COLUMN manufacturer TEXT DEFAULT ''"); } catch {}
@@ -2756,7 +2758,7 @@ const NO_CHANGE = [/^(POST|DELETE) \/api\/session$/, /^POST \/api\/shutdown$/, /
   /^POST \/api\/datasets\/\d+\/open-in-slicer$/];
 // Einstellungen, die jede Person für sich ändern darf
 const PERSONAL_SETTINGS = ['font_scale', 'theme', 'ui_lang', 'sort_projects', 'sort_items', 'sort_parts', 'project_view',
-  'customer_view', 'supplier_view', 'purchasing_tab'];
+  'customer_view', 'supplier_view', 'purchasing_tab', 'production_view'];
 const ADMIN_ONLY = [
   /^PUT \/api\/settings$/,
   /^(PUT|DELETE) \/api\/feedback\/\d+$/,
@@ -5304,6 +5306,7 @@ app.get('/api/orders/:id', (req, res) => {
   o.deliveries = all(`SELECT d.*, (SELECT COUNT(*) FROM delivery_items di WHERE di.delivery_id=d.id) as item_count
     FROM deliveries d WHERE d.order_id=? ORDER BY d.id`, [o.id]);
   o.invoice_total = orderInvoiceAmounts(o.id)?.total ?? null;   // Betrag wie auf der Rechnung, für die Zahlung
+  o.missing_in_production = o.deliveries.length ? orderItemsMissingInProduction(o.id) : [];
   o.changelog = erpLog(req, 'order', o.id);
   res.json(o);
 });
@@ -5318,6 +5321,15 @@ app.put('/api/orders/:id', (req, res) => {
   const after = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
   if (before) logChanges('order', before.id, before, after, ORDER_HIST);
   if (after) syncDiscountFromOrder(after.id);
+  // Liefertermin geändert: Produktionsaufträge, die noch den alten (oder keinen)
+  // haben und nicht geliefert sind, ziehen nach — eigene Termine bleiben
+  if (before && after && (before.delivery_date || null) !== (after.delivery_date || null)) {
+    for (const d of all(`SELECT * FROM deliveries WHERE order_id=? AND status!='DELIVERED'
+        AND (delivery_date IS NULL OR delivery_date='' OR delivery_date=?)`, [after.id, before.delivery_date || ''])) {
+      run(`UPDATE deliveries SET delivery_date=?, updated_at=datetime('now') WHERE id=?`, [after.delivery_date || null, d.id]);
+      logChanges('delivery', d.id, d, get('SELECT * FROM deliveries WHERE id=?', [d.id]), [['delivery_date', 'Lieferdatum', 'date']], 'Geändert (aus Auftrag)');
+    }
+  }
   // Über „Bearbeiten“ auf Geliefert gesetzt: die Produktionsaufträge folgen wie beim Status
   if (before && after && before.status !== 'DELIVERED' && after.status === 'DELIVERED') after.deliveries_delivered = deliverOrderDeliveries(after.id);
   res.json(after);
@@ -5327,6 +5339,60 @@ function logStatus(type, id, labels, from, to, details = '') {
   if (!from || from === to) return;
   log(type, id, 'Status → ' + (labels[to] || to), ['von ' + (labels[from] || from), details].filter(Boolean).join(' · '));
 }
+
+// Auftragspositionen, die in keinem Produktionsauftrag des Auftrags stehen —
+// z. B. nach dem Anlegen der Produktion hinzugefügt. Ältere Produktions-
+// positionen ohne Verknüpfung zählen über Item und Beschreibung (wie beim Preis-Sync).
+function orderItemsMissingInProduction(orderId) {
+  return all(`SELECT oi.id, oi.description, oi.quantity, oi.unit FROM order_items oi
+    WHERE oi.order_id=? AND COALESCE(oi.skip_production,0)=0 AND NOT EXISTS (
+      SELECT 1 FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id
+      WHERE d.order_id=oi.order_id AND (di.order_item_id=oi.id
+        OR (di.order_item_id IS NULL AND COALESCE(di.item_id,-1)=COALESCE(oi.item_id,-1) AND di.description=oi.description)))
+    ORDER BY COALESCE(oi.position,oi.id), oi.id`, [orderId]);
+}
+// Fehlende Auftragspositionen in einen Produktionsauftrag übernehmen — wie beim
+// Anlegen: Preis, Rabatt, Material, Notizen, verknüpft mit der Auftragsposition
+app.post('/api/deliveries/:id/take-order-items', (req, res) => {
+  const d = get('SELECT * FROM deliveries WHERE id=?', [req.params.id]);
+  if (!d) return res.status(404).json({ error: 'Nicht gefunden' });
+  if (!d.order_id) return res.status(400).json({ error: 'Kein Auftrag zu diesem Produktionsauftrag' });
+  if (d.status === 'DELIVERED') return res.status(409).json({ error: 'Der Produktionsauftrag ist schon geliefert.' });
+  const want = Array.isArray(req.body?.order_item_ids) ? new Set(req.body.order_item_ids.map(Number)) : null;
+  const missing = orderItemsMissingInProduction(d.order_id).filter(m => !want || want.has(m.id));
+  let pos = get('SELECT COALESCE(MAX(position),0) AS p FROM delivery_items WHERE delivery_id=?', [d.id]).p;
+  tx(() => {
+    for (const m of missing) {
+      const oi = get('SELECT * FROM order_items WHERE id=?', [m.id]);
+      run(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,notes,position,order_item_id,discount_pct,raw_material_id)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        [d.id, oi.item_id||null, oi.description, oi.quantity, normUnit(oi.unit), oi.unit_price||null, oi.notes||'', ++pos, oi.id, oi.discount_pct||0, oi.raw_material_id||null]);
+      log('delivery', d.id, 'Position hinzugefügt', `„${HIST_FMT.text(oi.description)}" · ${_histNum(oi.quantity)} ${unitLabel(normUnit(oi.unit))} · aus Auftrag`);
+    }
+  });
+  res.json({ added: missing.length });
+});
+
+// „Nicht in die Produktion“: der Hinweis auf fehlende Positionen lässt sie in Ruhe
+app.post('/api/orders/:id/skip-production', (req, res) => {
+  const ids = (Array.isArray(req.body?.order_item_ids) ? req.body.order_item_ids : []).map(Number).filter(Boolean);
+  for (const id of ids) run('UPDATE order_items SET skip_production=1 WHERE id=? AND order_id=?', [id, req.params.id]);
+  res.json({ skipped: ids.length });
+});
+
+// Produktion eines Auftrags weiterschalten: alle noch nicht so weit
+// gekommenen (und nicht gelieferten) Produktionsaufträge auf den Status
+const _PROD_RANK = { DRAFT: 0, PRODUCTION: 1, READY: 2, DELIVERED: 3 };
+app.post('/api/orders/:id/production-status', (req, res) => {
+  const { status } = req.body || {};
+  if (!['PRODUCTION', 'READY'].includes(status)) return res.status(400).json({ error: 'Ungültiger Status' });
+  const o = get('SELECT number FROM orders WHERE id=?', [req.params.id]);
+  if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
+  const list = all('SELECT id, number, status FROM deliveries WHERE order_id=? ORDER BY id', [req.params.id])
+    .filter(d => (_PROD_RANK[d.status] ?? 0) < _PROD_RANK[status]);
+  for (const d of list) setDeliveryStatus(d.id, status, `mit Auftrag ${o.number}`);
+  res.json({ changed: list.map(({ id, number }) => ({ id, number })) });
+});
 
 // Auftrag geliefert: seine Produktionsaufträge, die noch nicht geliefert sind,
 // werden es mit — Revisionen fixiert, Lieferdatum gesetzt. Liefert die betroffenen.
@@ -7978,7 +8044,9 @@ app.post('/api/orders/:id/to-delivery', (req, res) => {
       [number, o.title, o.id, o.customer_id||null, o.customer_name_free||null,
        'DRAFT', o.delivery_date||null, o.notes||'', o.discount_pct||0]
     );
-    const oItems = all('SELECT * FROM order_items WHERE order_id=?', [o.id]);
+    // order_item_ids: nur diese Positionen (z. B. die in der Produktion fehlenden)
+    const only = Array.isArray(req.body?.order_item_ids) ? new Set(req.body.order_item_ids.map(Number)) : null;
+    const oItems = all('SELECT * FROM order_items WHERE order_id=? ORDER BY COALESCE(position,id), id', [o.id]).filter(oi => !only || only.has(oi.id));
     oItems.forEach((oi, idx) => {
       run(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,notes,position,order_item_id,discount_pct,raw_material_id)
            VALUES (?,?,?,?,?,?,?,?,?,?,?)`,

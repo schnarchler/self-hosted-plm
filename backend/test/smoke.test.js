@@ -501,6 +501,50 @@ test('Produktionsauftrag: Geplant → In Produktion → Hergestellt; Geliefert k
   await api(`/api/orders/${o2.id}`, 'DELETE');
 });
 
+test('Ablauf: fehlende Positionen, Liefertermin nachführen, Produktion des Auftrags weiterschalten', async () => {
+  const o = await api('/api/orders', 'POST', { title: 'Ablauf', delivery_date: '2030-01-10' });
+  const add = d => api(`/api/orders/${o.id}/items`, 'POST', { description: d, quantity: 1, unit_price: 1 });
+  await add('Gehäuse'); await add('Deckel');
+  const d1 = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  let ord = await api(`/api/orders/${o.id}`);
+  assert.deepStrictEqual(ord.missing_in_production, [], 'alles in der Produktion');
+
+  // Nach dem Anlegen hinzugefügt: fehlt — übernehmen, abhaken, oder eigener Produktionsauftrag
+  const halter = await add('Halter');
+  ord = await api(`/api/orders/${o.id}`);
+  assert.deepStrictEqual(ord.missing_in_production.map(m => m.id), [halter.id]);
+  await api(`/api/deliveries/${d1.id}/take-order-items`, 'POST', { order_item_ids: [halter.id] });
+  assert.deepStrictEqual((await api(`/api/deliveries/${d1.id}`)).items.map(i => i.description), ['Gehäuse', 'Deckel', 'Halter']);
+  const versand = await add('Versand');
+  const montage = await add('Montage');
+  await api(`/api/orders/${o.id}/skip-production`, 'POST', { order_item_ids: [versand.id] });
+  ord = await api(`/api/orders/${o.id}`);
+  assert.deepStrictEqual(ord.missing_in_production.map(m => m.id), [montage.id], 'Versand gehört nicht in die Produktion');
+  const d2 = await api(`/api/orders/${o.id}/to-delivery`, 'POST', { order_item_ids: [montage.id] });
+  assert.deepStrictEqual((await api(`/api/deliveries/${d2.id}`)).items.map(i => i.description), ['Montage'], 'nur die fehlende');
+  assert.deepStrictEqual((await api(`/api/orders/${o.id}`)).missing_in_production, []);
+
+  // Liefertermin: folgt, wo er noch der alte ist; ein eigener bleibt
+  const dd2 = await api(`/api/deliveries/${d2.id}`);
+  await api(`/api/deliveries/${d2.id}`, 'PUT', { ...dd2, delivery_date: '2030-02-01' });
+  ord = await api(`/api/orders/${o.id}`);
+  await api(`/api/orders/${o.id}`, 'PUT', { ...ord, delivery_date: '2030-01-20' });
+  assert.strictEqual((await api(`/api/deliveries/${d1.id}`)).delivery_date, '2030-01-20');
+  assert.strictEqual((await api(`/api/deliveries/${d2.id}`)).delivery_date, '2030-02-01');
+
+  // Produktion des Auftrags weiterschalten: alle, die noch nicht so weit sind
+  let r = await api(`/api/orders/${o.id}/production-status`, 'POST', { status: 'PRODUCTION' });
+  assert.deepStrictEqual(r.changed.map(x => x.id).sort(), [d1.id, d2.id].sort());
+  await api(`/api/deliveries/${d2.id}/status`, 'PUT', { status: 'READY' });
+  r = await api(`/api/orders/${o.id}/production-status`, 'POST', { status: 'READY' });
+  assert.deepStrictEqual(r.changed.map(x => x.id), [d1.id], 'der schon hergestellte bleibt');
+  await assert.rejects(api(`/api/orders/${o.id}/production-status`, 'POST', { status: 'DELIVERED' }), /HTTP 400/);
+  await api(`/api/deliveries/${d1.id}/status`, 'PUT', { status: 'DELIVERED' });
+  await assert.rejects(api(`/api/deliveries/${d1.id}/take-order-items`, 'POST', {}), /HTTP 409/, 'geliefert: nichts mehr hinein');
+  for (const id of [d1.id, d2.id]) await api(`/api/deliveries/${id}`, 'DELETE');
+  await api(`/api/orders/${o.id}`, 'DELETE');
+});
+
 test('Preis-Sync: Produktion → Auftrag', async () => {
   const deliveries = await api('/api/deliveries');
   const d = await api(`/api/deliveries/${deliveries[0].id}`);
