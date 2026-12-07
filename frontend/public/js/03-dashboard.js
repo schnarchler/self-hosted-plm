@@ -116,11 +116,14 @@ async function renderDashboard() {
     section(_t('Zur Freigabe'), d.inReview, '', r => row(`gotoPlmItem(${r.id})`,
       _itemChip(r.item_type, 18), esc(r.name), `${esc(r.item_number)} · ${esc(r.project_number)}`,
       `<span class="status st-REV">rev${esc(r.rev)}</span>`)),
-    section(_t('Lange ausgecheckt'), d.staleCheckouts || [], '', c => {
+    // Alle Checkouts; ab 14 Tagen gelb, ab 30 rot — damit keiner vergessen geht
+    section(_t('Ausgecheckt'), d.checkouts || [], '', c => {
       const days = Math.floor((Date.now() - new Date(c.since)) / 86400000);
+      const col = days > 30 ? 'var(--red)' : days > 14 ? 'var(--amber)' : 'var(--t3)';
       return row(`gotoPlmItem(${c.item_id})`, _itemChip(c.item_type, 18), esc(c.name),
         `${esc(c.item_number)} · ${c.this_pc ? _t('auf diesem PC') : _t('auf {host}', { host: esc(c.host) })}`,
-        `<span style="font-size:13px;color:${days > 30 ? 'var(--red)' : 'var(--amber)'};white-space:nowrap" title="${_t('Ausgecheckt am {date}', { date: fmtD(c.since) })}">${_t('seit {n} Tagen', { n: days })}</span>`);
+        `<span style="font-size:13px;color:${col};white-space:nowrap" title="${_t('Ausgecheckt am {date}', { date: fmtD(c.since) })}">${
+          days < 1 ? _t('seit heute') : days === 1 ? _t('seit gestern') : _t('seit {n} Tagen', { n: days })}</span>`);
     }),
     section(_t('Änderungen'), d.openEcrs || [], 'ecr', e => row(`gotoView('ecr').then(() => openEcrDetail(${e.id}))`,
       ecrBadge(e.status), esc(e.title), `${esc(e.number)} · ${e.item_count} ${e.item_count === 1 ? _t('Teil') : _t('Teile')}`, '')),

@@ -440,23 +440,24 @@ test('Kopieren: neues Item als Variante, mit Stückliste und Druckparametern, Da
   await assert.rejects(api(`/api/items/${teil.id}/copy`, 'POST', { name: ' ' }), /HTTP 400/);
 });
 
-test('Dashboard: Checkouts, die seit über 14 Tagen offen sind', async () => {
-  const proj = await api('/api/projects', 'POST', { name: 'Alt ausgecheckt' });
+test('Dashboard: alle Checkouts, die ältesten zuerst', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Ausgecheckt' });
   const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Vergessen', item_type: 'prt' });
   await uploadText(await firstRev(teil.id), 'v.stl', 'solid v\nendsolid v\n');
   const co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
-  assert.ok(!(await api('/api/dashboard')).staleCheckouts.some(c => c.item_id === teil.id), 'frisch: nicht dabei');
-  // Ein Checkout-Ordner von vor einem Monat (wie nach langem Liegenlassen)
+  let list = (await api('/api/dashboard')).checkouts.filter(c => c.item_id === teil.id);
+  assert.deepStrictEqual(list.map(c => [c.folder, c.this_pc]), [[path.basename(co.folder), true]], 'auch ein frischer');
+  // Ein Checkout-Ordner von vor einem Monat (wie nach langem Liegenlassen): steht vorne
   const alt = path.join(path.dirname(co.folder), 'ALT_' + path.basename(co.folder));
   fs.cpSync(co.folder, alt, { recursive: true });
   const meta = JSON.parse(fs.readFileSync(path.join(alt, '.checkout.json'), 'utf8'));
   meta.checked_out = new Date(Date.now() - 30 * 86400000).toISOString();
   fs.writeFileSync(path.join(alt, '.checkout.json'), JSON.stringify(meta));
   await api('/api/checkout/list');
-  const stale = (await api('/api/dashboard')).staleCheckouts.filter(c => c.item_id === teil.id);
-  assert.deepStrictEqual(stale.map(c => [c.folder, c.this_pc]), [[path.basename(alt), true]]);
+  list = (await api('/api/dashboard')).checkouts.filter(c => c.item_id === teil.id);
+  assert.deepStrictEqual(list.map(c => c.folder), [path.basename(alt), path.basename(co.folder)], 'die ältesten zuerst');
   for (const f of [alt, co.folder]) await api('/api/checkout/checkin', 'POST', { folder: f });
-  assert.ok(!(await api('/api/dashboard')).staleCheckouts.some(c => c.item_id === teil.id), 'eingecheckt: weg');
+  assert.ok(!(await api('/api/dashboard')).checkouts.some(c => c.item_id === teil.id), 'eingecheckt: weg');
 });
 
 test('Dashboard: nur Offenes, die dringendsten Fristen zuerst', async () => {

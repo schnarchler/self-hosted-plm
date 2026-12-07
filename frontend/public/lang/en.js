@@ -126,9 +126,10 @@ const I18N_EN = {
   // ── index.html: Kunden und Adressen ───────────────────────────
   'Name / Firma *': 'Name / company *',
   'Kontaktperson': 'Contact person',
+  'seit heute': 'since today',
+  'seit gestern': 'since yesterday',
   'Als Kopie oder Variante anlegen — mit Stückliste, Druckparametern und auf Wunsch den Dateien': 'Create as a copy or variant — with BOM, print settings and optionally the files',
   '⧉ Kopieren': '⧉ Copy',
-  'Lange ausgecheckt': 'Checked out for a long time',
   'auf diesem PC': 'on this PC',
   'auf {host}': 'on {host}',
   'Ausgecheckt am {date}': 'Checked out on {date}',

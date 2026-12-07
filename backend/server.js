@@ -6067,13 +6067,12 @@ app.get('/api/dashboard', (req, res) => {
     version:    APP_VERSION,
   };
 
-  // Lange ausgecheckt (seit über 14 Tagen) — auf diesem oder einem anderen PC.
+  // Alle Checkouts — auf diesem oder einem anderen PC, die ältesten zuerst.
   // Ein vergessener Checkout veraltet still, während im PLM weitergearbeitet wird.
-  const staleCheckouts = all(`SELECT c.host, c.folder, c.root_item_id AS item_id, MIN(c.created_at) AS since,
+  const checkouts = all(`SELECT c.host, c.folder, c.root_item_id AS item_id, MIN(c.created_at) AS since,
       i.item_number, i.name, i.item_type, i.project_id
     FROM checkouts c JOIN items i ON i.id=c.root_item_id
-    GROUP BY c.host, c.folder HAVING substr(MIN(c.created_at),1,10) < date('now','-14 days')
-    ORDER BY since`).map(c => ({ ...c, this_pc: _isThisPc(c.host) }));
+    GROUP BY c.host, c.folder ORDER BY since`).map(c => ({ ...c, this_pc: _isThisPc(c.host) }));
 
   const openEcrs = all(`SELECT e.id, e.number, e.title, e.status,
       (SELECT COUNT(*) FROM ecr_items WHERE ecr_id=e.id) AS item_count
@@ -6085,7 +6084,7 @@ app.get('/api/dashboard', (req, res) => {
   // Erledigte zählen nur, damit die Liste auch ohne offene erreichbar bleibt
   const doneFeedback = isAdminReq(req) ? n("SELECT COUNT(*) n FROM feedback WHERE status='DONE'") : 0;
 
-  res.json({ openDeliveries, openOrders, openQuotes, inReview, lowStock, openEcrs, openFeedback, doneFeedback, payments: openPayments(), staleCheckouts,
+  res.json({ openDeliveries, openOrders, openQuotes, inReview, lowStock, openEcrs, openFeedback, doneFeedback, payments: openPayments(), checkouts,
     revenueMonth: revenue(true), revenueTotal: revenue(false), stats });
 });
 
