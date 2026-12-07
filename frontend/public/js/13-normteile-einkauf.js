@@ -13,6 +13,7 @@ async function renderNormteile() {
   closeDetail();
   setLeftBody(`<div class="empty"><div class="empty-icon" style="font-size:20px;opacity:.4">⏳</div><div class="empty-text" style="font-size:13px">${_t('Lade…')}</div></div>`);
   const parts = await api('/api/standard-parts');
+  state._ntParts = parts;   // Hersteller als Vorschläge im Formular
   const badge = document.getElementById('badge-normteile');
   if (badge) badge.textContent = parts.length || '—';
   if (!parts.length) {
@@ -32,6 +33,7 @@ async function renderNormteile() {
       <div onclick="openNormteilDetail(${p.id})" style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-sm);cursor:pointer;transition:background .12s" onmouseover="this.style.background='var(--bg2)'" onmouseout="this.style.background=''">
         <span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:3px;font-size:10px;font-weight:700;background:rgba(157,180,255,.15);color:var(--blue);flex-shrink:0">N</span>
         <span style="flex:1;font-size:13px">${esc(p.designation)}</span>
+        ${p.manufacturer ? `<span style="font-size:11px;color:var(--t4)">${esc(p.manufacturer)}</span>` : ''}
         ${p.material ? `<span style="font-size:11px;color:var(--t4);font-family:var(--mono)">${esc(p.material)}</span>` : ''}
         ${p.unit_price ? `<span style="font-size:11px;color:var(--t3);font-family:var(--mono)">${fmtChf(p.unit_price)}</span>` : ''}
       </div>`).join('')}`).join('');
@@ -39,10 +41,12 @@ async function renderNormteile() {
 }
 
 async function openNormteilDetail(id) {
-  const [parts, files] = await Promise.all([
+  const [parts, files, poLines] = await Promise.all([
     api('/api/standard-parts'),
-    api(`/api/standard-parts/${id}/files`)
+    api(`/api/standard-parts/${id}/files`),
+    api(`/api/purchase-order-lines?std_part_id=${id}`).catch(() => []),
   ]);
+  state._ntParts = parts;
   const p = parts.find(x => x.id === id);
   if (!p) return;
 
@@ -56,8 +60,10 @@ async function openNormteilDetail(id) {
   const preview = _stlPreview('nt' + id, models, '0', f => `${API}/api/standard-part-files/${f.id}/mesh`);
   document.getElementById('dp-tabs').innerHTML =
     `<button class="tab active" onclick="switchTab(this,'nt-info');_initVisibleStl()">${_t('Details')}</button>
-     <button class="tab" onclick="switchTab(this,'nt-files')">${_t('Dateien')} <span style="font-size:11px">${files.length||''}</span></button>`;
+     <button class="tab" onclick="switchTab(this,'nt-files')">${_t('Dateien')} <span style="font-size:11px">${files.length||''}</span></button>
+     <button class="tab" onclick="switchTab(this,'nt-pos')">${_t('Bestellungen')} <span style="font-size:11px">${poLines.length||''}</span></button>`;
   document.getElementById('dp-body').innerHTML = `
+    <div id="nt-pos" style="display:none">${_poLinesHtml(poLines, _t('Dieses Normteil wurde noch nicht bestellt.'))}</div>
     <div id="nt-info">
       <div style="display:flex;gap:6px;margin-bottom:14px">
         <button class="btn btn-ghost btn-sm" onclick="openNormteilModal(${id})">${_t('✎ Bearbeiten')}</button>
@@ -67,6 +73,7 @@ async function openNormteilDetail(id) {
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
         ${p.size     ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Grösse')}</div><span style="font-family:var(--mono)">${esc(p.size)}</span></div>` : ''}
         ${p.material ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Material')}</div>${esc(p.material)}</div>` : ''}
+        ${p.manufacturer ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Hersteller')}</div>${esc(p.manufacturer)}</div>` : ''}
         ${p.unit_price!=null ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Stückpreis')}</div><span style="font-family:var(--mono)">${fmtChf(p.unit_price)}</span></div>` : ''}
         ${p.weight_g!=null ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Gewicht')}</div><span style="font-family:var(--mono)">${fmtN(p.weight_g, 2)} g</span></div>` : ''}
       </div>
@@ -161,6 +168,10 @@ async function _loadNormteilForm(id) {
       </div>
     </div>
     <div class="form-row cols3">
+      <div class="fg"><label class="fl">${_t('Hersteller')}</label>
+        <input class="fi" id="nt-maker" value="${esc(p.manufacturer||'')}" placeholder="${_t('z.B. Bossard, Würth')}" list="nt-maker-list">
+        <datalist id="nt-maker-list">${[...new Set((state._ntParts || []).map(x => x.manufacturer).filter(Boolean))].sort().map(m => `<option value="${esc(m)}">`).join('')}</datalist>
+      </div>
       <div class="fg"><label class="fl">${_t('Stückpreis (CHF)')}</label>
         <input class="fi" type="number" id="nt-price" value="${p.unit_price??''}" placeholder="0.00" min="0" step="any">
       </div>
@@ -168,6 +179,8 @@ async function _loadNormteilForm(id) {
         <input class="fi" type="number" id="nt-weight" value="${p.weight_g??''}" placeholder="—" min="0" step="0.01"
           title="${_t('Zählt in das Gewicht jeder Baugruppe, die dieses Normteil verwendet')}">
       </div>
+    </div>
+    <div class="form-row">
       <div class="fg"><label class="fl">${_t('Notizen')}</label>
         <input class="fi" id="nt-notes" value="${esc(p.notes||'')}">
       </div>
@@ -196,6 +209,7 @@ async function saveNormteil(id) {
     name:       document.getElementById('nt-name')?.value.trim(),
     size:       document.getElementById('nt-size')?.value.trim(),
     material:   document.getElementById('nt-mat')?.value.trim(),
+    manufacturer: document.getElementById('nt-maker')?.value.trim(),
     unit_price: parseFloat(document.getElementById('nt-price')?.value) || null,
     weight_g:   parseFloat(document.getElementById('nt-weight')?.value) || null,
     notes:      document.getElementById('nt-notes')?.value.trim(),
@@ -385,6 +399,32 @@ async function generatePoDoc(id) {
   w.document.close();
 }
 
+// Bestellungen, in denen ein Normteil oder Rohmaterial verknüpft ist — ein
+// Klick öffnet die Bestellung im Einkauf
+function _gotoPo(id) {
+  _setPurchasingTab('orders', false);
+  gotoView('purchasing').then(() => openPoDetail(id));
+}
+function _poLinesHtml(lines, empty) {
+  if (!lines.length) return `<div style="color:var(--t3);font-size:13px">${empty}</div>`;
+  const sum = lines.filter(l => l.unit_price != null && l.status !== 'CANCELLED' && l.status !== 'DRAFT')
+    .reduce((s, l) => s + l.quantity * l.unit_price, 0);
+  return `<div style="display:flex;flex-direction:column;gap:4px">
+    ${lines.map(l => `<div class="partner-row" onclick="_gotoPo(${l.po_id})" title="${_t('Bestellung öffnen')}">
+      <span class="status ${PO_ST_CLS[l.status] || 'st-DFT'}" style="font-size:11px">${PO_ST[l.status] || l.status}</span>
+      <div style="min-width:0">
+        <div class="partner-row-title"><span style="font-family:var(--mono);color:var(--blue)">${esc(l.number)}</span> · ${esc(l.supplier_name || _t('Ohne Lieferant'))}</div>
+        <div class="partner-row-meta">${fmtD(l.date)} · ${esc(l.description || '')}</div>
+      </div>
+      <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+        <div style="font-family:var(--mono);font-size:13px">${fmtN(l.quantity, 2).replace(/\.00$/, '')} ${esc(_unit(l.unit))}${l.unit_price != null ? ` × ${fmtCHF(l.unit_price)}` : ''}</div>
+        ${l.status === 'ORDERED' || l.status === 'RECEIVED' ? _payBadge(l) : ''}
+      </div>
+    </div>`).join('')}
+    </div>
+    ${sum > 0 ? `<div style="font-size:12px;color:var(--t3);margin-top:8px">${_t('Bestellt und erhalten: {amount}', { amount: fmtCHF(sum) })}</div>` : ''}`;
+}
+
 // ── EINKAUF / BESTELLWESEN ────────────────────────────────────
 const PO_ST = { DRAFT:_t('Entwurf'), ORDERED:_t('Bestellt'), RECEIVED:_t('Erhalten'), CANCELLED:_t('Storniert') };
 const PO_ST_CLS = { DRAFT:'st-DFT', ORDERED:'st-REV', RECEIVED:'st-REL', CANCELLED:'st-OBS' };
@@ -448,6 +488,7 @@ function _renderPoRows() {
         <span style="font-family:var(--mono);font-size:13px;color:var(--blue);flex-shrink:0">${esc(po.number)}</span>
         <span style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(po.supplier_name||'—')}</span>
         <span style="font-size:12px;color:var(--t4)">${_t('{n} Pos.', { n: po.item_count })}</span>
+        ${po.status === 'ORDERED' && po.received_qty > 0 ? `<span class="chip" style="color:var(--amber)" title="${_t('Ein Teil ist eingegangen, der Rest ist offen')}">${_t('teilweise erhalten')}</span>` : ''}
         ${po.status === 'ORDERED' || po.status === 'RECEIVED' ? _payBadge(po) : ''}
         ${po.file_count ? `<span style="font-size:12px;color:var(--t4)" title="${_t('Belege')}">📎${po.file_count}</span>` : ''}
         ${total}
@@ -629,12 +670,11 @@ async function openPoDetail(id) {
   const itemRows = (po.items||[]).map(i => `
     <tr>
       <td style="padding:5px 8px;border:1px solid var(--line);font-size:13px">${esc(i.description)}</td>
-      <td style="padding:5px 8px;border:1px solid var(--line);font-size:13px;font-family:var(--mono);text-align:right">${fmtN(i.quantity,0)} ${esc(_unit(i.unit))}</td>
+      <td style="padding:5px 8px;border:1px solid var(--line);font-size:13px;font-family:var(--mono);text-align:right">${fmtN(i.quantity,2).replace(/\.00$/, '')} ${esc(_unit(i.unit))}${
+        po.status === 'ORDERED' && i.received_qty > 0 ? `<div style="font-size:11px;color:${i.received_qty >= i.quantity ? 'var(--green)' : 'var(--amber)'}">${_t('erhalten {qty}', { qty: fmtN(i.received_qty,2).replace(/\.00$/, '') })}</div>` : ''}</td>
       <td style="padding:5px 8px;border:1px solid var(--line);font-size:13px;font-family:var(--mono);text-align:right">${i.unit_price != null ? fmtCHF(i.unit_price) : '—'}</td>
       <td style="padding:5px 8px;border:1px solid var(--line);font-size:13px;font-family:var(--mono);text-align:right">${i.unit_price != null ? fmtCHF(i.quantity * i.unit_price) : '—'}</td>
-      <td style="padding:5px 8px;border:1px solid var(--line);font-size:12px;color:var(--t3)">
-        ${i.inv_name ? esc(i.inv_name) : i.rm_name ? `🧵 ${esc(i.rm_name)}` : ''}
-      </td>
+      <td style="padding:5px 8px;border:1px solid var(--line);font-size:12px;color:var(--t3)">${_poLink(i)}</td>
       ${rowEdit ? `<td style="padding:4px 6px;border:1px solid var(--line);white-space:nowrap">
         <button class="btn btn-ghost btn-sm" style="padding:1px 5px" onclick="openPoItemEditModal(${po.id},${i.id})" title="${_t('Bearbeiten')}">✏</button>
         ${editable ? `<button class="btn btn-ghost btn-sm" style="color:var(--red);padding:1px 5px" onclick="deletePoItem(${po.id},${i.id})">✕</button>` : ''}
@@ -655,7 +695,7 @@ async function openPoDetail(id) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
       <button class="btn btn-ghost btn-sm" onclick="openPoModal(${po.id})">${_t('✏ Bearbeiten')}</button>
       ${canOrder ? `<button class="btn btn-primary btn-sm" onclick="setPoStatus(${po.id},'ORDERED')">${_t('Bestellen →')}</button>` : ''}
-      ${canReceive ? `<button class="btn btn-green btn-sm" onclick="setPoStatus(${po.id},'RECEIVED')">${_t('✓ Als erhalten markieren')}</button>` : ''}
+      ${canReceive ? `<button class="btn btn-green btn-sm" onclick="openPoReceive(${po.id})" title="${_t('Lieferschein kontrollieren: Mengen, Lager, Lot-Nr.')}">${_t('📦 Wareneingang')}</button>` : ''}
       ${po.status !== 'CANCELLED' && po.status !== 'RECEIVED' ? `<button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="setPoStatus(${po.id},'CANCELLED')">${_t('Stornieren')}</button>` : ''}
       <button class="btn btn-ghost btn-sm" onclick="generatePoDoc(${po.id})" title="PDF">&#128196; PDF</button>
       <button class="btn btn-ghost btn-sm" style="color:var(--red);margin-left:auto" onclick="deletePo(${po.id})">${_t('Löschen')}</button>
@@ -729,6 +769,15 @@ async function delPoFile(fileId, poId) {
   openPoDetail(poId);
 }
 
+// Verknüpfung einer Position als Link: Normteil, Rohmaterial oder Lagerartikel
+function _poLink(i) {
+  const a = (go, icon, name) => `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();${go}" title="${_t('Öffnen')}">${icon} ${esc(name)}</a>`;
+  if (i.std_part_id && i.sp_name) return a(`gotoView('normteile').then(()=>openNormteilDetail(${i.std_part_id}))`, '⚙', i.sp_name);
+  if (i.raw_material_id && i.rm_name) return a(`gotoView('rawmaterials').then(()=>openRawMatDetail(${i.raw_material_id}))`, '🧵', i.rm_name);
+  if (i.inventory_item_id && i.inv_name) return a(`gotoView('inventory').then(()=>openInventoryDetail(${i.inventory_item_id}))`, '📦', i.inv_name);
+  return '';
+}
+
 // preset: { supplierId } — "+ Bestellung" direkt beim Lieferanten
 async function openPoModal(id, preset = {}) {
   const suppliers = state._poSuppliers || await api('/api/suppliers');
@@ -788,14 +837,7 @@ async function openPoItemModal(poId) {
     api('/api/raw-materials').catch(() => []),
     api('/api/standard-parts').catch(() => []),
   ]);
-  // Normteile, die ueber den Einkauf schon einen Lagerartikel haben, werden
-  // dort gefuehrt — sie doppelt anzubieten wuerde nur verwirren.
-  const linkedStd = new Set(invItems.map(i => i.std_part_id).filter(Boolean));
-  const freeStd = stdParts.filter(sp => !linkedStd.has(sp.id));
-  document.getElementById('poi-link-id').innerHTML = '<option value="">' + _t('— kein —') + '</option>' +
-    (invItems.length ? `<optgroup label="Lagerartikel">${invItems.map(i => `<option value="inv:${i.id}">${esc(i.name)}${i.sku?' ('+esc(i.sku)+')':''}</option>`).join('')}</optgroup>` : '') +
-    (rawMats.length ? `<optgroup label="Rohmaterial">${rawMats.map(r => `<option value="rm:${r.id}">${esc(r.name)}${r.material_type?' · '+esc(r.material_type):''}${r.color?' · '+esc(r.color):''}</option>`).join('')}</optgroup>` : '') +
-    (freeStd.length ? `<optgroup label="Normteile">${freeStd.map(sp => `<option value="std:${sp.id}" data-desig="${esc(sp.designation||'')}" data-price="${sp.unit_price ?? ''}">${esc(sp.designation || sp.name)}</option>`).join('')}</optgroup>` : '');
+  document.getElementById('poi-link-id').innerHTML = '<option value="">' + _t('— kein —') + '</option>' + _poLinkOptions(invItems, rawMats, stdParts);
   openModal('poItemModal');
 }
 
@@ -853,9 +895,20 @@ async function openPoItemEditModal(poId, itemId) {
   const locked = po.status === 'RECEIVED';
   for (const k of ['poie-qty', 'poie-unit']) {
     const el = document.getElementById(k);
-    el.disabled = locked;
-    el.title = locked ? _t('Schon im Lager eingebucht — Korrekturen im Lager buchen') : '';
+    el.disabled = locked || (k === 'poie-unit' && item.received_qty > 0);   // Teillieferung: Einheit bleibt
+    el.title = el.disabled ? _t('Schon im Lager eingebucht — Korrekturen im Lager buchen') : '';
   }
+  // Verknüpfung: änderbar, solange von der Position nichts eingegangen ist
+  const linkSel = document.getElementById('poie-link-id');
+  const linkOpen = (po.status === 'DRAFT' || po.status === 'ORDERED') && !(item.received_qty > 0);
+  const [invItems, rawMats, stdParts] = await Promise.all([
+    api('/api/inventory').catch(() => []), api('/api/raw-materials').catch(() => []), api('/api/standard-parts').catch(() => []),
+  ]);
+  const cur = _poItemLink(item);
+  linkSel.innerHTML = `<option value="none"${cur === 'none' ? ' selected' : ''}>${_t('— kein —')}</option>` + _poLinkOptions(invItems, rawMats, stdParts, cur);
+  linkSel.disabled = !linkOpen;
+  linkSel.dataset.orig = cur;
+  linkSel.title = linkOpen ? '' : _t('Schon eingegangen — die Verknüpfung bleibt');
   openModal('poItemEditModal');
   document.getElementById('poie-desc').focus();
 }
@@ -865,38 +918,24 @@ async function savePoItemEdit() {
   const itemId = document.getElementById('poie-item-id').value;
   const desc = document.getElementById('poie-desc').value.trim();
   if (!desc) return toast(_t('Bezeichnung eingeben'), 'err');
-  await api(`/api/purchase-orders/${poId}/items/${itemId}`, 'PUT', {
+  const linkSel = document.getElementById('poie-link-id');
+  const body = {
     description: desc,
     quantity: document.getElementById('poie-qty').value,
     unit: document.getElementById('poie-unit').value,
     unit_price: document.getElementById('poie-price').value || null,
     notes: document.getElementById('poie-notes').value,
-  });
+  };
+  if (!linkSel.disabled && linkSel.value !== linkSel.dataset.orig) body.link = linkSel.value === 'none' ? '' : linkSel.value;
+  await api(`/api/purchase-orders/${poId}/items/${itemId}`, 'PUT', body);
   toast(_t('Gespeichert'), 'ok');
   closeModal('poItemEditModal');
   openPoDetail(parseInt(poId));
 }
 
 async function setPoStatus(poId, status) {
-  if (status === 'RECEIVED') {
-    const po = await api('/api/purchase-orders/' + poId);
-    const rmItems = (po.items||[]).filter(i => i.raw_material_id);
-    if (rmItems.length) {
-      // Ask for lot numbers via modal
-      window._poReceiveId = poId;
-      window._poReceiveRmItems = rmItems;
-      document.getElementById('po-receive-rows').innerHTML = '';
-      document.getElementById('lot-all').value = '';
-      _setLotMode(rmItems.length > 1 ? 'same' : 'individual');
-      const invLinked = (po.items||[]).filter(i => i.inventory_item_id).length;
-      document.getElementById('po-receive-inv-hint').textContent = invLinked
-        ? _t('{n} Lagerartikel werden ohne Lot-Nr. eingebucht.', { n: invLinked }) : '';
-      openModal('poReceiveModal');
-      return;
-    }
-    const invLinked = (po.items||[]).filter(i => i.inventory_item_id).length;
-    if (invLinked && !confirm(_t('{n} Lagerartikel werden eingebucht. Fortfahren?', { n: invLinked }))) return;
-  }
+  // Erhalten geht über die Wareneingangskontrolle (Mengen, Lager, Lot-Nr.)
+  if (status === 'RECEIVED') return openPoReceive(poId);
   await api(`/api/purchase-orders/${poId}/status`, 'PUT', { status });
   toast(PO_ST[status] || status, 'ok');
   await renderPurchasing();
@@ -904,57 +943,163 @@ async function setPoStatus(poId, status) {
   loadStats();
 }
 
-function _setLotMode(mode) {
-  window._lotMode = mode;
-  document.getElementById('po-receive-same').style.display = mode === 'same' ? '' : 'none';
-  document.getElementById('po-receive-rows').style.display  = mode === 'individual' ? '' : 'none';
-  document.getElementById('lot-mode-same').className       = 'btn btn-sm ' + (mode === 'same' ? 'btn-primary' : 'btn-ghost');
-  document.getElementById('lot-mode-individual').className = 'btn btn-sm ' + (mode === 'individual' ? 'btn-primary' : 'btn-ghost');
-  if (mode === 'individual') _renderIndividualLotRows();
-  else setTimeout(() => document.getElementById('lot-all')?.focus(), 50);
+// Auswahl „Ins Lager als“: bestehende Artikel nach Art gruppiert.
+// Normteile mit eigenem Lagerartikel laufen über diesen (siehe Wareneingang).
+function _poLinkOptions(invItems, rawMats, stdParts, current = '') {
+  const linkedStd = new Set(invItems.map(i => i.std_part_id).filter(Boolean));
+  const o = (v, label, extra = '') => `<option value="${v}"${v === current ? ' selected' : ''}${extra}>${label}</option>`;
+  return (rawMats.length ? `<optgroup label="${_t('Rohmaterial')}">${rawMats.map(r => o('rm:' + r.id,
+      esc(r.name) + (r.material_type ? ' · ' + esc(r.material_type) : '') + (r.color ? ' · ' + esc(r.color) : ''))).join('')}</optgroup>` : '')
+    + (invItems.length ? `<optgroup label="${_t('Lagerartikel')}">${invItems.map(i => o('inv:' + i.id, esc(i.name) + (i.sku ? ' (' + esc(i.sku) + ')' : ''))).join('')}</optgroup>` : '')
+    + (stdParts.some(sp => !linkedStd.has(sp.id) || current === 'std:' + sp.id) ? `<optgroup label="${_t('Normteile')}">${stdParts.filter(sp => !linkedStd.has(sp.id) || current === 'std:' + sp.id)
+        .map(sp => o('std:' + sp.id, esc(sp.designation || sp.name), ` data-desig="${esc(sp.designation || '')}" data-price="${sp.unit_price ?? ''}"`)).join('')}</optgroup>` : '');
 }
+const _poItemLink = i => i.raw_material_id ? 'rm:' + i.raw_material_id : i.std_part_id ? 'std:' + i.std_part_id : i.inventory_item_id ? 'inv:' + i.inventory_item_id : 'none';
+const _isRmLink = v => v.startsWith('rm:') || v === 'new_rm';
 
-function _renderIndividualLotRows() {
-  const rmItems = window._poReceiveRmItems || [];
-  document.getElementById('po-receive-rows').innerHTML = rmItems.map(i => {
-    const units = Math.max(1, Math.round(i.quantity));
-    const unitInputs = units === 1
-      ? `<input class="fi" id="lot-${i.id}-0" placeholder="${_t('Lot-Nr. (optional)')}" style="font-family:var(--mono);font-size:13px">`
-      : Array.from({length: units}, (_, u) =>
-          `<div style="display:flex;align-items:center;gap:8px;margin-top:4px">
-            <span style="font-size:12px;color:var(--t4);width:56px;flex-shrink:0">Nr. ${u+1}</span>
-            <input class="fi" id="lot-${i.id}-${u}" placeholder="${_t('Lot-Nr. (optional)')}" style="font-family:var(--mono);font-size:13px">
-          </div>`).join('');
-    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
-      <div style="font-size:13px;font-weight:600;margin-bottom:2px">🧵 ${esc(i.rm_name)}</div>
-      <div style="font-size:12px;color:var(--t3);margin-bottom:4px">${esc(i.description)} · ${fmtN(i.quantity,2)} ${esc(_unit(i.unit))}</div>
-      ${unitInputs}
-    </div>`;
-  }).join('');
+// ── WARENEINGANG ──────────────────────────────────────────────
+// Kontrolle beim Auspacken, mit dem Lieferschein in der Hand: pro Position die
+// erhaltene Menge, wohin ins Lager (bestehend, neu angelegt, gar nicht) und bei
+// Rohmaterial die Lot-Nr. — erst hier bekannt. Weniger als offen = Teillieferung.
+let _rcv = null;
+async function openPoReceive(poId) {
+  const [po, invItems, rawMats, stdParts] = await Promise.all([
+    api('/api/purchase-orders/' + poId), api('/api/inventory').catch(() => []),
+    api('/api/raw-materials').catch(() => []), api('/api/standard-parts').catch(() => []),
+  ]);
+  _rcv = { po, invItems, rawMats, stdParts, ls: '', complete: false,
+    lines: (po.items || []).map(i => {
+      const open = Math.max(0, i.quantity - (i.received_qty || 0));
+      const link = _poItemLink(i);
+      return { id: i.id, item: i, open, qty: open, link, locked: (i.received_qty || 0) > 0,
+        name: i.description, material_type: '', color: '', category: 'other', lots: [{ qty: open, lot: '' }] };
+    }).filter(l => l.open > 0) };
+  if (!_rcv.lines.length) return toast(_t('Alles ist schon eingegangen'), 'ok');
+  _showDynModal(`<div class="modal" style="max-width:760px;width:96vw">
+    <div class="modal-head"><div class="modal-title">${_t('Wareneingang — {number}', { number: esc(po.number) })}
+      <span style="font-weight:400;color:var(--t3);font-size:13px;margin-left:6px">${esc(po.supplier_name || '')}</span></div>
+      <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
+    <div class="modal-body" id="rcv-body" style="max-height:70vh;overflow-y:auto"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
+      <button class="btn btn-green" onclick="confirmPoReceive()">${_t('✓ Wareneingang buchen')}</button>
+    </div></div>`);
+  _rcvRender();
 }
-
+function _rcvRender() {
+  const r = _rcv, el = document.getElementById('rcv-body');
+  if (!r || !el) return;
+  const partial = r.lines.some(l => l.qty < l.open - 1e-9);
+  const catOpts = Object.entries(INV_CAT_LABEL).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  el.innerHTML = `
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+      <label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--t3)">${_t('Lieferschein-Nr.')}
+        <input class="fi" id="rcv-ls" style="width:180px;font-family:var(--mono)" value="${esc(r.ls)}" oninput="_rcv.ls=this.value" placeholder="${_t('optional')}"></label>
+      <label class="btn btn-ghost btn-sm" style="cursor:pointer">${_t('📎 Lieferschein anhängen')}
+        <input type="file" id="rcv-files" multiple accept=".pdf,image/*" style="display:none" onchange="document.getElementById('rcv-files-n').textContent=this.files.length?'${_t('{n} Datei(en)')}'.replace('{n}',this.files.length):''"></label>
+      <span id="rcv-files-n" style="font-size:12px;color:var(--t3)"></span>
+    </div>
+    ${r.lines.map((l, i) => {
+      const it = l.item;
+      const unit = esc(_unit(it.unit));
+      const rmLot = _isRmLink(l.link);
+      const lotRows = rmLot ? `<div style="display:flex;flex-direction:column;gap:4px;margin-top:8px">
+          ${l.lots.map((x, k) => `<div style="display:flex;gap:6px;align-items:center">
+            <span style="font-size:12px;color:var(--t3);width:52px">${_t('Lot-Nr.')}</span>
+            <input class="fi" style="flex:1;font-family:var(--mono)" value="${esc(x.lot)}" placeholder="${_t('vom Etikett der Spule / Packung')}" oninput="_rcv.lines[${i}].lots[${k}].lot=this.value">
+            ${l.lots.length > 1 ? `<input class="fi" type="number" min="0" step="any" style="width:90px" value="${x.qty}" oninput="_rcv.lines[${i}].lots[${k}].qty=parseFloat(this.value)||0" title="${_t('Menge mit dieser Lot-Nr.')}">
+              <span style="font-size:12px;color:var(--t3)">${unit}</span>
+              <button class="btn btn-ghost btn-sm btn-icon" onclick="_rcvLot(${i},${k})" title="${_t('Entfernen')}">✕</button>` : ''}
+          </div>`).join('')}
+          <button class="btn btn-ghost btn-sm" style="align-self:flex-start" onclick="_rcvLot(${i})">${_t('+ weitere Lot-Nr.')}</button>
+        </div>` : '';
+      const newFields = l.link === 'new_rm' ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+          <input class="fi" style="flex:2;min-width:160px" value="${esc(l.name)}" placeholder="${_t('Name')}" oninput="_rcv.lines[${i}].name=this.value">
+          <input class="fi" style="flex:1;min-width:90px" value="${esc(l.material_type)}" placeholder="${_t('Material, z.B. PLA')}" oninput="_rcv.lines[${i}].material_type=this.value">
+          <input class="fi" style="flex:1;min-width:90px" value="${esc(l.color)}" placeholder="${_t('Farbe')}" oninput="_rcv.lines[${i}].color=this.value">
+        </div>` : l.link === 'new_inv' ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+          <input class="fi" style="flex:2;min-width:160px" value="${esc(l.name)}" placeholder="${_t('Name')}" oninput="_rcv.lines[${i}].name=this.value">
+          <select class="fs" style="flex:1;min-width:130px" onchange="_rcv.lines[${i}].category=this.value">${catOpts.replace(`value="${l.category}"`, `value="${l.category}" selected`)}</select>
+        </div>` : '';
+      return `<div style="padding:10px 12px;background:var(--bg2);border:1px solid ${l.link === 'none' && !l.locked ? 'var(--amber-line)' : 'var(--line)'};border-radius:var(--r-sm);margin-bottom:8px">
+        <div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap">
+          <span style="font-size:13px;font-weight:600;flex:1;min-width:160px">${esc(it.description)}</span>
+          <span style="font-size:12px;color:var(--t3)">${_t('bestellt {qty}', { qty: `${fmtN(it.quantity, 2).replace(/\.00$/, '')} ${unit}` })}${it.received_qty > 0 ? ' · ' + _t('schon erhalten {qty}', { qty: fmtN(it.received_qty, 2).replace(/\.00$/, '') }) : ''}</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+          <span style="font-size:12px;color:var(--t3)">${_t('Erhalten')}</span>
+          <input class="fi" type="number" min="0" step="any" style="width:100px" value="${l.qty}" oninput="_rcvQty(${i},this.value)">
+          <span style="font-size:12px;color:var(--t3)">${unit}</span>
+          <span style="font-size:12px;color:var(--t3);margin-left:10px">${_t('Ins Lager als')}</span>
+          <select class="fs" style="flex:1;min-width:220px" ${l.locked ? 'disabled' : ''} onchange="_rcvLink(${i},this.value)">
+            <option value="none"${l.link === 'none' ? ' selected' : ''}>${_t('— nicht ins Lager (z. B. Versand) —')}</option>
+            <option value="new_rm"${l.link === 'new_rm' ? ' selected' : ''}>${_t('+ Neues Rohmaterial anlegen')}</option>
+            <option value="new_inv"${l.link === 'new_inv' ? ' selected' : ''}>${_t('+ Neuen Lagerartikel anlegen')}</option>
+            ${_poLinkOptions(r.invItems, r.rawMats, r.stdParts, l.link)}
+          </select>
+        </div>
+        ${l.link === 'none' && !l.locked ? `<div style="font-size:12px;color:var(--amber);margin-top:4px">${_t('Nicht verknüpft — wird nicht ins Lager gebucht.')}</div>` : ''}
+        ${newFields}${lotRows}
+      </div>`;
+    }).join('')}
+    ${partial ? `<div style="padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:13px;display:flex;flex-direction:column;gap:6px">
+      <strong>${_t('Weniger erhalten als bestellt')}</strong>
+      <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="radio" name="rcv-rest" ${!r.complete ? 'checked' : ''} onchange="_rcv.complete=false">
+        ${_t('Teillieferung — der Rest bleibt offen und kommt später')}</label>
+      <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="radio" name="rcv-rest" ${r.complete ? 'checked' : ''} onchange="_rcv.complete=true">
+        ${_t('Bestellung abschliessen — der Rest kommt nicht mehr')}</label>
+    </div>` : ''}`;
+}
+function _rcvQty(i, v) {
+  const l = _rcv.lines[i];
+  l.qty = Math.max(0, parseFloat(v) || 0);
+  if (l.lots.length === 1) l.lots[0].qty = l.qty;   // eine Lot-Nr.: die ganze Menge
+  const partial = _rcv.lines.some(x => x.qty < x.open - 1e-9);
+  if (partial !== !!document.querySelector('input[name="rcv-rest"]')) _rcvRender();   // Hinweis Teillieferung ein/aus
+}
+function _rcvLink(i, v) {
+  const l = _rcv.lines[i];
+  l.link = v;
+  if (_isRmLink(v) && !l.lots.length) l.lots = [{ qty: l.qty, lot: '' }];
+  _rcvRender();
+}
+// Weitere Lot-Nr. (k fehlt) oder eine entfernen; die Mengen teilt man selbst auf
+function _rcvLot(i, k) {
+  const l = _rcv.lines[i];
+  if (k == null) l.lots.push({ qty: 0, lot: '' });
+  else { l.lots.splice(k, 1); if (l.lots.length === 1) l.lots[0].qty = l.qty; }
+  _rcvRender();
+}
 async function confirmPoReceive() {
-  const poId = window._poReceiveId;
-  const rmItems = window._poReceiveRmItems || [];
-  const lot_numbers = {};
-  if (window._lotMode === 'same') {
-    const sharedLot = document.getElementById('lot-all')?.value.trim();
-    // send as string → backend uses full item.quantity in one movement
-    rmItems.forEach(i => { if (sharedLot) lot_numbers[i.id] = sharedLot; });
-  } else {
-    rmItems.forEach(i => {
-      const units = Math.max(1, Math.round(i.quantity));
-      // collect array of lot strings (one per unit)
-      const arr = Array.from({length: units}, (_, u) =>
-        document.getElementById(`lot-${i.id}-${u}`)?.value.trim() || '');
-      lot_numbers[i.id] = arr;
-    });
+  const r = _rcv;
+  if (!r) return;
+  for (const l of r.lines) {
+    if ((l.link === 'new_rm' || l.link === 'new_inv') && !l.name.trim()) return toast(_t('Name für den neuen Artikel fehlt: {desc}', { desc: l.item.description }), 'err');
+    if (_isRmLink(l.link) && l.lots.length > 1 && Math.abs(l.lots.reduce((s, x) => s + (x.qty || 0), 0) - l.qty) > 1e-9)
+      return toast(_t('Die Mengen der Lots ergeben nicht die erhaltene Menge: {desc}', { desc: l.item.description }), 'err');
   }
-  closeModal('poReceiveModal');
-  await api(`/api/purchase-orders/${poId}/status`, 'PUT', { status: 'RECEIVED', lot_numbers });
-  toast(_t('Erhalten'), 'ok');
+  const lines = r.lines.map(l => {
+    const [t, id] = l.link.split(':');
+    const link = l.locked ? { type: 'keep' }
+      : l.link === 'new_rm' ? { type: 'new_rm', name: l.name.trim(), material_type: l.material_type.trim(), color: l.color.trim() }
+      : l.link === 'new_inv' ? { type: 'new_inv', name: l.name.trim(), category: l.category }
+      : l.link === 'none' ? { type: 'none' } : { type: t, id: Number(id) };
+    return { id: l.id, qty: l.qty, link, lots: _isRmLink(l.link) ? l.lots : [] };
+  });
+  const files = Array.from(document.getElementById('rcv-files')?.files || []);
+  let po;
+  try { po = await api(`/api/purchase-orders/${r.po.id}/receive`, 'POST', { delivery_note: r.ls, complete: r.complete, lines }); }
+  catch { return; }   // api() meldet den Fehler, der Dialog bleibt offen
+  // Lieferschein als Beleg zur Bestellung
+  for (const f of files) {
+    const fd = new FormData(); fd.append('file', f);
+    try { await apiForm(`/api/purchase-orders/${r.po.id}/files`, fd); } catch {}
+  }
+  _hideDynModal();
+  _rcv = null;
+  toast(po.status === 'RECEIVED' ? _t('Wareneingang gebucht — Bestellung erhalten') : _t('Teillieferung gebucht — der Rest bleibt offen'), 'ok');
   await renderPurchasing();
-  openPoDetail(poId);
+  openPoDetail(po.id);
   loadStats();
 }
 

@@ -319,6 +319,111 @@ test('Bestellung bearbeiten: bis zum Wareneingang alles, danach Preis und Text, 
   await api(`/api/purchase-orders/${po.id}`, 'DELETE');
 });
 
+test('Normteil mit Hersteller; Normteil und Rohmaterial kennen ihre Bestellungen', async () => {
+  const np = await api('/api/standard-parts', 'POST', { designation: 'ISO 7380 M4x8', manufacturer: ' Bossard ' });
+  assert.strictEqual(np.manufacturer, 'Bossard');
+  await api(`/api/standard-parts/${np.id}`, 'PUT', { designation: 'ISO 7380 M4x8 A2' });
+  assert.strictEqual((await api('/api/standard-parts')).find(p => p.id === np.id).manufacturer, 'Bossard', 'ohne Feld bleibt er');
+  const kopie = await api(`/api/standard-parts/${np.id}/clone`, 'POST', {});
+  assert.strictEqual(kopie.manufacturer, 'Bossard', 'beim Duplizieren mit');
+  assert.ok((await api('/api/standard-parts/export')).parts.some(p => p.manufacturer === 'Bossard'), 'im Export');
+
+  const rm = await api('/api/raw-materials', 'POST', { name: 'ASA Weiss', unit: 'pcs' });
+  const po = await api('/api/purchase-orders', 'POST', { supplier_name_free: 'Händler', order_date: '2019-09-01' });
+  await api(`/api/purchase-orders/${po.id}/items`, 'POST', { description: 'Schraube', quantity: 200, unit_price: 0.03, std_part_id: np.id });
+  await api(`/api/purchase-orders/${po.id}/items`, 'POST', { description: 'ASA 1 kg', quantity: 2, unit_price: 30, raw_material_id: rm.id });
+  await api(`/api/purchase-orders/${po.id}/status`, 'PUT', { status: 'ORDERED' });
+  await api(`/api/purchase-orders/${po.id}/status`, 'PUT', { status: 'RECEIVED' });
+
+  const nl = await api(`/api/purchase-order-lines?std_part_id=${np.id}`);
+  assert.deepStrictEqual(nl.map(l => [l.po_id, l.number, l.quantity, l.unit_price, l.supplier_name, l.status]), [[po.id, po.number, 200, 0.03, 'Händler', 'RECEIVED']]);
+  assert.deepStrictEqual((await api(`/api/purchase-order-lines?raw_material_id=${rm.id}`)).map(l => l.po_id), [po.id]);
+  await assert.rejects(api('/api/purchase-order-lines'), /HTTP 400/);
+  // Buchung des Wareneingangs verlinkt die Bestellung; die Position kennt ihr Normteil
+  const mov = await api(`/api/raw-materials/${rm.id}/movements`);
+  assert.deepStrictEqual(mov.map(m => m.po_id), [po.id]);
+  const det = await api(`/api/purchase-orders/${po.id}`);
+  assert.strictEqual(det.items.find(i => i.std_part_id === np.id).sp_name, 'ISO 7380 M4x8 A2');
+  await api(`/api/purchase-orders/${po.id}`, 'DELETE');
+  await api(`/api/standard-parts/${kopie.id}`, 'DELETE');
+});
+
+test('Wareneingang: Lieferscheinkontrolle mit neuem Rohmaterial, Lots, Teillieferung', async () => {
+  const altes = await api('/api/raw-materials', 'POST', { name: 'PETG Grau', unit: 'pcs' });
+  const po = await api('/api/purchase-orders', 'POST', { supplier_name_free: 'Filamentladen', order_date: '2019-10-01' });
+  const add = it => api(`/api/purchase-orders/${po.id}/items`, 'POST', it);
+  const pla = await add({ description: 'PLA Schwarz 1 kg', quantity: 3, unit: 'pcs', unit_price: 25 });          // noch kein Rohmaterial
+  const versand = await add({ description: 'Versand', quantity: 1, unit_price: 9 });
+  const petg = await add({ description: 'PETG Grau 1 kg', quantity: 2, unit: 'pcs', unit_price: 28, raw_material_id: altes.id });
+  await api(`/api/purchase-orders/${po.id}/status`, 'PUT', { status: 'ORDERED' });
+  const url = `/api/purchase-orders/${po.id}/receive`;
+
+  // Prüfungen vor dem Buchen: nichts halb
+  await assert.rejects(api(url, 'POST', { lines: [{ id: pla.id, qty: 2, link: { type: 'new_rm', name: 'X' }, lots: [{ qty: 1, lot: 'A' }, { qty: 2, lot: 'B' }] }] }), /HTTP 400/);
+  await assert.rejects(api(url, 'POST', { lines: [{ id: pla.id, qty: 2, link: { type: 'new_rm', name: ' ' } }] }), /HTTP 400/);
+  assert.strictEqual((await api('/api/raw-materials')).some(m => m.name === 'X'), false);
+
+  // Erste Lieferung: 2 von 3 PLA (neu angelegt, zwei Lots), Versand nicht ins Lager, PETG ganz
+  let r = await api(url, 'POST', { delivery_note: 'LS-881', lines: [
+    { id: pla.id, qty: 2, link: { type: 'new_rm', name: 'PLA Schwarz', material_type: 'PLA', color: 'Schwarz' }, lots: [{ qty: 1, lot: 'A1' }, { qty: 1, lot: 'A2' }] },
+    { id: versand.id, qty: 1, link: { type: 'none' } },
+    { id: petg.id, qty: 2, link: { type: 'rm', id: altes.id }, lots: [{ qty: 2, lot: 'B7' }] },
+  ] });
+  assert.strictEqual(r.status, 'ORDERED', 'Teillieferung: Rest bleibt offen');
+  const plaItem = r.items.find(i => i.id === pla.id);
+  assert.deepStrictEqual([plaItem.received_qty, !!plaItem.raw_material_id, plaItem.rm_name], [2, true, 'PLA Schwarz']);
+  const neu = (await api('/api/raw-materials')).find(m => m.id === plaItem.raw_material_id);
+  assert.deepStrictEqual([neu.stock_qty, neu.material_type, neu.color, neu.lot_number], [2, 'PLA', 'Schwarz', 'A2']);
+  const mov = await api(`/api/raw-materials/${neu.id}/movements`);
+  assert.deepStrictEqual(mov.map(m => [m.qty, m.lot_number, m.unit_price, m.po_id]).sort(), [[1, 'A1', 25, po.id], [1, 'A2', 25, po.id]]);
+  assert.match(mov[0].notes, new RegExp(`Wareneingang ${po.number} · LS LS-881`));
+  assert.strictEqual((await api('/api/raw-materials')).find(m => m.id === altes.id).stock_qty, 2);
+  assert.ok(!r.items.find(i => i.id === versand.id).raw_material_id, 'Versand bleibt ohne Lager');
+  assert.deepStrictEqual((await api(`/api/purchase-order-lines?raw_material_id=${neu.id}`)).map(l => l.po_id), [po.id], 'das neue Rohmaterial kennt die Bestellung');
+  assert.strictEqual((await api('/api/purchasing/costs?from=2019-10-01&to=2019-10-31')).total, 75 + 9 + 56, 'Ausgaben ohne Doppelzählung');
+  assert.strictEqual((await api('/api/purchase-orders')).find(x => x.id === po.id).received_qty, 5);
+
+  // Sperren nach der Teillieferung
+  const item = id => `/api/purchase-orders/${po.id}/items/${id}`;
+  await assert.rejects(api(item(pla.id), 'PUT', { description: 'PLA', quantity: 1, unit: 'pcs', unit_price: 25 }), /HTTP 409/, 'nicht unter das Eingegangene');
+  await assert.rejects(api(item(pla.id), 'DELETE'), /HTTP 409/);
+  await assert.rejects(api(item(pla.id), 'PUT', { description: 'PLA', quantity: 3, unit: 'pcs', unit_price: 25, link: '' }), /HTTP 409/, 'Verknüpfung bleibt');
+  await api(item(pla.id), 'PUT', { description: 'PLA Schwarz 1 kg', quantity: 3, unit: 'Stk', unit_price: 24 });
+  assert.ok((await api(`/api/raw-materials/${neu.id}/movements`)).every(m => m.unit_price === 24), 'Preiskorrektur auch beim Eingegangenen');
+
+  // Zweite Lieferung: das letzte PLA → erhalten
+  r = await api(url, 'POST', { delivery_note: 'LS-902', lines: [{ id: pla.id, qty: 1, link: { type: 'keep' }, lots: [{ qty: 1, lot: 'A3' }] }] });
+  assert.strictEqual(r.status, 'RECEIVED');
+  assert.strictEqual((await api('/api/raw-materials')).find(m => m.id === neu.id).stock_qty, 3);
+  await assert.rejects(api(url, 'POST', { lines: [] }), /HTTP 409/, 'nur bei bestellten');
+  const log = (await api(`/api/purchase-orders/${po.id}`)).changelog;
+  if (log) assert.ok(log.some(e => e.action === 'Teillieferung erhalten' && /LS LS-881/.test(e.details)), 'im Verlauf');
+  await api(`/api/purchase-orders/${po.id}`, 'DELETE');
+});
+
+test('Wareneingang: abschliessen trotz Rest; Verknüpfung vorher änderbar', async () => {
+  const rm = await api('/api/raw-materials', 'POST', { name: 'TPU Rot', unit: 'pcs' });
+  const po = await api('/api/purchase-orders', 'POST', { supplier_name_free: 'X', order_date: '2019-11-01' });
+  const it = await api(`/api/purchase-orders/${po.id}/items`, 'POST', { description: 'TPU', quantity: 4, unit: 'pcs', unit_price: 30 });
+  await api(`/api/purchase-orders/${po.id}/status`, 'PUT', { status: 'ORDERED' });
+  // Verknüpfung nachträglich setzen, solange nichts eingegangen ist
+  await api(`/api/purchase-orders/${po.id}/items/${it.id}`, 'PUT', { description: 'TPU', quantity: 4, unit: 'pcs', unit_price: 30, link: 'rm:' + rm.id });
+  assert.strictEqual((await api(`/api/purchase-orders/${po.id}`)).items[0].raw_material_id, rm.id);
+  await assert.rejects(api(`/api/purchase-orders/${po.id}/items/${it.id}`, 'PUT', { description: 'TPU', quantity: 4, link: 'rm:999999' }), /HTTP 400/);
+  const r = await api(`/api/purchase-orders/${po.id}/receive`, 'POST', { complete: true, lines: [{ id: it.id, qty: 3, link: { type: 'keep' } }] });
+  assert.strictEqual(r.status, 'RECEIVED', 'abgeschlossen, das vierte kommt nicht');
+  assert.strictEqual((await api('/api/raw-materials')).find(m => m.id === rm.id).stock_qty, 3);
+  // Der alte Weg (Status direkt auf Erhalten) bucht nur noch Offenes
+  const p2 = await api('/api/purchase-orders', 'POST', { supplier_name_free: 'Y' });
+  await api(`/api/purchase-orders/${p2.id}/items`, 'POST', { description: 'TPU', quantity: 2, unit: 'pcs', raw_material_id: rm.id });
+  await api(`/api/purchase-orders/${p2.id}/status`, 'PUT', { status: 'ORDERED' });
+  await api(`/api/purchase-orders/${p2.id}/status`, 'PUT', { status: 'RECEIVED', lot_numbers: {} });
+  assert.strictEqual((await api('/api/raw-materials')).find(m => m.id === rm.id).stock_qty, 5);
+  assert.strictEqual((await api(`/api/purchase-orders/${p2.id}`)).items[0].received_qty, 2);
+  await api(`/api/purchase-orders/${po.id}`, 'DELETE');
+  await api(`/api/purchase-orders/${p2.id}`, 'DELETE');
+});
+
 test('Preis-Sync: Produktion → Auftrag', async () => {
   const deliveries = await api('/api/deliveries');
   const d = await api(`/api/deliveries/${deliveries[0].id}`);

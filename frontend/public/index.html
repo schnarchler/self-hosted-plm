@@ -271,27 +271,6 @@
 </div>
 
 <!-- BOM Add Modal -->
-<div class="overlay" id="poReceiveModal">
-  <div class="modal" style="max-width:480px">
-    <div class="modal-head"><div class="modal-title">Wareneingang — Lot-Nummern</div><button class="btn btn-icon btn-ghost" onclick="closeModal('poReceiveModal')">✕</button></div>
-    <div class="modal-body">
-      <div style="display:flex;gap:6px;margin-bottom:12px;background:var(--bg1);border-radius:var(--r-sm);padding:3px">
-        <button id="lot-mode-same" class="btn btn-sm btn-primary" style="flex:1" onclick="_setLotMode('same')">Gleiche Lot-Nr. für alle</button>
-        <button id="lot-mode-individual" class="btn btn-sm btn-ghost" style="flex:1" onclick="_setLotMode('individual')">Individuelle Lot-Nr.</button>
-      </div>
-      <div id="po-receive-same" style="margin-bottom:12px">
-        <input class="fi" id="lot-all" placeholder="Lot-Nr. für alle (optional)" style="font-family:var(--mono)">
-      </div>
-      <div id="po-receive-rows" style="display:flex;flex-direction:column;gap:2px;display:none"></div>
-      <div id="po-receive-inv-hint" style="font-size:12px;color:var(--t4);margin-top:10px"></div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="closeModal('poReceiveModal')">Abbrechen</button>
-      <button class="btn btn-green" onclick="confirmPoReceive()">✓ Einbuchen</button>
-    </div>
-  </div>
-</div>
-
 <div class="overlay" id="poModal">
   <div class="modal" style="max-width:520px">
     <div class="modal-head"><div class="modal-title" id="po-modal-title">Bestellung anlegen</div><button class="btn btn-icon btn-ghost" onclick="closeModal('poModal')">✕</button></div>
@@ -332,6 +311,9 @@
         <div class="fg" style="flex:1"><label class="fl">Menge</label><input class="fi" id="poie-qty" type="number" min="0" step="any"></div>
         <div class="fg" style="flex:1"><label class="fl">Einheit</label><input class="fi" id="poie-unit"></div>
         <div class="fg" style="flex:1"><label class="fl">Preis / Einheit</label><input class="fi" id="poie-price" type="number" min="0" step="0.01" placeholder="—"></div>
+      </div>
+      <div class="form-row">
+        <div class="fg"><label class="fl">Ins Lager als</label><select class="fs" id="poie-link-id"></select></div>
       </div>
       <div class="form-row">
         <div class="fg"><label class="fl">Notizen</label><input class="fi" id="poie-notes"></div>

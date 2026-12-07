@@ -541,9 +541,10 @@ function _renderRawMaterialsTable() {
 }
 
 async function openRawMatDetail(id) {
-  const [item, movements] = await Promise.all([
+  const [item, movements, poLines] = await Promise.all([
     api(`/api/raw-materials`).then(all => all.find(x => x.id === id)),
-    api(`/api/raw-materials/${id}/movements`)
+    api(`/api/raw-materials/${id}/movements`),
+    api(`/api/purchase-order-lines?raw_material_id=${id}`).catch(() => []),
   ]);
   if (!item) return;
 
@@ -557,9 +558,11 @@ async function openRawMatDetail(id) {
   document.getElementById('dp-tabs').innerHTML =
     `<button class="tab active" onclick="switchTab(this,'rm-info')">${_t('Details')}</button>
      <button class="tab" onclick="switchTab(this,'rm-moves')">${_t('Buchungen')}</button>
+     <button class="tab" onclick="switchTab(this,'rm-pos')">${_t('Bestellungen')} <span style="font-size:11px">${poLines.length||''}</span></button>
      <button class="tab" onclick="switchTab(this,'rm-trace');loadRawMaterialTrace(${id})">${_t('Verwendet in')}</button>`;
   document.getElementById('dp-body').innerHTML = `
     <div id="rm-trace" style="display:none"></div>
+    <div id="rm-pos" style="display:none">${_poLinesHtml(poLines, _t('Dieses Rohmaterial wurde noch nicht über den Einkauf bestellt.'))}</div>
     <div id="rm-info">
       <div style="display:flex;gap:6px;margin-bottom:14px">
         <button class="btn btn-ghost btn-sm" onclick="openRawMatModal(${id})">${_t('✎ Bearbeiten')}</button>
@@ -638,7 +641,9 @@ async function openRawMatDetail(id) {
           <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--t3);white-space:nowrap">${fmtN(m.balance??0,0)} ${_unit(item.unit)}</td>
           <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--t3)">${m.unit_price!=null?fmtChf(m.unit_price):'—'}</td>
           <td style="font-family:var(--mono);font-size:11px;color:var(--t4)">${esc(m.lot_number||'—')}</td>
-          <td style="font-size:13px;color:var(--t3)">${esc(m.notes||'')}</td>
+          <td style="font-size:13px;color:var(--t3)">${m.po_id
+            ? `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();_gotoPo(${m.po_id})" title="${_t('Bestellung öffnen')}">${esc(m.notes)}</a>`
+            : esc(m.notes||'')}</td>
         </tr>`).join('')}</tbody>
       </table></div>
       <div style="font-size:11px;color:var(--t4);margin-top:6px">${_t(movements.length === 1 ? '1 Buchung total' : '{n} Buchungen total', { n: movements.length })}</div>`

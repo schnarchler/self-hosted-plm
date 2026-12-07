@@ -628,6 +628,7 @@ Navigation → **Normteile** — Katalog für genormte Bauteile (DIN, ISO, EN, A
 | Material / Güte | A2-70 |
 | Stückpreis | 0.15 CHF |
 | Gewicht pro Stück | 1.2 g |
+| Hersteller | Bossard (bereits erfasste Hersteller werden vorgeschlagen) |
 
 **⧉ Duplizieren** legt eine Kopie an — praktisch für dieselbe Schraube in anderer Länge.
 **↓ Export** exportiert den Katalog.
@@ -635,6 +636,8 @@ Navigation → **Normteile** — Katalog für genormte Bauteile (DIN, ISO, EN, A
 ### Dateien
 
 Tab **Dateien** pro Normteil: STEP-Dateien, PDFs, Zeichnungen hochladen (Mehrfachauswahl).
+
+**Bestellungen:** Tab **Bestellungen** listet jede Bestellung, in der das Normteil verknüpft ist — mit Lieferant, Datum, Menge, Preis und Zahlungsstand; ein Klick öffnet die Bestellung. Umgekehrt führt in der Bestellung die Spalte **Verknüpfung** zum Normteil.
 
 **3D-Vorschau:** Liegt eine STL oder STEP beim Normteil, zeigt der Tab **Details** sie als 3D-Vorschau — wie das Datenblatt eines Items (ziehen: drehen, Mausrad: zoomen, Doppelklick: isometrische Ansicht). Bei mehreren Modellen wählt man oben rechts die Datei; die STL steht vor der STEP. Eine STEP wird beim ersten Anzeigen einmal vernetzt, danach geht es sofort.
 
@@ -964,7 +967,9 @@ Aktive Lots erscheinen zuerst, leere danach (ausgegraut). In der Übersicht link
 
 ### Buchungshistorie
 
-Tab **Buchungen** zeigt alle Ein- und Ausgänge mit laufendem Saldo.
+Tab **Buchungen** zeigt alle Ein- und Ausgänge mit laufendem Saldo. Ein Wareneingang aus einer Bestellung ist ein Link auf diese Bestellung.
+
+**Bestellungen:** Tab **Bestellungen** listet jede Bestellung, in der das Rohmaterial verknüpft ist (Lieferant, Datum, Menge, Preis, Zahlungsstand); ein Klick öffnet sie. In der Bestellung führt die Spalte **Verknüpfung** zurück zum Rohmaterial.
 
 ### Verwendung in Angeboten
 
@@ -1083,30 +1088,22 @@ Positionen können solange bearbeitet oder gelöscht werden, wie die Bestellung 
 
 ### 16.6 Wareneingang
 
-Wenn die Bestellung ankommt → **✓ Als erhalten markieren**.
+Wenn die Ware ankommt → in der Bestellung **📦 Wareneingang**. Der Dialog ist die Lieferscheinkontrolle — mit dem Lieferschein in der Hand Position für Position durchgehen:
 
-**Lagerartikel:** Bestand wird automatisch um die bestellte Menge erhöht.
+- **Lieferschein-Nr.** (optional) — steht danach in jeder Lagerbuchung und im Verlauf. **📎 Lieferschein anhängen** legt ihn gleich als Beleg zur Bestellung.
+- **Erhalten** — vorbelegt mit der offenen Menge. Weniger eintragen, wenn weniger gekommen ist.
+- **Ins Lager als** — wohin die Position gebucht wird:
+  - ein bestehendes **Rohmaterial**, ein **Lagerartikel** oder ein **Normteil** (die Verknüpfung aus der Bestellung ist vorgewählt),
+  - **+ Neues Rohmaterial anlegen** — z. B. ein Filament, das es im Lager noch nicht gibt: Name (aus der Position vorbelegt), Material, Farbe,
+  - **+ Neuen Lagerartikel anlegen** — Name und Kategorie,
+  - **— nicht ins Lager —** für Versand, Gebühren und Ähnliches (eine unverknüpfte Position ist gelb markiert).
+- **Lot-Nr.** — bei Rohmaterial; erst jetzt bekannt (vom Etikett der Spule). **+ weitere Lot-Nr.** teilt die Menge auf mehrere Lots auf; die Mengen müssen zusammen die erhaltene Menge ergeben.
 
-**Normteil:** Beim ersten Wareneingang legt PLM automatisch einen Lagerartikel an und verknüpft ihn fest — danach wie Lagerartikel.
+**Teillieferung:** Ist von einer Position weniger gekommen als offen, fragt der Dialog: **Teillieferung** (der Rest bleibt offen, die Bestellung bleibt *Bestellt* und zeigt *teilweise erhalten*; beim nächsten **📦 Wareneingang** erscheint nur noch der Rest) oder **Bestellung abschliessen** (der Rest kommt nicht mehr, Status *Erhalten*). Sind alle Positionen ganz da, wird die Bestellung *Erhalten*.
 
-**Rohmaterial:** Vor dem Einbuchen erscheint ein Modal zur Lot-Nummer-Erfassung.
+**Was gebucht wird:** Rohmaterial und Lagerartikel bekommen die erhaltene Menge, Rohmaterial je Lot eine Buchung (mit Preis aus der Bestellung). Ein Normteil bekommt beim ersten Wareneingang automatisch einen Lagerartikel und wird danach über diesen geführt. Neu angelegte Artikel sind fest mit der Bestellung verknüpft — im Rohmaterial unter **Bestellungen**, die Buchung verlinkt die Bestellung.
 
-#### Lot-Modus wählen
-
-Sind mehrere Rohmaterial-Positionen in der Bestellung, kann gewählt werden:
-
-| Modus | Beschreibung |
-|-------|-------------|
-| **Gleiche Lot-Nr. für alle** | Eine Lot-Nr. gilt für alle Rohmaterial-Positionen |
-| **Individuelle Lot-Nr.** | Jede Position erhält eine eigene Lot-Nr. |
-
-#### Lot-Nr. pro Stück (bei Menge > 1)
-
-Im Modus **Individuelle Lot-Nr.**: Wenn eine Position eine Menge > 1 hat, wird für jedes einzelne Stück ein separates Eingabefeld angezeigt (Nr. 1, Nr. 2, …).
-
-Stücke mit identischer Lot-Nr. werden zu einer gemeinsamen Buchung zusammengefasst. Unterschiedliche Lot-Nr. erzeugen separate Bewegungen in der Buchungshistorie.
-
-**Einbuchen:** Nach Bestätigung wird der Bestand des Rohmaterials aktualisiert und ein Eintrag in der Buchungshistorie erstellt (Typ: Wareneingang, mit Bestellnummer und Lot-Nr.).
+**Verknüpfung vorher ändern:** Solange von einer Position nichts eingegangen ist, lässt sich ihre Verknüpfung auch in der Bestellung ändern (✏ an der Position → **Ins Lager als**). Nach einer Teillieferung bleiben Verknüpfung und Einheit; die Menge kann nicht unter das schon Eingegangene, die Position nicht mehr gelöscht werden.
 
 ### 16.7 Zahlung und Belege
 
