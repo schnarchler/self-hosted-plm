@@ -271,15 +271,6 @@ Das Dashboard zeigt auf einen Blick, wie es steht und was zu tun ist. Bereiche o
 
 **Kopf:** Begrüssung, Datum und wie viele Dinge **zu erledigen** sind; rechts **+ Auftrag**, **+ Produktion** und **+ Bestellung**. **↺** oben lädt neu.
 
-**Kennzahlen** (ein Klick öffnet den Bereich):
-
-| Kachel | Zeigt |
-|---|---|
-| **Umsatz** (laufender Monat) | Betrag, Verlauf der letzten sechs Monate und die Veränderung zum Vormonat |
-| **Kunden schulden** | offene Kundenrechnungen, Überfälliges rot — öffnet die Aufträge mit dem Filter „offen“ |
-| **Zu bezahlen** | offene Lieferantenrechnungen und wann die nächste fällig ist |
-| **Werkstatt** | Produktionsaufträge in Produktion, geplant und hergestellt — öffnet das Board |
-
 **Zu erledigen:** das Dringendste aus allen Bereichen in einer Liste, mit dem passenden Knopf je Zeile. Rot vor gelb vor blau vor grau:
 
 | Markierung | Wann |
@@ -293,14 +284,12 @@ Das Dashboard zeigt auf einen Blick, wie es steht und was zu tun ist. Bereiche o
 
 Bis acht Zeilen, darunter „+ … weitere“.
 
-**Darunter, links:**
-- **Werkstatt** — Geplant, In Produktion, Hergestellt, je bis drei Produktionsaufträge, die fälligsten oben (**Board öffnen →**). Ein einzelner hergestellter lässt sich hier gleich **🚚 Liefern**.
-- **Aufträge & Angebote** — offene Angebote und Aufträge (auch geliefert, noch nicht fakturiert) mit einer Fortschrittsleiste wie oben im Auftrag (siehe 11).
-
-**Rechts:**
-- **Geld** — offene Rechnungen und was zu bezahlen ist; überfällig rot, in den nächsten sieben Tagen gelb.
-- **Lager** — unter dem Mindestbestand, mit Füllstand; nachbestellte zeigen ihre Bestellung, **🛒 Nachbestellen** für die übrigen.
-- **PLM** — zur Freigabe, offene Änderungen, ausgecheckt, neu im Checkout; ein Klick öffnet den Bereich.
+**Darunter:**
+- **Werkstatt** — Geplant, In Produktion, Hergestellt, je bis drei Produktionsaufträge, die fälligsten oben (**Board öffnen →**). Ein einzelner hergestellter lässt sich hier gleich **🚚 Liefern**. Daneben **Lager** — unter dem Mindestbestand, mit Füllstand; nachbestellte zeigen ihre Bestellung, **🛒 Nachbestellen** für die übrigen.
+- Drei Kacheln nebeneinander:
+  - **Aufträge & Angebote** — offene Angebote und Aufträge (auch geliefert, noch nicht fakturiert), je mit Betrag und Fortschrittsleiste wie oben im Auftrag (siehe 11).
+  - **Geld** — oben klein die Summen *Kunden schulden* und *Zu bezahlen* (ein Klick öffnet die Liste mit dem Filter „offen“), darunter die offenen Rechnungen; überfällig rot, in den nächsten sieben Tagen gelb. Ganz unten der Umsatz des laufenden Monats mit dem Verlauf der letzten sechs Monate.
+  - **PLM** — zur Freigabe, offene Änderungen, ausgecheckt, neu im Checkout; ein Klick öffnet den Bereich.
 
 **Datenbank** (ganz unten): PLM (Projekte, Baugruppen, Teile, Dokumente, freigegeben, Normteile, Revisionen), ERP (Kunden, Aufträge, geliefert, erfasste Zeit), Daten (Dateien, Grösse der Datenbank, letzte Sicherung — grün, wenn sie nicht älter als 36 Stunden ist —, PLM-Version) und seit wann PLM im Einsatz ist.
 

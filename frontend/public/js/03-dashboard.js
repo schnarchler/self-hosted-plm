@@ -146,42 +146,20 @@ async function renderDashboard() {
       <button class="btn btn-ghost" onclick="_setPurchasingTab('orders',false);gotoView('purchasing').then(()=>openPoModal())">${_t('+ Bestellung')}</button>
     </div></div>`;
 
-  // ── Kennzahlen
+  // ── Umsatz: klein in der Karte „Geld“ — die Arbeit steht oben, nicht das Budget
   const months = d.revenueMonths || [];
   const maxM = Math.max(...months.map(m => m.total), 0);
   const cur = months.at(-1)?.total || 0, prev = months.at(-2)?.total || 0;
   const delta = prev > 0 ? Math.round((cur - prev) / prev * 100) : null;
   const monthName = new Date().toLocaleDateString(LOCALE, { month: 'long' });
-  const prevName = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toLocaleDateString(LOCALE, { month: 'long' });
-  const spark = months.length ? `<div class="db-spark" aria-hidden="true">${months.map((m, i) =>
-    `<span title="${esc(m.month)}: ${fmtCHF(m.total)}" style="height:${maxM > 0 ? Math.max(3, Math.round(m.total / maxM * 34)) : 3}px${i === months.length - 1 ? ';background:var(--blue)' : ''}"></span>`).join('')}</div>` : '';
-  const prodCount = st => (d.openDeliveries || []).filter(x => x.status === st).length;
+  const spark = months.some(m => m.total) ? `<span class="db-spark db-spark-sm" aria-hidden="true">${months.map((m, i) =>
+    `<span title="${esc(m.month)}: ${fmtCHF(m.total)}" style="height:${maxM > 0 ? Math.max(2, Math.round(m.total / maxM * 16)) : 2}px${i === months.length - 1 ? ';background:var(--blue)' : ''}"></span>`).join('')}</span>` : '';
   const nextDue = (pay.payable || []).find(p => p.due_date && p.due_date >= new Date().toLocaleDateString('sv-SE'));
-  const kpi = (label, value, sub, extra = '', onclick = '') => `<${onclick ? `button type="button" onclick="${onclick}"` : 'div'} class="db-kpi">
-      <span class="db-label">${label}</span><div class="db-kpi-row"><span class="db-big">${value}</span>${extra}</div><span class="db-kpi-sub">${sub}</span></${onclick ? 'button' : 'div'}>`;
-  const kpis = `<div class="db-kpis">
-    ${kpi(_t('Umsatz {month}', { month: monthName }), fmtCHF(cur).replace(/\.00$/, ''),
-      delta == null ? `<span style="color:var(--t3)">${_t('gesamt {amount}', { amount: fmtCHF(d.revenueTotal || 0) })}</span>`
-        : `<span style="color:${delta >= 0 ? 'var(--green)' : 'var(--red)'}">${delta >= 0 ? '▲' : '▼'} ${_t('{pct} % gegenüber {month}', { pct: Math.abs(delta), month: prevName })}</span>`, spark)}
-    ${kpi(_t('Kunden schulden'), fmtPay(pay.receivable_total || 0).replace(/\.00$/, ''),
-      pay.receivable_overdue ? `<span style="color:var(--red)">● ${_t('{amount} überfällig', { amount: fmtPay(pay.receivable_overdue) })}</span>`
-        : `<span style="color:var(--t3)">${_t(pay.receivable?.length === 1 ? '1 offene Rechnung' : '{n} offene Rechnungen', { n: pay.receivable?.length || 0 })}</span>`,
-      '', `_orderFilter={text:'',status:'',dateFrom:'',dateTo:'',pay:'open'};gotoView('orders')`)}
-    ${kpi(_t('Zu bezahlen'), fmtCHF(pay.payable_total || 0).replace(/\.00$/, ''),
-      pay.payable_overdue ? `<span style="color:var(--red)">● ${_t('{amount} überfällig', { amount: fmtCHF(pay.payable_overdue) })}</span>`
-        : `<span style="color:${nextDue ? 'var(--amber)' : 'var(--t3)'}">${_t(pay.payable?.length === 1 ? '1 Rechnung' : '{n} Rechnungen', { n: pay.payable?.length || 0 })}${
-          nextDue ? ' · ' + _t('nächste in {n} T.', { n: _daysFrom(nextDue.due_date) }) : ''}</span>`,
-      '', `_poFilter={text:'',status:'',pay:'open'};_setPurchasingTab('orders',false);gotoView('purchasing')`)}
-    ${kpi(_t('Werkstatt'), `${prodCount('PRODUCTION')} <span class="db-kpi-unit">${_t('in Produktion')}</span>`,
-      `<span style="color:var(--t3)">${_t('{a} geplant · {b} hergestellt', { a: prodCount('DRAFT'), b: prodCount('READY') })}</span>`,
-      '', `_setPref('production_view','board');gotoView('deliveries')`)}
-  </div>`;
 
   // ── Zu erledigen
   const TODO_MAX = 8;
   const todoHtml = `<section class="db-card db-todo">
-    <div class="db-card-head"><h2>${_t('Zu erledigen')}</h2>${todo.length ? `<span class="db-count">${todo.length}</span>` : ''}
-      <span class="db-sub">${_t('das Dringendste zuerst — aus Aufträgen, Werkstatt, Lager und PLM')}</span></div>
+    <div class="db-card-head"><h2>${_t('Zu erledigen')}</h2>${todo.length ? `<span class="db-count">${todo.length}</span>` : ''}</div>
     ${todo.length ? todo.slice(0, TODO_MAX).map(t => `<div class="db-todo-row">
         <span class="db-dot" style="background:${_SEV[t.sev]}" aria-hidden="true"></span>
         <span class="db-tag" style="color:${_SEV[t.sev]}">${t.tag}</span>
@@ -217,13 +195,14 @@ async function renderDashboard() {
       `<span style="background:${f.skip.has(i) ? 'var(--bg3)' : i <= f.done ? 'var(--green)' : i === f.cur ? 'var(--blue)' : 'var(--bg4)'}"></span>`).join('')}</span>`;
   };
   const stepLabel = o => typeof _orderFlow === 'function' ? (_FLOW_STEPS[Math.min(_orderFlow({ ...o, deliveries: o.deliveries || [] }).cur, _FLOW_STEPS.length - 1)] || '') : ORDER_ST_LABEL[o.status];
-  const auftraege = ords.length ? _dbCard(_t('Aufträge & Angebote'), ords.slice(0, 6).map(o => `<div class="db-row" onclick="gotoView('orders');openOrderDetail(${o.id})">
-      <span class="db-mono" style="color:var(--blue)">${esc(o.number)}</span>
-      <div class="db-row-text"><div>${esc(o.title)}</div><div class="db-sub">${esc(o.customer_name || '—')}${o.status === 'QUOTE' && o.valid_until ? ' · ' + _dashDue(o.valid_until, 'quote') : o.delivery_date ? ' · ' + _dashDue(o.delivery_date, 'order') : ''}</div></div>
-      ${progress(o)}<span class="db-step">${esc(stepLabel(o))}</span>
-      <span class="db-mono db-amount">${fmtCHF(o.total || 0)}</span>
-    </div>`).join('') + (ords.length > 6 ? `<div class="db-more">${_t('+ {n} weitere', { n: ords.length - 6 })}</div>` : ''),
-    { sub: _t('offen'), link: `gotoView('orders')`, linkLabel: _t('Alle →') }) : '';
+  // Kompakt für eine Kachel: Nummer und Titel, Kunde und Termin; rechts Betrag und Fortschritt
+  const auftraege = _dbCard(_t('Aufträge & Angebote'), ords.length ? ords.slice(0, 5).map(o => `<div class="db-row" onclick="gotoView('orders');openOrderDetail(${o.id})">
+      <div class="db-row-text"><div><span class="db-mono" style="color:var(--blue);font-size:12.5px">${esc(o.number)}</span> ${esc(o.title)}</div>
+        <div class="db-sub">${esc(o.customer_name || '—')}${o.status === 'QUOTE' && o.valid_until ? ' · ' + _dashDue(o.valid_until, 'quote') : o.delivery_date ? ' · ' + _dashDue(o.delivery_date, 'order') : ''}</div></div>
+      <div class="db-row-right"><span class="db-mono">${fmtCHF(o.total || 0)}</span>${progress(o)}<span class="db-step">${esc(stepLabel(o))}</span></div>
+    </div>`).join('') + (ords.length > 5 ? `<div class="db-more">${_t('+ {n} weitere', { n: ords.length - 5 })}</div>` : '')
+    : `<div class="db-ws-empty">${_t('Keine offenen Aufträge')}</div>`,
+    { sub: _t('offen'), link: `gotoView('orders')`, linkLabel: _t('Alle →') });
 
   // ── Geld
   const moneyRow = (label, amount, due, onclick, fmt = fmtCHF) => {
@@ -231,9 +210,16 @@ async function renderDashboard() {
     return `<div class="db-line db-click" onclick="${onclick}"><span>${label}</span><span class="db-mono" style="color:${n == null ? 'var(--t1)' : n < 0 ? 'var(--red)' : n <= 7 ? 'var(--amber)' : 'var(--t1)'}">${fmt(amount)}</span></div>`;
   };
   const rec = pay.receivable || [], pyb = pay.payable || [];
-  const geld = rec.length || pyb.length ? _dbCard(_t('Geld'), `
-    ${rec.length ? `<div class="db-label">${_t('Offene Rechnungen')}</div>${rec.slice(0, 3).map(r => moneyRow(`${esc(r.number)} · ${esc(r.customer_name || '—')}`, r.total, r.due_date, `gotoView('orders');openOrderDetail(${r.id})`, fmtPay)).join('')}` : ''}
-    ${pyb.length ? `<div class="db-label" style="margin-top:10px">${_t('Zu bezahlen')}</div>${pyb.slice(0, 3).map(p => moneyRow(`${esc(p.number)} · ${esc(p.supplier_name || '—')}`, p.total, p.due_date, `_gotoPo(${p.id})`)).join('')}` : ''}`) : '';
+  // Summen klein über der Liste: wer schuldet, was ist zu bezahlen — Überfälliges rot
+  const sumRow = (label, total, overdue, onclick, fmt) => `<div class="db-line db-click" onclick="${onclick}"><span>${label}</span>
+    <span class="db-mono">${fmt(total || 0)}${overdue ? ` <span style="color:var(--red)">· ${_t('{amount} überfällig', { amount: fmt(overdue) })}</span>` : ''}</span></div>`;
+  const geld = _dbCard(_t('Geld'), `
+    ${sumRow(_t('Kunden schulden'), pay.receivable_total, pay.receivable_overdue, `_orderFilter={text:'',status:'',dateFrom:'',dateTo:'',pay:'open'};gotoView('orders')`, fmtPay)}
+    ${sumRow(_t('Zu bezahlen'), pay.payable_total, pay.payable_overdue, `_poFilter={text:'',status:'',pay:'open'};_setPurchasingTab('orders',false);gotoView('purchasing')`, fmtCHF)}
+    ${rec.length ? `<div class="db-label" style="margin-top:10px">${_t('Offene Rechnungen')}</div>${rec.slice(0, 3).map(r => moneyRow(`${esc(r.number)} · ${esc(r.customer_name || '—')}`, r.total, r.due_date, `gotoView('orders');openOrderDetail(${r.id})`, fmtPay)).join('')}` : ''}
+    ${pyb.length ? `<div class="db-label" style="margin-top:10px">${_t('Zu bezahlen')}${nextDue ? ` <span style="text-transform:none;letter-spacing:0">· ${_t('nächste in {n} T.', { n: _daysFrom(nextDue.due_date) })}</span>` : ''}</div>${pyb.slice(0, 3).map(p => moneyRow(`${esc(p.number)} · ${esc(p.supplier_name || '—')}`, p.total, p.due_date, `_gotoPo(${p.id})`)).join('')}` : ''}
+    <div class="db-revenue"><span>${_t('Umsatz {month}', { month: monthName })}</span>${spark}
+      <span class="db-mono">${fmtCHF(cur)}</span>${delta != null ? `<span style="color:var(--t3)">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)} %</span>` : ''}</div>`);
 
   // ── Lager
   const low = d.lowStock || [];
@@ -262,11 +248,9 @@ async function renderDashboard() {
   </div>`);
 
   setLeftBody(`<div class="db-wrap">
-    ${head}${kpis}${todoHtml}
-    <div class="db-cols">
-      <div class="db-col-main">${werkstatt}${auftraege}</div>
-      <div class="db-col-side">${geld}${lager}${plm}</div>
-    </div>
+    ${head}${todoHtml}
+    ${werkstatt || lager ? `<div class="db-cols">${werkstatt ? `<div class="db-col-main">${werkstatt}</div>` : ''}${lager ? `<div class="db-col-side">${lager}</div>` : ''}</div>` : ''}
+    <div class="db-row3">${auftraege}${geld}${plm}</div>
     ${_dashStats(d.stats)}
   </div>`);
 }
