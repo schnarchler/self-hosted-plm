@@ -1532,7 +1532,7 @@ function _bomRevBadge(b, locked, itemId, parentRevId) {
 }
 
 // Stückgewicht einer Position — fehlt es, zählt die Position nicht ins Baugruppengewicht
-const _bomWeightTag = b => b.weight_g > 0
+const _bomWeightTag = b => b.weight_g != null
   ? `<span style="font-size:11px;font-family:var(--mono);color:var(--t4);flex-shrink:0" title="${_t('Gewicht pro Stück')}">⚖ ${fmtN(b.weight_g, 1)} g</span>`
   : `<span style="font-size:11px;color:var(--t4);flex-shrink:0;opacity:.6" title="${_t('Kein Gewicht — zählt nicht ins Baugruppengewicht')}">⚖ —</span>`;
 

@@ -1077,6 +1077,19 @@ test('Pflicht für die Freigabe: Standard eine Datei und das Gewicht', async () 
     assert.deepStrictEqual((await api(`/api/items/${bg.id}`)).revisions[0].release_missing, ['Datei oder Stückliste'], 'leer: beides fehlt');
     await api(`/api/revisions/${bgRev}/bom`, 'POST', { child_item_id: teil.id, quantity: 2 });
     assert.deepStrictEqual((await api(`/api/items/${bg.id}`)).revisions[0].release_missing, [], 'Stückliste reicht ohne Datei');
+
+    // 0 g: Teil kommt nur in der Baugruppe vor — freigebbar, zählt in der Stückliste als bekannt
+    const nur = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Nur in BG', item_type: 'prt' });
+    const nurRev = (await api(`/api/items/${nur.id}`)).revisions[0].id;
+    const f2 = new FormData();
+    f2.append('file', new Blob(['%PDF-1.4']), 'nur.pdf');
+    assert.ok((await fetch(`${BASE}/api/revisions/${nurRev}/datasets`, { method: 'POST', body: f2 })).ok);
+    await api(`/api/items/${nur.id}`, 'PUT', { name: 'Nur in BG', description: '', weight_g: 0 });
+    assert.deepStrictEqual((await api(`/api/items/${nur.id}`)).revisions[0].release_missing, [], '0 g reicht');
+    await api(`/api/revisions/${nurRev}/status`, 'PUT', { status: 'REL' });
+    await api(`/api/revisions/${bgRev}/bom`, 'POST', { child_item_id: nur.id, quantity: 1 });
+    const bw = (await api(`/api/items/${bg.id}`)).revisions[0].bom_weight;
+    assert.deepStrictEqual(bw, { total_g: 8, missing: 0 }, '2 × 4 g + 0 g, nichts fehlt');
   } finally {
     await api('/api/settings', 'PUT', { release_checks: '' });
   }

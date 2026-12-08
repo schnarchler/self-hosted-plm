@@ -818,14 +818,21 @@ function openWeightModal(itemId) {
   if (lock) return toast(lock, 'err');
   const isASM = item.item_type === 'asm';
   const w = revWeight(item, rev), effW = revEffWeight(item, rev);
+  // Teil, das nur in einer Baugruppe vorkommt: „Gewicht ignorieren" speichert
+  // 0 g — das gilt als hinterlegt (Freigabe), das Gewicht steht in der Baugruppe
+  const isPRT = item.item_type === 'prt', ign = isPRT && w === 0;
   _showDynModal(`<div class="modal" style="max-width:400px">
     <div class="modal-head"><div class="modal-title">${_t('Gewicht: {number}', { number: esc(item.item_number) })}</div><button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">&#x2715;</button></div>
     <div class="modal-body">
       <div class="form-row">
         <div class="fg"><label class="fl">${_t('Gewicht (g)')}</label><input class="fi" id="wm-weight" type="number" step="0.1" min="0"
           placeholder="${isASM && effW != null ? fmtN(effW, 1) + ' ' + _t('(aus Stückliste)') : _t('z.B. 45.5')}"
-          value="${w != null ? w : ''}" onkeydown="if(event.key==='Enter')saveWeightModal(${item.id})"></div>
+          value="${w != null && !ign ? w : ''}" ${ign ? 'disabled' : ''} onkeydown="if(event.key==='Enter')saveWeightModal(${item.id})"></div>
       </div>
+      ${isPRT ? `<label style="display:flex;align-items:flex-start;gap:8px;margin:2px 0 10px;font-size:13px;color:var(--t2);cursor:pointer">
+        <input type="checkbox" id="wm-ignore" ${ign ? 'checked' : ''} style="margin-top:2px" onchange="const i=document.getElementById('wm-weight');i.disabled=this.checked;if(this.checked)i.value='';else i.focus()">
+        <span>${_t('Gewicht ignorieren')}<br><span style="color:var(--t3)">${_t('Das Teil kommt nur in einer Baugruppe vor, das Gewicht steht dort. Zählt für die Freigabe als hinterlegt (0 g).')}</span></span>
+      </label>` : ''}
       <div style="font-size:13px;color:var(--t3)">${_t('Gilt für die geöffnete Revision.')}${isASM ? ' ' + _t('Leer lassen: Summe aus der Stückliste.') : ''}</div>
     </div>
     <div class="modal-foot">
@@ -833,12 +840,12 @@ function openWeightModal(itemId) {
       <button class="btn btn-primary" onclick="saveWeightModal(${item.id})">${_t('Speichern')}</button>
     </div>
   </div>`);
-  document.getElementById('wm-weight')?.select();
+  if (!ign) document.getElementById('wm-weight')?.select();
 }
 
 async function saveWeightModal(itemId) {
   const val = V('wm-weight').trim();
-  const weight = val === '' ? null : parseFloat(val);
+  const weight = document.getElementById('wm-ignore')?.checked ? 0 : val === '' ? null : parseFloat(val);
   if (weight != null && (isNaN(weight) || weight < 0)) return toast(_t('Ungültiges Gewicht'), 'err');
   const rev = _selRev(itemId);
   if (!rev) return;

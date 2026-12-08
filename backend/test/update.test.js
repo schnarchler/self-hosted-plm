@@ -340,3 +340,32 @@ test('Update installieren: ZIP von GitHub wird entpackt, version.json trägt den
   assert.strictEqual(fs.readFileSync(path.join(dir, 'neu', 'datei.txt'), 'utf8'), 'neu\n');
   assert.strictEqual(fs.readFileSync(path.join(dir, 'plm.config'), 'utf8'), 'port=1\n');
 });
+
+test('Update installieren: auf dem Remote umgeschriebener Commit (amend + force-push) wird übernommen, eigene Commits nicht', async () => {
+  git(dev, 'fetch', '-q');
+  git(dev, 'reset', '-q', '--hard', 'origin/main');
+  commit(dev, 'Wird umgeschrieben');
+  git(dev, 'push', '-q', 'origin', 'HEAD:main');
+  // Zwei PCs haben diesen Stand schon geholt, einer hat danach selbst committet
+  const rw = path.join(tmp, 'umgeschrieben'), own = path.join(tmp, 'eigener-commit');
+  for (const d of [rw, own]) git(tmp, 'clone', '-q', origin, d);
+  commit(own, 'Eigener Commit');
+  // Auf dem Remote nachträglich geändert
+  fs.writeFileSync(path.join(dev, 'datei.txt'), 'nachträglich geändert\n');
+  git(dev, 'commit', '-q', '-a', '--amend', '-m', 'Umgeschrieben');
+  git(dev, 'push', '-q', '--force', 'origin', 'HEAD:main');
+
+  const old = git(rw, 'rev-parse', '--short', 'HEAD');
+  const base = await startServer(rw);
+  const r = await install(base);
+  assert.strictEqual(r.status, 200, r.body.error);
+  await waitForCommit(base, old);
+  assert.strictEqual(git(rw, 'rev-parse', 'HEAD'), git(origin, 'rev-parse', 'main'), 'neuer Stand übernommen');
+
+  const before = git(own, 'rev-parse', 'HEAD');
+  const b2 = await startServer(own);
+  const r2 = await install(b2);
+  assert.strictEqual(r2.status, 500);
+  assert.match(r2.body.error, /eigene Commits/);
+  assert.strictEqual(git(own, 'rev-parse', 'HEAD'), before, 'eigener Commit bleibt');
+});

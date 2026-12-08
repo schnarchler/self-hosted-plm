@@ -3875,7 +3875,9 @@ const RELEASE_CHECKS = {
   drawing:        { label: 'Zeichnung (PDF)', ok: (item, rev) => !!get("SELECT 1 as y FROM datasets WHERE revision_id=? AND ds_type='PDF' LIMIT 1", [rev.id]) },
   description:    { label: 'Beschreibung',   ok: (item, rev) => !!String(rev.item_description ?? item.description ?? '').trim() },
   classification: { label: 'Klassifizierung', ok: item => !!String(item.classification || '').trim() },
-  weight:         { label: 'Gewicht',        ok: (item, rev) => item.item_type !== 'prt' || rev.weight_g > 0 },
+  // 0 g ist erlaubt: ein Teil, das nur in einer Baugruppe vorkommt — das
+  // Gewicht steht dann bei der Baugruppe. Leer (null) heisst: fehlt noch.
+  weight:         { label: 'Gewicht',        ok: (item, rev) => item.item_type !== 'prt' || rev.weight_g >= 0 && rev.weight_g != null },
 };
 // Virtuelle Baugruppe: es gibt nichts zu fertigen — keine Datei, Zeichnung, kein Gewicht
 const PHANTOM_SKIPS = new Set(['file', 'cad', 'drawing', 'weight']);
@@ -6434,7 +6436,8 @@ function getEffectiveWeight(itemId, _visited) {
   const item = get('SELECT weight_g, item_type FROM items WHERE id=?', [itemId]);
   if (!item) return null;
   if (item.weight_g > 0) return item.weight_g;
-  if (item.item_type !== 'asm') return null;
+  // Teil mit 0 g (Gewicht in der Baugruppe): zählt als bekannt, nicht als fehlend
+  if (item.item_type !== 'asm') return item.weight_g === 0 ? 0 : null;
   const rev = getLatestRevision(itemId);
   return rev ? bomWeight(rev.id, visited).total_g : null;
 }
@@ -6444,7 +6447,7 @@ function getEffectiveWeight(itemId, _visited) {
 function revEffectiveWeight(rev, visited) {
   if (!rev) return null;
   if (rev.weight_g > 0) return rev.weight_g;
-  if (get('SELECT item_type FROM items WHERE id=?', [rev.item_id])?.item_type !== 'asm') return null;
+  if (get('SELECT item_type FROM items WHERE id=?', [rev.item_id])?.item_type !== 'asm') return rev.weight_g === 0 ? 0 : null;
   return bomWeight(rev.id, new Set([...(visited || []), rev.item_id])).total_g;
 }
 
@@ -7233,13 +7236,37 @@ function _npmInstall() {
   });
 }
 
+// Wurde auf dem Remote ein schon verteilter Commit nachträglich geändert (amend
+// + force-push), lässt sich hier nicht mehr vorspulen, obwohl dieser PC nichts
+// Eigenes hat. Erkennbar daran, dass der lokale Stand früher schon einmal im
+// Remote-Zweig enthalten war (Reflog des Upstreams). Dann geht nichts verloren.
+async function _onlyRewrittenUpstream() {
+  try {
+    const head = await _gitBg(['rev-parse', 'HEAD']);
+    const up = await _gitBg(['rev-parse', '--symbolic-full-name', '@{u}']);
+    // Jede Zeile im Reflog: „<alter Stand> <neuer Stand> …" — beide zählen
+    // (nach einem Klon steht der erste Stand nur als „alter" der nächsten Zeile)
+    const log = path.resolve(REPO_DIR, await _gitBg(['rev-parse', '--git-path', 'logs/' + up]));
+    const past = fs.readFileSync(log, 'utf8').split('\n').slice(-100)
+      .flatMap(l => l.split(' ').slice(0, 2)).filter(c => /^[0-9a-f]{40,64}$/.test(c) && !/^0+$/.test(c));
+    for (const c of new Set(past.reverse())) {
+      if (c === head) return true;
+      if (await _gitBg(['merge-base', '--is-ancestor', head, c]).then(() => true, () => false)) return true;
+    }
+  } catch {}
+  return false;
+}
+
 async function installGitUpdate() {
   if (await _gitBg(['status', '--porcelain', '--untracked-files=no']))
     throw new Error('Im PLM-Ordner gibt es eigene Änderungen — bitte selbst mit git pull aktualisieren');
   await _gitFetch().catch(e => { throw new Error('Remote nicht erreichbar: ' + e.message); });
   const before = await _gitBg(['rev-parse', 'HEAD']);
-  await _gitBg(['merge', '--ff-only', '--quiet', '@{u}'])
-    .catch(e => { throw new Error('Nachziehen nicht möglich (eigene Commits?): ' + e.message); });
+  await _gitBg(['merge', '--ff-only', '--quiet', '@{u}']).catch(async e => {
+    if (!(await _onlyRewrittenUpstream())) throw new Error('Nachziehen nicht möglich (eigene Commits?): ' + e.message);
+    // Alles Lokale lag schon auf dem Remote — nur dort umgeschrieben: übernehmen
+    await _gitBg(['reset', '--keep', '--quiet', '@{u}']);
+  });
   const pkgChanged = await _gitBg(['diff', '--name-only', before, 'HEAD', '--', 'backend/package.json', 'backend/package-lock.json']);
   if (pkgChanged) await _npmInstall().catch(async e => {
     // Ohne passende Pakete startet der neue Stand nicht — zurück auf den alten

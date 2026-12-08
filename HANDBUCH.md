@@ -488,6 +488,8 @@ Gewicht und Verkaufspreis gehören zur **Revision**. Eine neue Revision (auch ü
 
 Bei einer Baugruppe ohne eigenes Gewicht zählt PLM die Stückliste zusammen: Teile und Normteile mit Gewicht, jeweils mal Menge. Positionen ohne Gewicht zählen nicht mit; das Datenblatt sagt, wie viele das sind. Jede Stücklistenzeile zeigt ihr Stückgewicht. Ein eigenes Gewicht an der Baugruppe geht der Summe vor. Das Gewicht eines Normteils steht im Normteil unter **Gewicht pro Stück**.
 
+**Gewicht ignorieren:** Ein Teil, das nie allein hergestellt wird, sondern nur in einer Baugruppe vorkommt, braucht kein eigenes Gewicht. Im Gewichtsfenster (**✏** neben Gewicht) **Gewicht ignorieren** anhaken: PLM speichert 0 g, das Datenblatt zeigt „0 g (Gewicht ignoriert, steht in der Baugruppe)“. Für die Freigabe gilt das Gewicht als hinterlegt, und in der Stückliste zählt das Teil nicht als „ohne Gewicht“. Das Gewicht dann bei der Baugruppe eintragen.
+
 ### 6.10 Stückliste (BOM)
 
 In der aktiven Revision einer Baugruppe:
@@ -714,7 +716,7 @@ Einstellungen → Freigabe → **Vier-Augen-Prinzip: Freigabe durch eine zweite 
 
 ### Prüfung vor der Freigabe
 
-Unter **Einstellungen → Freigabe → Prüfung vor der Freigabe** wählbar, was eine Revision mitbringen muss: mindestens eine Datei (bei Baugruppen genügen stattdessen Positionen in der Stückliste), CAD-Datei, Zeichnung als PDF, Beschreibung, Klassifizierung, Gewicht (Parts). Standard: eine Datei und das Gewicht. Dazu kommen die als Pflicht markierten Eigenschaften der Klassifizierung. Fehlt etwas, steht im Datenblatt und in der Revision „Für die Freigabe fehlt noch: …“, und **✓ Freigeben** ist gesperrt.
+Unter **Einstellungen → Freigabe → Prüfung vor der Freigabe** wählbar, was eine Revision mitbringen muss: mindestens eine Datei (bei Baugruppen genügen stattdessen Positionen in der Stückliste), CAD-Datei, Zeichnung als PDF, Beschreibung, Klassifizierung, Gewicht (Parts; „Gewicht ignorieren“ bzw. 0 g zählt als hinterlegt, siehe 6.9). Standard: eine Datei und das Gewicht. Dazu kommen die als Pflicht markierten Eigenschaften der Klassifizierung. Fehlt etwas, steht im Datenblatt und in der Revision „Für die Freigabe fehlt noch: …“, und **✓ Freigeben** ist gesperrt.
 
 Freigegebene oder gelieferte Items löschen nur über **Einstellungen → Datensätze löschen**.
 

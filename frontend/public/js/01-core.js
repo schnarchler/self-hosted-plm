@@ -41,6 +41,7 @@ function revWeight(item, rev) { return (_revHas(rev, 'weight_g') ? rev.weight_g 
 function revEffWeight(item, rev) { return (_revHas(rev, 'effective_weight_g') ? rev.effective_weight_g : item.effective_weight_g) ?? null; }
 function revWeightTxt(item, rev) {
   const eff = revEffWeight(item, rev);
+  if (eff === 0 && item.item_type === 'prt') return '0 g ' + _t('(Gewicht ignoriert, steht in der Baugruppe)');
   return eff != null
     ? fmtN(eff, 1) + ' g' + (revWeight(item, rev) == null && item.item_type === 'asm' ? ' ' + _t('(aus BOM)') : '')
     : null;
