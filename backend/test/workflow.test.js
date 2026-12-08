@@ -460,6 +460,24 @@ test('Dashboard: alle Checkouts, die ältesten zuerst', async () => {
   assert.ok(!(await api('/api/dashboard')).checkouts.some(c => c.item_id === teil.id), 'eingecheckt: weg');
 });
 
+test('Projektliste: Freigabestand, Checkouts und letzte Änderung', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Übersicht' });
+  const a = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Frei', item_type: 'prt' });
+  const b = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Offen', item_type: 'prt' });
+  const row = async () => (await api('/api/projects')).find(p => p.id === proj.id);
+  let p = await row();
+  assert.deepStrictEqual([p.item_count, p.released_count, p.checkout_count], [2, 0, 0]);
+  assert.ok(p.changed_at, 'Zeitpunkt der letzten Änderung');
+  await uploadText(await firstRev(a.id), 'a.stl', 'solid a\nendsolid a\n');
+  await release(await firstRev(a.id));
+  await uploadText(await firstRev(b.id), 'b.stl', 'solid b\nendsolid b\n');
+  const co = await api(`/api/items/${b.id}/checkout`, 'POST', {});
+  p = await row();
+  assert.deepStrictEqual([p.released_count, p.checkout_count], [1, 1]);
+  await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.strictEqual((await row()).checkout_count, 0, 'eingecheckt');
+});
+
 test('Dashboard: nur Offenes, die dringendsten Fristen zuerst', async () => {
   const k = await api('/api/customers', 'POST', { name: 'Dash AG' });
   const tag = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);

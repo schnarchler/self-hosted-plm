@@ -2968,6 +2968,16 @@ app.get('/api/projects', (req, res) => {
   all('SELECT i.project_id as pid, COUNT(*) as c FROM datasets d JOIN revisions r ON d.revision_id=r.id JOIN items i ON r.item_id=i.id GROUP BY i.project_id').forEach(r => {
     fileCounts[r.pid] = r.c;
   });
+  // Freigegeben = das Item hat eine gültige REL-Revision (auch wenn schon an
+  // der nächsten gearbeitet wird)
+  const byPid = sql => Object.fromEntries(all(sql).map(r => [r.pid, r.v]));
+  const relCounts = byPid(`SELECT i.project_id AS pid, COUNT(DISTINCT i.id) AS v FROM items i
+    WHERE EXISTS (SELECT 1 FROM revisions r WHERE r.item_id=i.id AND r.status='REL') GROUP BY i.project_id`);
+  const coCounts = byPid('SELECT i.project_id AS pid, COUNT(DISTINCT c.item_id) AS v FROM checkouts c JOIN items i ON i.id=c.item_id GROUP BY i.project_id');
+  // Zuletzt geändert: Projekt selbst, neue Items, Revisionen (Status, Text) und hochgeladene Dateien
+  const lastItem = byPid('SELECT project_id AS pid, MAX(created_at) AS v FROM items GROUP BY project_id');
+  const lastRev = byPid('SELECT i.project_id AS pid, MAX(r.updated_at) AS v FROM revisions r JOIN items i ON i.id=r.item_id GROUP BY i.project_id');
+  const lastFile = byPid('SELECT i.project_id AS pid, MAX(d.uploaded_at) AS v FROM datasets d JOIN revisions r ON d.revision_id=r.id JOIN items i ON r.item_id=i.id GROUP BY i.project_id');
   projects.forEach(p => {
     const t = itemCounts[p.id] || {};
     p.item_count = t.total || 0;
@@ -2975,6 +2985,10 @@ app.get('/api/projects', (req, res) => {
     p.prt_count  = t.prt   || 0;
     p.doc_count  = t.doc   || 0;
     p.file_count = fileCounts[p.id] || 0;
+    p.released_count = relCounts[p.id] || 0;
+    p.checkout_count = coCounts[p.id] || 0;
+    p.changed_at = [p.updated_at, p.created_at, lastItem[p.id], lastRev[p.id], lastFile[p.id]]
+      .filter(Boolean).sort().pop() || null;
   });
   res.json(projects);
 });

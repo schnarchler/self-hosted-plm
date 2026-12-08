@@ -1324,3 +1324,33 @@ test('Dashboard „Zu erledigen“: das Dringende aus allen Bereichen, rot vor g
   assert.match(todo[0].sub, /seit 6 Tagen fällig/);
   assert.match(todo.find(t => t.tag === 'KNAPP').onclick, /reorderArticles\(\[\{kind:'rm',id:6\}\]\)/);
 });
+
+test('Projekte: Freigabetext, «Geändert vor …», Suche und Filter', () => {
+  global._pref = (k, d) => d;
+  global._byName = (a, b) => a.name.localeCompare(b.name, 'de');
+  global.parseDbDate = d => new Date(String(d).replace(' ', 'T') + 'Z');
+  const P = evalPart('js/02-plm-browse.js', '// Suche und Filter über den Projekten', 'async function renderProjectsList()',
+    '({ _pjRel, _pjAgo, _pjVisible, _pjSetFilterRaw: f => { _pjFilter = f; }, _pjSetQ: q => { _pjQ = q; } })');
+  assert.strictEqual(P._pjRel({ item_count: 0 }).txt, 'Noch keine Artikel');
+  assert.deepStrictEqual(P._pjRel({ item_count: 4, released_count: 4 }), { txt: 'Alles freigegeben', pct: 100, all: true });
+  assert.strictEqual(P._pjRel({ item_count: 4, released_count: 0 }).txt, 'Noch nichts freigegeben');
+  assert.deepStrictEqual(P._pjRel({ item_count: 15, released_count: 9 }), { txt: '9 von 15 freigegeben', pct: 60, all: false });
+  const db = ms => new Date(Date.now() - ms).toISOString().slice(0, 19).replace('T', ' ');
+  assert.strictEqual(P._pjAgo(null), '—');
+  assert.strictEqual(P._pjAgo(db(5000)), 'gerade eben');
+  const d = new Date(); d.setDate(d.getDate() - 5); d.setHours(12, 0, 0, 0);
+  assert.strictEqual(P._pjAgo(d.toISOString().slice(0, 19).replace('T', ' ')), 'vor 5 Tagen');
+  assert.match(P._pjAgo(db(90 * 86400000)), /^am /);
+  global.state.projects = [
+    { id: 1, number: '001', name: 'Alt', customer: 'Kunz AG', item_count: 2, released_count: 2, checkout_count: 0, changed_at: '2026-01-01 08:00:00' },
+    { id: 2, number: '002', name: 'Neu', customer: '', item_count: 3, released_count: 1, checkout_count: 1, changed_at: '2026-06-01 08:00:00' },
+  ];
+  assert.deepStrictEqual(P._pjVisible().map(p => p.id), [2, 1], 'zuletzt geänderte zuerst');
+  P._pjSetQ('kunz');
+  assert.deepStrictEqual(P._pjVisible().map(p => p.id), [1], 'Kunde ist durchsuchbar');
+  P._pjSetQ('');
+  P._pjSetFilterRaw('checkout');
+  assert.deepStrictEqual(P._pjVisible().map(p => p.id), [2]);
+  P._pjSetFilterRaw('open');
+  assert.deepStrictEqual(P._pjVisible().map(p => p.id), [2], 'nicht alles freigegeben');
+});

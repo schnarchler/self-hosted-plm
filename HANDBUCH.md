@@ -305,10 +305,12 @@ Projekte sind die oberste Organisationsebene mit automatischer Nummer (z.B. `002
 Beschreibung. **Ändern:** Projekt öffnen → **Bearbeiten**.
 
 **Projektliste:**
-- **Nr.** / **A–Z** sortiert nach Nummer oder Name
+- **Geändert** / **Nr.** / **A–Z** sortiert nach letzter Änderung (Standard), Nummer oder Name
 - **☰** zeigt die Projekte als Liste, **▦** als Kacheln
-- **📌** heftet ein Projekt oben an; nochmals klicken löst es
-- **Projektfarbe:** erscheint als Streifen in der Liste, färbt die Nummernkachel und markiert das offene Projekt im Pfad oben
+- **Suchfeld** filtert nach Name, Nummer oder Kunde; **Ausgecheckt** zeigt nur Projekte mit ausgecheckten Items, **Noch nicht freigegeben** nur solche, in denen nicht alles freigegeben ist
+- **Pin** (rechts) heftet ein Projekt an: angeheftete stehen oben unter **Angeheftet**, darunter **Alle Projekte**; nochmals klicken löst es
+- Jedes Projekt zeigt die Zahl der Baugruppen, Teile, Dokumente und Dateien, den **Freigabestand** (z.B. «9 von 15 freigegeben», mit grünem Balken; ein Item gilt als freigegeben, sobald es eine gültige freigegebene Revision hat), wie viele Items **ausgecheckt** sind und wann zuletzt etwas geändert wurde (Projekt, neue Items, Revisionen, hochgeladene Dateien)
+- **Projektfarbe:** erscheint als Streifen oben an der Kachel bzw. links in der Liste, färbt das Nummernschild und markiert das offene Projekt im Pfad oben
 
 **Projektdetails:**
 - **Info** — Name, Kunde, Beschreibung

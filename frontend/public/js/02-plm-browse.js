@@ -116,66 +116,122 @@ function _renderPartsRows() {
     }).join('') : '<div style="color:var(--t3);font-size:13px;padding:8px 2px">' + _t('Kein Teil passt zum Filter.') + '</div>');
 }
 
+// Suche und Filter über den Projekten (nur für diese Sitzung)
+let _pjQ = '', _pjFilter = 'all';
+const _pjSort = () => _pref('sort_projects', 'changed');
+const _pjColor = p => p.color ? esc(p.color) : 'var(--blue)';
+// „Geändert vor …" — heute in Min./Std., dann nach Kalendertagen, ab 30 Tagen das Datum
+function _pjAgo(d) {
+  if (!d) return '—';
+  const t = parseDbDate(d), s = (Date.now() - t) / 1000;
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86400000);
+  if (days <= 0) {
+    if (!(s >= 90)) return _t('gerade eben');
+    if (s < 90 * 60) return _t('vor {n} Min.', { n: Math.round(s / 60) });
+    return _t('vor {n} Std.', { n: Math.round(s / 3600) });
+  }
+  if (days === 1) return _t('gestern');
+  if (days < 30) return _t('vor {n} Tagen', { n: days });
+  return _t('am {date}', { date: t.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' }) });
+}
+// Freigabestand: wie viele Items eine gültige freigegebene Revision haben
+function _pjRel(p) {
+  const total = p.item_count || 0, rel = p.released_count || 0;
+  if (!total) return { txt: _t('Noch keine Artikel'), pct: 0, all: false };
+  if (rel >= total) return { txt: _t('Alles freigegeben'), pct: 100, all: true };
+  if (!rel) return { txt: _t('Noch nichts freigegeben'), pct: 0, all: false };
+  return { txt: _t('{n} von {total} freigegeben', { n: rel, total }), pct: Math.round(rel / total * 1000) / 10, all: false };
+}
+const _pjPin = p => `<button class="pj-pin${p.pinned ? ' on' : ''}" onclick="event.stopPropagation();pinProject(${p.id})" title="${p.pinned ? _t('Angeheftet – klicken zum Lösen') : _t('Anpinnen')}" aria-label="${p.pinned ? _t('Angeheftet – klicken zum Lösen') : _t('Anpinnen')}">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="${p.pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9 9 3z"/><path d="M12 15v6"/></svg>
+  </button>`;
+const _pjNum = p => `<span class="pj-num" style="--pc:${_pjColor(p)};color:${_ink(_pjColor(p))}">${esc(p.number)}</span>`;
+const _pjCo = p => p.checkout_count ? `<span class="pj-co">${_t('{n} ausgecheckt', { n: p.checkout_count })}</span>` : '';
+const _pjBar = r => `<div class="pj-bar"><span style="width:${r.pct}%"></span></div>`;
+
+function _pjTile(p) {
+  const r = _pjRel(p);
+  const stat = (n, one, many) => `<span class="pj-stat${n ? '' : ' zero'}"><b>${n}</b> ${_t(n === 1 ? one : many)}</span>`;
+  return `<div class="pj-tile" style="--pc:${_pjColor(p)}" onclick="openProject(${p.id})">
+    <div class="pj-head">${_pjNum(p)}<div class="pj-name" title="${esc(p.name)}">${esc(p.name)}</div>${_pjPin(p)}</div>
+    <div class="pj-stats">${stat(p.asm_count, 'Baugruppe', 'Baugruppen')}${stat(p.prt_count, 'Teil', 'Teile')}${stat(p.doc_count, 'Dokument', 'Dokumente')}${stat(p.file_count, 'Datei', 'Dateien')}</div>
+    <div class="pj-rel"><span class="${r.all ? 'ok' : ''}">${r.txt}</span>${_pjBar(r)}</div>
+    <div class="pj-foot"><span>${_t('Geändert {when}', { when: _pjAgo(p.changed_at) })}</span>${_pjCo(p)}</div>
+  </div>`;
+}
+function _pjRow(p) {
+  const r = _pjRel(p);
+  const n = v => `<div class="pj-c num${v ? '' : ' zero'}">${v || '–'}</div>`;
+  return `<div class="pj-row" style="--pc:${_pjColor(p)}" onclick="openProject(${p.id})">
+    <div class="pj-c">${_pjNum(p)}</div>
+    <div class="pj-c pj-name1" title="${esc(p.name)}">${esc(p.name)}</div>
+    ${n(p.asm_count)}${n(p.prt_count)}${n(p.doc_count)}<div class="pj-c num files">${p.file_count}</div>
+    <div class="pj-c pj-rel"><span class="${r.all ? 'ok' : ''}">${r.txt}</span>${_pjBar(r)}</div>
+    <div class="pj-c">${_pjCo(p)}</div>
+    <div class="pj-c ago">${_pjAgo(p.changed_at)}</div>
+    <div class="pj-c">${_pjPin(p)}</div>
+  </div>`;
+}
+function _pjVisible() {
+  const q = _pjQ.trim().toLowerCase();
+  let list = (state.projects || []).filter(p => {
+    if (_pjFilter === 'checkout' && !p.checkout_count) return false;
+    if (_pjFilter === 'open' && (!p.item_count || p.released_count >= p.item_count)) return false;
+    return !q || [p.number, p.name, p.customer].some(v => String(v || '').toLowerCase().includes(q));
+  });
+  const sort = _pjSort();
+  if (sort === 'name') list.sort(_byName);
+  else if (sort === 'changed') list.sort((a, b) => String(b.changed_at || '').localeCompare(String(a.changed_at || '')));
+  // 'number': so wie der Server liefert (Nummer absteigend)
+  return list;
+}
+function _renderProjectGroups() {
+  const box = document.getElementById('pj-groups');
+  if (!box) return;
+  const list = _pjVisible();
+  if (!list.length) { box.innerHTML = `<div class="empty"><div class="empty-text">${_t('Keine Treffer')}</div></div>`; return; }
+  const pinned = list.filter(p => p.pinned), rest = list.filter(p => !p.pinned);
+  const groups = pinned.length ? [[_t('Angeheftet'), pinned], [_t('Alle Projekte'), rest]] : [[null, rest]];
+  const tiles = _projectView() === 'tiles';
+  const head = (title, n) => title ? `<h2 class="pj-group">${title} <span>${n}</span></h2>` : '';
+  box.innerHTML = tiles
+    ? groups.filter(g => g[1].length).map(([title, ps]) => `<section class="pj-sec">${head(title, ps.length)}<div class="pj-grid">${ps.map(_pjTile).join('')}</div></section>`).join('')
+    : `<div class="pj-table"><div class="pj-inner">
+        <div class="pj-row pj-th"><div class="pj-c">${_t('Nummer')}</div><div class="pj-c">${_t('Projekt')}</div><div class="pj-c num">${_t('Baugruppen')}</div><div class="pj-c num">${_t('Teile')}</div><div class="pj-c num">${_t('Dokumente')}</div><div class="pj-c num">${_t('Dateien')}</div><div class="pj-c">${_t('Freigabe')}</div><div class="pj-c">${_t('Ausgecheckt')}</div><div class="pj-c">${_t('Geändert')}</div><div class="pj-c"></div></div>
+        ${groups.filter(g => g[1].length).map(([title, ps]) => (title ? `<div class="pj-group pj-group-row">${title} <span>${ps.length}</span></div>` : '') + ps.map(_pjRow).join('')).join('')}
+      </div></div>`;
+}
+function _pjSearch(v) { _pjQ = v; _renderProjectGroups(); }
+function _pjSetFilter(f) {
+  _pjFilter = f;
+  document.querySelectorAll('.pj-chip').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+  _renderProjectGroups();
+}
+function setProjectSort(v) { _setPref('sort_projects', v); renderProjectsList(); }
+
 async function renderProjectsList() {
   const viewBtn = (v, icon, title) => `<button class="btn btn-sm ${_projectView() === v ? 'btn-primary' : 'btn-ghost'}" onclick="setProjectView('${v}')" title="${title}">${icon}</button>`;
-  setLeftHeader(_t('Projekte'), `<span style="display:inline-flex;gap:4px;align-items:center">${_sortBtns('sort_projects', 'renderProjectsList')}<span style="width:6px"></span>${viewBtn('list', '☰', _t('Als Liste'))}${viewBtn('tiles', '▦', _t('Als Kacheln'))}
+  const sortBtn = (v, label, title) => `<button class="btn btn-sm ${_pjSort() === v ? 'btn-primary' : 'btn-ghost'}" onclick="setProjectSort('${v}')" title="${title}">${label}</button>`;
+  setLeftHeader(_t('Projekte'), `<span style="display:inline-flex;gap:4px;align-items:center">${sortBtn('changed', _t('Geändert'), _t('Zuletzt geänderte zuerst'))}${sortBtn('number', _t('Nr.'), _t('Nach Nummer sortieren'))}${sortBtn('name', 'A–Z', _t('Nach Name sortieren'))}<span style="width:6px"></span>${viewBtn('list', '☰', _t('Als Liste'))}${viewBtn('tiles', '▦', _t('Als Kacheln'))}
     <button class="btn btn-primary btn-sm" style="margin-left:6px" onclick="openNewProjectModal()">${_t('+ Projekt')}</button></span>`);
   const projects = await api('/api/projects');
-  // Der Server liefert angeheftete zuerst, dann nach Nummer absteigend
-  if (_sortOf('sort_projects') === 'name') projects.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || _byName(a, b));
   state.projects = projects;
   if (!projects.length) {
     setLeftBody(`<div class="empty"><div class="empty-icon">📂</div><div class="empty-text">${_t('Noch keine Projekte')}</div><div style="margin-top:10px"><button class="btn btn-primary" onclick="openNewProjectModal()">${_t('Erstes Projekt anlegen')}</button></div></div>`);
     return;
   }
-  const statChip = (val, label, color) => val
-    ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:13px;color:${color}"><span style="font-family:var(--mono);font-weight:600">${val}</span><span style="color:var(--t4)">${label}</span></span>`
-    : '';
-  // Die Nummer steht im Kästchen — unter dem Namen nur noch der Kunde
-  const badge = (p, ml) => `<div style="width:38px;height:38px;border-radius:var(--r-sm);background:${p.color ? esc(p.color)+'1f' : 'rgba(157,180,255,.1)'};border:1px solid ${p.color ? esc(p.color)+'4d' : 'rgba(157,180,255,.2)'};display:grid;place-items:center;flex-shrink:0;margin-left:${ml}" title="${esc(p.number)}">
-        <span style="font-family:var(--mono);font-size:13px;font-weight:700;color:${p.color ? _ink(esc(p.color)) : 'var(--blue)'}">${p.number.replace(/[^0-9]/g,'').slice(-3)||'—'}</span>
-      </div>`;
-  const title = p => `<div style="font-size:13.5px;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-0.01em">${esc(p.name)}</div>
-        ${p.customer ? `<div style="font-size:13px;color:var(--t3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.customer)}</div>` : ''}`;
-  const stats = p => `${statChip(p.asm_count, 'asm', 'var(--blue)')}
-        ${statChip(p.prt_count, 'prt', 'var(--teal)')}
-        ${statChip(p.doc_count, 'doc', 'var(--purple)')}
-        ${p.file_count ? `<span style="font-size:13px;color:var(--t4);font-family:var(--mono)">${p.file_count} <span style="font-family:var(--sans);font-weight:400">files</span></span>` : ''}`;
-  const date = p => `<span style="font-size:13px;color:var(--t4);white-space:nowrap">${parseDbDate(p.created_at).toLocaleDateString(LOCALE,{day:'2-digit',month:'2-digit',year:'numeric'})}</span>`;
-  const pin = p => `<button onclick="event.stopPropagation();pinProject(${p.id})" title="${p.pinned?_t('Angeheftet – klicken zum Lösen'):_t('Anpinnen')}"
-          style="background:none;border:none;cursor:pointer;font-size:15px;padding:2px 4px;opacity:${p.pinned?'1':'0.3'};transition:opacity .15s" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='${p.pinned?'1':'0.3'}'">
-          📌
-        </button>`;
-  const hover = `onmouseover="this.style.borderColor='var(--line3)';this.style.background='var(--bg3)'" onmouseout="this.style.borderColor='var(--line)';this.style.background='var(--bg2)'"`;
-
-  if (_projectView() === 'tiles') {
-    setLeftBody(`<div class="card-grid">${projects.map(p => `
-      <div onclick="openProject(${p.id})" style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;transition:border-color .15s,background .15s;position:relative;overflow:hidden" ${hover}>
-        ${p.color ? `<span style="position:absolute;left:0;right:0;top:0;height:3px;background:${esc(p.color)}"></span>` : ''}
-        <div style="display:flex;align-items:center;gap:10px">
-          ${badge(p, '0')}
-          <div style="flex:1;min-width:0">${title(p)}</div>
-          ${pin(p)}
-        </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          ${stats(p)}
-          <span style="margin-left:auto">${date(p)}</span>
-        </div>
-      </div>`).join('')}</div>`);
-    return;
-  }
-  setLeftBody(`<div style="display:flex;flex-direction:column;gap:6px;max-width:860px">${projects.map(p => `
-    <div onclick="openProject(${p.id})" style="display:flex;align-items:center;gap:14px;padding:12px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;transition:border-color .15s,background .15s;position:relative;overflow:hidden" ${hover}>
-      ${p.color ? `<span style="position:absolute;left:0;top:0;bottom:0;width:4px;background:${esc(p.color)}"></span>` : ''}
-      ${badge(p, p.color ? '4px' : '0')}
-      <div style="flex:1;min-width:0">${title(p)}</div>
-      <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
-        ${stats(p)}
-        ${date(p)}
-        ${pin(p)}
-        <span style="color:var(--t4);font-size:13px">›</span>
-      </div>
-    </div>`).join('')}</div>`);
+  const chip = (f, label) => `<button class="pj-chip${_pjFilter === f ? ' on' : ''}" data-f="${f}" onclick="_pjSetFilter('${f}')">${label}</button>`;
+  setLeftBody(`<div class="pj-wrap">
+    <div class="pj-toolbar">
+      <label class="pj-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="pj-search" type="search" value="${esc(_pjQ)}" placeholder="${_t('Name, Nummer oder Kunde suchen …')}" aria-label="${_t('Projekte suchen')}" oninput="_pjSearch(this.value)">
+      </label>
+      <div class="pj-chips">${chip('all', _t('Alle'))}${chip('checkout', _t('Ausgecheckt'))}${chip('open', _t('Noch nicht freigegeben'))}</div>
+    </div>
+    <div id="pj-groups"></div>
+  </div>`);
+  _renderProjectGroups();
 }
 
 async function pinProject(id) {
