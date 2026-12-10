@@ -134,6 +134,11 @@ test('Quellen-Links: nur http und https werden verlinkt', () => {
 // ── Datenblatt ────────────────────────────────────────────────
 evalPart('js/02-plm-browse.js', '// ── DATENBLATT-TAB', 'async function openLinkVariantModal(',
   'globalThis.renderItemSheet = renderItemSheet');
+// Stückliste: dieselbe Liste wie im Tab Revisionen, im Datenblatt nur zum Lesen
+global._unit ??= u => !u || u === 'pcs' ? 'Stk' : u;
+global._thumbAttr ??= id => id ? ` data-thumb="${id}"` : '';
+evalPart('js/02-plm-browse.js', '// Revisionsanzeige einer Stuecklistenposition', 'async function saveBomQty(',
+  'globalThis.renderBomList = renderBomList');
 
 function demoItem(extra = {}) {
   return Object.assign({
@@ -1035,6 +1040,29 @@ test('Datenblatt: Gewicht nur in der offenen Revision, Varianten nur hier, BOM-S
     bom: [{ default_price: 4, quantity: 3 }, { default_price: null, quantity: 1 }] }] });
   global.state.item = asm;
   assert.match(renderItemSheet(asm, 31), /openPriceModal\(7,12\.00\)[^>]*>BOM CHF 12\.00 übernehmen/);
+});
+
+test('Datenblatt: Baugruppe zeigt die Teile der Stückliste, bearbeiten nur im Entwurf', () => {
+  const bom = [
+    { id: 2, child_item_id: 22, item_type: 'prt', item_number: 'P1-prt-0002', name: 'Boden', quantity: 1, unit: 'pcs', position: 2, default_price: 5, weight_g: 20 },
+    { id: 1, child_item_id: 21, item_type: 'prt', item_number: 'P1-prt-0001', name: 'Deckel', quantity: 2, unit: 'pcs', position: 1, default_price: 3, weight_g: 10 },
+  ];
+  const bom_std = [{ id: 5, designation: 'ISO 4762 M3x10', material: 'A2', quantity: 4, unit: 'pcs' }];
+  const asm = rev => demoItem({ item_type: 'asm', revisions: [{ id: 31, rev: '1', datasets: [], bom, bom_std, ...rev }] });
+  const sheet = item => { global.state.item = item; const h = renderItemSheet(item, 31); return h.slice(h.indexOf('>Stückliste'), h.indexOf('>Dateien<')); };
+
+  const sec = sheet(asm({ status: 'DFT' }));
+  assert.match(sec, /3 Positionen/);
+  assert.match(sec, /onclick="gotoPlmItem\(21\)"[^>]*>[\s\S]*?P1-prt-0001[\s\S]*?Deckel/, 'ein Klick öffnet das Teil');
+  assert.ok(sec.indexOf('Deckel') < sec.indexOf('Boden'), 'in der Reihenfolge der Positionen');
+  assert.match(sec, /ISO 4762 M3x10/, 'Normteile auch');
+  assert.ok(!/draggable|delBom|<input/.test(sec), 'nur lesen — bearbeiten im Tab Revisionen');
+  assert.match(sec, /data-pane=it-revs[^>]*>✏ Bearbeiten/, 'Entwurf: ✏ führt zum Tab Revisionen');
+  assert.match(sec, /Gesamt/, 'Summen unter der Liste');
+  for (const rev of [{ status: 'REL' }, { status: 'REV' }, { status: 'DFT', delivered: [{ number: 'L1' }] }]) {
+    assert.ok(!sheet(asm(rev)).includes('✏ Bearbeiten'), `gesperrt (${rev.status}${rev.delivered ? ', geliefert' : ''}): kein ✏`);
+  }
+  assert.match(sheet(asm({ status: 'DFT', bom: [], bom_std: [] })), /Noch keine Positionen in rev1/);
 });
 
 test('Datenblatt: Gewicht und Preis der gewählten Revision', () => {

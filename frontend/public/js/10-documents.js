@@ -473,10 +473,23 @@ function generateItemTemplate(type, opts = {}) {
         const bomTotal = bom.reduce((s, b) => s + (b.default_price != null ? b.default_price * b.quantity : 0), 0);
         const stdTotal = std.reduce((s, b) => s + (b.unit_price || 0) * b.quantity, 0);
         const unpriced = bom.filter(b => b.default_price == null).length;
-        body += `<div class="sec">${_d('Stückliste rev{rev}', { rev: escHtml(rev.rev) })}</div>` + kvTable([
-          [_d('Positionen'), String(bom.length + std.length)],
-          [_d('Eigene Teile'), String(bom.length)],
-          [_d('Normteile'), String(std.length)],
+        // Welche Teile verbaut sind — wie im Datenblatt am Bildschirm; Preise
+        // und Entwicklungszeit je Position stehen in der PDF „Stückliste“
+        const rows = [...bom.slice().sort((a, b) => (a.position || 999) - (b.position || 999)),
+          ...std.slice().sort((a, b) => (a.position || 999) - (b.position || 999))];
+        body += `<div class="sec">${_d('Stückliste rev{rev}', { rev: escHtml(rev.rev) })}</div><table>
+          <thead><tr><th style="width:30px">${_d('Pos')}</th><th>${_d('Item-Nummer')}</th><th>Name</th><th>Revision</th><th style="text-align:right">${_d('Menge')}</th><th>${_d('Einh.')}</th></tr></thead>
+          <tbody>${rows.map((b, i) => {
+            const r = b.child_effective_rev || b.child_active_rev;
+            return `<tr>
+            <td style="color:#9ca3af">${i + 1}</td>
+            <td style="font-family:monospace;color:#1d4ed8">${escHtml(b.item_number || b.designation || '')}</td>
+            <td>${escHtml(b.item_number ? b.name : [_d('Normteil'), b.material].filter(Boolean).join(' · '))}</td>
+            <td style="font-family:monospace;font-size:12px">${r ? 'rev' + escHtml(r.rev) : '—'}</td>
+            <td style="text-align:right;font-family:monospace">${fmtN(b.quantity, 0)}</td>
+            <td>${escHtml(_dunit(b.unit))}</td>
+          </tr>`;
+          }).join('')}</tbody></table>` + kvTable([
           [_d('Teilesumme'), bomTotal ? fmtChf(bomTotal) : null],
           [_d('Normteilsumme'), stdTotal ? fmtChf(stdTotal) : null],
           [_d('Gesamt'), (bomTotal + stdTotal) ? fmtChf(bomTotal + stdTotal) : null],
@@ -552,7 +565,7 @@ function generateItemTemplate(type, opts = {}) {
           <td style="color:#9ca3af">${b.position||i+1}</td>
           <td style="font-family:monospace;color:#1d4ed8">${escHtml(b.item_number)}</td>
           <td>${escHtml(b.name)}</td>
-          <td style="font-family:monospace;font-size:12px">${b.child_active_rev ? 'rev'+b.child_active_rev.rev : '—'}</td>
+          <td style="font-family:monospace;font-size:12px">${(b.child_effective_rev || b.child_active_rev) ? 'rev' + escHtml((b.child_effective_rev || b.child_active_rev).rev) : '—'}</td>
           <td style="text-align:right;font-family:monospace">${fmtN(b.quantity,0)}</td>
           <td>${escHtml(_dunit(b.unit))}</td>
           <td style="text-align:right;font-family:monospace">${b.default_price != null ? fmtN(b.default_price * b.quantity, 2) : '—'}</td>

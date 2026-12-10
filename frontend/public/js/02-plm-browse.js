@@ -985,7 +985,9 @@ function renderItemSheet(item, activeRevId) {
     }
   }
 
-  // -- Stuecklisten-Kurzfassung (nur Baugruppen)
+  // -- Stückliste (nur Baugruppen): welche Teile verbaut sind, in der
+  // gewählten Revision. Hier nur lesen; bearbeiten geht im Tab Revisionen,
+  // solange die Revision ein Entwurf ist (✏ führt dorthin).
   let bomBlock = '';
   if (item.item_type === 'asm') {
     const bom = rev?.bom || [];
@@ -995,12 +997,17 @@ function renderItemSheet(item, activeRevId) {
     const stdTotal = std.reduce((s, b) => s + ((b.unit_price || 0) * b.quantity), 0);
     const positions = bom.length + std.length;
     const bw = rev?.bom_weight || {};
+    const bomEdit = rev && !revLocked(rev)
+      ? `<button class="btn btn-ghost btn-sm" style="order:1;padding:0 6px;font-size:12px;text-transform:none;letter-spacing:0" onclick="document.querySelector('#dp-tabs .tab[data-pane=it-revs]')?.click()" title="${_t('Stückliste im Tab Revisionen bearbeiten')}">${_t('✏ Bearbeiten')}</button>`
+      : '';
+    const bomLabel = `<div class="sep-label">${_t('Stückliste')}${positions
+      ? ` <span style="font-weight:400;color:var(--t3);text-transform:none;letter-spacing:0">${_t(positions === 1 ? '1 Position' : '{n} Positionen', { n: positions })}</span>` : ''}${bomEdit}</div>`;
     if (positions) {
-      bomBlock = `<div class="sep-label">${_t('Stückliste')}</div>
+      bomBlock = `${bomLabel}
+        <div style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px">
+          ${renderBomList(rev, item, true, { sheet: true })}
+        </div>
         <div class="ps-grid">
-          ${_sheetCell(_t('Positionen'), String(positions), { mono: true })}
-          ${_sheetCell(_t('Eigene Teile'), String(bom.length), { mono: true })}
-          ${_sheetCell(_t('Normteile'), String(std.length), { mono: true })}
           ${_sheetCell(_t('Teilesumme'), bomTotal ? fmtChf(bomTotal) : null, { mono: true })}
           ${_sheetCell(_t('Normteilsumme'), stdTotal ? fmtChf(stdTotal) : null, { mono: true })}
           ${_sheetCell(_t('Gesamt'), (bomTotal + stdTotal) ? fmtChf(bomTotal + stdTotal) : null, { mono: true })}
@@ -1022,7 +1029,7 @@ function renderItemSheet(item, activeRevId) {
           ? `<div style="font-size:13px;color:var(--amber);margin-top:7px">⚖ ${_t('{n} von {total} Positionen ohne Gewicht', { n: bw.missing, total: positions })} — ${bw.total_g != null ? _t('Gewicht unvollständig') : _t('kein Gewicht berechenbar')}.</div>`
           : ''}`;
     } else {
-      bomBlock = `<div class="sep-label">${_t('Stückliste')}</div>
+      bomBlock = `${bomLabel}
         <div style="font-size:13px;color:var(--t3)">${_t('Noch keine Positionen in rev{rev}.', { rev: rev?.rev ?? '—' })}</div>`;
     }
   }
@@ -1535,7 +1542,9 @@ const _bomWeightTag = b => b.weight_g != null
   ? `<span style="font-size:11px;font-family:var(--mono);color:var(--t4);flex-shrink:0" title="${_t('Gewicht pro Stück')}">⚖ ${fmtN(b.weight_g, 1)} g</span>`
   : `<span style="font-size:11px;color:var(--t4);flex-shrink:0;opacity:.6" title="${_t('Kein Gewicht — zählt nicht ins Baugruppengewicht')}">⚖ —</span>`;
 
-function renderBomList(rev, item, locked) {
+// sheet: im Datenblatt — nur lesen, ein Klick öffnet das Teil, ohne Summe der
+// Entwicklungszeit (steht dort unter „Allgemein“)
+function renderBomList(rev, item, locked, { sheet = false } = {}) {
   const plmRows = (rev.bom||[]).map(b => ({ ...b, _std: false })).sort((a,b) => (a.position||999)-(b.position||999));
   const stdRows = (rev.bom_std||[]).map(b => ({ ...b, _std: true }));
   if (!plmRows.length && !stdRows.length)
@@ -1548,6 +1557,7 @@ function renderBomList(rev, item, locked) {
 
   const plmHtml = plmRows.map((b, idx) => `
     <div class="bom-row${locked ? '' : ' bom-draggable'}" data-bom-id="${b.id}" data-rev-id="${rev.id}"${_thumbAttr(b.thumb_id)}
+      ${sheet ? `style="cursor:pointer" onclick="gotoPlmItem(${b.child_item_id})" title="${esc(_t('{number} öffnen', { number: b.item_number }))}"` : ''}
       ${locked ? '' : 'draggable="true" ondragstart="_bomDragStart(event)" ondragover="_bomDragOver(event)" ondrop="_bomDrop(event,'+rev.id+')" ondragend="_bomDragEnd()"'}>
       ${locked ? '' : '<span style="color:var(--t4);cursor:grab;padding:0 4px;font-size:13px;flex-shrink:0">⠿</span>'}
       <span style="color:var(--t4);font-size:12px;width:20px;text-align:right;flex-shrink:0">${idx+1}</span>
@@ -1572,7 +1582,7 @@ function renderBomList(rev, item, locked) {
   const stdRows2 = stdRows.slice().sort((a,b) => (a.position||999)-(b.position||999));
   const stdHtml = stdRows2.length ? `
     <div style="padding:5px 10px 3px;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--t4);border-top:1px solid var(--line)">${_t('Normteile')}</div>
-    <div id="bom-std-list-${rev.id}">
+    <div${sheet ? '' : ` id="bom-std-list-${rev.id}"`}>
     ${stdRows2.map((b, idx) => `
     <div class="bom-row${locked ? '' : ' bom-draggable bom-std-draggable'}" data-bom-std-id="${b.id}" data-rev-id="${rev.id}"
       ${locked ? '' : `draggable="true" ondragstart="_bomStdDragStart(event)" ondragover="_bomDragOver(event)" ondrop="_bomStdDrop(event,${rev.id})" ondragend="_bomDragEnd()"`}>
@@ -1595,7 +1605,7 @@ function renderBomList(rev, item, locked) {
     </div>`).join('')}
     </div>` : '';
 
-  const devSummary = totalDevHours > 0 ? (() => {
+  const devSummary = totalDevHours > 0 && !sheet ? (() => {
     const cost = totalDevCost;
     return `<div style="padding:7px 12px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;font-size:13px;background:rgba(245,192,97,.05)">
       <span style="color:var(--amber)">⏱</span>
@@ -1681,11 +1691,9 @@ async function _bomDrop(e, revId) {
 
 function renderRevDetail(rev, item) {
   const isASM = item.item_type === 'asm';
-  // Geliefert heisst fixiert: wie eine Freigabe gesperrt, auch im Entwurf.
-  // In Review ist ebenfalls gesperrt — geprüft wird, was eingereicht wurde.
   const delivered = rev.delivered || [];
   const released = rev.status === 'REL' || rev.status === 'OBS' || rev.status === 'ECO';
-  const locked = released || rev.status === 'REV' || delivered.length > 0;
+  const locked = revLocked(rev);
   const lockLabel = released ? _t('Gesperrt ({status})', { status: rev.status }) : rev.status === 'REV' ? _t('Gesperrt (in Review)') : _t('Gesperrt (geliefert)');
   const deliveredBox = delivered.length ? `
     <div style="display:flex;gap:10px;align-items:flex-start;padding:9px 11px;margin-bottom:10px;background:var(--teal-soft);border:1px solid var(--teal-line);border-radius:var(--r-sm);font-size:13px">

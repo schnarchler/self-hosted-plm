@@ -57,6 +57,12 @@ function revWeightLock(item, rev) {
   if ((rev.delivered || []).length) return _t('Revision geliefert — Gewicht gesperrt, Änderung in einer neuen Revision');
   return null;
 }
+// Inhalt einer Revision (Dateien, Stückliste) ändern geht nur im Entwurf.
+// Geliefert heisst fixiert: wie eine Freigabe gesperrt, auch im Entwurf.
+// In Review ist ebenfalls gesperrt — geprüft wird, was eingereicht wurde.
+function revLocked(rev) {
+  return ['REV', 'REL', 'ECO', 'OBS'].includes(rev.status) || (rev.delivered || []).length > 0;
+}
 // Status in der Sprache der Belege (die Tabellen oben sind beim Laden schon in
 // die Sprache der Oberfläche übersetzt)
 const _ST_KEYS = {
