@@ -20,7 +20,6 @@ function _dashDue(date, kind) {
 }
 
 // ── Bausteine ──────────────────────────────────────────────────
-const _dbMono = v => `<span class="db-mono">${v}</span>`;
 const _daysFrom = iso => Math.round((new Date(iso) - new Date(new Date().toLocaleDateString('sv-SE'))) / 86400000);
 // Karte mit Titel, Zusatz und Link rechts
 function _dbCard(title, body, { sub = '', link = '', linkLabel = '', cls = '' } = {}) {
@@ -342,7 +341,6 @@ async function renderChangelog(kind = 'plm') {
     if (/Geändert|geändert|gespeichert|umbenannt|korrigiert/.test(a)) return '✏';
     return '·';
   };
-  const typeColor = t => ({item:'var(--blue)',revision:'var(--teal)',project:'var(--amber)'}[t]||'var(--t3)');
   const itemTypeIcon = t => _itemChip(t, 16);
 
   // Group by date

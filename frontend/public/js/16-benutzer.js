@@ -1,6 +1,6 @@
 // ── BENUTZER ──────────────────────────────────────────────────
 // „Wer ist dran?" — für die Nachvollziehbarkeit, nicht als Schutz
-// (KONZEPT-BENUTZERVERWALTUNG.md). Allein (0–1 Personen) gibt es keine
+// (HANDBUCH.md, „Benutzer“). Allein (0–1 Personen) gibt es keine
 // Auswahl. Ab zwei Personen fragt PLM beim Öffnen und, nach einer Pause, bei
 // der nächsten Änderung: api() bekommt dann 401 bzw. 428 und fragt hier nach.
 

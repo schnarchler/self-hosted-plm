@@ -4,7 +4,7 @@ Pipsta Freitext-Drucker  –  Standalone HTTP-Server
 Start:   python pipsta_server.py
 Browser: http://localhost:8765
 """
-import sys, json, os, threading, webbrowser, struct, base64
+import json, os, threading, webbrowser, struct, base64
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from datetime import datetime
 

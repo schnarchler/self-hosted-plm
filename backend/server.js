@@ -1565,7 +1565,7 @@ function recalcOnStart() {
       }
     }
     if (invFixed) console.log(`recalc: ${invFixed} Lagerartikel-Bestände korrigiert`);
-  } catch (_) {}
+  } catch {}
 
   if (rmFixed) console.log(`recalc: ${rmFixed} Rohmaterial-Bestände korrigiert`);
 
@@ -1761,7 +1761,7 @@ function parseJson(content) {
       }
       return Object.keys(s).length ? s : null;
     }
-  } catch(e) {}
+  } catch {}
   return null;
 }
 
@@ -1809,7 +1809,7 @@ function readZipEntry(entry) {
   try {
     const buf = entry.getData();
     if (buf && buf.length > 0) return buf.toString('utf8');
-  } catch(e) {}
+  } catch {}
   return null;
 }
 
@@ -1885,7 +1885,7 @@ function parse3mfSettings(buffer) {
     }
 
     return { settings: null, entries: entryNames };
-  } catch(e) {
+  } catch (e) {
     console.error('3MF parse error:', e);
     return { settings: null, error: String(e) };
   }
@@ -2768,7 +2768,7 @@ const ADMIN_ONLY = [
   /^(POST|PUT) \/api\/users(\/\d+)?$/,
   /^(PUT|POST) \/api\/data-path(\/move)?$/, /^PUT \/api\/checkout-dir$/,
   /^POST \/api\/backups\/(restore-upload|[^/]+\/restore)$/, /^DELETE \/api\/backups\/[^/]+$/,
-  /^PUT \/api\/counters$/, /^POST \/api\/classifications\/rename$/,
+  /^POST \/api\/classifications\/rename$/,
   /^(POST|PUT|DELETE) \/api\/(printers|nozzles|material-presets)(\/\d+)?$/,
   /^DELETE \/api\/(projects|items|customers|suppliers)\/\d+$/,
 ];
@@ -4056,7 +4056,7 @@ app.post('/api/revisions/:revId/bom', (req, res) => {
     const childNo = get('SELECT item_number FROM items WHERE id=?', [child_item_id])?.item_number || ('Item ' + child_item_id);
     log('revision', req.params.revId, 'BOM: Position hinzugefügt', childNo + ' x' + (quantity || 1));
     res.json({ success: true });
-  } catch (e) { res.status(400).json({ error: 'Bereits in der BOM oder ungültig' }); }
+  } catch { res.status(400).json({ error: 'Bereits in der BOM oder ungültig' }); }
 });
 
 app.put('/api/bom/:id/quantity', (req, res) => {
@@ -4438,7 +4438,7 @@ app.get('/api/checkout/scan', (req, res) => {
     }
 
     res.json(result);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // Import new files from checkout folder into PLM
@@ -4527,7 +4527,7 @@ app.post('/api/checkout/import', (req, res) => {
     } else {
       res.status(400).json({ error: 'Ungültiger Modus' });
     }
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // Aufräumen: Dateien auf oberster Ebene des Checkout-Verzeichnisses löschen,
@@ -5210,16 +5210,6 @@ app.get('/api/datasets/:id/download', (req, res) => {
   const fp = path.join(FILES_DIR, ds.filename);
   if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Datei fehlt' });
   res.download(fp, ds.original_name);
-});
-
-app.get('/api/datasets/:id/view', (req, res) => {
-  const ds = get('SELECT * FROM datasets WHERE id=?', [req.params.id]);
-  if (!ds) return res.status(404).json({ error: 'Nicht gefunden' });
-  const fp = path.join(FILES_DIR, ds.filename);
-  if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Datei fehlt' });
-  res.setHeader('Content-Type', mimeType(ds.original_name));
-  res.setHeader('Content-Disposition', 'inline; filename="' + ds.original_name.replace(/"/g, '') + '"');
-  res.sendFile(fp);
 });
 
 app.put('/api/datasets/:id', (req, res) => {
@@ -6406,7 +6396,7 @@ app.get('/api/items-released', (req, res) => {
          OR i.id IN (${delivered})
       ORDER BY p.number, i.item_number`);
     res.json(items);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/items-all', (req, res) => {
@@ -6622,19 +6612,6 @@ app.get('/api/items-for-bom', (req, res) => {
 // ==============================================================
 // SETTINGS
 // ==============================================================
-app.get('/api/counters', (req, res) => {
-  res.json(Object.fromEntries(all('SELECT key, value FROM counters').map(r => [r.key, r.value])));
-});
-
-app.put('/api/counters', (req, res) => {
-  Object.entries(req.body).forEach(([k, v]) => {
-    const n = parseInt(v);
-    if (!isNaN(n) && n >= 0) db.run('UPDATE counters SET value=? WHERE key=?', [n, k]);
-  });
-  saveDb();
-  res.json(Object.fromEntries(all('SELECT key, value FROM counters').map(r => [r.key, r.value])));
-});
-
 // Firmenlogo für Angebote, Rechnungen usw. — als Data-URL in den Einstellungen,
 // damit es in jeder Sicherung steckt. /api/settings lädt bei jedem Seitenstart,
 // dort steht deshalb nur company_logo_at (Zeitpunkt = Version des Logos).
@@ -7435,7 +7412,7 @@ app.post('/api/parse-step-bom', uploadMem.single('file'), (req, res) => {
     const tree = parseStepBom(req.file.buffer.toString('utf8'));
     if (!tree) return res.status(422).json({ error: 'Keine Baugruppenstruktur gefunden. Ist die Datei eine Baugruppe?' });
     res.json(tree);
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/revisions/:revId/bom-bulk', (req, res) => {
@@ -7456,7 +7433,7 @@ app.post('/api/revisions/:revId/bom-bulk', (req, res) => {
     }
     log('revision', req.params.revId, 'BOM importiert', `${count} Positionen aus STEP importiert`);
     res.json({ success: true, count });
-  } catch(e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ==============================================================
@@ -7505,7 +7482,7 @@ app.get('/api/deliveries/:id', (req, res) => {
     WHERE di.delivery_id=? ORDER BY di.position,di.id`, [d.id]);
   d.items.forEach(item => {
     if (item.print_settings_json) {
-      try { item.print_settings = JSON.parse(item.print_settings_json); } catch(e) {}
+      try { item.print_settings = JSON.parse(item.print_settings_json); } catch {}
     }
     attachDeliveredRevision(item, d.status === 'DELIVERED');
     // Rabatt aus dem Auftrag: Position und ganzer Auftrag
@@ -7846,7 +7823,7 @@ app.get('/api/deliveries/:id/delivery-data', (req, res) => {
     WHERE di.delivery_id=? ORDER BY di.position,di.id`, [d.id]);
   d.items.forEach(item => {
     if (item.print_settings_json) {
-      try { item.print_settings = JSON.parse(item.print_settings_json); } catch(e) {}
+      try { item.print_settings = JSON.parse(item.print_settings_json); } catch {}
     }
     attachDeliveredRevision(item, d.status === 'DELIVERED');
   });
@@ -7878,6 +7855,8 @@ function runReceipt(res, mode, printData, preview) {
 // Bons im Produktionsauftrag mit Preisen (Quittung) oder ohne (Laufzettel) —
 // Einstellungen → Bon & Etiketten
 const productionPrices = () => getSetting('receipt_production_prices', '1') !== '0';
+// Preis einer Produktionsposition auf dem Bon, sonst der des Items — null: ohne Preise
+const productionPrice = item => productionPrices() ? item.unit_price ?? item.default_price ?? null : null;
 // Name auf dem Bon ohne die Nummer davor — die steht schon in eigener Zeile.
 // Eine Auftragsposition heisst beim Auswählen eines Items „004-prt-002 – Name“.
 function receiptName(name, number) {
@@ -7887,6 +7866,51 @@ function receiptName(name, number) {
 }
 const receiptLabels = () => ({ subtotal: docText('Zwischentotal'), discount: docText('Rabatt'), vat: docText('MwSt.'), total: 'Total' });
 const RECEIPT_KEYS = "('company_name','receipt_footer','receipt_line_width','receipt_show_datetime','receipt_show_customer','receipt_show_item_number','receipt_show_notes')";
+// Kopf, Fusszeile, Zeilenbreite und was auf jedem Bon steht — Einstellungen → Bon & Etiketten
+function receiptSettings() {
+  const s = Object.fromEntries(all(`SELECT key,value FROM settings WHERE key IN ${RECEIPT_KEYS}`).map(r => [r.key, r.value]));
+  return {
+    header:           s.company_name || 'PLM & ERP',
+    footer:           s.receipt_footer || '',
+    line_width:       parseInt(s.receipt_line_width) || 32,
+    show_datetime:    s.receipt_show_datetime !== '0',
+    show_customer:    s.receipt_show_customer !== '0',
+    show_item_number: s.receipt_show_item_number !== '0',
+    show_notes:       s.receipt_show_notes !== '0',
+  };
+}
+// Druckparameter einer Produktionsposition: zuerst das Rohmaterial mit Lot-Nr.
+// (Rückverfolgung des Teils), dann die wichtigsten Werte aus den 3MF-Einstellungen
+function receiptParams(item) {
+  const params = {};
+  if (item.rm_name) params[docText('Rohmaterial')] = item.rm_name;
+  if (item.rm_name && item.lot_number) params['Lot'] = item.lot_number;
+  if (!item.print_settings_json) return params;
+  try {
+    const s = JSON.parse(item.print_settings_json);
+    const g1 = k => s[k] ? String(s[k]).split(';')[0].trim() : null;
+    const add = (label, k) => {
+      const v = g1(k);
+      if (v !== null && v !== '') params[docText(label)] = v;
+    };
+    add('Profil',      'print_settings_id');
+    add('Drucker',     'printer_settings_id');
+    add('Filament',    'filament_settings_id');
+    add('Material',    'filament_type');
+    add('Schicht mm',  'layer_height');
+    add('Perimeter',   'perimeters');
+    add('Infill',      'fill_density');
+    add('Muster',      'fill_pattern');
+    const sup = g1('support_material');
+    if (sup !== null) params[docText('Support')] = sup === '1' ? docText('Ja') : docText('Nein');
+    add('Duese °C',    'temperature');
+    add('Bett °C',     'bed_temperature');
+    add('Luefter %',   'max_fan_speed');
+    add('Druckzeit',   'estimated_printing_time_normal_mode');
+    add('Duese mm',    'nozzle_diameter');
+  } catch {}
+  return params;
+}
 
 app.post('/api/print-receipt', (req, res) => {
   const { delivery_item_id, mode } = req.body;
@@ -7904,52 +7928,11 @@ app.post('/api/print-receipt', (req, res) => {
   if (!item) return res.status(404).json({ error: 'Item nicht gefunden' });
   attachDeliveredRevision(item, item.delivery_status === 'DELIVERED');
   const rev = item.effective_rev?.rev;
-  const rcptSettings = Object.fromEntries(
-    all(`SELECT key,value FROM settings WHERE key IN ${RECEIPT_KEYS}`)
-    .map(r => [r.key, r.value])
-  );
-  const companyName   = rcptSettings.company_name || 'PLM & ERP';
-  const receiptFooter = rcptSettings.receipt_footer || '';
-
-  // Extract key print params from stored 3MF settings — davor das Rohmaterial
-  // mit Lot-Nr. (Rückverfolgung des Teils)
-  const params = {};
-  if (item.rm_name) params[docText('Rohmaterial')] = item.rm_name;
-  if (item.rm_name && item.lot_number) params['Lot'] = item.lot_number;
-  if (item.print_settings_json) {
-    try {
-      const s = JSON.parse(item.print_settings_json);
-      const g1 = k => s[k] ? s[k].split(';')[0].trim() : null;
-      const bool1 = k => { const v = g1(k); return v === '1' ? docText('Ja') : v === '0' ? docText('Nein') : v; };
-      const add = (label, k, transform) => {
-        const v = g1(k);
-        if (v !== null && v !== '') params[docText(label)] = transform ? transform(v) : v;
-      };
-      add('Profil',      'print_settings_id');
-      add('Drucker',     'printer_settings_id');
-      add('Filament',    'filament_settings_id');
-      add('Material',    'filament_type');
-      add('Schicht mm',  'layer_height');
-      add('Perimeter',   'perimeters');
-      add('Infill',      'fill_density');
-      add('Muster',      'fill_pattern');
-      const sup = g1('support_material');
-      if (sup !== null) params[docText('Support')] = sup === '1' ? docText('Ja') : docText('Nein');
-      add('Duese °C',    'temperature');
-      add('Bett °C',     'bed_temperature');
-      add('Luefter %',   'max_fan_speed');
-      add('Druckzeit',   'estimated_printing_time_normal_mode');
-      add('Duese mm',    'nozzle_diameter');
-    } catch(e) {}
-  }
 
   // Rabatte aus dem Auftrag stehen unter dem Preis: Position, dann ganzer Auftrag
-  const price = !productionPrices() ? null
-    : item.unit_price != null ? item.unit_price
-    : (item.default_price != null ? item.default_price : null);
-
+  const price = productionPrice(item);
   const printData = {
-    header:          companyName,
+    ...receiptSettings(),
     name:            receiptName(item.item_name || item.description, item.item_number),
     item_discount_pct:  price != null ? item.discount_pct || 0 : 0,
     order_discount_pct: price != null ? item.delivery_discount_pct || 0 : 0,
@@ -7963,13 +7946,7 @@ app.post('/api/print-receipt', (req, res) => {
     price:           price,
     customer:        item.customer_name || '',
     notes:           item.notes || '',
-    footer:          receiptFooter,
-    params:          short ? {} : params,
-    line_width:      parseInt(rcptSettings.receipt_line_width) || 32,
-    show_datetime:   rcptSettings.receipt_show_datetime !== '0',
-    show_customer:   rcptSettings.receipt_show_customer !== '0',
-    show_item_number:rcptSettings.receipt_show_item_number !== '0',
-    show_notes:      rcptSettings.receipt_show_notes !== '0'
+    params:          short ? {} : receiptParams(item),
   };
   runReceipt(res, 'single', printData, !!req.body.preview);
 });
@@ -8031,24 +8008,16 @@ app.post('/api/print-receipt-delivery', (req, res) => {
     FROM deliveries d LEFT JOIN customers c ON d.customer_id=c.id WHERE d.id=?`, [delivery_id]);
   if (!delivery) return res.status(404).json({ error: 'Produktionsauftrag nicht gefunden' });
 
-  const rows = all(`SELECT di.*, i.item_number, i.item_type, i.name as item_name, i.default_price, i.short_code
+  const rows = all(`SELECT di.*, i.item_number, i.item_type, i.name as item_name, i.default_price, i.short_code,
+    (SELECT name FROM raw_materials WHERE id=di.raw_material_id) as rm_name
     FROM delivery_items di LEFT JOIN items i ON di.item_id=i.id
     WHERE di.delivery_id=? ORDER BY di.position, di.id`, [delivery_id]);
-
-  const rcptSettings = Object.fromEntries(
-    all(`SELECT key,value FROM settings WHERE key IN ${RECEIPT_KEYS}`)
-    .map(r => [r.key, r.value])
-  );
-  const companyName   = rcptSettings.company_name || 'PLM & ERP';
-  const receiptFooter = rcptSettings.receipt_footer || '';
 
   // Wie der Bon im Auftrag: Positionsrabatt unter der Zeile, der Rabatt des
   // ganzen Auftrags unten nach dem Zwischentotal
   let subtotal = null;
   const items = rows.map(item => {
-    const unitPrice = !productionPrices() ? null
-      : item.unit_price != null ? item.unit_price
-      : (item.default_price != null ? item.default_price : null);
+    const unitPrice = productionPrice(item);
     const gross = unitPrice != null ? unitPrice * item.quantity : null;
     const discount = gross != null ? gross * (item.discount_pct || 0) / 100 : 0;
     if (gross != null) subtotal = (subtotal || 0) + gross - discount;
@@ -8063,7 +8032,8 @@ app.post('/api/print-receipt-delivery', (req, res) => {
       price:  gross,
       discount_pct: gross != null ? item.discount_pct || 0 : 0,
       discount,
-      notes:  item.notes || ''
+      notes:  item.notes || '',
+      params: short ? {} : receiptParams(item),
     };
   });
   const orderPct = subtotal != null ? delivery.discount_pct || 0 : 0;
@@ -8071,16 +8041,10 @@ app.post('/api/print-receipt-delivery', (req, res) => {
   const total = subtotal != null ? subtotal - discountAmount : null;
 
   const printData = {
-    header:           companyName,
+    ...receiptSettings(),
     customer:         delivery.customer_name || '',
     items, total, subtotal, discount_pct: orderPct, discount_amount: discountAmount,
     labels:           receiptLabels(),
-    footer:           receiptFooter,
-    line_width:       parseInt(rcptSettings.receipt_line_width) || 32,
-    show_datetime:    rcptSettings.receipt_show_datetime !== '0',
-    show_customer:    rcptSettings.receipt_show_customer !== '0',
-    show_item_number: rcptSettings.receipt_show_item_number !== '0',
-    show_notes:       rcptSettings.receipt_show_notes !== '0'
   };
   runReceipt(res, 'multi', printData, !!req.body.preview);
 });
@@ -8112,9 +8076,8 @@ function orderReceiptData(orderId) {
   const a = orderInvoiceAmounts(orderId);
   if (!a) return null;
   const { o, work, workTax } = a;
-  const s = Object.fromEntries(all(`SELECT key,value FROM settings WHERE key IN ${RECEIPT_KEYS}`).map(r => [r.key, r.value]));
   return {
-    header: s.company_name || 'PLM & ERP',
+    ...receiptSettings(),
     customer: o.customer_name || '',
     doc: `${docText('Auftrag')} ${o.number}`,
     items: o.positions.map(p => {
@@ -8127,12 +8090,6 @@ function orderReceiptData(orderId) {
     tax_rate: o.tax_rate || 0, tax_amount: o.include_tax ? o.tax_amount + workTax : null,
     total: a.total,
     labels: receiptLabels(),
-    footer: s.receipt_footer || '',
-    line_width: parseInt(s.receipt_line_width) || 32,
-    show_datetime: s.receipt_show_datetime !== '0',
-    show_customer: s.receipt_show_customer !== '0',
-    show_item_number: s.receipt_show_item_number !== '0',
-    show_notes: s.receipt_show_notes !== '0',
   };
 }
 app.post('/api/print-receipt-order', (req, res) => {
@@ -8507,7 +8464,7 @@ app.get('/api/backups', (req, res) => {
     let stats = _backupStatsCache.get(key);
     if (!stats) {
       try { stats = databaseStats(fs.readFileSync(path.join(BACKUP_DIR, name))); }
-      catch (e) { stats = { ok: false }; }
+      catch { stats = { ok: false }; }
       _backupStatsCache.set(key, stats);
     }
     return { name, kind: backupKind(name, roles), size: st.size, modified_at: st.mtime.toISOString(), stats };
@@ -9598,7 +9555,7 @@ app.post('/api/checkout/normteile', (req, res) => {
   const normteileDir = path.join(getCheckoutDir(), 'normteile');
   try {
     if (!fs.existsSync(normteileDir)) fs.mkdirSync(normteileDir, { recursive: true });
-  } catch(e) { return res.status(500).json({ error: 'Ordner konnte nicht erstellt werden: ' + e.message }); }
+  } catch (e) { return res.status(500).json({ error: 'Ordner konnte nicht erstellt werden: ' + e.message }); }
 
   const files = all(`SELECT spf.*, sp.designation
     FROM standard_part_files spf JOIN standard_parts sp ON spf.std_part_id=sp.id
@@ -9612,7 +9569,7 @@ app.post('/api/checkout/normteile', (req, res) => {
     // sanitize filename: keep original name as-is (user controls it)
     const dst = path.join(normteileDir, f.original_name);
     try { fs.copyFileSync(src, dst); copied.push({ name: f.original_name, designation: f.designation }); }
-    catch(e) { errors.push(f.original_name); }
+    catch { errors.push(f.original_name); }
   }
   res.json({ copied, errors, dir: normteileDir });
 });

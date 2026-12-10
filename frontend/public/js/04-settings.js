@@ -780,7 +780,7 @@ async function _saveFirstRunPath() {
     msg.textContent = r.message || _t('Gespeichert');
     msg.style.color = 'var(--green)';
     setTimeout(() => document.getElementById('first-run-modal')?.remove(), 2500);
-  } catch(e) {
+  } catch {
     msg.textContent = _t('Fehler beim Speichern');
     msg.style.color = 'var(--red)';
   }
@@ -794,7 +794,7 @@ async function saveDataPath() {
     const r = await api('/api/data-path', 'PUT', { data_dir: input.value.trim() });
     msg.textContent = r.message;
     msg.style.color = 'var(--green)';
-  } catch(e) {
+  } catch {
     msg.textContent = _t('Fehler beim Speichern');
     msg.style.color = 'var(--red)';
   }

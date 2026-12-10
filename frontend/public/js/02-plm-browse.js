@@ -41,7 +41,7 @@ function _rerenderProjectDetail() {
 // projectId: nur dieses Projekt; ohne Angabe das offene.
 async function refreshOpenProject(projectId) {
   if (!state.project || !document.getElementById('project-tree')) return;
-  if (projectId != null && state.project.id != projectId) return;
+  if (projectId != null && state.project.id !== Number(projectId)) return;
   state.project = await api(`/api/projects/${state.project.id}`);
   renderProjectTree(state.project);
   _rerenderProjectDetail();
@@ -370,7 +370,6 @@ function _renderRootNodes(children, map, isRoot) {
 function _renderTreeNode(item, map, isRoot) {
   const rev = item.latest_revision;
   const isASM = item.item_type === 'asm';
-  const isDOC = item.item_type === 'doc';
   const co = state.checkouts.some(c => c.item_id === item.id);
   const bomKids = (isASM && rev?.bom) ? rev.bom : [];
   // Ab zwei Revisionen lassen sich diese aufklappen — wie die Stückliste
@@ -449,7 +448,7 @@ function openProjectDetail(p) {
   function renderItemFiles(item, depth) {
     const rev = item.latest_revision;
     const datasets = rev?.datasets || [];
-    const isASM = item.item_type === 'asm', isDOC = item.item_type === 'doc';
+    const isASM = item.item_type === 'asm';
     const co = state.checkouts.some(c => c.item_id === item.id);
 
     const bomKids = (isASM && rev?.bom) ? rev.bom : [];
@@ -1195,7 +1194,7 @@ async function saveItemNotes(itemId, el) {
     el.dataset.saved = value;
     el.style.borderColor = 'var(--green-line)';
     setTimeout(() => { el.style.borderColor = ''; }, 1200);
-  } catch (e) {
+  } catch {
     toast(_t('Notiz konnte nicht gespeichert werden'), 'err');
   }
 }
@@ -1279,7 +1278,7 @@ async function _setBomRev(bomId, revId, parentItemId) {
     const fresh = await api(`/api/items/${parentItemId}`);
     state.item = fresh;
     renderItemDetail(fresh, state.activeRevId);
-  } catch (e) {
+  } catch {
     toast(_t('Konnte nicht gespeichert werden'), 'err');
   }
 }
@@ -1682,7 +1681,6 @@ async function _bomDrop(e, revId) {
 
 function renderRevDetail(rev, item) {
   const isASM = item.item_type === 'asm';
-  const isDOC = item.item_type === 'doc';
   // Geliefert heisst fixiert: wie eine Freigabe gesperrt, auch im Entwurf.
   // In Review ist ebenfalls gesperrt — geprüft wird, was eingereicht wurde.
   const delivered = rev.delivered || [];

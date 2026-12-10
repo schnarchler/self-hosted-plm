@@ -713,6 +713,7 @@ PLM/
 │   ├── server.js          ← REST API (Express + sql.js/SQLite)
 │   ├── package.json
 │   ├── print_receipt.py   ← Pipsta print script (Python, ESC/POS)
+│   ├── test/              ← automated tests (npm test)
 │   └── data/              ← created automatically (not in Git)
 │       ├── plm.db         ← SQLite database
 │       ├── files/         ← uploaded files (UUID names)
@@ -722,22 +723,26 @@ PLM/
 ├── frontend/
 │   └── public/
 │       ├── index.html     ← HTML skeleton
+│       ├── launcher.html  ← start page: opens PLM, shows version and updates
 │       ├── lang/en.js     ← English translation (German text → English)
 │       ├── js/            ← single-page app, split by domain
 │       │   ├── 00-i18n.js    ← interface language: _t(), language switch
 │       │   ├── 01-core.js …  13-normteile-einkauf.js
 │       │   ├── 14-qr.js      ← QR encoder (standalone, no external library)
 │       │   ├── 15-mindmap.js ← dependency graph (SVG, pan/zoom)
+│       │   ├── 16-benutzer.js …  19-rueckmeldung.js ← users, change requests, traceability, feedback
 │       │   └── (load order in index.html, shared global scope)
 │       └── styles.css     ← design system (dark theme, high-contrast palette)
 ├── plm.config             ← configuration of this PC: data_dir, checkout_dir, port, cad_path, prusaslicer, bambustudio, crealityprint (created automatically)
+├── pipsta-tool/           ← standalone free-text printer for the Pipsta (python pipsta_server.py)
 ├── docs/
 │   ├── images/            ← README screenshots (en, de)
 │   └── make-screenshots.js ← regenerates them from demo data
 ├── HANDBUCH.md            ← user manual (German)
 ├── QUICKSTART.md          ← quick start (English)
 ├── SCHNELLSTART.md        ← quick start (German)
-├── START-PLM.bat          ← launcher for Windows
+├── START-PLM.bat          ← launcher for Windows (STOP-PLM.bat stops it)
+├── start-plm.sh           ← launcher for Linux / macOS
 ├── VERKNUEPFUNG-ERSTELLEN.bat ← creates the desktop shortcut with logo (Windows)
 ├── PLM-ERP.ico            ← logo as Windows icon for the shortcut
 ├── README.md              ← this file

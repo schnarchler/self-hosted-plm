@@ -673,6 +673,7 @@ PLM/
 │   ├── server.js          ← REST-API (Express + sql.js/SQLite)
 │   ├── package.json
 │   ├── print_receipt.py   ← Pipsta-Druckskript (Python, ESC/POS)
+│   ├── test/              ← automatische Tests (npm test)
 │   └── data/              ← automatisch angelegt (nicht ins Git)
 │       ├── plm.db         ← SQLite-Datenbank
 │       ├── files/         ← hochgeladene Dateien (UUID-Namen)
@@ -682,20 +683,24 @@ PLM/
 ├── frontend/
 │   └── public/
 │       ├── index.html     ← HTML-Grundstruktur
+│       ├── launcher.html  ← Startseite: öffnet PLM, zeigt Version und Updates
 │       ├── lang/en.js     ← englische Übersetzung (deutscher Text → Englisch)
 │       ├── js/            ← Single-Page-App, aufgeteilt nach Domänen
 │       │   ├── 00-i18n.js    ← Sprache der Oberfläche: _t(), Sprachwahl
 │       │   ├── 01-core.js …  13-normteile-einkauf.js
 │       │   ├── 14-qr.js      ← QR-Encoder (eigenständig, keine externe Bibliothek)
 │       │   ├── 15-mindmap.js ← Abhängigkeitsgraph (SVG, Pan/Zoom)
+│       │   ├── 16-benutzer.js …  19-rueckmeldung.js ← Benutzer, Änderungsanträge, Rückverfolgung, Rückmeldungen
 │       │   └── (Ladereihenfolge in index.html, gemeinsamer globaler Scope)
 │       └── styles.css     ← Design-System (Dark Theme, kontraststarke Palette)
 ├── plm.config             ← Konfiguration dieses PCs: data_dir, checkout_dir, port, cad_path, prusaslicer, bambustudio, crealityprint (wird auto-erstellt)
+├── pipsta-tool/           ← eigenständiger Freitext-Drucker für den Pipsta (python pipsta_server.py)
 ├── docs/
 │   ├── images/            ← Screenshots fürs README (en, de)
 │   └── make-screenshots.js ← erzeugt sie neu aus Demo-Daten
 ├── HANDBUCH.md            ← Handbuch für die Bedienung (Deutsch)
-├── START-PLM.bat          ← Starter für Windows
+├── START-PLM.bat          ← Starter für Windows (STOP-PLM.bat beendet)
+├── start-plm.sh           ← Starter für Linux / macOS
 ├── VERKNUEPFUNG-ERSTELLEN.bat ← legt die Desktop-Verknüpfung mit Logo an (Windows)
 ├── PLM-ERP.ico            ← Logo als Windows-Symbol für die Verknüpfung
 ├── README.md              ← Englisch

@@ -237,7 +237,7 @@ async function importNormteileFile(input) {
     const r = await api('/api/standard-parts/import', 'POST', { parts });
     toast(_t('{n} importiert, {skipped} bereits vorhanden', { n: r.added, skipped: r.skipped }), 'ok');
     await renderNormteile();
-  } catch(e) {
+  } catch (e) {
     toast(_t('Import fehlgeschlagen:') + ' ' + (e.message||''), 'err');
   }
   input.value = '';
@@ -297,7 +297,7 @@ async function delNormteil(id) {
 async function delRawMat(id) {
   if (!confirm(_t('Material und alle Buchungen löschen?'))) return;
   await api(`/api/raw-materials/${id}`, 'DELETE');
-  _refreshRawMaterials();
+  state._psConfigLoaded = false;   // Druckparameter-Dialog lädt Rohmaterial und Lots neu
   closeDetail();
   renderRawMaterials();
 }
@@ -1079,11 +1079,11 @@ function _rcvPriceChange(l) {
   if (price == null) return null;
   const [t, id] = l.locked ? _poItemLink(l.item).split(':') : l.link.split(':');
   if (t === 'std') {
-    const sp = _rcv.stdParts.find(x => x.id == id);
+    const sp = _rcv.stdParts.find(x => x.id === Number(id));
     return sp && sp.unit_price !== price ? { what: _t('Normteil'), old: sp.unit_price ?? 0, price } : null;
   }
   if (t === 'inv') {
-    const inv = _rcv.invItems.find(x => x.id == id);
+    const inv = _rcv.invItems.find(x => x.id === Number(id));
     return inv && inv.price_per_unit !== price ? { what: _t('Lagerartikel'), old: inv.price_per_unit ?? 0, price } : null;
   }
   return null;

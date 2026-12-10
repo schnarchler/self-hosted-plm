@@ -127,7 +127,7 @@ async function setDocStatus(type, id, status, el) {
     // damit Mengen und Lot vorher geprueft werden koennen.
     if (type === 'delivery' && status === 'DELIVERED') offerMaterialConsumption(id);
     loadStats();
-  } catch(e) {
+  } catch {
     // Revert dropdown on failure
     el.value = prevValue;
     el.className = prevClass;

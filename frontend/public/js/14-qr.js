@@ -323,7 +323,7 @@ function qrMatrix(text) {
 // qrSvg(text, px) -> SVG-String, skaliert auf px Kantenlaenge
 function qrSvg(text, px = 120, opts = {}) {
   let m;
-  try { m = qrMatrix(text); } catch (e) { return ''; }
+  try { m = qrMatrix(text); } catch { return ''; }
   const n = m.length;
   const quiet = opts.quiet != null ? opts.quiet : 2;
   const span = n + quiet * 2;

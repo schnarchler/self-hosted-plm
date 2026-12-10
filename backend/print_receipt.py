@@ -9,7 +9,6 @@ from datetime import datetime
 # ── ESC/POS ───────────────────────────────────────────────────
 ESC=b'\x1b'
 ALIGN_L=ESC+b'\x61\x00'
-ALIGN_C=ESC+b'\x61\x01'
 BOLD_ON=ESC+b'\x45\x01'; BOLD_OFF=ESC+b'\x45\x00'
 FONT_A=ESC+b'\x4d\x00'; FONT_B=ESC+b'\x4d\x01'
 NL=b'\x0a'
@@ -39,6 +38,14 @@ def row(text='', bold=False, small=False, centered=False, w=LINE_W):
 def lr(label, value, w=LINE_W):
     lbl=str(label)[:w-10]; val=str(value)
     return ALIGN_L+e(lbl+' '*max(1,w-len(lbl)-len(val))+val)+NL
+
+# Druckparameter Zeile für Zeile: Name links, Wert rechts, leere Werte weg
+def param_rows(params, w=LINE_W):
+    o=b''
+    for k,v in params.items():
+        vs=str(v).strip()
+        if vs and vs not in ('-','None'): o+=lr(str(k)[:14],vs[:16],w=w)
+    return o
 
 def build_receipt(data):
     w   = int(data.get('line_width') or LINE_W)
@@ -84,9 +91,7 @@ def build_receipt(data):
     o+=sep(w)
     if params:
         o+=row(data.get('params_title') or 'DRUCKPARAMETER',bold=True,w=w)
-        for k,v in params.items():
-            vs=str(v).strip()
-            if vs and vs not in ('','-','None'): o+=lr(str(k)[:14],vs[:16],w=w)
+        o+=param_rows(params,w)
         o+=sep(w)
     if total is not None:
         o+=row(f"{t.get('total') or 'Total'} CHF {rnd5(total):.2f}",bold=True,centered=True,w=w); o+=sep(w)
@@ -193,6 +198,8 @@ def build_multi_receipt(data):
                 o+=lr(f"  {t.get('discount') or 'Rabatt'} {pct(item['discount_pct'])}", f"-{money(item.get('discount') or 0)}", w=w)
         else:
             o+=row(f'{qty} {unit}',small=True,w=w)
+        # „Alle mit Parametern“: die Druckparameter unter jeder Position
+        o+=param_rows(item.get('params') or {},w)
         o+=sep(w)
     if total is not None:
         # Rabatt des ganzen Auftrags unten, wie auf der Rechnung

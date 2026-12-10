@@ -656,7 +656,7 @@ async function _loadDelTab() {
     itemsEl.innerHTML = '<div style="font-size:13px;color:var(--t3)">' + _t('Lädt…') + '</div>';
     let relItems = [], loadErr = false;
     try { relItems = await api('/api/items-released'); }
-    catch(e) { loadErr = true; }
+    catch { loadErr = true; }
     if (loadErr) {
       itemsEl.innerHTML = '<div style="font-size:13px;color:var(--amber)">' + _t('⚠ Endpunkt nicht verfügbar — Server neu starten') + '</div>';
     } else {
@@ -738,7 +738,7 @@ async function openMoveItemModal(itemId) {
   let item, projects;
   try {
     [item, projects] = await Promise.all([api('/api/items/' + itemId), api('/api/projects')]);
-  } catch(e) { return toast(_t('Fehler:') + ' ' + e, 'err'); }
+  } catch (e) { return toast(_t('Fehler:') + ' ' + e, 'err'); }
   const others = projects.filter(p => p.id !== item.project_id);
   if (!others.length) return toast(_t('Keine anderen Projekte vorhanden'), 'err');
 
@@ -1101,7 +1101,6 @@ async function saveItem() {
 
 async function deleteItem(id) {
   if (!confirm(_t('Item und alle Revisionen / Dateien löschen?'))) return;
-  const item = state.item;
   await api(`/api/items/${id}`,'DELETE');
   toast(_t('Item gelöscht'),'ok'); closeDetail();
   if (state.project) openProject(state.project.id);
@@ -1115,7 +1114,7 @@ async function deleteRevision(revId, itemId) {
     toast(_t('Revision gelöscht'), 'ok');
     const fresh = await api(`/api/items/${itemId}`);
     openItemDetail(fresh.id);
-  } catch(e) {
+  } catch (e) {
     toast(e.message || _t('Fehler beim Löschen'), 'err');
   }
 }
@@ -1389,7 +1388,7 @@ async function doBomAdd() {
         await api(`/api/revisions/${revId}/bom`, 'POST', { child_item_id: b.id, quantity: b.quantity, unit: b.unit, notes: '' });
       }
       added++;
-    } catch(e) {
+    } catch (e) {
       toast(_t('Fehler bei "{name}": {error}', { name: b.item_number || b.name, error: e.message || _t('unbekannt') }), 'err');
     }
   }
@@ -1446,7 +1445,7 @@ async function doParseStep(revId, projectId) {
     const r = await fetch('/api/parse-step-bom', { method: 'POST', body: fd });
     if (!r.ok) { const e = await r.json(); throw new Error(e.error); }
     tree = await r.json();
-  } catch(e) {
+  } catch (e) {
     el.innerHTML = `<div style="color:var(--red);font-size:13px">⚠ ${esc(e.message)}</div>`;
     return;
   }
@@ -1521,7 +1520,7 @@ async function _dimRawMatChanged(val) {
 function _dimLotOptions(rmId, current) {
   const sel = document.getElementById('dim-lot');
   if (!sel) return;
-  const rm = (state.rawMaterials || []).find(m => m.id == rmId);
+  const rm = (state.rawMaterials || []).find(m => m.id === Number(rmId));
   const lots = (rm?.lots || []).filter(l => l.lot_number && (l.remaining_qty > 0 || l.lot_number === current))
     .sort((a, b) => String(a.last_date || '').localeCompare(String(b.last_date || '')));
   if (current && !lots.some(l => l.lot_number === current)) lots.push({ lot_number: current, remaining_qty: null });
@@ -1531,7 +1530,7 @@ function _dimLotOptions(rmId, current) {
 }
 async function applyDimRawMat(val) {
   if (!val) return;
-  const rm = (state.rawMaterials||[]).find(m => m.id == val);
+  const rm = (state.rawMaterials||[]).find(m => m.id === Number(val));
   if (rm) {
     if (rm.material_type) set('dim-man-mat',   rm.material_type);
     if (rm.color)         set('dim-man-color',  rm.color);
@@ -1624,7 +1623,7 @@ function _rmSetValue(hiddenId, id, label) {
   if (!search) return;
   if (label) { search.value = label; return; }
   if (id) {
-    const m = (state.rawMaterials||[]).find(m => m.id == id);
+    const m = (state.rawMaterials||[]).find(m => m.id === Number(id));
     search.value = m ? ([m.color, m.material_type, m.brand].filter(Boolean).join(' · ') || m.name) : '';
   } else {
     search.value = '';
@@ -1635,7 +1634,7 @@ function _rmSetValue(hiddenId, id, label) {
 async function _onRmSelect(val) {
   window._liSelectedLot = null;
   if (!val) { _calcLiCost(); return; }
-  const mat = (state.rawMaterials||[]).find(m => m.id == val);
+  const mat = (state.rawMaterials||[]).find(m => m.id === Number(val));
   const activeLots = (mat?.lots||[]).filter(l => l.lot_number && (l.remaining_qty ?? l.qty ?? 0) > 0);
   if (activeLots.length === 0) {
     // No lots → use general price

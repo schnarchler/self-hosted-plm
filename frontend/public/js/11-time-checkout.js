@@ -184,7 +184,7 @@ async function saveTimeEntry(id) {
     _hideDynModal();
     loadTimeEntries(_teOrderId);
     refreshOrderPositionen(_teOrderId);
-  } catch(e) {
+  } catch {
     _hideDynModal();
     toast(_t('Fehler beim Speichern'), 'err');
   }
@@ -541,7 +541,7 @@ async function doCheckout(itemId) {
     if (document.getElementById('project-tree')) renderProjectTree(state.project);
     if (state.item) renderItemDetail(state.item, state.activeRevId);
     _showCheckoutResult(r);
-  } catch(e) {
+  } catch {
     if (btn) { btn.textContent = orig; btn.disabled = false; }
     toast(_t('Fehler beim Auschecken'), 'err');
   }
@@ -673,7 +673,7 @@ async function doCheckin(folder, btn) {
     }
     toast(_checkinMessage(r), r.folder_left ? 'err' : 'ok');
     await _refreshOpenViews(null, r.revisions?.length ? null : state.activeRevId);
-  } catch(e) {
+  } catch (e) {
     if (btn) { btn.innerHTML = orig; btn.disabled = false; }
     toast(_t('Fehler beim Einchecken:') + ' ' + (e.message||''), 'err');
   }
@@ -705,7 +705,7 @@ async function openCheckoutFolder(folder) {
   try {
     await api('/api/checkout/open', 'POST', { folder });
     toast(_t('Ordner wird geöffnet…'), 'ok');
-  } catch(e) {
+  } catch {
     toast(_t('Ordner öffnen fehlgeschlagen — Pfad kopiert'), 'err');
     try { navigator.clipboard.writeText(folder); } catch {}
   }
@@ -851,7 +851,7 @@ async function importCheckoutFiles(g) {
     toast(_t('{n} Datei(en) zu rev{rev} hinzugefügt', { n: r.count, rev: r.rev }), 'ok');
     await _refreshOpenViews(g.item_id, state.activeRevId);
     showCheckoutList();
-  } catch(e) { toast(_t('Import fehlgeschlagen:') + ' ' + (e.message||''), 'err'); }
+  } catch (e) { toast(_t('Import fehlgeschlagen:') + ' ' + (e.message||''), 'err'); }
 }
 
 let _importProjects = [];
@@ -925,7 +925,7 @@ async function _doImportNewItem() {
       showCheckoutList();
       await refreshOpenProject(project_id);
     }
-  } catch(e) { toast(_t('Fehler:') + ' ' + (e.message||''), 'err'); }
+  } catch (e) { toast(_t('Fehler:') + ' ' + (e.message||''), 'err'); }
 }
 
 async function attachCheckoutFileToItem(f) {
@@ -995,7 +995,6 @@ async function _doAttachCheckoutFile() {
   if (!f) { toast(_t('Datei nicht mehr verfügbar'), 'err'); return; }
   const itemId = document.getElementById('atf-item-id')?.value;
   if (!itemId) { toast(_t('Item auswählen'), 'err'); return; }
-  const sep = f.path?.includes('\\') ? '\\' : '/';
   const lastSep = Math.max(f.path?.lastIndexOf('/') ?? -1, f.path?.lastIndexOf('\\') ?? -1);
   const folder = (f.path && lastSep >= 0) ? f.path.substring(0, lastSep) : '.';
   try {
@@ -1013,7 +1012,7 @@ async function _doAttachCheckoutFile() {
     await loadCheckouts();
     showCheckoutList();
     await _refreshOpenViews(parseInt(itemId), state.activeRevId);
-  } catch(e) {
+  } catch {
     toast(_t('Fehler beim Anhängen'), 'err');
   }
 }

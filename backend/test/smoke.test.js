@@ -151,6 +151,13 @@ test('Bon: Quittung im Auftrag mit Rabatten und MwSt., Produktions-Bons mit oder
   assert.match(mitPreis, /Spritzenhalter/, 'Name des Items, Nummer in eigener Zeile');
   const kurz = (await api('/api/print-receipt', 'POST', { delivery_item_id: (await api(`/api/deliveries/${d.id}`)).items[0].id, mode: 'short', preview: true })).preview;
   assert.match(kurz, /2 Stk +CHF 100\.00\n +Rabatt 20% +-20\.00\nRabatt 10% +-8\.00\n[\s\S]*Total CHF 72\.00/, 'Kurzbeleg: beide Rabatte, Total');
+  // „Alle mit Parametern“: Druckparameter unter jeder Position, „Alle kurz“ ohne
+  const p0 = (await api(`/api/deliveries/${d.id}`)).items[0];
+  await api(`/api/delivery-items/${p0.id}`, 'PUT', { item_id: p0.item_id, description: p0.description, quantity: p0.quantity, unit: p0.unit,
+    unit_price: p0.unit_price, position: p0.position, print_settings_json: JSON.stringify({ layer_height: '0.2', fill_density: '15%' }) });
+  const alle = mode => api('/api/print-receipt-delivery', 'POST', { delivery_id: d.id, mode, preview: true }).then(r => r.preview);
+  assert.match(await alle('full'), /2 Stk +CHF 100\.00\n +Rabatt 20% +-20\.00\nSchicht mm +0\.2\nInfill +15%\n-+\n/);
+  assert.ok(!/Schicht mm/.test(await alle('short')), 'kurz ohne Parameter');
   await api('/api/settings', 'PUT', { receipt_production_prices: '0' });
   const lauf = await zettel();
   assert.ok(!/CHF/.test(lauf), 'Laufzettel ohne Preise');

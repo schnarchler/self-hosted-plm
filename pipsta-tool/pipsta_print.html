@@ -487,7 +487,6 @@ function updateRuler() {
 function insert(prefix) {
   const ta  = document.getElementById('editor');
   const s   = ta.selectionStart;
-  const e   = ta.selectionEnd;
   const val = ta.value;
   const lineStart = val.lastIndexOf('\n', s - 1) + 1;
   // Prefix an Zeilenanfang setzen
@@ -561,7 +560,7 @@ async function doQuit() {
   if (!confirm('Server beenden?')) return;
   try {
     await fetch(`${SERVER}/quit`, { method: 'POST' });
-  } catch (_) {}
+  } catch {}
   document.body.innerHTML = `
     <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:12px;color:var(--t3);font-family:system-ui,sans-serif">
       <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:#555">
@@ -583,7 +582,7 @@ async function pingServer() {
       txt.textContent = 'Server OK';
       return;
     }
-  } catch (_) {}
+  } catch {}
   dot.className = 'status-dot err';
   txt.textContent = 'Server nicht erreichbar';
 }

@@ -961,7 +961,7 @@ async function _markInvoiced(orderId) {
     if (state.view === 'orders') await renderOrders();
     else if (typeof openOrderDetail === 'function') openOrderDetail(orderId);
     loadStats();
-  } catch (e) {
+  } catch {
     toast(_t('Status konnte nicht gesetzt werden'), 'err');
   }
 }
@@ -994,7 +994,7 @@ async function printReceiptAll(deliveryId, mode) {
   try {
     await api('/api/print-receipt-delivery', 'POST', { delivery_id: deliveryId, mode });
     toast(_t('Gesamtbeleg gedruckt ✓'), 'ok');
-  } catch(e) {
+  } catch (e) {
     showPrinterError(e);
   } finally {
     btn.textContent = orig;
@@ -1011,7 +1011,7 @@ async function printOrderReceipt(orderId) {
   try {
     await api('/api/print-receipt-order', 'POST', { order_id: orderId });
     toast(_t('Bon gedruckt ✓'), 'ok');
-  } catch(e) {
+  } catch (e) {
     showPrinterError(e);
   } finally {
     btn.textContent = orig;
@@ -1027,7 +1027,7 @@ async function printReceipt(deliveryItemId, mode) {
   try {
     await api('/api/print-receipt', 'POST', { delivery_item_id: deliveryItemId, mode });
     toast(_t('Beleg gedruckt ✓'), 'ok');
-  } catch(e) {
+  } catch (e) {
     showPrinterError(e);
   } finally {
     btn.textContent = orig;
@@ -1102,7 +1102,6 @@ async function generateDeliveryDoc(id) {
   const d = await api(`/api/deliveries/${id}/delivery-data`);
   const s = state.settings;
   const today = new Date().toLocaleDateString(_docLocale());
-  const color = '#1d4ed8';
 
   const companyLines = [
     s.company_street,

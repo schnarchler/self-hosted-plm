@@ -95,8 +95,7 @@ function _kbDrop(ev, status) {
   if (d && d.status !== status) _kbMove(id, status);
 }
 async function _kbMove(id, status) {
-  let r;
-  try { r = await api(`/api/deliveries/${id}/status`, 'PUT', { status }); } catch { return; }
+  try { await api(`/api/deliveries/${id}/status`, 'PUT', { status }); } catch { return; }
   const d = (state.deliveries || []).find(x => x.id === id);
   toast(`${d?.number || ''} → ${DELIVERY_ST_LABEL[status]}`, 'ok');
   await renderDeliveries();
@@ -455,7 +454,7 @@ async function handle3mfUpload(file) {
     status.style.color = 'var(--green)';
     preview.style.display = 'block';
     preview.innerHTML = renderSettingsPreview(settings);
-  } catch(e) {
+  } catch {
     status.textContent = _t('✕ Verbindungsfehler');
     status.style.color = 'var(--red)';
   }
@@ -711,7 +710,7 @@ async function saveDeliveryItem() {
     }
     closeModal('deliveryItemModal');
     await renderDeliveries(); openDeliveryDetail(deliveryId);
-  } catch(e) {
+  } catch {
     closeModal('deliveryItemModal'); // immer schliessen damit UI nicht blockiert bleibt
   }
 }

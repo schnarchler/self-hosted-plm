@@ -312,7 +312,7 @@ async function _mmLoad() {
   let data;
   try {
     data = await api(`/api/items/${_MM.rootId}/graph?up=${_MM.up}&down=${_MM.down}`);
-  } catch (e) {
+  } catch {
     if (host && seq === _MM.seq) host.innerHTML = '<div class="empty"><div class="empty-text">' + _t('Graph konnte nicht geladen werden') + '</div></div>';
     return;
   }

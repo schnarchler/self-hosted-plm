@@ -93,7 +93,7 @@
   // Ohne Feature-Liste (width/height/left/top) öffnet der Browser einen Tab —
   // sobald auch nur ein Feature gesetzt ist, ein Popup-Fenster.
   function openApp(url) {
-    var w = window.open(url || '/', '_blank');
+    const w = window.open(url || '/', '_blank');
     if (w) { window.close(); return true; }
     return false;
   }
@@ -101,54 +101,54 @@
   // weiternavigieren — dieser Tab liesse sich später nicht schliessen. Der
   // Klick auf den Knopf macht das Öffnen erlaubt.
   if (!openApp()) document.getElementById('hint').hidden = false;
-  document.getElementById('openbtn').addEventListener('click', function () {
+  document.getElementById('openbtn').addEventListener('click', () => {
     if (!openApp()) window.location.href = '/';
   });
   // Mit ?update zeigt PLM gleich nach dem Öffnen den Update-Dialog
-  document.getElementById('updbtn').addEventListener('click', function () {
+  document.getElementById('updbtn').addEventListener('click', () => {
     if (!openApp('/?update')) window.location.href = '/?update';
   });
 
   function text(id, value, title) {
-    var el = document.getElementById(id);
+    const el = document.getElementById(id);
     el.textContent = value;
     if (title) el.title = title;
     return el;
   }
   function loadVersion() {
-    fetch('/api/version').then(function (r) { return r.json(); }).then(function (v) {
+    fetch('/api/version').then(r => r.json()).then(v => {
       text('v-version', v.version);
-      var date = v.date ? new Date(v.date).toLocaleDateString(LOCALE) : '';
+      const date = v.date ? new Date(v.date).toLocaleDateString(LOCALE) : '';
       text('v-build', [date, v.commit, v.source === 'zip' ? 'ZIP' : ''].filter(Boolean).join(' · ') || '—', v.date || '');
       if (v.dirty) {
-        var w = document.createElement('span');
+        const w = document.createElement('span');
         w.className = 'warn';
         w.textContent = ' · ' + _t('geändert');
         w.title = _t('Es laufen Änderungen, die noch nicht committet sind');
         document.getElementById('v-build').appendChild(w);
       }
       // Die letzten zwei Ordner zeigen, ob die richtigen Daten geladen sind
-      var parts = String(v.data_dir || '').split(/[\\/]/).filter(Boolean);
+      const parts = String(v.data_dir || '').split(/[\\/]/).filter(Boolean);
       text('v-data', parts.slice(-2).join('/') || '—', v.data_dir || '');
-    }).catch(function () { text('v-version', '—'); text('v-build', '—'); text('v-data', '—'); });
+    }).catch(() => { text('v-version', '—'); text('v-build', '—'); text('v-data', '—'); });
   }
   loadVersion();
 
   // Neuere Commits auf dem Remote? Nur ein Hinweis — starten geht wie immer
-  fetch('/api/update').then(function (r) { return r.json(); }).then(function (u) {
+  fetch('/api/update').then(r => r.json()).then(u => {
     // ZIP-Download: erst die Prüfung bei GitHub kennt die Versionsnummer
     if (u.download) loadVersion();
     if (!u.available) return;
-    var n = _t(u.behind === 1 ? '1 neuer Commit auf {upstream}' : '{n} neue Commits auf {upstream}', { n: u.behind, upstream: u.upstream });
+    const n = _t(u.behind === 1 ? '1 neuer Commit auf {upstream}' : '{n} neue Commits auf {upstream}', { n: u.behind, upstream: u.upstream });
     text('v-update', _t('v{v} verfügbar', { v: u.version }), n + ' — ' + (u.installable
       ? _t('„Update installieren“ öffnet PLM mit dem Update-Dialog')
       : u.download ? _t('zum Aktualisieren beenden, neue ZIP herunterladen, über den PLM-Ordner kopieren, neu starten')
       : _t('zum Aktualisieren beenden, git pull, neu starten')));
     document.getElementById('r-update').hidden = false;
-    var btn = document.getElementById('updbtn');
+    const btn = document.getElementById('updbtn');
     btn.textContent = u.installable ? _t('Update auf v{v} installieren', { v: u.version }) : _t('Update auf v{v} — Anleitung', { v: u.version });
     btn.hidden = false;
-  }).catch(function () {});
+  }).catch(() => {});
 </script>
 </body>
 </html>

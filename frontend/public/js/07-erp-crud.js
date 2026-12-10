@@ -467,7 +467,7 @@ async function _bqmCalcAll() {
   if (!_bomQItems.length) return;
   const rmId  = document.getElementById('bqm-rawmat')?.value;
   const rate  = parseFloat(document.getElementById('bqm-rate')?.value) || 0;
-  const rm    = rmId ? (state.rawMaterials||[]).find(r => r.id == rmId) : null;
+  const rm    = rmId ? (state.rawMaterials||[]).find(r => r.id === Number(rmId)) : null;
   let rmPrice = null;
   if (rmId) {
     const prices = await api(`/api/raw-materials/${rmId}/prices`).catch(() => []);
@@ -548,7 +548,7 @@ async function _doCalcLiCost() {
 
   // Material cost from selected lot
   if (rmId) {
-    const rm  = (state.rawMaterials||[]).find(r => r.id == rmId);
+    const rm  = (state.rawMaterials||[]).find(r => r.id === Number(rmId));
     const lot = window._liSelectedLot;
     let price = lot?.unit_price ?? null;
     if (price == null) {

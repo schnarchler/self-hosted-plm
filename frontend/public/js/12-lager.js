@@ -84,14 +84,12 @@ function _invRenderTable(items) {
         const nameTd = isFirst
           ? `<td style="font-weight:500;vertical-align:top;padding-top:8px" rowspan="${group.items.length}">${esc(i.name)}${isMulti?` <span style="font-size:11px;color:var(--t3);font-weight:400">${group.items.length}×</span>`:''}</td>`
           : '';
-        const variantLabel = [i.color, i.material].filter(Boolean);
         const colorTd = isMulti
           ? `<td style="color:var(--t2);font-size:13px;${borderBottom}">${esc(i.color||'—')}</td>
              <td style="color:var(--t2);font-size:13px;${borderBottom}">${esc(i.material||'—')}</td>`
           : `<td style="color:var(--t2);font-size:13px">${esc(i.color||'—')}</td>
              <td style="color:var(--t2);font-size:13px">${esc(i.material||'—')}</td>`;
         const planned = i.planned_qty || 0;
-        const avail = (i.stock_qty || 0) - planned;
         const plannedTd = planned > 0
           ? `<td style="font-family:var(--mono);font-size:13px;color:var(--amber);${isMulti&&!isLast?borderBottom:''}">${fmtN(planned,0)} ${_unit(i.unit)}</td>`
           : `<td style="font-family:var(--mono);font-size:13px;color:var(--t4);${isMulti&&!isLast?borderBottom:''}">—</td>`;
@@ -224,7 +222,7 @@ async function openInventoryModal(id) {
 // Lot-Nr. eines Lagerartikels: Lots des Rohmaterials (auch verbrauchte — das
 // Teil kann aus einer längst leeren Spule stammen), neuste zuerst
 function _invLotOptions(rawMats, rmId, current) {
-  const rm = (rawMats || []).find(m => m.id == rmId);
+  const rm = (rawMats || []).find(m => m.id === Number(rmId));
   const lots = [...new Set((rm?.lots || []).map(l => l.lot_number).filter(Boolean))];
   if (current && !lots.includes(current)) lots.unshift(current);
   return `<option value="">${rmId ? _t('— ohne Lot-Nr. —') : _t('— zuerst Rohmaterial wählen —')}</option>`
@@ -234,7 +232,7 @@ function _invRawMatChanged(rmId) {
   const sel = document.getElementById('inv-lot');
   if (sel) sel.innerHTML = _invLotOptions(state.rawMaterials, rmId, '');
   // Material und Farbe vom Rohmaterial, wenn noch leer
-  const rm = (state.rawMaterials || []).find(m => m.id == rmId);
+  const rm = (state.rawMaterials || []).find(m => m.id === Number(rmId));
   if (rm) {
     const mat = document.getElementById('inv-material'), col = document.getElementById('inv-color');
     if (mat && !mat.value && rm.material_type) mat.value = rm.material_type;
@@ -872,7 +870,7 @@ async function assignRmArticleNr(lotKey) {
         _renderRawMaterialsTable();
       }
     }
-  } catch(e) {
+  } catch (e) {
     if (btn) { btn.disabled = false; btn.textContent = _t('+ Nr.'); }
     toast(_t('Fehler:') + ' ' + (e.message||'?'), 'err');
   }
@@ -903,7 +901,7 @@ async function openRmPrintModal(lotKey) {
       line_width:     32,
     });
     toast(_t('Etikett gedruckt ✓'), 'ok');
-  } catch(e) {
+  } catch (e) {
     showPrinterError(e);
   } finally {
     if (btnEl) { btnEl.textContent = orig; btnEl.disabled = false; }
@@ -941,7 +939,7 @@ async function saveLotRow(movId, matId) {
   await api(`/api/raw-material-movements/${movId}`, 'PUT', { lot_number, qty, unit_price });
   _hideDynModal();
   toast(_t('Lot gespeichert'), 'ok');
-  _refreshRawMaterials();
+  state._psConfigLoaded = false;   // Druckparameter-Dialog lädt Rohmaterial und Lots neu
   await renderRawMaterials();
   openRawMatDetail(matId);
 }
