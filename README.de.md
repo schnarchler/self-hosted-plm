@@ -670,7 +670,10 @@ Hat dasselbe deutsche Wort zwei Bedeutungen, trennt ein Kontext die Übersetzung
 ```
 PLM/
 ├── backend/
-│   ├── server.js          ← REST-API (Express + sql.js/SQLite)
+│   ├── server.js          ← Start und Reihenfolge der Anfragen (Express)
+│   ├── src/               ← REST-API (Express + sql.js/SQLite), ein Modul je Bereich
+│   │   ├── konfig.js, datenbank.js, schema.js, sperre.js …  ← Grundlagen
+│   │   └── projekte.js, teile.js, auftraege.js …            ← Routen der Bereiche
 │   ├── package.json
 │   ├── print_receipt.py   ← Pipsta-Druckskript (Python, ESC/POS)
 │   ├── test/              ← automatische Tests (npm test)

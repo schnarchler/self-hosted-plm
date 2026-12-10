@@ -2539,7 +2539,7 @@ const I18N_EN = {
   'Änderungsantrag umsetzen': 'Implement change request',
   'Status': 'Status',
 
-  // ── Server: Fehlermeldungen und Hinweise (übersetzt in server.js, trMsg) ───
+  // ── Server: Fehlermeldungen und Hinweise (übersetzt in backend/src/meldungen.js, trMsg) ───
   'Abschliessen geht erst nach dem Umsetzen': 'Completing is only possible after implementing',
   'Anfrage von fremder Webseite abgelehnt': 'Request from a foreign website rejected',
   'Arbeitskopie fehlgeschlagen:': 'Working copy failed:',

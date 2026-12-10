@@ -1,0 +1,159 @@
+// Zeiterfassung.
+
+const express = require('express');
+const router = express.Router();
+
+module.exports = { router };
+
+const { run, get, all, runGetId } = require('./datenbank');
+const { rateForUser, teRateSql, devTimeByUser } = require('./kosten');
+const { publicUser } = require('./benutzer');
+
+// Stundensätze und Kosten sehen nur Admins (allein ist man Admin)
+const seesRates = req => req.plmMode !== 'team' || req.plmUser?.role === 'admin';
+function hideRates(req, rows) {
+  if (!seesRates(req)) rows.forEach(r => { delete r.hourly_rate; delete r.rate; delete r.cost; });
+  return rows;
+}
+router.get('/api/time-entries', (req, res) => {
+  const { order_id, item_id } = req.query;
+  const col = item_id ? 'item_id' : order_id ? 'order_id' : null;
+  if (!col) return res.status(400).json({ error: 'Auftrag oder Item fehlt' });
+  const sql = `SELECT te.*, ${teRateSql()} AS rate, u.name AS user_name, u.color AS user_color, u.job_title AS user_job_title
+    FROM time_entries te LEFT JOIN users u ON u.id = te.user_id WHERE te.${col}=? AND te.deleted_at IS NULL ORDER BY te.date DESC, te.id DESC`;
+  res.json(hideRates(req, all(sql, [item_id || order_id])));
+});
+// Zeiten einer Person (oder „none“: ohne Person) nach Projekt und Teil bzw.
+// Auftrag, optional im Zeitraum from..to (YYYY-MM-DD). Nur für Admins (ADMIN_READ).
+router.get('/api/users/:id/time-report', (req, res) => {
+  const none = req.params.id === 'none';
+  const user = none ? null : get('SELECT id, name, color, job_title, hourly_rate FROM users WHERE id=?', [req.params.id]);
+  if (!none && !user) return res.status(404).json({ error: 'Nicht gefunden' });
+  const day = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null;
+  const from = day(req.query.from), to = day(req.query.to);
+  const where = [none ? 'te.user_id IS NULL' : 'te.user_id = ?'], params = none ? [] : [user.id];
+  if (from) { where.push('te.date >= ?'); params.push(from); }
+  if (to) { where.push('te.date <= ?'); params.push(to); }
+  const rows = all(`SELECT te.id, te.date, te.hours, te.billable, te.description, ${teRateSql()} AS rate,
+      te.item_id, i.item_number, i.name AS item_name, i.item_type,
+      p.id AS project_id, p.number AS project_number, p.name AS project_name, p.color AS project_color,
+      te.order_id, o.number AS order_number, o.title AS order_title,
+      te.deleted_at, te.deleted_label, te.deleted_project_id, te.deleted_project_label
+    FROM time_entries te
+    LEFT JOIN users u ON u.id = te.user_id
+    LEFT JOIN items i ON i.id = te.item_id AND te.deleted_at IS NULL
+    LEFT JOIN orders o ON o.id = te.order_id AND te.deleted_at IS NULL
+    -- Gelöschtes Teil in einem Projekt, das es noch gibt: dort einordnen
+    LEFT JOIN projects p ON p.id = COALESCE(i.project_id, te.deleted_project_id)
+    WHERE ${where.join(' AND ')}
+    ORDER BY te.date DESC, te.id DESC`, params);
+
+  // Summen: Stunden, Kosten (nur Stunden mit Satz), Stunden ohne Satz
+  const acc = (o, r) => {
+    o.hours += r.hours || 0;
+    if (r.rate != null) o.cost = (o.cost || 0) + (r.hours || 0) * r.rate; else o.unpriced_hours += r.hours || 0;
+    o.entries = (o.entries || 0) + 1;
+    if (!o.last || r.date > o.last) o.last = r.date;
+    return o;
+  };
+  const blank = extra => ({ hours: 0, cost: null, unpriced_hours: 0, ...extra });
+  const projects = new Map(), orders = new Map(), total = blank({ billable_hours: 0 });
+  for (const r of rows) {
+    acc(total, r);
+    if (r.billable) total.billable_hours += r.hours || 0;
+    const gone = !!r.deleted_at;
+    if (r.item_id) {
+      // Projekt gibt es noch (auch bei gelöschtem Teil) oder es ist mitgelöscht
+      const pk = r.project_id != null ? 'p' + r.project_id : 'dp' + (r.deleted_project_id ?? '') + ':' + (r.deleted_project_label ?? '');
+      if (!projects.has(pk)) projects.set(pk, blank(r.project_id != null
+        ? { id: r.project_id, number: r.project_number, name: r.project_name, color: r.project_color, items: new Map() }
+        : { id: null, number: null, name: r.deleted_project_label, deleted: true, items: new Map() }));
+      const p = acc(projects.get(pk), r);
+      const ik = (gone ? 'd' : '') + r.item_id;
+      if (!p.items.has(ik)) p.items.set(ik, blank(gone
+        ? { id: null, item_number: null, name: r.deleted_label, deleted: true }
+        : { id: r.item_id, item_number: r.item_number, name: r.item_name, item_type: r.item_type }));
+      acc(p.items.get(ik), r);
+    } else if (r.order_id) {
+      const ok = (gone ? 'd' : '') + r.order_id;
+      if (!orders.has(ok)) orders.set(ok, blank(gone
+        ? { id: null, number: null, title: r.deleted_label, deleted: true, billable_hours: 0 }
+        : { id: r.order_id, number: r.order_number, title: r.order_title, billable_hours: 0 }));
+      const o = acc(orders.get(ok), r);
+      if (r.billable) o.billable_hours += r.hours || 0;
+    }
+  }
+  const byHours = (a, b) => b.hours - a.hours;
+  res.json({
+    user: user ? publicUser(user) : null, hourly_rate: user?.hourly_rate ?? null, from, to, total,
+    projects: [...projects.values()].map(p => ({ ...p, items: [...p.items.values()].sort(byHours) })).sort(byHours),
+    orders: [...orders.values()].sort(byHours),
+    // Monate für die Verlaufsleiste (YYYY-MM → Stunden)
+    months: Object.entries(rows.reduce((m, r) => { const k = String(r.date || '').slice(0, 7); if (k) m[k] = (m[k] || 0) + (r.hours || 0); return m; }, {}))
+      .sort(([a], [b]) => a.localeCompare(b)).map(([month, hours]) => ({ month, hours })),
+  });
+});
+router.get('/api/items/:id/time-summary', (req, res) => {
+  if (!get('SELECT id FROM items WHERE id=?', [req.params.id])) return res.status(404).json({ error: 'Nicht gefunden' });
+  res.json(hideRates(req, devTimeByUser(Number(req.params.id))));
+});
+
+// Von und Bis gelten nur zusammen und nur als HH:MM — sonst bleibt es bei der Dauer
+function _timeRange({ start_time, end_time }) {
+  const ok = t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  return ok(start_time) && ok(end_time) ? [start_time, end_time] : [null, null];
+}
+// Im Team erfassen nur Admins Zeiten für andere — alle anderen nur für sich
+// selbst, und sie bearbeiten oder löschen nur ihre eigenen Einträge
+const ownTimeOnly = req => req.plmMode === 'team' && req.plmUser?.role !== 'admin';
+function _ownTimeEntry(req, res) {
+  const te = get('SELECT id, user_id FROM time_entries WHERE id=?', [req.params.id]);
+  if (!te) { res.status(404).json({ error: 'Nicht gefunden' }); return null; }
+  if (ownTimeOnly(req) && te.user_id !== req.plmUser.id) {
+    res.status(403).json({ error: 'Nur eigene Zeiten — Zeiten anderer Personen erfasst der Admin.' });
+    return null;
+  }
+  return te;
+}
+// Person des Eintrags: mitgeschickt (leer = niemand) oder wer gerade dran ist
+function _timeUser(req) {
+  if (ownTimeOnly(req)) return req.plmUser.id;
+  if (!Object.prototype.hasOwnProperty.call(req.body, 'user_id')) return req.plmUser?.id ?? null;
+  const id = parseInt(req.body.user_id);
+  return id && get('SELECT id FROM users WHERE id=?', [id]) ? id : null;
+}
+
+router.post('/api/time-entries', (req, res) => {
+  const { order_id, item_id, date, hours, description, billable } = req.body;
+  if (!order_id && !item_id) return res.status(400).json({ error: 'Auftrag oder Item fehlt' });
+  if (hours == null) return res.status(400).json({ error: 'Stunden fehlen' });
+  const userId = _timeUser(req);   // Satz dieser Person wird mit dem Eintrag festgehalten
+  const id = runGetId(
+    'INSERT INTO time_entries (order_id,item_id,date,hours,description,billable,start_time,end_time,user_id,hourly_rate) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    [order_id||null, item_id||null, date||new Date().toISOString().slice(0,10), parseFloat(hours), description||'', billable?1:0, ..._timeRange(req.body),
+     userId, rateForUser(userId)]
+  );
+  res.json(hideRates(req, [get('SELECT * FROM time_entries WHERE id=?', [id])])[0]);
+});
+
+router.put('/api/time-entries/:id', (req, res) => {
+  if (!_ownTimeEntry(req, res)) return;
+  const { date, hours, description, billable } = req.body;
+  run('UPDATE time_entries SET date=?,hours=?,description=?,billable=?,start_time=?,end_time=? WHERE id=?',
+    [date, parseFloat(hours), description||'', billable?1:0, ..._timeRange(req.body), req.params.id]);
+  // Person nur ändern, wenn sie mitgeschickt wird. Andere Person: deren heutiger
+  // Satz. Gleiche Person: der festgehaltene Satz bleibt.
+  if (Object.prototype.hasOwnProperty.call(req.body, 'user_id')) {
+    const before = get('SELECT user_id FROM time_entries WHERE id=?', [req.params.id]);
+    const userId = _timeUser(req);
+    if (before && (before.user_id ?? null) !== userId)
+      run('UPDATE time_entries SET user_id=?, hourly_rate=? WHERE id=?', [userId, rateForUser(userId), req.params.id]);
+  }
+  res.json(hideRates(req, [get('SELECT * FROM time_entries WHERE id=?', [req.params.id])])[0]);
+});
+
+router.delete('/api/time-entries/:id', (req, res) => {
+  if (!_ownTimeEntry(req, res)) return;
+  run('DELETE FROM time_entries WHERE id=?', [req.params.id]);
+  res.json({ success: true });
+});

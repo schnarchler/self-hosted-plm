@@ -1,6 +1,6 @@
 # GitHub-Download als ZIP: git archive setzt Commit und Datum in version.json
 # ein (export-subst). So kennt auch eine Kopie ohne Git ihren Stand und kann
-# bei GitHub nachfragen, ob es Neueres gibt — siehe server.js, VERSION.
+# bei GitHub nachfragen, ob es Neueres gibt — siehe backend/src/version.js.
 backend/version.json export-subst
 
 # Windows-Startskripte immer mit CRLF — cmd.exe liest reine LF-Zeilenenden

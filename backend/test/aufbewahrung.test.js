@@ -1,6 +1,6 @@
 // Aufbewahrung der täglichen Sicherungen: jede der letzten 7 Tage, danach die
-// erste jedes Monats für 6 Monate und die erste jedes Jahres für immer. Die Funktion wird aus server.js gelesen,
-// damit kein Server starten muss.
+// erste jedes Monats für 6 Monate und die erste jedes Jahres für immer. Die Funktion wird aus src/sicherungen.js
+// gelesen, damit kein Server starten muss.
 //
 // Ausführen:  npm test   (im backend/-Ordner)
 
@@ -9,10 +9,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'sicherungen.js'), 'utf8');
 const from = src.indexOf('const BACKUP_KEEP_DAYS');
 const to = src.indexOf('function autoBackupDb');
-assert.ok(from > 0 && to > from, 'Aufbewahrung in server.js');
+assert.ok(from > 0 && to > from, 'Aufbewahrung in src/sicherungen.js');
 const fns = new Function(src.slice(from, to) + '; return { expired: expiredAutoBackups, roles: autoBackupRoles };')();
 const { expired, roles } = fns;
 

@@ -65,14 +65,17 @@ test('i18n: jede Übersetzung wird noch gebraucht', () => {
   const decode = t => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n));
   for (const m of html.matchAll(/>([^<>]+)</g)) used.add(decode(m[1].trim()));
   for (const m of html.matchAll(/\s(?:title|placeholder)="([^"]+)"/g)) used.add(m[1]);
-  // Der Server-Abschnitt wird gegen server.js geprüft (eigener Test unten)
+  // Der Server-Abschnitt wird gegen den Server-Code geprüft (eigener Test unten)
   const serverKeys = new Set(serverSectionKeys());
   const unused = Object.keys(EN).filter(k => !used.has(k) && !serverKeys.has(k));
   assert.deepStrictEqual(unused, [], 'nicht mehr gebraucht — aus lang/en.js entfernen');
 });
 
-// ── Servermeldungen (server.js übersetzt error/message/warning mit trMsg) ──
-const SERVER_SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+// ── Servermeldungen (der Server übersetzt error/message/warning mit trMsg) ──
+// server.js und alle Module in src/
+const SERVER_DIR = path.join(__dirname, '..');
+const SERVER_SRC = ['server.js', ...fs.readdirSync(path.join(SERVER_DIR, 'src')).filter(f => f.endsWith('.js')).map(f => path.join('src', f))]
+  .map(f => fs.readFileSync(path.join(SERVER_DIR, f), 'utf8')).join('\n');
 function serverMessages() {
   const LIT = /(?:\b(?:error|message|warning):\s*|new Error\(\s*)'((?:\\.|[^'\\\n])*)'/g;
   return [...new Set([...SERVER_SRC.matchAll(LIT)].map(m => (0, eval)(`'${m[1]}'`).trim()).filter(x => /[A-Za-zÄÖÜäöü]{3}/.test(x)))];
@@ -81,7 +84,7 @@ test('i18n: jede feste Servermeldung hat eine englische Übersetzung', () => {
   const missing = serverMessages().filter(m => !(m in EN));
   assert.deepStrictEqual(missing, [], 'in lang/en.js im Abschnitt „Server:“ ergänzen');
 });
-test('i18n: Einträge im Server-Abschnitt kommen in server.js vor', () => {
+test('i18n: Einträge im Server-Abschnitt kommen im Server-Code vor', () => {
   const keys = serverSectionKeys();
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const unused = keys.filter(k => {

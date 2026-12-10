@@ -1,0 +1,653 @@
+// Checkout: Dateien zum Bearbeiten in einen Ordner auf dem PC holen und
+// wieder einchecken.
+
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const router = express.Router();
+
+module.exports = { router, getCheckoutDir, migrateCheckoutDir, _draftRevision };
+
+const konfig = require('./konfig');
+const { PLM_CONFIG_PATH, loadConfig, saveConfig } = require('./konfig');
+const { run, get, all, runGetId, getSetting } = require('./datenbank');
+const { trashFile, guessType } = require('./dateien');
+const {
+  nextRev, itemSep, segAsm, segPrt, segDoc, firstRevLabel, nextItemSeq, nextPrtNumber
+} = require('./nummern');
+const {
+  getLatestRevision, getActiveRevision, syncItemFromActiveRev, deliveriesOfRevision,
+  copyRevisionContent
+} = require('./revisionsstand');
+const { _isLocalRequest } = require('./zugriff');
+const { log } = require('./historie');
+const { _contentInPlm, startEco } = require('./revisionen');
+const { assignShortCode } = require('./kurzcode');
+const { _thisPc, _isThisPc, _isDir } = require('./sperre');
+const { launchProgram } = require('./programme');
+
+// Der Checkout-Ordner gehört zum PC, nicht zu den Daten: Teilen sich
+// mehrere PCs ein Datenverzeichnis (Netzlaufwerk), hat jeder seinen eigenen.
+// Er steht deshalb in plm.config (checkout_dir=…); leer heisst
+// [Datenverzeichnis]/checkout.
+function getCheckoutDir() {
+  const dir = (loadConfig().checkout_dir || '').trim();
+  return path.resolve(dir || path.join(konfig.DATA_DIR, 'checkout'));
+}
+// Früher stand der Ordner in der Datenbank, bei geteilten Daten also einer
+// für alle PCs. Steht in plm.config schon etwas (auch leer), gilt das.
+function _legacyCheckoutDir() {
+  if ('checkout_dir' in loadConfig()) return null;
+  return (getSetting('checkout_dir', '') || '').trim() || null;
+}
+// Gibt es den früheren Ordner (oder den darüber) auf diesem PC, wandert er
+// einmalig nach plm.config — der Pfad eines anderen PCs bleibt draussen.
+function migrateCheckoutDir() {
+  const old = _legacyCheckoutDir();
+  if (!old || !path.isAbsolute(old) || !(_isDir(old) || _isDir(path.dirname(old)))) return;
+  saveConfig({ checkout_dir: old });
+  console.log('  Checkout-Verzeichnis nach plm.config uebernommen: ' + old);
+}
+function checkoutDirInfo(req) {
+  return { dir: (loadConfig().checkout_dir || '').trim(), effective: getCheckoutDir(),
+    default: path.join(konfig.DATA_DIR, 'checkout'), legacy_path: _legacyCheckoutDir(),
+    config_file: PLM_CONFIG_PATH, local: _isLocalRequest(req) };
+}
+router.get('/api/checkout-dir', (req, res) => res.json(checkoutDirInfo(req)));
+// Nur vom PC aus: Der Ordner bestimmt, wo der Check-in löscht
+router.put('/api/checkout-dir', (req, res) => {
+  if (!_isLocalRequest(req)) return res.status(403).json({ error: 'Das Checkout-Verzeichnis lässt sich nur auf dem PC ändern, auf dem das PLM läuft.' });
+  const dir = String(req.body?.dir ?? '').trim();
+  if (dir && !path.isAbsolute(dir)) {
+    return res.status(400).json({ error: 'Bitte den vollständigen Pfad angeben, z.B. C:\\CAD\\Checkout oder /home/user/CAD-Checkout' });
+  }
+  saveConfig({ checkout_dir: dir });
+  res.json(checkoutDirInfo(req));
+});
+
+function collectCheckoutDatasets(itemId, types, visited = new Set(), mode = 'latest') {
+  if (visited.has(itemId)) return [];
+  visited.add(itemId);
+  const item = get('SELECT * FROM items WHERE id=?', [itemId]);
+  if (!item) return [];
+  // Select revision: 'released' = REL revision; 'latest' = highest rev number
+  const rev = mode === 'released'
+    ? (get("SELECT * FROM revisions WHERE item_id=? AND status='REL' ORDER BY CAST(rev AS INTEGER) DESC LIMIT 1", [itemId])
+       || get('SELECT * FROM revisions WHERE item_id=? ORDER BY CAST(rev AS INTEGER) DESC LIMIT 1', [itemId]))
+    : get('SELECT * FROM revisions WHERE item_id=? ORDER BY CAST(rev AS INTEGER) DESC LIMIT 1', [itemId]);
+  if (!rev) return [];
+  let datasets = all('SELECT * FROM datasets WHERE revision_id=?', [rev.id]);
+  if (types && types.length) {
+    // CAD sub-types (STL, STEP, OBJ, 3MF …) are stored as ds_type='CAD' — match by extension
+    const CAD_SUBTYPES = { STL:['stl'], OBJ:['obj'], '3MF':['3mf'],
+      STEP:['step','stp'], IGES:['iges','igs'], OTHER_CAD:['f3d','blend','fcstd','ipt','iam','sldprt','sldasm','par','asm','prt','catpart','catproduct','jt','x_t','x_b'] };
+    const cadExtKeys = new Set(types.filter(t => CAD_SUBTYPES[t]));
+    const allowedExts = new Set([].concat(...[...cadExtKeys].map(k => CAD_SUBTYPES[k])));
+    const wantCad = types.includes('CAD');
+    datasets = datasets.filter(d => {
+      if (d.ds_type !== 'CAD') return types.includes(d.ds_type);
+      // For CAD files: match if 'CAD' selected, or if specific subtype extension matches
+      const ext = path.extname(d.original_name).slice(1).toLowerCase();
+      if (wantCad && !cadExtKeys.size) return true;          // only 'CAD' selected, no subtypes → all CAD
+      if (wantCad) return true;                               // 'CAD' + subtypes → all CAD
+      return allowedExts.has(ext);                            // only subtypes → match by ext
+    });
+  }
+  const result = datasets.map(d => ({ ...d, item_number: item.item_number, item_name: item.name, rev_number: rev.rev, rev_status: rev.status }));
+  if (item.item_type === 'asm') {
+    const children = all('SELECT child_item_id FROM bom WHERE parent_rev_id=?', [rev.id]);
+    for (const b of children) {
+      result.push(...collectCheckoutDatasets(b.child_item_id, types, visited, mode));
+    }
+  }
+  return result;
+}
+
+// Checkout-Ordner nach dem Einchecken löschen. Unter Windows hält ein noch
+// geöffnetes Programm (CAD, Explorer-Vorschau, Virenscanner) Dateien fest —
+// dann zuerst kurz warten und nochmals versuchen. .checkout.json geht zuletzt:
+// Bleibt etwas hängen, steht der Ordner weiter als Checkout in der Liste und
+// lässt sich nach dem Schliessen des Programms einfach nochmals einchecken.
+// Liefert die Namen, die sich nicht löschen liessen (leer = alles weg).
+const RM_RETRY = { recursive: true, force: true, maxRetries: 3, retryDelay: 100 };
+function _removeCheckoutFolder(dir, keepLast = '.checkout.json') {
+  const left = [];
+  let entries = [];
+  try { entries = fs.readdirSync(dir); } catch (e) { return e.code === 'ENOENT' ? [] : [path.basename(dir)]; }
+  const rm = p => {
+    _makeWritable(p);   // schreibgeschützt (freigegebene Revision)
+    try { fs.rmSync(p, RM_RETRY); return true; } catch { return false; }
+  };
+  for (const e of entries.sort((a, b) => (a === keepLast) - (b === keepLast))) {
+    const p = path.join(dir, e);
+    if (e === keepLast && left.length) break;    // Merker bleibt, solange etwas hängt
+    if (!rm(p)) left.push(e);
+  }
+  if (!left.length) { try { fs.rmSync(dir, RM_RETRY); } catch { left.push(path.basename(dir)); } }
+  return left;
+}
+function _makeWritable(p) {
+  try {
+    if (fs.lstatSync(p).isDirectory()) fs.readdirSync(p).forEach(e => _makeWritable(path.join(p, e)));
+    else fs.chmodSync(p, 0o666);
+  } catch {}
+}
+
+// Reste früherer Check-ins: Ordner eines Items ohne .checkout.json (das
+// Löschen blieb früher mittendrin hängen). Aufgeräumt wird nur, was sicher
+// nichts verliert — leer oder jede Datei liegt inhaltlich schon im PLM.
+// Ordner, die keinem Item gehören (Slicer, eigene), bleiben unberührt.
+const _IGNORED_LEFTOVER = new Set(['thumbs.db', 'desktop.ini', '.ds_store']);
+function _leftoverFiles(dir, out = []) {
+  for (const e of fs.readdirSync(dir)) {
+    const p = path.join(dir, e);
+    const st = fs.lstatSync(p);
+    if (st.isDirectory()) _leftoverFiles(p, out);
+    else if (st.isFile() && !_IGNORED_LEFTOVER.has(e.toLowerCase())) out.push({ p, st });
+    else if (!st.isFile()) out.push({ p, st, other: true });   // Symlink o. ä.: nicht anfassen
+  }
+  return out;
+}
+function _checkinLeftovers() {
+  const root = getCheckoutDir();
+  if (!fs.existsSync(root)) return [];
+  const itemFolders = new Set(all('SELECT item_number FROM items').map(i => i.item_number.replace(/[^a-zA-Z0-9_-]/g, '_')));
+  const result = [];
+  for (const name of fs.readdirSync(root)) {
+    if (!itemFolders.has(name)) continue;
+    const dir = path.join(root, name);
+    try {
+      if (!fs.lstatSync(dir).isDirectory() || fs.existsSync(path.join(dir, '.checkout.json'))) continue;
+      const files = _leftoverFiles(dir);
+      if (files.every(f => !f.other && _contentInPlm(f.p, f.st))) result.push({ name, folder: dir, files: files.length });
+    } catch {}
+  }
+  return result;
+}
+
+// Ordner und Dateien aus einer Anfrage: nur direkt im Checkout-Verzeichnis.
+// Sonst liesse sich über den Check-in jeder Ordner auf dem PC löschen und
+// über den Import jede Datei einlesen. Symlinks zählen nicht.
+function checkoutFolderFrom(folder, { allowRoot = false } = {}) {
+  if (!folder || typeof folder !== 'string') return null;
+  const root = getCheckoutDir();
+  const abs = path.resolve(folder);
+  if (!(path.dirname(abs) === root || (allowRoot && abs === root))) return null;
+  try { return fs.lstatSync(abs).isDirectory() ? abs : null; } catch { return null; }
+}
+function checkoutFileIn(dir, name) {
+  if (!name || typeof name !== 'string' || name !== path.basename(name) || name.startsWith('.')) return null;
+  const abs = path.join(dir, name);
+  try { return fs.lstatSync(abs).isFile() ? abs : null; } catch { return null; }
+}
+
+router.post('/api/items/:id/checkout', (req, res) => {
+  try {
+    const { types, mode } = req.body;
+    const item = get('SELECT * FROM items WHERE id=?', [req.params.id]);
+    if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
+
+    const checkoutDir = getCheckoutDir();
+    fs.mkdirSync(checkoutDir, { recursive: true });
+
+    const revMode = mode === 'released' ? 'released' : 'latest';
+    const datasets = collectCheckoutDatasets(item.id, types && types.length ? types : null, new Set(), revMode);
+    if (!datasets.length) return res.json({ folder: null, files: [], warning: 'Keine Dateien gefunden — sind Dateien in den Revisionen hochgeladen?' });
+
+    // Hat ein anderer PC das Teil (oder ein Unterteil) ausgecheckt? Erst fragen
+    const covered = _coveredItemIds(item.id, datasets.map(d => d.item_number));
+    const elsewhere = _checkoutsElsewhere(covered);
+    if (elsewhere.length && !req.body.force) return res.json({ ask: 'elsewhere', elsewhere });
+
+    const safe = item.item_number.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const outDir = path.join(checkoutDir, safe);
+    fs.mkdirSync(outDir, { recursive: true });
+
+    const copied = [];
+    const usedNames = {};
+    for (const ds of datasets) {
+      const src = path.join(konfig.FILES_DIR, ds.filename);
+      if (!fs.existsSync(src)) continue;
+      const ext = path.extname(ds.original_name);
+      const safeNum  = ds.item_number.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const safeName = (ds.item_name || '').replace(/[^a-zA-Z0-9äöüÄÖÜß _-]/g, '_').replace(/\s+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+      const base = safeName ? `${safeNum}_${safeName}_rev${ds.rev_number}` : `${safeNum}_rev${ds.rev_number}`;
+      let name = base + ext;
+      if (usedNames[name] !== undefined) {
+        usedNames[name]++;
+        name = `${base}_${usedNames[name]}${ext}`;
+      } else {
+        usedNames[name] = 0;
+      }
+      const dest = path.join(outDir, name);
+      fs.copyFileSync(src, dest);
+      if (ds.rev_status === 'REL') { try { fs.chmodSync(dest, 0o444); } catch {} }
+      // Änderungsdatum (volle Genauigkeit, nicht auf ms gerundet) und Grösse merken:
+      // zeigt beim Einchecken, ob die Datei bearbeitet wurde
+      const st = fs.statSync(dest);
+      copied.push({ name, ds_type: ds.ds_type, item_number: ds.item_number, item_name: ds.item_name, readonly: ds.rev_status === 'REL',
+        mtime: st.mtimeMs, size: st.size });
+    }
+
+    if (!copied.length) {
+      _removeCheckoutFolder(outDir, null);
+      return res.json({ folder: null, files: [], warning: 'Keine Dateien vorhanden (Quelldateien fehlen im Datenverzeichnis)' });
+    }
+
+    const activeRev = getActiveRevision(item.id);
+    fs.writeFileSync(path.join(outDir, '.checkout.json'), JSON.stringify({
+      item_id: item.id, item_number: item.item_number, item_name: item.name,
+      item_type: item.item_type, checked_out: new Date().toISOString(), files: copied,
+      rev_status: activeRev?.status || null
+    }, null, 2));
+    _recordCheckout(safe, item.id, covered);
+
+    const nonRel = copied.filter(f => !f.readonly);
+    if (nonRel.length) {
+      const typeLabels = types && types.length ? types.join(', ') : 'alle';
+      log('item', item.id, 'Ausgecheckt', `${nonRel.length} Dateien (${typeLabels}) → ${outDir}`);
+    }
+    res.json({ folder: outDir, files: copied });
+  } catch (err) {
+    console.error('Checkout error:', err);
+    res.status(500).json({ error: 'Checkout fehlgeschlagen: ' + err.message });
+  }
+});
+
+router.get('/api/checkout/scan', (req, res) => {
+  try {
+    const checkoutDir = getCheckoutDir();
+    if (!fs.existsSync(checkoutDir)) return res.json({ item_files: [], root_files: [], in_plm: [], leftovers: [] });
+
+    const result = { item_files: [], root_files: [], in_plm: [], leftovers: _checkinLeftovers().map(({ name, files }) => ({ name, files })) };
+    const entries = fs.readdirSync(checkoutDir);
+
+    // Root-level files (not directories, not hidden). Was schon im PLM ist —
+    // als neues Item angelegt oder an ein Item angehängt — gilt nicht mehr als
+    // neu, obwohl die Datei hier liegen bleibt. Ändert sie sich, ist sie wieder neu.
+    for (const e of entries) {
+      if (e.startsWith('.')) continue;
+      const p = path.join(checkoutDir, e);
+      const st = fs.statSync(p);
+      if (!st.isFile()) continue;
+      if (_contentInPlm(p, st)) result.in_plm.push({ name: e, size: st.size });   // lässt sich aufräumen
+      else result.root_files.push({ name: e, path: p, ds_type: guessType(e) });
+    }
+
+    // Subdirectory: detect new files not in .checkout.json
+    for (const e of entries) {
+      const dir = path.join(checkoutDir, e);
+      if (!fs.statSync(dir).isDirectory()) continue;
+      const metaPath = path.join(dir, '.checkout.json');
+      if (!fs.existsSync(metaPath)) continue;
+      let meta;
+      try { meta = JSON.parse(fs.readFileSync(metaPath, 'utf8')); } catch { continue; }
+      const tracked = new Set((meta.files || []).map(f => f.name));
+      const newFiles = fs.readdirSync(dir)
+        .filter(f => !f.startsWith('.') && !tracked.has(f))
+        .filter(f => fs.statSync(path.join(dir, f)).isFile())
+        .map(f => ({ name: f, ds_type: guessType(f) }));
+      if (newFiles.length) {
+        result.item_files.push({
+          item_id: meta.item_id,
+          item_number: meta.item_number,
+          item_name: meta.item_name,
+          folder: dir,
+          new_files: newFiles
+        });
+      }
+    }
+
+    res.json(result);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Import new files from checkout folder into PLM
+router.post('/api/checkout/import', (req, res) => {
+  try {
+    const { mode, item_id, files, new_item } = req.body;
+
+    if (mode === 'item') {
+      // Auch von der obersten Ebene: Dateien, die nicht im Ordner eines Items liegen
+      const folder = checkoutFolderFrom(req.body.folder, { allowRoot: true });
+      if (!folder) return res.status(400).json({ error: 'Kein Ordner im Checkout-Verzeichnis' });
+      // In den Entwurf — wie beim Check-in: In Review zurück auf Entwurf,
+      // freigegeben über einen ECO, sonst eine neue Revision
+      const item = get('SELECT * FROM items WHERE id=?', [item_id]);
+      if (!item) return res.status(404).json({ error: 'Item nicht gefunden' });
+      const rev = _draftRevision(item_id, 'Dateien aus Checkout angehängt');
+      const imported = [];
+      for (const f of files || []) {
+        const src = checkoutFileIn(folder, f.name);
+        if (!src) continue;
+        const ext = path.extname(f.name);
+        const storedName = Date.now() + '-' + crypto.randomBytes(4).toString('hex') + ext;
+        fs.copyFileSync(src, path.join(konfig.FILES_DIR, storedName));
+        const stat = fs.statSync(src);
+        const chkItem = get('SELECT item_number FROM items WHERE id=?', [item_id]);
+        const chkExt  = path.extname(f.name).toLowerCase();
+        const chkBase = chkItem ? `${chkItem.item_number}_rev${rev.rev}` : path.basename(f.name, chkExt);
+        const chkExisting = all('SELECT original_name FROM datasets WHERE revision_id=?', [rev.id]);
+        let chkDisplay = chkBase + chkExt;
+        if (chkExisting.some(d => d.original_name === chkDisplay)) {
+          let n = 2; while (chkExisting.some(d => d.original_name === `${chkBase}_${n}${chkExt}`)) n++;
+          chkDisplay = `${chkBase}_${n}${chkExt}`;
+        }
+        runGetId('INSERT INTO datasets (revision_id,ds_type,filename,original_name,file_size,version,notes) VALUES (?,?,?,?,?,?,?)',
+          [rev.id, f.ds_type || guessType(f.name), storedName, chkDisplay, stat.size, '1', 'Importiert aus Checkout']);
+        // Track in .checkout.json so it's not flagged again
+        const metaPath = path.join(folder, '.checkout.json');
+        try {
+          const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+          meta.files = [...(meta.files || []), { name: f.name, ds_type: f.ds_type }];
+          fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+        } catch {}
+        imported.push(f.name);
+      }
+      log('item', item_id, 'Importiert', `${imported.length} Dateien aus Checkout → rev${rev.rev}`);
+      res.json({ success: true, count: imported.length, rev: rev.rev });
+
+    } else if (mode === 'new') {
+      // Create new item in given project
+      const { project_id, item_type, name, file_path, file_name, ds_type } = new_item;
+      const project = get('SELECT * FROM projects WHERE id=?', [project_id]);
+      if (!project) return res.status(404).json({ error: 'Projekt nicht gefunden' });
+      const filePath = file_path ? checkoutFileIn(getCheckoutDir(), path.basename(String(file_path))) : null;
+      if (file_path && (!filePath || path.resolve(String(file_path)) !== filePath)) {
+        return res.status(400).json({ error: 'Keine Datei im Checkout-Verzeichnis' });
+      }
+
+      let item_number;
+      if (item_type === 'asm') {
+        item_number = project.number + itemSep() + segAsm() + itemSep() + nextItemSeq(project.id, 'asm');
+      } else if (item_type === 'doc') {
+        item_number = project.number + itemSep() + segDoc() + itemSep() + nextItemSeq(project.id, 'doc');
+      } else {
+        item_number = project.number + itemSep() + segPrt() + itemSep() + nextPrtNumber(project.id, null);
+      }
+
+      const itemId = runGetId('INSERT INTO items (project_id,parent_id,item_type,item_number,name,description) VALUES (?,?,?,?,?,?)',
+        [project.id, null, item_type, item_number, name, '']);
+      assignShortCode(itemId);
+      const revId = runGetId('INSERT INTO revisions (item_id,rev,status,description) VALUES (?,?,?,?)', [itemId, firstRevLabel(), 'DFT', 'Erstellt durch Checkout-Import']);
+
+      if (filePath) {
+        const ext = path.extname(file_name);
+        const storedName = Date.now() + '-' + crypto.randomBytes(4).toString('hex') + ext;
+        fs.copyFileSync(filePath, path.join(konfig.FILES_DIR, storedName));
+        const stat = fs.statSync(filePath);
+        const newExt  = path.extname(file_name).toLowerCase();
+        const newItem = get('SELECT item_number FROM items WHERE id=?', [itemId]);
+        const newDisplay = newItem ? `${newItem.item_number}_rev${firstRevLabel()}${newExt}` : file_name;
+        runGetId('INSERT INTO datasets (revision_id,ds_type,filename,original_name,file_size,version,notes) VALUES (?,?,?,?,?,?,?)',
+          [revId, ds_type || guessType(file_name), storedName, newDisplay, stat.size, '1', 'Importiert aus Checkout']);
+      }
+
+      log('item', itemId, 'Erstellt', `${item_type} ${item_number} via Checkout-Import`);
+      res.json({ success: true, item_number, item_id: itemId, project_id: project.id });
+    } else {
+      res.status(400).json({ error: 'Ungültiger Modus' });
+    }
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Aufräumen: Dateien auf oberster Ebene des Checkout-Verzeichnisses löschen,
+// deren Inhalt schon im PLM liegt (als neues Item angelegt oder angehängt),
+// und liegen gebliebene Ordner früherer Check-ins (siehe _checkinLeftovers).
+// Was PLM nicht hat, bleibt — ebenso die Ordner aktiver Checkouts.
+router.post('/api/checkout/cleanup', (req, res) => {
+  const checkoutDir = getCheckoutDir();
+  const deleted = [], folders = [], failed = [];
+  for (const l of _checkinLeftovers()) {
+    if (_removeCheckoutFolder(l.folder, null).length) failed.push(l.name); else folders.push(l.name);
+  }
+  if (fs.existsSync(checkoutDir)) {
+    for (const e of fs.readdirSync(checkoutDir)) {
+      if (e.startsWith('.')) continue;
+      const p = path.join(checkoutDir, e);
+      try {
+        const st = fs.statSync(p);
+        if (st.isFile() && _contentInPlm(p, st)) { fs.unlinkSync(p); deleted.push(e); }
+      } catch {}
+    }
+  }
+  res.json({ deleted, folders, failed });
+});
+
+router.get('/api/checkout/list', (req, res) => {
+  const checkoutDir = getCheckoutDir();
+  if (!fs.existsSync(checkoutDir)) return res.json([]);
+  const entries = fs.readdirSync(checkoutDir).map(name => {
+    const meta = path.join(checkoutDir, name, '.checkout.json');
+    if (!fs.existsSync(meta)) return null;
+    try {
+      const m = JSON.parse(fs.readFileSync(meta, 'utf8'));
+      return { ...m, folder: path.join(checkoutDir, name), folder_name: name };
+    } catch { return null; }
+  }).filter(Boolean);
+  _syncCheckouts(entries);
+  res.json(entries.sort((a, b) => b.checked_out.localeCompare(a.checked_out)));
+});
+
+// ── CHECKOUT-VERMERKE ─────────────────────────────────────────
+// Den Checkout-Ordner sieht nur der PC, auf dem er liegt. Damit die anderen
+// wissen, was dort in Arbeit ist, steht jeder Checkout zusätzlich in der
+// Datenbank (Tabelle checkouts): Item, PC, Ordner, Zeitpunkt.
+function _coveredItemIds(rootId, itemNumbers) {
+  const ids = new Set([rootId]);
+  for (const n of new Set(itemNumbers)) {
+    const id = get('SELECT id FROM items WHERE item_number=?', [n])?.id;
+    if (id) ids.add(id);
+  }
+  return [...ids];
+}
+function _recordCheckout(folder, rootId, itemIds, at = new Date().toISOString()) {
+  run('DELETE FROM checkouts WHERE host=? AND folder=?', [_thisPc(), folder]);
+  for (const id of itemIds) {
+    run('INSERT INTO checkouts (item_id, root_item_id, host, folder, created_at) VALUES (?,?,?,?,?)', [id, rootId, _thisPc(), folder, at]);
+  }
+}
+function _checkoutsElsewhere(itemIds) {
+  if (!itemIds.length) return [];
+  return all(`SELECT c.host, c.created_at, i.item_number, i.name AS item_name FROM checkouts c
+    JOIN items i ON i.id=c.item_id
+    WHERE LOWER(c.host)<>LOWER(?) AND c.item_id IN (${itemIds.map(() => '?').join(',')})
+    ORDER BY c.created_at`, [_thisPc(), ...itemIds]);
+}
+// Die Vermerke dieses PCs an seinen Checkout-Ordner angleichen: Ordner von
+// vor den Vermerken eintragen, von Hand gelöschte oder nach einem Wechsel
+// des Checkout-Verzeichnisses nicht mehr sichtbare austragen
+function _syncCheckouts(entries) {
+  const host = _thisPc();
+  const known = new Set(all('SELECT DISTINCT folder FROM checkouts WHERE host=?', [host]).map(r => r.folder));
+  const onDisk = new Set(entries.map(e => e.folder_name));
+  for (const f of known) if (!onDisk.has(f)) run('DELETE FROM checkouts WHERE host=? AND folder=?', [host, f]);
+  for (const e of entries) {
+    if (known.has(e.folder_name) || !get('SELECT id FROM items WHERE id=?', [e.item_id])) continue;
+    _recordCheckout(e.folder_name, e.item_id, _coveredItemIds(e.item_id, (e.files || []).map(f => f.item_number)),
+      e.checked_out || new Date().toISOString());
+  }
+}
+// Auf anderen PCs ausgecheckt — je Ordner eine Zeile mit allen Items darin
+router.get('/api/checkout/elsewhere', (req, res) => {
+  const rows = all(`SELECT c.host, c.folder, c.item_id, c.root_item_id, c.created_at, r.item_number, r.name AS item_name, r.item_type
+    FROM checkouts c JOIN items r ON r.id=c.root_item_id WHERE LOWER(c.host)<>LOWER(?) ORDER BY c.created_at DESC`, [_thisPc()]);
+  const groups = new Map();
+  for (const r of rows) {
+    const key = r.host + '/' + r.folder;
+    if (!groups.has(key)) groups.set(key, { host: r.host, folder: r.folder, item_id: r.root_item_id, item_number: r.item_number,
+      item_name: r.item_name, item_type: r.item_type, checked_out: r.created_at, item_ids: [] });
+    groups.get(key).item_ids.push(r.item_id);
+  }
+  res.json([...groups.values()]);
+});
+// Vermerk eines anderen PCs entfernen — der PC ist ausgemustert oder der
+// Ordner dort längst gelöscht. Checkt er später ein, schadet das nicht.
+router.post('/api/checkout/forget', (req, res) => {
+  const { host, folder } = req.body || {};
+  if (!host || !folder) return res.status(400).json({ error: 'PC und Ordner fehlen' });
+  if (_isThisPc(host)) return res.status(400).json({ error: 'Checkouts dieses PCs: einchecken statt entfernen' });
+  run('DELETE FROM checkouts WHERE host=? AND folder=?', [String(host), String(folder)]);
+  res.json({ success: true });
+});
+
+// Im Checkout bearbeitet? Gleiches Änderungsdatum und gleiche Grösse wie beim
+// Auschecken: nein. Sonst entscheidet der Inhalt — liegt er schon im PLM, wurde
+// die Datei nur angefasst (Checkouts von früher kennen das Datum noch nicht).
+function _changedInCheckout(folder, meta) {
+  const known = new Map((meta.files || []).map(f => [f.name, f]));
+  return fs.readdirSync(folder).filter(name => {
+    if (name.startsWith('.')) return false;
+    const p = path.join(folder, name);
+    let st;
+    try { st = fs.statSync(p); } catch { return false; }
+    if (!st.isFile()) return false;
+    const k = known.get(name);
+    if (k && k.mtime === st.mtimeMs && k.size === st.size) return false;
+    return !_contentInPlm(p, st);
+  });
+}
+
+// In welcher Revision wird geändert? Ein offener Entwurf nimmt die Änderung
+// direkt; ist das Item freigegeben, per ECO in eine neue Revision; sonst
+// (veraltet, geliefert) in eine neue Revision mit dem bisherigen Inhalt.
+// Für den Check-in geänderter Dateien und fürs Umsetzen eines Änderungsantrags.
+function _draftRevision(itemId, reason) {
+  const last = getLatestRevision(itemId);
+  if (!last) return null;
+  const delivered = deliveriesOfRevision(last.id).length;
+  if (last.status === 'DFT' && !delivered) return last;
+  // Geändert, während sie geprüft wird: die Prüfung gilt nicht mehr
+  if (last.status === 'REV' && !delivered) {
+    run("UPDATE revisions SET status='DFT', updated_at=datetime('now') WHERE id=?", [last.id]);
+    log('revision', last.id, 'Status → DFT', `Zurück aus Review: ${reason}`);
+    return get('SELECT * FROM revisions WHERE id=?', [last.id]);
+  }
+  if (last.status === 'REL') {
+    const rev = startEco(last, reason);
+    log('revision', last.id, 'Status → ECO', reason);
+    return rev;
+  }
+  const label = nextRev(last.rev);
+  const id = runGetId('INSERT INTO revisions (item_id,rev,status,description) VALUES (?,?,?,?)', [itemId, label, 'DFT', reason]);
+  copyRevisionContent(last, id, label);
+  syncItemFromActiveRev(itemId);
+  log('item', itemId, 'Neue Revision', `rev${label}: ${reason}`);
+  return get('SELECT * FROM revisions WHERE id=?', [id]);
+}
+
+// Datei aus dem Checkout in eine Revision übernehmen — eine gleichnamige wird ersetzt
+function _checkinFile(rev, item, src) {
+  const ext = path.extname(src).toLowerCase();
+  const stored = Date.now() + '-' + crypto.randomBytes(4).toString('hex') + ext;
+  fs.copyFileSync(src, path.join(konfig.FILES_DIR, stored));
+  const stat = fs.statSync(src);
+  const displayName = (item ? `${item.item_number}_rev${rev.rev}` : path.basename(src, ext)) + ext;
+  const existingDs = get('SELECT * FROM datasets WHERE revision_id=? AND original_name=?', [rev.id, displayName]);
+  if (existingDs) {
+    trashFile(existingDs.filename);
+    run('DELETE FROM datasets WHERE id=?', [existingDs.id]);
+  }
+  runGetId('INSERT INTO datasets (revision_id,ds_type,filename,original_name,file_size,version,notes) VALUES (?,?,?,?,?,?,?)',
+    [rev.id, guessType(src), stored, displayName, stat.size, '1', 'Check-in']);
+  return displayName;
+}
+
+router.post('/api/checkout/checkin', (req, res) => {
+  try {
+    // Gelöscht wird nur ein Ordner, den ein Checkout angelegt hat
+    const folder = checkoutFolderFrom(req.body.folder);
+    if (!folder || !fs.existsSync(path.join(folder, '.checkout.json'))) {
+      return res.status(400).json({ error: 'Kein Checkout-Ordner: ' + String(req.body.folder || '') });
+    }
+
+    // Read metadata
+    let meta = null;
+    try {
+      const metaPath = path.join(folder, '.checkout.json');
+      if (fs.existsSync(metaPath)) meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    } catch {}
+
+    // Hochgeladen wird nur, was sich geändert hat — Unverändertes bleibt in PLM,
+    // wie es ist, damit nichts versehentlich überschrieben wird. Ob eine
+    // Änderung direkt übernommen wird, hängt vom heutigen Stand ab, nicht vom
+    // Stand beim Auschecken: ein offener Entwurf nimmt sie auf; ist das Teil
+    // freigegeben, in Review, veraltet oder geliefert, fragt PLM zuerst —
+    // neue Revision (bei REL per ECO, in Review zurück auf Entwurf) oder verwerfen.
+    const uploaded = [];
+    const revisions = [];
+    let discarded = 0;
+    if (meta?.item_id) {
+      const changed = _changedInCheckout(folder, meta);
+      // Dateien eines Unterteils (Checkout einer Baugruppe) gehören in dessen Revision
+      const ownerOf = name => (meta.files || []).find(f => f.name === name)?.item_number || meta.item_number;
+      const byItem = new Map();
+      for (const name of changed) byItem.set(ownerOf(name), [...(byItem.get(ownerOf(name)) || []), name]);
+      const plan = [...byItem].map(([number, names]) => {
+        const item = get('SELECT * FROM items WHERE item_number=?', [number]) || get('SELECT * FROM items WHERE id=?', [meta.item_id]);
+        const last = item && getLatestRevision(item.id);
+        const delivered = !!last && deliveriesOfRevision(last.id).length > 0;
+        const status = !last ? null : delivered ? 'DELIVERED' : last.status;
+        return { item, names, rev: last?.rev, status, open: status === 'DFT' };
+      }).filter(p => p.item);
+      const locked = plan.filter(p => !p.open);
+      const choice = req.body.rel_changes;
+      if (locked.length && choice !== 'new_revision' && choice !== 'discard') {
+        return res.json({ ask: 'rel_changed', item_number: meta.item_number, item_name: meta.item_name,
+          files: locked.flatMap(p => p.names.map(name => ({ name, item_number: p.item.item_number, rev: p.rev, status: p.status }))) });
+      }
+      for (const p of plan) {
+        if (!p.open && choice === 'discard') { discarded += p.names.length; continue; }
+        const rev = _draftRevision(p.item.id, 'Beim Einchecken geändert');
+        if (!rev) continue;
+        for (const name of p.names) uploaded.push(_checkinFile(rev, p.item, path.join(folder, name)));
+        revisions.push({ item_number: p.item.item_number, rev: rev.rev, was: p.status });
+      }
+    }
+
+    // Ordner löschen. Hängt eine Datei (noch geöffnet), bleibt der Ordner als
+    // Checkout bestehen — das Hochgeladene ist dann schon in PLM, ein zweiter
+    // Check-in nach dem Schliessen übernimmt nichts doppelt und räumt auf.
+    const left = _removeCheckoutFolder(folder);
+    if (!left.length) run('DELETE FROM checkouts WHERE host=? AND folder=?', [_thisPc(), path.basename(folder)]);
+    if (meta) log('item', meta.item_id, 'Eingecheckt', `${uploaded.length} Datei(en) hochgeladen, `
+      + (discarded ? `${discarded} geänderte verworfen, ` : '')
+      + (left.length ? `Ordner nicht gelöscht (noch geöffnet: ${left.join(', ')})` : 'Ordner gelöscht'));
+    res.json({ success: true, uploaded, revisions, discarded, folder_left: left.length ? left : undefined });
+  } catch (err) {
+    res.status(500).json({ error: 'Einchecken fehlgeschlagen: ' + err.message });
+  }
+});
+
+router.post('/api/checkout/open', (req, res) => {
+  if (!_isLocalRequest(req)) return res.status(403).json({ error: 'Ordner lassen sich nur auf dem PC öffnen, auf dem das PLM läuft.' });
+  const folder = checkoutFolderFrom(req.body.folder, { allowRoot: true });
+  if (!folder) return res.status(400).json({ error: 'Kein Ordner im Checkout-Verzeichnis' });
+  const opener = process.platform === 'win32' ? 'explorer' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+  launchProgram({ cmd: opener, args: [] }, folder).catch(e => console.error('Ordner öffnen:', e.message));
+  res.json({ success: true });
+});
+
+router.post('/api/checkout/normteile', (req, res) => {
+  const normteileDir = path.join(getCheckoutDir(), 'normteile');
+  try {
+    if (!fs.existsSync(normteileDir)) fs.mkdirSync(normteileDir, { recursive: true });
+  } catch (e) { return res.status(500).json({ error: 'Ordner konnte nicht erstellt werden: ' + e.message }); }
+
+  const files = all(`SELECT spf.*, sp.designation
+    FROM standard_part_files spf JOIN standard_parts sp ON spf.std_part_id=sp.id
+    ORDER BY sp.standard, sp.std_number, spf.original_name`);
+
+  if (!files.length) return res.json({ copied: [], dir: normteileDir, message: 'Keine Dateien vorhanden' });
+
+  const copied = [], errors = [];
+  for (const f of files) {
+    const src = path.join(konfig.FILES_DIR, f.filename);
+    // sanitize filename: keep original name as-is (user controls it)
+    const dst = path.join(normteileDir, f.original_name);
+    try { fs.copyFileSync(src, dst); copied.push({ name: f.original_name, designation: f.designation }); }
+    catch { errors.push(f.original_name); }
+  }
+  res.json({ copied, errors, dir: normteileDir });
+});

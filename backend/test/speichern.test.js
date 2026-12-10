@@ -9,10 +9,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'dateien.js'), 'utf8');
 const from = src.indexOf('// ── DATEI ERSETZEN');
 const to = src.indexOf('// ── ENDE DATEI ERSETZEN');
-assert.ok(from > 0 && to > from, 'Abschnitt DATEI ERSETZEN in server.js');
+assert.ok(from > 0 && to > from, 'Abschnitt DATEI ERSETZEN in src/dateien.js');
 const load = fakeFs => new Function('fs', src.slice(from, to) + '; return _replaceFile;')(fakeFs);
 
 // fs, dessen renameSync die ersten `locked` Male mit `code` scheitert

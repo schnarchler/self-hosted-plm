@@ -710,7 +710,10 @@ are welcome, please use the terms from the table above.
 ```
 PLM/
 ├── backend/
-│   ├── server.js          ← REST API (Express + sql.js/SQLite)
+│   ├── server.js          ← startup and request order (Express)
+│   ├── src/               ← REST API (Express + sql.js/SQLite), one module per area
+│   │   ├── konfig.js, datenbank.js, schema.js, sperre.js …  ← foundations
+│   │   └── projekte.js, teile.js, auftraege.js …            ← routes of each area
 │   ├── package.json
 │   ├── print_receipt.py   ← Pipsta print script (Python, ESC/POS)
 │   ├── test/              ← automated tests (npm test)
