@@ -69,6 +69,10 @@ Ein Item wird im PLM konstruiert und freigegeben. Im ERP wird es in Angebote und
 übernommen, in der Produktion gefertigt und geliefert. PLM merkt sich dabei, welcher Kunde
 welche Revision bekommen hat.
 
+Projekt, Kunde und Auftrag lassen sich direkt verknüpfen. Ein Projekt gehört zu einem Kunden,
+ein Auftrag zu einem Projekt. So hängt ein Konstruktionsauftrag schon an seinem Projekt, bevor
+es Teile gibt (siehe 6.1 und 11).
+
 ---
 
 ## 2. Programmstart
@@ -304,6 +308,12 @@ Projekte sind die oberste Organisationsebene mit automatischer Nummer (z.B. `002
 **Anlegen:** Navigation → **Projekte** → **+ Projekt** → Bezeichnung (Pflicht), Kunde, Farbe,
 Beschreibung. **Ändern:** Projekt öffnen → **Bearbeiten**.
 
+**Kunde:** Im Feld **Kunde** Name oder Nummer eingeben und den Kunden aus der Kundenliste wählen.
+Steht er (noch) nicht in der Liste, **„…“ als Freitext verwenden**. Ein Kunde aus der Liste ist
+im Projekt anklickbar und führt zum Kunden; dort steht das Projekt im Tab **Projekte**.
+Projekte aus früheren Versionen mit einem Kunden als Text wurden beim Update mit dem Kunden
+verknüpft, wenn genau ein Kunde so heisst. Die anderen bleiben Freitext.
+
 **Projektliste:**
 - **Geändert** / **Nr.** / **A–Z** sortiert nach letzter Änderung (Standard), Nummer oder Name
 - **☰** zeigt die Projekte als Liste, **▦** als Kacheln
@@ -315,10 +325,14 @@ Beschreibung. **Ändern:** Projekt öffnen → **Bearbeiten**.
 **Projektdetails:**
 - **Info** — Name, Kunde, Beschreibung
 - **Struktur** — Baumansicht aller Items
-- **Dokumente** — Projektdokumente
+- **Dokumente** — Projektdokumente, z. B. Anfrage, Lastenheft, Skizzen des Kunden
+- **Aufträge** — **Für dieses Projekt**: mit dem Projekt verknüpfte Aufträge und Angebote.
+  **Mit Teilen aus diesem Projekt**: Aufträge, in denen ein Teil des Projekts als Position steht.
+  **+ Auftrag** / **+ Angebot** legen einen neuen an, schon mit Projekt, Kunde und Bezeichnung.
 - **Log** — Historie des Projekts
 
 **Löschen:** Ein leeres Projekt über **Löschen**. Projekte mit Inhalt nur unter **Einstellungen → Datensätze löschen**.
+Verknüpfte Aufträge bleiben erhalten, nur ohne Projekt (steht in ihrem Verlauf).
 
 **Alle Teile:** Navigation → **Teile** listet alle Parts, Baugruppen und Dokumente aus allen
 Projekten, nach Nummer sortiert, mit Kurzcode, Projekt und Status. Das Feld oben filtert nach
@@ -832,6 +846,20 @@ Status: `Angebot → Bestätigt → Geliefert → Fakturiert`, ohne vorheriges A
 
 **Tabs im Auftrag:** **Positionen**, **Produktion**, **Zeiten**, **Details**, **Verlauf**.
 
+**Projekt:** Im Auftrag unter **Projekt** suchen (Nummer, Name oder Kunde) und wählen. Ist noch
+kein Kunde eingetragen, kommt der des Projekts mit. Das Projekt steht oben neben der Nummer
+(📁, Klick öffnet es), in **Details** und in der Auftragsliste unter der Bezeichnung; die Suche
+der Liste findet Aufträge auch über das Projekt. Beim **⧉ Duplizieren** bleibt es.
+
+**Auftrag erhalten, jetzt konstruieren:**
+1. Auftrag oder Angebot anlegen, in **Notizen** festhalten, was zu tun ist
+2. **Details** → **📁 Projekt anlegen**: PLM schlägt Bezeichnung, Kunde und die Notizen als
+   Beschreibung des Projekts vor. Nach dem Anlegen ist der Auftrag damit verknüpft.
+3. Unterlagen des Kunden im Projekt unter **Dokumente** ablegen, dann konstruieren und freigeben
+4. Die freigegebenen Teile als Positionen in den Auftrag übernehmen, weiter wie gewohnt
+
+Umgekehrt geht es aus dem Projekt: Tab **Aufträge** → **+ Auftrag** oder **+ Angebot**.
+
 | Knopf | Funktion |
 |---|---|
 | **✏️ Bearbeiten** | Kopfdaten ändern (Kunde, Daten, Rabatt, MwSt. …) |
@@ -1031,11 +1059,12 @@ Navigation → **Kunden** → **+ Kunde** — jeder Kunde erhält eine automatis
 
 **Felder:** Name / Firma (Pflicht), Kontaktperson, E-Mail, Telefon, Adresse, Notizen.
 
-**Tabs im Kunden:** **Übersicht**, **Aufträge**, **Produktion**, **Verlauf** — alles zu diesem Kunden an einem Ort.
+**Tabs im Kunden:** **Übersicht**, **Aufträge**, **Projekte**, **Produktion**, **Verlauf** — alles zu diesem Kunden an einem Ort.
+**+ Projekt** in der Übersicht legt ein Projekt für diesen Kunden an.
 
-Bei Aufträgen und Angeboten kann der Kunde per Suchfeld gefunden oder als Freitext eingegeben werden.
+Bei Aufträgen, Angeboten und Projekten kann der Kunde per Suchfeld gefunden oder als Freitext eingegeben werden.
 
-**Kunde löschen** (**🗑 Löschen**) behält die Belege: Der Name wandert in den Auftrag als Freitext, Rechnungen bleiben vollständig nachdruckbar.
+**Kunde löschen** (**🗑 Löschen**) behält die Belege: Der Name wandert in Aufträge und Projekte als Freitext, Rechnungen bleiben vollständig nachdruckbar.
 
 ---
 

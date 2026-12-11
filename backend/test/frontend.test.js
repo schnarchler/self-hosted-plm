@@ -1370,8 +1370,8 @@ test('Projekte: Freigabetext, «Geändert vor …», Suche und Filter', () => {
   assert.strictEqual(P._pjAgo(d.toISOString().slice(0, 19).replace('T', ' ')), 'vor 5 Tagen');
   assert.match(P._pjAgo(db(90 * 86400000)), /^am /);
   global.state.projects = [
-    { id: 1, number: '001', name: 'Alt', customer: 'Kunz AG', item_count: 2, released_count: 2, checkout_count: 0, changed_at: '2026-01-01 08:00:00' },
-    { id: 2, number: '002', name: 'Neu', customer: '', item_count: 3, released_count: 1, checkout_count: 1, changed_at: '2026-06-01 08:00:00' },
+    { id: 1, number: '001', name: 'Alt', customer_name: 'Kunz AG', item_count: 2, released_count: 2, checkout_count: 0, changed_at: '2026-01-01 08:00:00' },
+    { id: 2, number: '002', name: 'Neu', customer_name: null, item_count: 3, released_count: 1, checkout_count: 1, changed_at: '2026-06-01 08:00:00' },
   ];
   assert.deepStrictEqual(P._pjVisible().map(p => p.id), [2, 1], 'zuletzt geänderte zuerst');
   P._pjSetQ('kunz');

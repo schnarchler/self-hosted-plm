@@ -177,7 +177,7 @@ function _pjVisible() {
   let list = (state.projects || []).filter(p => {
     if (_pjFilter === 'checkout' && !p.checkout_count) return false;
     if (_pjFilter === 'open' && (!p.item_count || p.released_count >= p.item_count)) return false;
-    return !q || [p.number, p.name, p.customer].some(v => String(v || '').toLowerCase().includes(q));
+    return !q || [p.number, p.name, p.customer_name].some(v => String(v || '').toLowerCase().includes(q));
   });
   const sort = _pjSort();
   if (sort === 'name') list.sort(_byName);
@@ -429,14 +429,32 @@ function togN(nid, tid) {
   if (t) t.textContent = open ? '▶' : '▼';
 }
 
+// Aufträge zum Projekt: zuerst die direkt verknüpften, dann die, in denen nur
+// ein Teil aus dem Projekt als Position steht
+function _projectOrdersHtml(p) {
+  const orders = p.orders || [];
+  const direct = orders.filter(o => o.direct), via = orders.filter(o => !o.direct);
+  const custOf = o => o.customer_name && o.customer_name !== p.customer_name ? esc(o.customer_name) : '';
+  const viaOf = o => o.via_items.length ? _t('mit {items}', { items: o.via_items.map(esc).join(', ') }) : '';
+  return `<div class="partner-actions">
+      <button class="btn btn-primary btn-sm" onclick="openOrderModal(null,{projectId:${p.id}})">${_t('+ Auftrag')}</button>
+      <button class="btn btn-ghost btn-sm" onclick="openOrderModal(null,{projectId:${p.id},status:'QUOTE'})">${_t('+ Angebot')}</button>
+    </div>
+    ${direct.length ? `<div class="sep-label">${_t('Für dieses Projekt')} · ${direct.length}</div>${_partnerList(direct.map(o => _orderDocRow(o, [custOf(o), viaOf(o)])))}` : ''}
+    ${via.length ? `<div class="sep-label">${_t('Mit Teilen aus diesem Projekt')} · ${via.length}</div>${_partnerList(via.map(o => _orderDocRow(o, [custOf(o), viaOf(o)])))}` : ''}
+    ${orders.length ? '' : _partnerEmpty(_t('Noch keine Aufträge zu diesem Projekt.'))}`;
+}
+
 function openProjectDetail(p) {
   const docCount = (p.documents||[]).length;
+  const orderCount = (p.orders||[]).length;
   document.getElementById('dp-title').innerHTML =
     `<span style="font-family:var(--mono);font-size:13px;color:var(--blue);margin-right:6px;flex-shrink:0">${p.number}</span><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="${esc(p.name)}">${esc(p.name)}</strong>`;
   document.getElementById('dp-tabs').innerHTML = `
     <button class="tab active" onclick="switchTab(this,'pt-info')">Info</button>
     <button class="tab" onclick="switchTab(this,'pt-files')">${_t('Struktur')}</button>
     <button class="tab" onclick="switchTab(this,'pt-docs')">${_t('Dokumente')}${docCount?` <span style="background:var(--blue);color:var(--bg0);border-radius:8px;font-size:11px;font-family:var(--mono);padding:1px 5px;margin-left:3px">${docCount}</span>`:''}</button>
+    <button class="tab" onclick="switchTab(this,'pt-orders')">${_t('Aufträge')}${orderCount ? _partnerTabCount(orderCount) : ''}</button>
     <button class="tab" onclick="switchTab(this,'pt-log')">Log</button>`;
 
   // Build files/BOM overview using BOM-based hierarchy
@@ -501,6 +519,9 @@ function openProjectDetail(p) {
     <div id="pt-docs" style="display:none">
       ${renderProjectDocs(p)}
     </div>
+    <div id="pt-orders" style="display:none">
+      ${_projectOrdersHtml(p)}
+    </div>
     <div id="pt-info">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
         <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px">
@@ -509,7 +530,9 @@ function openProjectDetail(p) {
         </div>
         <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px">
           <div class="ps-label">${_t('Kunde')}</div>
-          <div style="font-size:13px;color:var(--t1);margin-top:3px">${p.customer||'—'}</div>
+          <div style="font-size:13px;color:var(--t1);margin-top:3px">${p.customer_id
+            ? `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();_gotoRecord('customers',${p.customer_id})">${esc(p.customer_name)}</a>`
+            : esc(p.customer_name) || '—'}</div>
         </div>
         ${p.description?`<div style="grid-column:span 2;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px">
           <div class="ps-label">${_t('Beschreibung')}</div>

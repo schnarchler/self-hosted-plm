@@ -793,6 +793,61 @@ test('Kunde löschen lässt die Belege druckbar', async () => {
   assert.ok(!(await api('/api/customers')).some(c => c.id === k.id));
 });
 
+test('Projekt mit Kunde und Aufträgen verknüpfen', async () => {
+  const k = await api('/api/customers', 'POST', { name: 'Verknüpft AG' });
+  const p = await api('/api/projects', 'POST', { name: 'Greifer', customer_id: k.id, customer: 'wird ignoriert' });
+  assert.strictEqual(p.customer_id, k.id);
+  assert.strictEqual(p.customer, '', 'Kunde aus der Liste, kein Freitext daneben');
+  assert.strictEqual((await apiFails('/api/projects', 'POST', { name: 'X', customer_id: 999999 })).status, 400);
+
+  // Konstruktionsauftrag direkt am Projekt, noch ohne Teile
+  const direct = await api('/api/orders', 'POST', { title: 'Greifer konstruieren', customer_id: k.id, project_id: p.id });
+  assert.strictEqual(direct.project_id, p.id);
+  assert.strictEqual((await apiFails('/api/orders', 'POST', { title: 'X', project_id: 999999 })).status, 400);
+  // Später ein Auftrag, der nur über eine Position mit einem Teil aus dem Projekt zusammenhängt
+  const part = await api(`/api/projects/${p.id}/items`, 'POST', { item_type: 'prt', name: 'Finger' });
+  const viaPos = await api('/api/orders', 'POST', { title: 'Ersatzteile' });
+  await api(`/api/orders/${viaPos.id}/items`, 'POST', { item_id: part.id, description: 'Finger', quantity: 2, unit_price: 5 });
+
+  const pd = await api(`/api/projects/${p.id}`);
+  assert.strictEqual(pd.customer_name, 'Verknüpft AG');
+  const byId = Object.fromEntries(pd.orders.map(o => [o.id, o]));
+  assert.deepStrictEqual(Object.keys(byId).map(Number).sort(), [direct.id, viaPos.id].sort());
+  assert.strictEqual(byId[direct.id].direct, true);
+  assert.strictEqual(byId[viaPos.id].direct, false);
+  assert.deepStrictEqual(byId[viaPos.id].via_items, [part.item_number]);
+  assert.strictEqual(byId[viaPos.id].total, 10);
+
+  const od = await api(`/api/orders/${direct.id}`);
+  assert.strictEqual(od.project_number, p.number);
+  assert.strictEqual(od.project_name, 'Greifer');
+  assert.ok((await api('/api/orders')).find(o => o.id === direct.id).project_number === p.number);
+  // Speichern ohne project_id lässt das Projekt stehen, leer löst es
+  const { project_id, ...withoutProject } = od;
+  assert.strictEqual((await api(`/api/orders/${direct.id}`, 'PUT', withoutProject)).project_id, p.id);
+  const p2 = await api('/api/projects', 'POST', { name: 'Greifer v2' });
+  await api(`/api/orders/${direct.id}`, 'PUT', { ...od, project_id: p2.id });
+  assert.ok((await api(`/api/orders/${direct.id}`)).changelog.some(c => c.details === `Projekt: ${p.number} Greifer → ${p2.number} Greifer v2`));
+  assert.strictEqual((await api(`/api/orders/${direct.id}/clone`, 'POST')).project_id, p2.id, 'Kopie behält das Projekt');
+
+  // Der Kunde sieht seine Projekte
+  assert.deepStrictEqual((await api(`/api/customers/${k.id}`)).projects.map(x => x.id), [p.id]);
+  assert.ok((await api('/api/projects')).find(x => x.id === p.id).customer_name === 'Verknüpft AG');
+  assert.ok((await api('/api/search?q=Verkn%C3%BCpft')).projects.some(x => x.id === p.id), 'Suche findet das Projekt über den Kunden');
+
+  // Projekt löschen: Auftrag bleibt, nur ohne Projekt
+  await api(`/api/projects/${p2.id}`, 'DELETE');
+  const after = await api(`/api/orders/${direct.id}`);
+  assert.strictEqual(after.project_id, null);
+  assert.ok(after.changelog[0].details.includes('bleibt ohne Projekt'));
+  // Kunde löschen: Projekt behält den Namen als Freitext
+  const res = await api(`/api/customers/${k.id}`, 'DELETE');
+  assert.strictEqual(res.kept_name_in.projects, 1);
+  const pAfter = await api(`/api/projects/${p.id}`);
+  assert.strictEqual(pAfter.customer_id, null);
+  assert.strictEqual(pAfter.customer_name, 'Verknüpft AG');
+});
+
 test('ERP-Historie hält fest, was sich geändert hat', async () => {
   const k = await api('/api/customers', 'POST', { name: 'Historie AG' });
   const o = await api('/api/orders', 'POST', { title: 'Gehäuse', customer_id: k.id, delivery_date: '2026-11-12' });

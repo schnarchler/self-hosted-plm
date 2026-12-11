@@ -58,70 +58,99 @@ function setCustFields(pfx, customer_id, customer_name_free) {
     if (inp) { inp.style.display = 'none'; inp.value = ''; }
   }
 }
-let _omCustTimer = null;
-async function searchCustomerForOrder(q) {
-  clearTimeout(_omCustTimer);
-  const res = document.getElementById('om-customer-results');
-  const sel = document.getElementById('om-customer-selected');
-  if (sel) sel.style.display = 'none';
-  if (!q || q.length < 1) { res.style.display = 'none'; return; }
-  _omCustTimer = setTimeout(async () => {
-    const all = state.customers || [];
+// Kunde suchen und wählen (Auftrag 'om', Projekt 'pm'): Treffer aus der
+// Kundenliste oder der eingegebene Name als Freitext
+const _pickEl = (pfx, kind, part = '') => document.getElementById(`${pfx}-${kind}${part ? '-' + part : ''}`);
+const _pickRow = (onclick, html) => `<div class="pick-row" onclick="${onclick}">${html}</div>`;
+function _pickShow(pfx, kind, label) {
+  _pickEl(pfx, kind, 'search').value = '';
+  _pickEl(pfx, kind, 'results').style.display = 'none';
+  _pickEl(pfx, kind, 'name').textContent = label;
+  _pickEl(pfx, kind, 'selected').style.display = label ? 'flex' : 'none';
+}
+let _custTimer = null;
+function searchCustomerFor(pfx, q) {
+  clearTimeout(_custTimer);
+  const res = _pickEl(pfx, 'customer', 'results');
+  _pickEl(pfx, 'customer', 'selected').style.display = 'none';
+  if (!q) { res.style.display = 'none'; return; }
+  _custTimer = setTimeout(() => {
     const ql = q.toLowerCase();
-    const matches = all.filter(c => c.name.toLowerCase().includes(ql) || (c.number||'').toLowerCase().includes(ql));
-    if (!matches.length) {
-      res.innerHTML = `<div style="padding:9px 12px;font-size:13px;color:var(--t3)">${_t('Keine Treffer')}</div>`
-        + `<div onclick="selectOrderCustomerFree('${esc(q)}')" style="padding:9px 12px;cursor:pointer;font-size:13px;border-top:1px solid var(--line)"
-            onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-            ✏ ${_t('"{q}" als Freitext verwenden', { q: esc(q) })}</div>`;
-    } else {
-      res.innerHTML = matches.map(c =>
-        `<div onclick="selectOrderCustomer(${c.id},'${esc(c.number)} ${esc(c.name)}')"
-          style="padding:9px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)"
-          onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-          <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${c.number}</span>
-          <span style="font-size:13px;flex:1">${esc(c.name)}</span>
-        </div>`).join('')
-        + `<div onclick="selectOrderCustomerFree('${esc(q)}')" style="padding:9px 12px;cursor:pointer;font-size:13px;color:var(--t3);border-top:1px solid var(--line)"
-            onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-            ✏ ${_t('"{q}" als Freitext verwenden', { q: esc(q) })}</div>`;
-    }
+    const matches = (state.customers || []).filter(c => c.name.toLowerCase().includes(ql) || (c.number || '').toLowerCase().includes(ql));
+    const qArg = esc(JSON.stringify(q));
+    res.innerHTML = (matches.length
+      ? matches.map(c => _pickRow(`selectCustomerFor('${pfx}',${c.id})`, `<span class="pick-num">${esc(c.number)}</span><span>${esc(c.name)}</span>`)).join('')
+      : `<div class="pick-muted">${_t('Keine Treffer')}</div>`)
+      + _pickRow(`selectCustomerFreeFor('${pfx}',${qArg})`, `<span style="color:var(--t3)">✏ ${_t('"{q}" als Freitext verwenden', { q: esc(q) })}</span>`);
     res.style.display = 'block';
   }, 150);
 }
-function selectOrderCustomer(id, label) {
-  document.getElementById('om-customer').value = id;
-  document.getElementById('om-customer-free').style.display = 'none';
-  document.getElementById('om-customer-search').value = '';
-  document.getElementById('om-customer-results').style.display = 'none';
-  const sel = document.getElementById('om-customer-selected');
-  document.getElementById('om-customer-name').textContent = label;
-  sel.style.display = 'flex';
+function selectCustomerFor(pfx, id) {
+  const c = (state.customers || []).find(x => x.id === +id);
+  if (!c) return;
+  _pickEl(pfx, 'customer').value = c.id;
+  _pickEl(pfx, 'customer', 'free').style.display = 'none';
+  _pickShow(pfx, 'customer', c.number + ' ' + c.name);
 }
-function selectOrderCustomerFree(name) {
-  document.getElementById('om-customer').value = '__free__';
-  document.getElementById('om-customer-free').value = name;
-  document.getElementById('om-customer-free').style.display = '';
-  document.getElementById('om-customer-search').value = '';
-  document.getElementById('om-customer-results').style.display = 'none';
-  const sel = document.getElementById('om-customer-selected');
-  document.getElementById('om-customer-name').textContent = '✏ ' + name;
-  sel.style.display = 'flex';
+function selectCustomerFreeFor(pfx, name) {
+  _pickEl(pfx, 'customer').value = '__free__';
+  const free = _pickEl(pfx, 'customer', 'free');
+  free.value = name; free.style.display = '';
+  _pickShow(pfx, 'customer', '✏ ' + name);
 }
-function clearOrderCustomer() {
-  document.getElementById('om-customer').value = '';
-  document.getElementById('om-customer-free').style.display = 'none';
-  document.getElementById('om-customer-free').value = '';
-  document.getElementById('om-customer-search').value = '';
-  document.getElementById('om-customer-results').style.display = 'none';
-  const sel = document.getElementById('om-customer-selected');
-  if (sel) sel.style.display = 'none';
+function clearCustomerFor(pfx) {
+  _pickEl(pfx, 'customer').value = '';
+  const free = _pickEl(pfx, 'customer', 'free');
+  free.value = ''; free.style.display = 'none';
+  _pickShow(pfx, 'customer', '');
+}
+// Kunde aus der Liste oder als Freitext setzen, wie er am Datensatz steht
+function setCustomerFor(pfx, customerId, freeName) {
+  clearCustomerFor(pfx);
+  if (customerId) selectCustomerFor(pfx, customerId);
+  else if (freeName) selectCustomerFreeFor(pfx, freeName);
+}
+// Gewählter Kunde: { id } aus der Liste oder { free } als Freitext
+function _pickedCustomer(pfx) {
+  const v = _pickEl(pfx, 'customer').value;
+  if (v === '__free__') return { id: null, free: _pickEl(pfx, 'customer', 'free').value.trim() || null };
+  return { id: v ? +v : null, free: null };
+}
+
+// Projekt zum Auftrag suchen und wählen. Ist noch kein Kunde gewählt, kommt
+// der des Projekts mit.
+let _projTimer = null;
+const _projLabel = p => p.number + ' ' + p.name;
+function searchProjectForOrder(q) {
+  clearTimeout(_projTimer);
+  const res = _pickEl('om', 'project', 'results');
+  _pickEl('om', 'project', 'selected').style.display = 'none';
+  if (!q) { res.style.display = 'none'; return; }
+  _projTimer = setTimeout(() => {
+    const ql = q.toLowerCase();
+    const matches = (state.projects || []).filter(p => [p.number, p.name, p.customer_name].some(v => String(v || '').toLowerCase().includes(ql)));
+    res.innerHTML = matches.length
+      ? matches.slice(0, 30).map(p => _pickRow(`selectOrderProject(${p.id})`, `<span class="pick-num">${esc(p.number)}</span><span>${esc(p.name)}</span>${
+          p.customer_name ? `<span class="pick-sub">${esc(p.customer_name)}</span>` : ''}`)).join('')
+      : `<div class="pick-muted">${_t('Keine Treffer')}</div>`;
+    res.style.display = 'block';
+  }, 150);
+}
+function selectOrderProject(id, takeCustomer = true) {
+  const p = (state.projects || []).find(x => x.id === +id);
+  if (!p) return;
+  _pickEl('om', 'project').value = p.id;
+  _pickShow('om', 'project', _projLabel(p));
+  if (takeCustomer && !_pickEl('om', 'customer').value) setCustomerFor('om', p.customer_id, p.customer_id ? null : p.customer_name);
+}
+function clearOrderProject() {
+  _pickEl('om', 'project').value = '';
+  _pickShow('om', 'project', '');
 }
 function getCustBody(pfx) {
   if (pfx === 'om') {
-    const val = document.getElementById('om-customer').value;
-    if (val === '__free__') return { customer_id: null, customer_name_free: document.getElementById('om-customer-free').value.trim() || null };
-    return { customer_id: val || null, customer_name_free: null };
+    const c = _pickedCustomer('om');
+    return { customer_id: c.id, customer_name_free: c.free };
   }
   const sel = document.getElementById(pfx+'-customer');
   if (sel.value === '__free__') {
@@ -130,20 +159,17 @@ function getCustBody(pfx) {
   return { customer_id: sel.value || null, customer_name_free: null };
 }
 
-// preset: { customerId, status } — z.B. "+ Angebot" direkt aus dem Kunden
+// preset: { customerId, projectId, status } — z.B. "+ Angebot" direkt aus dem
+// Kunden oder "+ Auftrag" aus dem Projekt
 async function openOrderModal(id, preset = {}) {
   editingOrderId=id||null;
-  const customers=await api('/api/customers'); state.customers=customers;
-  clearOrderCustomer();
+  [state.customers, state.projects] = await Promise.all([api('/api/customers'), api('/api/projects')]);
+  clearCustomerFor('om'); clearOrderProject();
   if (id) {
     const o=await api(`/api/orders/${id}`);
     set('om-title-f',o.title);
-    if (o.customer_id) {
-      const c = customers.find(x => x.id === o.customer_id);
-      if (c) selectOrderCustomer(c.id, c.number + ' ' + c.name);
-    } else if (o.customer_name_free) {
-      selectOrderCustomerFree(o.customer_name_free);
-    }
+    setCustomerFor('om', o.customer_id, o.customer_name_free);
+    if (o.project_id) selectOrderProject(o.project_id, false);
     document.getElementById('om-status').value=o.status;
     set('om-date',o.order_date||''); set('om-delivery',o.delivery_date||''); set('om-notes',o.notes||'');
     set('om-valid',o.valid_until||'');
@@ -155,8 +181,10 @@ async function openOrderModal(id, preset = {}) {
   } else {
     ['om-title-f','om-date','om-delivery','om-valid','om-notes','om-terms'].forEach(f=>set(f,''));
     document.getElementById('om-status').value=preset.status||'DRAFT';
-    const pc = preset.customerId && customers.find(x => x.id === preset.customerId);
-    if (pc) selectOrderCustomer(pc.id, pc.number + ' ' + pc.name);
+    if (preset.customerId) selectCustomerFor('om', preset.customerId);
+    // Aus dem Projekt: Projekt, sein Kunde und sein Name als Vorschlag für die Bezeichnung
+    const pp = preset.projectId && state.projects.find(x => x.id === preset.projectId);
+    if (pp) { selectOrderProject(pp.id); set('om-title-f', pp.name); }
     set('om-tax', state.settings.default_tax_rate ?? '');
     set('om-disc',0);
     set('om-terms', state.settings.default_payment_terms || '');
@@ -187,7 +215,7 @@ function _syncOrderQuoteFields() {
 
 async function saveOrder() {
   const title=V('om-title-f'); if(!title) return toast(_t('Bezeichnung fehlt'),'err');
-  const body={title,...getCustBody('om'),status:document.getElementById('om-status').value,
+  const body={title,...getCustBody('om'),project_id:V('om-project')||null,status:document.getElementById('om-status').value,
     notes:V('om-notes'),order_date:V('om-date')||null,delivery_date:V('om-delivery')||null,
     valid_until:V('om-valid')||null,
     tax_rate:parseFloat(V('om-tax'))||0, discount_pct:parseFloat(V('om-disc'))||0,
@@ -201,7 +229,8 @@ async function saveOrder() {
   } else {
     const o = await api('/api/orders','POST',body);
     toast(_t('Auftrag angelegt'),'ok'); closeModal('orderModal');
-    await renderOrders(); openOrderDetail(o.id);
+    // Auch aus Kunde oder Projekt angelegt: in die Aufträge wechseln
+    await gotoView('orders'); openOrderDetail(o.id);
   }
   loadStats();
 }

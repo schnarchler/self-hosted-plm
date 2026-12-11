@@ -377,7 +377,7 @@ test('Historie: Änderungen mit alt → neu statt nur „Geändert"', async () =
   await api(`/api/projects/${proj.id}`, 'PUT', { name: 'Halter neu', description: '', customer: 'Müller', color: '' });
   await api(`/api/projects/${proj.id}`, 'PUT', { name: 'Halter neu', description: '', customer: 'Müller', color: '' });
   const pLog = (await api(`/api/projects/${proj.id}`)).changelog.filter(c => c.action === 'Geändert');
-  assert.deepStrictEqual(pLog.map(c => c.details), ['Name: Halter → Halter neu · Kunde: — → Müller'], 'unverändert gespeichert: kein Eintrag');
+  assert.deepStrictEqual(pLog.map(c => c.details), ['Name: Halter → Halter neu · Kunde (Freitext): — → Müller'], 'unverändert gespeichert: kein Eintrag');
 
   const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Clip', item_type: 'prt' });
   const base = { name: 'Clip', description: '', source_url: null, classification: null };

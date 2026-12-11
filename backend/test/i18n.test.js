@@ -293,6 +293,38 @@ test('Kategorien und Normen: Codes in der Datenbank, Migration stellt alte Werte
   }
 });
 
+test('Projekte: Migration verknüpft den Freitext-Kunden, wenn genau ein Kunde so heisst', async () => {
+  const SQL = await require('sql.js')();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plm-test-'));
+  const post = (url, body) => fetch(`http://127.0.0.1:${PORT}${url}`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${PORT}` }, body: JSON.stringify(body) }).then(r => r.json());
+  const get = url => fetch(`http://127.0.0.1:${PORT}${url}`).then(r => r.json());
+  let proc = await startServer(dir);
+  try {
+    const kunz = await post('/api/customers', { name: 'Kunz AG' });
+    await post('/api/customers', { name: 'Doppelt' });
+    await post('/api/customers', { name: 'doppelt' });
+    for (const c of ['Kunz AG', 'Doppelt', 'Unbekannt GmbH']) await post('/api/projects', { name: 'P ' + c, customer: c });
+    await stopServer(proc);
+
+    // Alte Datenbank: Kunde nur als Text, Gross-/Kleinschreibung und Leerzeichen wie von Hand getippt
+    const db = new SQL.Database(fs.readFileSync(path.join(dir, 'plm.db')));
+    db.run("UPDATE projects SET customer=' kunz ag ' WHERE name='P Kunz AG'");
+    db.run("DELETE FROM applied_migrations WHERE key='project-customer-link-v1'");
+    fs.writeFileSync(path.join(dir, 'plm.db'), Buffer.from(db.export()));
+    proc = await startServer(dir);
+    const byName = Object.fromEntries((await get('/api/projects')).map(p => [p.name, [p.customer_id, p.customer, p.customer_name]]));
+    assert.deepStrictEqual(byName, {
+      'P Kunz AG': [kunz.id, '', 'Kunz AG'],                   // eindeutig: verknüpft
+      'P Doppelt': [null, 'Doppelt', 'Doppelt'],               // zwei Kunden heissen so: bleibt Freitext
+      'P Unbekannt GmbH': [null, 'Unbekannt GmbH', 'Unbekannt GmbH'],
+    });
+  } finally {
+    await stopServer(proc).catch(() => {});
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+});
+
 test('Belege: _d() folgt der Sprache der Belege, nicht der Oberfläche', () => {
   const I = (0, eval)(read('js/00-i18n.js') + `; ({ _t, _d, _dunit, _docLocale, I18N, setLangForTest: l => { LANG = l; },
     setDocLang: l => { globalThis.state = { settings: { doc_lang: l } }; } })`);

@@ -204,6 +204,9 @@ Implement (creates the revision to work in for each part) → Done.
 - Any hierarchy depth (ASM within ASM)
 - **Project colours**: give each project a colour; it shows as a stripe in the list,
   colours the number tile and marks the open project in the breadcrumb
+- **Project, customer and order linked**: the project's customer comes from the customer list,
+  an order can belong to a project (even before it has parts); the project lists its orders,
+  the customer its projects; "📁 Create project" turns an order straight into its design project
 - Revision management rev1, rev2, … (all old revisions are kept)
 - Release workflow: DFT → REL → ECO → new revision, optionally with two-person approval (REV)
 - **Change requests (ECR)** with impact analysis
@@ -886,7 +889,7 @@ The most important test files:
 |---|---|
 | `test/sperre.test.js` | shared data directory: waiting and taking over, external changes, orphaned locks, checkout directory per PC, lock when moving, missing data folder, checkout records, data version |
 | `test/smoke.test.js` | orders, price sync order ↔ production, stock bookings, backups |
-| `test/workflow.test.js` | project colours, classification derivation, 3MF print parameters, revision pinning, simple workflow, standard part purchasing, material consumption, quote phase, customer deletion |
+| `test/workflow.test.js` | project colours, classification derivation, 3MF print parameters, revision pinning, simple workflow, standard part purchasing, material consumption, quote phase, customer deletion, project ↔ customer ↔ order |
 | `test/revisionen.test.js` | as-delivered configuration (pinning, locking, releasing, correction, check-in), revision comparison, ECO carry-over, search with classification, renaming classifications |
 | `test/backup.test.js` | creating and restoring backups (list, `.db`, ZIP), trash, schema update of older backups |
 | `test/frontend.test.js` | QR encoder (against the ISO reference values), URL sanitising, data sheet, BOM revision display, mind map layout, workflow switching, revision badges in production, revision comparison |

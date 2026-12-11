@@ -15,9 +15,38 @@ const { nextProjectNumber } = require('./nummern');
 const { getLatestRevision } = require('./revisionsstand');
 const { log, logChanges, PROJECT_HIST } = require('./historie');
 const { thumbIdSql } = require('./vorschau');
+const { orderTotal } = require('./auftraege');
+
+// Kunde aus der Kundenliste (customer_id) oder als Freitext (customer), nie beides
+function customerFields(body) {
+  const id = +body.customer_id || null;
+  if (id && !get('SELECT 1 AS y FROM customers WHERE id=?', [id])) return { error: 'Kunde nicht gefunden' };
+  return { customer_id: id, customer: id ? '' : String(body.customer || '').trim() };
+}
+
+// Aufträge zum Projekt: direkt verknüpft (direct) oder über eine Position mit
+// einem Teil aus dem Projekt (via_items: Nummern dieser Teile)
+function projectOrders(projectId) {
+  const orders = all(`SELECT o.*, COALESCE(c.name, o.customer_name_free) AS customer_name,
+      COALESCE(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)), 0) AS subtotal,
+      COUNT(oi.id) AS item_count
+    FROM orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN order_items oi ON oi.order_id=o.id
+    WHERE o.project_id=? OR o.id IN (SELECT x.order_id FROM order_items x JOIN items i ON i.id=x.item_id WHERE i.project_id=?)
+    GROUP BY o.id ORDER BY COALESCE(o.order_date, substr(o.created_at,1,10)) DESC, o.id DESC`, [projectId, projectId]);
+  const via = {};
+  all(`SELECT DISTINCT oi.order_id, i.item_number FROM order_items oi JOIN items i ON i.id=oi.item_id
+    WHERE i.project_id=? ORDER BY i.item_number`, [projectId]).forEach(r => (via[r.order_id] ??= []).push(r.item_number));
+  orders.forEach(o => {
+    o.total = orderTotal(o, o.subtotal);
+    o.direct = o.project_id === projectId;
+    o.via_items = via[o.id] || [];
+  });
+  return orders;
+}
 
 router.get('/api/projects', (req, res) => {
-  const projects = all('SELECT * FROM projects ORDER BY pinned DESC, number DESC');
+  const projects = all(`SELECT p.*, COALESCE(c.name, NULLIF(p.customer,'')) AS customer_name
+    FROM projects p LEFT JOIN customers c ON c.id=p.customer_id ORDER BY p.pinned DESC, p.number DESC`);
   const itemCounts = {};
   all('SELECT project_id, item_type, COUNT(*) as c FROM items GROUP BY project_id, item_type').forEach(r => {
     const t = itemCounts[r.project_id] || (itemCounts[r.project_id] = { total: 0 });
@@ -54,17 +83,20 @@ router.get('/api/projects', (req, res) => {
 });
 
 router.post('/api/projects', (req, res) => {
-  const { name, description, customer, color } = req.body;
+  const { name, description, color } = req.body;
   if (!name) return res.status(400).json({ error: 'Name fehlt' });
+  const cust = customerFields(req.body);
+  if (cust.error) return res.status(400).json({ error: cust.error });
   const number = nextProjectNumber();
-  const id = runGetId('INSERT INTO projects (number,name,description,customer,color) VALUES (?,?,?,?,?)',
-    [number, name, description||'', customer||'', color||null]);
+  const id = runGetId('INSERT INTO projects (number,name,description,customer,customer_id,color) VALUES (?,?,?,?,?,?)',
+    [number, name, description||'', cust.customer, cust.customer_id, color||null]);
   log('project', id, 'Erstellt', number + ' – ' + name);
   res.json(get('SELECT * FROM projects WHERE id=?', [id]));
 });
 
 router.get('/api/projects/:id', (req, res) => {
-  const p = get('SELECT * FROM projects WHERE id=?', [req.params.id]);
+  const p = get(`SELECT p.*, COALESCE(c.name, NULLIF(p.customer,'')) AS customer_name, c.number AS customer_number
+    FROM projects p LEFT JOIN customers c ON c.id=p.customer_id WHERE p.id=?`, [req.params.id]);
   if (!p) return res.status(404).json({ error: 'Nicht gefunden' });
   p.items = all(`SELECT i.*, ${thumbIdSql('i.id')} AS thumb_id FROM items i WHERE i.project_id=? ORDER BY i.item_type, i.item_number DESC`, [p.id]);
   p.items.forEach(item => {
@@ -80,14 +112,17 @@ router.get('/api/projects/:id', (req, res) => {
   });
   p.changelog = all("SELECT * FROM changelog WHERE entity_type='project' AND entity_id=? ORDER BY created_at DESC LIMIT 20", [p.id]);
   p.documents = all('SELECT * FROM documents WHERE project_id=? ORDER BY uploaded_at DESC', [p.id]);
+  p.orders = projectOrders(p.id);
   res.json(p);
 });
 
 router.put('/api/projects/:id', (req, res) => {
-  const { name, description, customer, color } = req.body;
+  const { name, description, color } = req.body;
+  const cust = customerFields(req.body);
+  if (cust.error) return res.status(400).json({ error: cust.error });
   const before = get('SELECT * FROM projects WHERE id=?', [req.params.id]);
-  run("UPDATE projects SET name=?,description=?,customer=?,color=?,updated_at=datetime('now') WHERE id=?",
-    [name, description, customer, color||null, req.params.id]);
+  run("UPDATE projects SET name=?,description=?,customer=?,customer_id=?,color=?,updated_at=datetime('now') WHERE id=?",
+    [name, description, cust.customer, cust.customer_id, color||null, req.params.id]);
   const after = get('SELECT * FROM projects WHERE id=?', [req.params.id]);
   if (before) logChanges('project', before.id, before, after, PROJECT_HIST);
   res.json(after);
@@ -105,6 +140,8 @@ router.delete('/api/projects/:id', (req, res) => {
   const p = get('SELECT * FROM projects WHERE id=?', [req.params.id]);
   if (!p) return res.status(404).json({ error: 'Nicht gefunden' });
   const revIds = all('SELECT r.id FROM revisions r JOIN items i ON r.item_id=i.id WHERE i.project_id=?', [p.id]);
+  // Aufträge bleiben, sie verlieren nur die Verknüpfung zum Projekt
+  const orders = all('SELECT id FROM orders WHERE project_id=?', [p.id]);
   // Dateien erst nach erfolgreichem Commit löschen (nicht zurückrollbar)
   const filesToDelete = [];
   tx(() => {
@@ -122,8 +159,10 @@ router.delete('/api/projects/:id', (req, res) => {
     });
     run('DELETE FROM items WHERE project_id=?', [p.id]);
     run('DELETE FROM changelog WHERE entity_type=? AND entity_id=?', ['project', p.id]);
+    run('UPDATE orders SET project_id=NULL WHERE project_id=?', [p.id]);
     run('DELETE FROM projects WHERE id=?', [p.id]);
   });
+  for (const o of orders) log('order', o.id, 'Geändert', `Projekt ${p.number} – ${p.name} gelöscht — bleibt ohne Projekt`);
   filesToDelete.forEach(fn => trashFile(fn));
   res.json({ success: true });
 });

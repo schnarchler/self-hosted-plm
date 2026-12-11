@@ -32,11 +32,21 @@ function orderTotal(o, subtotal) {
 const REVENUE_STATUSES = ['CONFIRMED', 'DELIVERED', 'INVOICED'];
 const OPEN_ORDER_STATUSES = ['DRAFT', 'CONFIRMED', 'DELIVERED'];
 
+// Projekt zum Auftrag: leer = keins, ein unbekanntes Projekt ist ein Fehler
+function projectIdOf(v) {
+  const id = +v || null;
+  if (id && !get('SELECT 1 AS y FROM projects WHERE id=?', [id])) return { error: 'Projekt nicht gefunden' };
+  return { id };
+}
+const PROJECT_JOIN = `LEFT JOIN projects p ON p.id=o.project_id`;
+const PROJECT_COLS = `p.number AS project_number, p.name AS project_name, p.color AS project_color`;
+
 // ==============================================================
 // ORDERS
 // ==============================================================
 router.get('/api/orders', (req, res) => {
-  const orders = all('SELECT o.*,COALESCE(c.name,o.customer_name_free) as customer_name FROM orders o LEFT JOIN customers c ON o.customer_id=c.id ORDER BY o.number DESC');
+  const orders = all(`SELECT o.*,COALESCE(c.name,o.customer_name_free) as customer_name, ${PROJECT_COLS}
+    FROM orders o LEFT JOIN customers c ON o.customer_id=c.id ${PROJECT_JOIN} ORDER BY o.number DESC`);
   const itemsByOrder = {};
   all('SELECT * FROM order_items ORDER BY COALESCE(position,id),id').forEach(i => (itemsByOrder[i.order_id] ??= []).push(i));
   orders.forEach(o => {
@@ -50,9 +60,11 @@ router.get('/api/orders', (req, res) => {
 router.post('/api/orders', (req, res) => {
   const { customer_id, customer_name_free, title, notes, order_date, delivery_date, tax_rate, discount_pct, payment_terms, include_tax, estimated_hours, include_hours, status, valid_until } = req.body;
   if (!title) return res.status(400).json({ error: 'Bezeichnung fehlt' });
+  const proj = projectIdOf(req.body.project_id);
+  if (proj.error) return res.status(400).json({ error: proj.error });
   const number = nextOrderNumber();
-  const id = runGetId('INSERT INTO orders (number,customer_id,customer_name_free,title,notes,order_date,delivery_date,valid_until,tax_rate,discount_pct,payment_terms,include_tax,estimated_hours,include_hours,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    [number, customer_id||null, customer_name_free||null, title, notes||'', order_date||null, delivery_date||null, valid_until||null, tax_rate??19, discount_pct??0, payment_terms||'', include_tax?1:0, parseFloat(estimated_hours)||0, include_hours?1:0, status||'DRAFT']);
+  const id = runGetId('INSERT INTO orders (number,customer_id,customer_name_free,title,notes,order_date,delivery_date,valid_until,tax_rate,discount_pct,payment_terms,include_tax,estimated_hours,include_hours,status,project_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [number, customer_id||null, customer_name_free||null, title, notes||'', order_date||null, delivery_date||null, valid_until||null, tax_rate??19, discount_pct??0, payment_terms||'', include_tax?1:0, parseFloat(estimated_hours)||0, include_hours?1:0, status||'DRAFT', proj.id]);
   log('order', id, status === 'QUOTE' ? 'Angebot erstellt' : 'Erstellt', `${number} – ${title}`);
   res.json(get('SELECT * FROM orders WHERE id=?', [id]));
 });
@@ -60,8 +72,8 @@ router.post('/api/orders', (req, res) => {
 router.get('/api/orders/:id', (req, res) => {
   const o = get(`SELECT o.*,c.name as customer_name,c.email as customer_email,
     c.street as customer_street,c.postal_code as customer_postal_code,
-    c.city as customer_city,c.country as customer_country,c.number as customer_number
-    FROM orders o LEFT JOIN customers c ON o.customer_id=c.id WHERE o.id=?`, [req.params.id]);
+    c.city as customer_city,c.country as customer_country,c.number as customer_number, ${PROJECT_COLS}
+    FROM orders o LEFT JOIN customers c ON o.customer_id=c.id ${PROJECT_JOIN} WHERE o.id=?`, [req.params.id]);
   if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
   o.items = all('SELECT oi.*,i.item_number,i.item_type,i.default_price,i.weight_g FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id WHERE oi.order_id=? ORDER BY COALESCE(oi.position,oi.id),oi.id', [o.id]);
   o.items.forEach(li => { li.manufacturing_cost = calcLineItemCost(li) || null; });
@@ -78,10 +90,13 @@ router.get('/api/orders/:id', (req, res) => {
 router.put('/api/orders/:id', (req, res) => {
   const { customer_id, customer_name_free, title, status, notes, order_date, delivery_date, tax_rate, discount_pct, payment_terms, include_tax, estimated_hours, include_hours, valid_until } = req.body;
   const before = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
+  // Ohne project_id im Body bleibt das Projekt, wie es war
+  const proj = req.body.project_id === undefined ? { id: before?.project_id ?? null } : projectIdOf(req.body.project_id);
+  if (proj.error) return res.status(400).json({ error: proj.error });
   run(`UPDATE orders SET customer_id=?,customer_name_free=?,title=?,status=?,notes=?,order_date=?,delivery_date=?,
-    valid_until=?,tax_rate=?,discount_pct=?,payment_terms=?,include_tax=?,estimated_hours=?,include_hours=?,updated_at=datetime('now') WHERE id=?`,
+    valid_until=?,tax_rate=?,discount_pct=?,payment_terms=?,include_tax=?,estimated_hours=?,include_hours=?,project_id=?,updated_at=datetime('now') WHERE id=?`,
     [customer_id||null, customer_name_free||null, title, status, notes, order_date, delivery_date,
-     valid_until||null, tax_rate??19, discount_pct??0, payment_terms||'', include_tax?1:0, parseFloat(estimated_hours)||0, include_hours?1:0, req.params.id]);
+     valid_until||null, tax_rate??19, discount_pct??0, payment_terms||'', include_tax?1:0, parseFloat(estimated_hours)||0, include_hours?1:0, proj.id, req.params.id]);
   const after = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
   if (before) logChanges('order', before.id, before, after, ORDER_HIST);
   if (after) syncDiscountFromOrder(after.id);
@@ -411,9 +426,9 @@ router.post('/api/orders/:id/clone', (req, res) => {
   const o = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
   if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
   const number = nextOrderNumber();
-  const newId = runGetId('INSERT INTO orders (number,customer_id,customer_name_free,title,notes,order_date,tax_rate,discount_pct,payment_terms,include_tax) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  const newId = runGetId('INSERT INTO orders (number,customer_id,customer_name_free,title,notes,order_date,tax_rate,discount_pct,payment_terms,include_tax,project_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
     [number, o.customer_id||null, o.customer_name_free||null, o.title, o.notes||'',
-     new Date().toISOString().slice(0,10), o.tax_rate??0, o.discount_pct||0, o.payment_terms||'', o.include_tax||0]);
+     new Date().toISOString().slice(0,10), o.tax_rate??0, o.discount_pct||0, o.payment_terms||'', o.include_tax||0, o.project_id||null]);
   all('SELECT * FROM order_items WHERE order_id=?', [o.id]).forEach((oi, idx) => {
     run('INSERT INTO order_items (order_id,item_id,description,quantity,unit,unit_price,discount_pct,notes,position) VALUES (?,?,?,?,?,?,?,?,?)',
       [newId, oi.item_id||null, oi.description, oi.quantity, normUnit(oi.unit), oi.unit_price||0, oi.discount_pct||0, oi.notes||'', idx+1]);

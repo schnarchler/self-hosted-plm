@@ -160,7 +160,18 @@
     <div class="modal-body">
       <div class="form-row cols2">
         <div class="fg"><label class="fl">Bezeichnung *</label><input class="fi" id="pm-name" placeholder="z.B. Roboterarm Delta v3"></div>
-        <div class="fg"><label class="fl">Kunde</label><input class="fi" id="pm-customer" placeholder="optional"></div>
+        <div class="fg"><label class="fl">Kunde</label>
+          <div style="position:relative">
+            <input class="fi" id="pm-customer-search" placeholder="Name oder Nummer suchen…" oninput="searchCustomerFor('pm',this.value)" autocomplete="off">
+            <div id="pm-customer-results" class="pick-results" style="display:none"></div>
+          </div>
+          <input type="hidden" id="pm-customer">
+          <input class="fi" id="pm-customer-free" placeholder="Kundenname (Freitext)" style="display:none;margin-top:4px">
+          <div id="pm-customer-selected" class="pick-selected" style="display:none">
+            <span id="pm-customer-name"></span>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="clearCustomerFor('pm')">✕</button>
+          </div>
+        </div>
       <div class="fg"><label class="fl">Farbe</label>
         <div id="pm-color-row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div>
         <input type="hidden" id="pm-color" value="">
@@ -172,7 +183,7 @@
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="closeModal('projectModal')">Abbrechen</button>
-      <button class="btn btn-primary" onclick="saveProject()">Anlegen</button>
+      <button class="btn btn-primary" id="pm-save" onclick="saveProject()">Anlegen</button>
     </div>
   </div>
 </div>
@@ -499,20 +510,31 @@
   <div class="modal">
     <div class="modal-head"><div class="modal-title" id="om-title">Neuer Auftrag</div><button class="btn btn-icon btn-ghost" onclick="closeModal('orderModal')">✕</button></div>
     <div class="modal-body">
-      <div class="form-row">
+      <div class="form-row cols2">
         <div class="fg"><label class="fl">Bezeichnung *</label><input class="fi" id="om-title-f" placeholder="z.B. 3x Roboterarm – Muster"></div>
+        <div class="fg"><label class="fl">Projekt</label>
+          <div style="position:relative">
+            <input class="fi" id="om-project-search" placeholder="Projekt suchen…" oninput="searchProjectForOrder(this.value)" autocomplete="off">
+            <div id="om-project-results" class="pick-results" style="display:none"></div>
+          </div>
+          <input type="hidden" id="om-project">
+          <div id="om-project-selected" class="pick-selected" style="display:none">
+            <span id="om-project-name"></span>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="clearOrderProject()">✕</button>
+          </div>
+        </div>
       </div>
       <div class="form-row cols2">
         <div class="fg"><label class="fl">Kunde</label>
           <div style="position:relative">
-            <input class="fi" id="om-customer-search" placeholder="Name oder Nummer suchen…" oninput="searchCustomerForOrder(this.value)" autocomplete="off">
-            <div id="om-customer-results" style="display:none;position:absolute;z-index:300;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:200px;overflow-y:auto"></div>
+            <input class="fi" id="om-customer-search" placeholder="Name oder Nummer suchen…" oninput="searchCustomerFor('om',this.value)" autocomplete="off">
+            <div id="om-customer-results" class="pick-results" style="display:none"></div>
           </div>
           <input type="hidden" id="om-customer">
           <input class="fi" id="om-customer-free" placeholder="Kundenname (Freitext)" style="display:none;margin-top:4px">
-          <div id="om-customer-selected" style="display:none;margin-top:4px;font-size:11px;color:var(--t3);display:flex;align-items:center;gap:6px">
-            <span id="om-customer-name" style="color:var(--t2)"></span>
-            <button type="button" class="btn btn-ghost btn-sm" style="font-size:10px;padding:1px 6px" onclick="clearOrderCustomer()">✕</button>
+          <div id="om-customer-selected" class="pick-selected" style="display:none">
+            <span id="om-customer-name"></span>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="clearCustomerFor('om')">✕</button>
           </div>
         </div>
         <div class="fg"><label class="fl">Status</label>

@@ -63,6 +63,10 @@ router.get('/api/customers/:id', (req, res) => {
     LEFT JOIN delivery_items di ON di.delivery_id = d.id
     LEFT JOIN orders o ON d.order_id = o.id
     WHERE d.customer_id=? GROUP BY d.id ORDER BY d.id DESC`, [c.id]);
+  // Projekte des Kunden, zuletzt geänderte zuerst
+  c.projects = all(`SELECT id, number, name, color, created_at, updated_at,
+      (SELECT COUNT(*) FROM items i WHERE i.project_id=p.id) AS item_count
+    FROM projects p WHERE customer_id=? ORDER BY updated_at DESC, id DESC`, [c.id]);
   c.changelog = erpLog(req, 'customer', c.id);
 
   res.json(c);
@@ -92,6 +96,12 @@ router.delete('/api/customers/:id', (req, res) => {
     run(`UPDATE ${t} SET customer_name_free=COALESCE(NULLIF(customer_name_free,''), ?), customer_id=NULL WHERE customer_id=?`,
       [c.name, c.id]);
     touched[t] = rows.length;
+  }
+  // Projekte ebenso: der Name bleibt als Freitext-Kunde
+  const projects = all('SELECT id FROM projects WHERE customer_id=?', [c.id]);
+  if (projects.length) {
+    run("UPDATE projects SET customer=COALESCE(NULLIF(customer,''), ?), customer_id=NULL WHERE customer_id=?", [c.name, c.id]);
+    touched.projects = projects.length;
   }
   run('DELETE FROM customers WHERE id=?', [c.id]);
   const summary = Object.entries(touched).map(([t, n]) => `${n}× ${t}`).join(', ');

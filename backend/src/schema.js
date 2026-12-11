@@ -586,6 +586,18 @@ function applySchema() {
   try { datenbank.db.run("ALTER TABLE standard_parts ADD COLUMN manufacturer TEXT DEFAULT ''"); } catch {}
   try { datenbank.db.run('ALTER TABLE deliveries ADD COLUMN material_consumed INTEGER DEFAULT 0'); } catch {}
   try { datenbank.db.run('ALTER TABLE projects ADD COLUMN color TEXT DEFAULT NULL'); } catch {}
+  // Kunde des Projekts aus der Kundenliste. projects.customer bleibt als
+  // Freitext für Kunden, die (noch) nicht in der Liste stehen — wie bei Aufträgen.
+  try { datenbank.db.run('ALTER TABLE projects ADD COLUMN customer_id INTEGER DEFAULT NULL'); } catch {}
+  // Projekt zum Auftrag, z. B. ein Konstruktionsauftrag, bevor es Teile gibt
+  try { datenbank.db.run('ALTER TABLE orders ADD COLUMN project_id INTEGER DEFAULT NULL'); } catch {}
+  // Bisherige Freitext-Kunden verknüpfen, wenn genau ein Kunde so heisst
+  migrateOnce('project-customer-link-v1', () => {
+    for (const p of all("SELECT id, customer FROM projects WHERE customer_id IS NULL AND TRIM(COALESCE(customer,''))<>''")) {
+      const hits = all('SELECT id FROM customers WHERE LOWER(TRIM(name))=LOWER(TRIM(?))', [p.customer]);
+      if (hits.length === 1) datenbank.db.run("UPDATE projects SET customer_id=?, customer='' WHERE id=?", [hits[0].id, p.id]);
+    }
+  });
   try { datenbank.db.run('ALTER TABLE orders ADD COLUMN valid_until TEXT DEFAULT NULL'); } catch {}
   try { datenbank.db.run('ALTER TABLE orders ADD COLUMN origin_quote_number TEXT DEFAULT NULL'); } catch {}
   // Zahlung: Kundenrechnung (Auftrag) und Lieferantenrechnung (Bestellung).

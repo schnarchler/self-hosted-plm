@@ -87,8 +87,9 @@ router.get('/api/search', (req, res) => {
 
   if (cls) return res.json({ ...empty, items: shown, items_total, class_counts, class: cls });
 
-  const wp = likeAll(tokens, ['number', 'name', 'description', 'customer']);
-  const projects = all(`SELECT * FROM projects WHERE ${wp.sql} LIMIT 10`, wp.params);
+  const wp = likeAll(tokens, ['p.number', 'p.name', 'p.description', 'p.customer', 'c.name']);
+  const projects = all(`SELECT p.*, COALESCE(c.name, NULLIF(p.customer,'')) AS customer_name
+    FROM projects p LEFT JOIN customers c ON c.id=p.customer_id WHERE ${wp.sql} LIMIT 10`, wp.params);
 
   const wd = likeAll(tokens, ['d.original_name', 'd.notes']);
   const datasets = all(`SELECT d.id, d.original_name, d.ds_type, d.file_size,

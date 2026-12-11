@@ -183,6 +183,9 @@ ECO-Weg steht dort weiterhin zur Verfügung.
 - Beliebige Hierarchietiefe (ASM in ASM)
 - **Projektfarben** – jedem Projekt eine Farbe geben; sie erscheint als Streifen in der
   Liste, färbt die Nummernkachel und markiert das offene Projekt im Brotkrumenpfad
+- **Projekt, Kunde und Auftrag verknüpft** – Kunde des Projekts aus der Kundenliste, Auftrag mit
+  Projekt (auch bevor es Teile gibt); das Projekt zeigt seine Aufträge, der Kunde seine Projekte;
+  „📁 Projekt anlegen“ macht aus einem Auftrag direkt das Konstruktionsprojekt
 - Revisionsverwaltung rev1, rev2, … (alle alten Revisionen bleiben erhalten)
 - Freigabe-Workflow: DFT → REL → ECO → neue Revision, optional mit Vier-Augen-Prüfung (REV)
 - Stückliste (BOM) pro Revision – mehrere Positionen gleichzeitig hinzufügen (Warenkorb)
@@ -845,7 +848,7 @@ Die wichtigsten Testdateien:
 |---|---|
 | `test/sperre.test.js` | geteiltes Datenverzeichnis: Warten und Übernehmen, Änderung von aussen, verwaiste Sperren, Checkout-Verzeichnis pro PC, Sperre beim Verschieben, fehlender Datenordner, Checkout-Vermerke, Datenstand |
 | `test/smoke.test.js` | Aufträge, Preis-Sync Auftrag ↔ Produktion, Lagerbuchungen, Backups |
-| `test/workflow.test.js` | Projektfarben, Klassifizierungs-Ableitung, 3MF-Druckparameter, Revisionsfixierung, einfacher Workflow, Normteil-Einkauf, Materialabzug, Angebotsphase, Kundenlöschung |
+| `test/workflow.test.js` | Projektfarben, Klassifizierungs-Ableitung, 3MF-Druckparameter, Revisionsfixierung, einfacher Workflow, Normteil-Einkauf, Materialabzug, Angebotsphase, Kundenlöschung, Projekt ↔ Kunde ↔ Auftrag |
 | `test/revisionen.test.js` | gelieferter Stand (Fixieren, Sperre, Lösen, Korrektur, Check-in), Revisionsvergleich, ECO-Übernahme, Suche mit Klassifizierung, Umbenennen von Klassifizierungen |
 | `test/backup.test.js` | Sicherung anlegen, wiederherstellen (Liste, `.db`, ZIP), Papierkorb, Schema-Update älterer Sicherungen |
 | `test/i18n.test.js` | Übersetzung: jeder `_t('…')`-Text hat einen englischen Eintrag, keine verwaisten Einträge, Platzhalter stimmen, Sprache für neue und bestehende Installationen |

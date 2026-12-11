@@ -35,21 +35,49 @@ function _renderProjectColors(sel) {
 }
 function _pickProjectColor(v) { _renderProjectColors(v); }
 
-function openNewProjectModal() {
+// Titel und Knopf je nachdem, ob ein Projekt angelegt oder bearbeitet wird
+function _projectModalMode(isNew) {
+  document.getElementById('pm-title').textContent = isNew ? _t('Neues Projekt') : _t('Projekt bearbeiten');
+  document.getElementById('pm-save').textContent = isNew ? _t('Anlegen') : _t('Speichern');
+}
+
+// preset: { name, description, customerId, customerFree, orderId } — z.B. aus
+// dem Kunden oder aus einem Auftrag; orderId: der Auftrag bekommt das neue Projekt
+let _newProjectOrderId = null;
+async function openNewProjectModal(preset = {}) {
   editingProjectId = null;
-  set('pm-name', ''); set('pm-desc', ''); set('pm-customer', '');
+  _newProjectOrderId = preset.orderId || null;
+  state.customers = await api('/api/customers');
+  set('pm-name', preset.name || ''); set('pm-desc', preset.description || '');
+  setCustomerFor('pm', preset.customerId, preset.customerFree);
   _renderProjectColors('');
+  _projectModalMode(true);
   openModal('projectModal');
 }
 
 async function saveProject() {
   const name = V('pm-name'); if (!name) return toast(_t('Name fehlt'),'err');
-  const body = { name, description: V('pm-desc'), customer: V('pm-customer'), color: V('pm-color') || null };
+  const c = _pickedCustomer('pm');
+  const body = { name, description: V('pm-desc'), customer_id: c.id, customer: c.free || '', color: V('pm-color') || null };
   if (editingProjectId) {
-    await api(`/api/projects/${editingProjectId}`, 'PUT', body);
+    const id = editingProjectId;
+    await api(`/api/projects/${id}`, 'PUT', body);
     toast(_t('Projekt aktualisiert'),'ok');
+    closeModal('projectModal'); editingProjectId = null;
+    // Im offenen Projekt bleiben, Kunde und Beschreibung sind gleich aktuell
+    if (state.project?.id === id) { await openProject(id); loadStats(); return; }
   } else {
-    await api('/api/projects','POST',body);
+    const p = await api('/api/projects','POST',body);
+    const orderId = _newProjectOrderId; _newProjectOrderId = null;
+    closeModal('projectModal');
+    if (orderId) {
+      // Aus dem Auftrag angelegt: verknüpfen und im Auftrag bleiben
+      const o = await api(`/api/orders/${orderId}`);
+      await api(`/api/orders/${orderId}`, 'PUT', { ...o, project_id: p.id });
+      toast(_t('Projekt {number} angelegt und mit dem Auftrag verknüpft', { number: p.number }), 'ok');
+      loadStats();
+      return openOrderDetail(orderId);
+    }
     toast(_t('Projekt angelegt'),'ok');
   }
   closeModal('projectModal'); editingProjectId=null;
@@ -57,10 +85,14 @@ async function saveProject() {
 }
 
 async function editProject(id) {
-  const p = await api(`/api/projects/${id}`);
+  const [p, customers] = await Promise.all([api(`/api/projects/${id}`), api('/api/customers')]);
+  state.customers = customers;
   editingProjectId = id;
-  set('pm-name',p.name); set('pm-desc',p.description); set('pm-customer',p.customer);
+  _newProjectOrderId = null;
+  set('pm-name',p.name); set('pm-desc',p.description);
+  setCustomerFor('pm', p.customer_id, p.customer);
   _renderProjectColors(p.color || '');
+  _projectModalMode(false);
   openModal('projectModal');
 }
 

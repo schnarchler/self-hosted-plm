@@ -519,26 +519,40 @@ const _CUST_ORDER_GROUPS = [
 ];
 const _CUST_OPEN_STATUSES = ['QUOTE', 'DRAFT', 'CONFIRMED', 'DELIVERED'];
 
-// Aus dem Kunden direkt in den Beleg springen, nicht nur in die Liste
-async function _openFromCustomer(view, id) {
+// Aus Kunde oder Projekt direkt in den Datensatz springen, nicht nur in die Liste
+async function _gotoRecord(view, id) {
   await gotoView(view);
-  if (view === 'orders') openOrderDetail(id); else openDeliveryDetail(id);
+  ({ orders: openOrderDetail, deliveries: openDeliveryDetail, projects: openProject, customers: openCustomerDetail })[view](id);
 }
 
-function _custOrderRow(o) {
+// Auftrag als Zeile in Kunde und Projekt; extra: weitere Angaben in der zweiten Zeile
+const _custOrderRow = o => _orderDocRow(o);
+function _orderDocRow(o, extra = []) {
   const today = new Date().toISOString().slice(0, 10);
   const validity = o.status === 'QUOTE' && o.valid_until
     ? (o.valid_until < today ? `<span style="color:var(--red)">${_t('abgelaufen {date}', { date: fmtD(o.valid_until) })}</span>` : _t('gültig bis {date}', { date: fmtD(o.valid_until) }))
     : '';
   const meta = [esc(o.number), o.order_date ? fmtD(o.order_date) : '', validity,
-    o.status !== 'QUOTE' && o.delivery_date ? '📅 ' + fmtD(o.delivery_date) : ''].filter(Boolean).join(' · ');
-  return _partnerDocRow(`_openFromCustomer('orders',${o.id})`, stBadge('order', o.status), o.title, meta, fmtCHF(o.total || 0), o.item_count);
+    o.status !== 'QUOTE' && o.delivery_date ? '📅 ' + fmtD(o.delivery_date) : '', ...extra].filter(Boolean).join(' · ');
+  return _partnerDocRow(`_gotoRecord('orders',${o.id})`, stBadge('order', o.status), o.title, meta, fmtCHF(o.total || 0), o.item_count);
 }
 function _custDeliveryRow(d) {
   const meta = [esc(d.number), d.order_number ? _t('Auftrag {number}', { number: esc(d.order_number) }) : '',
     d.delivery_date ? fmtD(d.delivery_date) : ''].filter(Boolean).join(' · ');
-  return _partnerDocRow(`_openFromCustomer('deliveries',${d.id})`, stBadge('delivery', d.status), d.title, meta,
+  return _partnerDocRow(`_gotoRecord('deliveries',${d.id})`, stBadge('delivery', d.status), d.title, meta,
     d.total != null ? fmtCHF(d.total) : '—', d.item_count);
+}
+
+// Projekt des Kunden: Nummer in der Projektfarbe, Name, Umfang, zuletzt geändert
+function _custProjectRow(p) {
+  return `<div class="partner-row" onclick="_gotoRecord('projects',${p.id})">
+    ${_pjNum(p)}
+    <div style="min-width:0">
+      <div class="partner-row-title">${esc(p.name)}</div>
+      <div class="partner-row-meta">${_t(p.item_count === 1 ? '1 Item' : '{n} Items', { n: p.item_count })}</div>
+    </div>
+    <div class="partner-row-meta">${_pjAgo(p.updated_at || p.created_at)}</div>
+  </div>`;
 }
 
 async function _copyCustomerAddress(id) {
@@ -561,6 +575,7 @@ async function openCustomerDetail(id) {
   document.getElementById('dp-tabs').innerHTML = `
     <button class="tab active" onclick="switchTab(this,'cd-overview')">${_t('Übersicht')}</button>
     <button class="tab" onclick="switchTab(this,'cd-orders')">${_t('Aufträge')}${_partnerTabCount(c.orders.length)}</button>
+    <button class="tab" onclick="switchTab(this,'cd-projects')">${_t('Projekte')}${_partnerTabCount(c.projects.length)}</button>
     <button class="tab" onclick="switchTab(this,'cd-deliveries')">${_t('Produktion')}${_partnerTabCount(c.deliveries.length)}</button>
     ${c.changelog ? `<button class="tab" onclick="switchTab(this,'cd-log')">${_t('Verlauf')}</button>` : ''}`;
 
@@ -570,6 +585,7 @@ async function openCustomerDetail(id) {
       <div class="partner-actions">
         <button class="btn btn-primary btn-sm" onclick="openOrderModal(null,{customerId:${c.id}})">${_t('+ Auftrag')}</button>
         <button class="btn btn-ghost btn-sm" onclick="openOrderModal(null,{customerId:${c.id},status:'QUOTE'})">${_t('+ Angebot')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="openNewProjectModal({customerId:${c.id}})">${_t('+ Projekt')}</button>
         <span style="flex:1"></span>
         <button class="btn btn-ghost btn-sm" onclick="openCustomerModal(${c.id})">${_t('✏️ Bearbeiten')}</button>
         <button class="btn btn-red btn-sm" onclick="delCustomer(${c.id})">${_t('🗑 Löschen')}</button>
@@ -590,6 +606,9 @@ async function openCustomerDetail(id) {
         <span>${_t('Umsatz')} <b style="font-family:var(--mono);color:var(--t1)">${fmtCHF(c.revenue || 0)}</b></span></div>
         ${_partnerGroups(_CUST_ORDER_GROUPS, c.orders, _custOrderRow)}`
         : _partnerEmpty(_t('Noch keine Aufträge für diesen Kunden.'))}
+    </div>
+    <div id="cd-projects" style="display:none">
+      ${c.projects.length ? _partnerList(c.projects.map(_custProjectRow)) : _partnerEmpty(_t('Noch keine Projekte für diesen Kunden.'))}
     </div>
     <div id="cd-deliveries" style="display:none">
       ${c.deliveries.length ? _partnerList(c.deliveries.map(_custDeliveryRow)) : _partnerEmpty(_t('Keine Produktionsaufträge'))}
@@ -639,7 +658,7 @@ function _render_orderRows() {
   const t = _orderFilter.text.toLowerCase(); const s = _orderFilter.status;
   const df = _orderFilter.dateFrom; const dt = _orderFilter.dateTo;
   const rows = (state.orders||[]).filter(o =>
-    (!t || o.title.toLowerCase().includes(t) || (o.customer_name||'').toLowerCase().includes(t) || o.number.includes(t)) &&
+    (!t || [o.title, o.customer_name, o.number, o.project_number, o.project_name].some(v => String(v || '').toLowerCase().includes(t))) &&
     (!s || o.status === s) &&
     (!df || (o.order_date||'') >= df) &&
     (!dt || (o.order_date||'') <= dt) &&
@@ -649,8 +668,8 @@ function _render_orderRows() {
   if (!el) return;
   el.innerHTML = rows.map(o=>`<tr data-id="${o.id}" onclick="openOrderDetail(${o.id})">
     <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${o.number}</td>
-    <td style="font-weight:500">${esc(o.title)}</td>
-    <td style="color:var(--t2)">${o.customer_name||'—'}</td>
+    <td style="font-weight:500">${esc(o.title)}${o.project_number ? `<div style="font-size:12px;font-weight:400;color:var(--t3);margin-top:2px">📁 ${esc(o.project_number)} ${esc(o.project_name)}</div>` : ''}</td>
+    <td style="color:var(--t2)">${esc(o.customer_name)||'—'}</td>
     <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${(o.items||[]).length}</td>
     <td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${_stSel('order',o.id,o.status)}${o.status === 'INVOICED' ? _payBadge(o) : ''}</div></td>
     <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(o.order_date)}</td>
@@ -822,6 +841,8 @@ async function openOrderDetail(id) {
   document.getElementById('dp-title').innerHTML = `<strong>${o.number}</strong>&nbsp;${esc(o.title)}`
     + (o.status === 'QUOTE' ? ` <span class="chip" style="margin-left:6px">${_t('Angebot')}${
       o.valid_until ? ' · ' + _t('gültig bis {date}', { date: fmtD(o.valid_until) }) : ''}</span>` : '')
+    + (o.project_id ? ` <span class="chip" style="margin-left:4px;cursor:pointer${o.project_color ? ';border-color:' + esc(o.project_color) + '66;color:' + esc(o.project_color) : ''}"
+        title="${_t('Projekt öffnen')}" onclick="_gotoRecord('projects',${o.project_id})">📁 ${esc(o.project_number)}</span>` : '')
     + (o.origin_quote_number && o.origin_quote_number !== o.number
         ? ` <span class="chip" style="margin-left:4px" title="${_t('Ursprüngliche Angebotsnummer')}">${esc(o.origin_quote_number)}</span>` : '');
   document.getElementById('dp-tabs').innerHTML = `
@@ -845,7 +866,13 @@ async function openOrderDetail(id) {
       <div class="sep-label">${_t('Auftragsdaten')}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;margin-bottom:12px">
         <div><div class="ps-label">Status</div>${_stSel('order',id,o.status)}</div>
-        <div><div class="ps-label">${_t('Kunde')}</div>${o.customer_name||'—'}</div>
+        <div><div class="ps-label">${_t('Kunde')}</div>${o.customer_id
+          ? `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();_gotoRecord('customers',${o.customer_id})">${esc(o.customer_name)}</a>`
+          : esc(o.customer_name_free) || '—'}</div>
+        <div style="grid-column:span 2"><div class="ps-label">${_t('Projekt')}</div>${o.project_id
+          ? `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();_gotoRecord('projects',${o.project_id})">${esc(o.project_number)} ${esc(o.project_name)}</a>`
+          : `<span style="color:var(--t3)">${_t('keins')}</span>
+             <button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="_projectFromOrder(${id})" title="${_t('Neues Projekt mit Bezeichnung, Kunde und Notizen dieses Auftrags')}">${_t('📁 Projekt anlegen')}</button>`}</div>
         <div><div class="ps-label">${_t('Datum')}</div>${fmtD(o.order_date)}</div>
         <div><div class="ps-label">${_t('Lieferdatum')}</div><span id="od-delivery-date">${fmtD(o.delivery_date)}</span></div>
         <div><div class="ps-label">${_t('MwSt.')}</div>${o.tax_rate??0} % ${o.include_tax?'<span style="color:var(--green);font-size:13px">' + _t('(ausgewiesen)') + '</span>':'<span style="color:var(--t3);font-size:13px">' + _t('(ohne)') + '</span>'}</div>
@@ -873,6 +900,14 @@ async function openOrderDetail(id) {
     </div>`;
   _markActiveRow(o.id);
   showDetail();
+}
+
+// Auftrag erhalten, jetzt konstruieren: Projekt mit Bezeichnung, Kunde und
+// Notizen des Auftrags anlegen, der Auftrag wird damit verknüpft
+async function _projectFromOrder(id) {
+  const o = await api(`/api/orders/${id}`);
+  openNewProjectModal({ name: o.title, description: o.notes || '', customerId: o.customer_id,
+    customerFree: o.customer_id ? null : o.customer_name_free, orderId: o.id });
 }
 
 async function orderToDelivery(orderId) {

@@ -66,10 +66,11 @@ const HIST_FMT = {
   customer: _histRef('SELECT name as n FROM customers WHERE id=?'),
   supplier: _histRef('SELECT name as n FROM suppliers WHERE id=?'),
   order:    _histRef('SELECT number as n FROM orders WHERE id=?'),
+  project:  _histRef("SELECT number || ' ' || name as n FROM projects WHERE id=?"),
   item:     _histRef('SELECT item_number as n FROM items WHERE id=?'),
   material: _histRef('SELECT name as n FROM raw_materials WHERE id=?'),
 };
-const HIST_NUMERIC = new Set(['num', 'pct', 'money', 'customer', 'supplier', 'order', 'item', 'material']);
+const HIST_NUMERIC = new Set(['num', 'pct', 'money', 'customer', 'supplier', 'order', 'project', 'item', 'material']);
 function histDiff(before, after, fields) {
   const parts = [];
   for (const [key, label, kind = 'text', names] of fields) {
@@ -93,7 +94,7 @@ const _histPos = r => `„${HIST_FMT.text(r?.description || '')}"`;
 const _histDoc = r => [r.number, r.title || r.name].filter(Boolean).join(' – ');
 const ORDER_HIST = [
   ['title', 'Bezeichnung'], ['status', 'Status', 'text', ORDER_ST_LABEL],
-  ['customer_id', 'Kunde', 'customer'], ['customer_name_free', 'Kunde (Freitext)'],
+  ['customer_id', 'Kunde', 'customer'], ['customer_name_free', 'Kunde (Freitext)'], ['project_id', 'Projekt', 'project'],
   ['order_date', 'Datum', 'date'], ['delivery_date', 'Lieferdatum', 'date'], ['valid_until', 'Gültig bis', 'date'],
   ['tax_rate', 'MwSt.', 'pct'], ['include_tax', 'MwSt. ausweisen', 'bool'], ['discount_pct', 'Rabatt', 'pct'],
   ['payment_terms', 'Zahlungsbedingungen'], ['estimated_hours', 'Arbeitszeit (h)', 'num'],
@@ -134,7 +135,8 @@ const PO_ITEM_HIST = [
   ['unit_price', 'Preis', 'money'], ['notes', 'Notizen'],
 ];
 // PLM: Projekt, Item, Druckparameter einer Revision, Änderungsantrag
-const PROJECT_HIST = [['name', 'Name'], ['description', 'Beschreibung'], ['customer', 'Kunde'], ['color', 'Farbe']];
+const PROJECT_HIST = [['name', 'Name'], ['description', 'Beschreibung'], ['customer_id', 'Kunde', 'customer'],
+  ['customer', 'Kunde (Freitext)'], ['color', 'Farbe']];
 const ITEM_HIST = [
   ['name', 'Name'], ['source_url', 'Quelle'], ['classification', 'Klassifizierung'], ['notes', 'Notizen'],
 ];
