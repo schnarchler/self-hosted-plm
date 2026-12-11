@@ -172,3 +172,38 @@ router.delete('/api/time-entries/:id', (req, res) => {
   run('DELETE FROM time_entries WHERE id=?', [req.params.id]);
   res.json({ success: true });
 });
+
+// ── STOPPUHR ──────────────────────────────────────────────────
+// Eine laufende Uhr pro Person. Gestoppt wird im Browser: Der Dialog schlägt
+// Von–Bis vor, legt den Eintrag über POST /api/time-entries an und löscht dann
+// die Uhr — so lässt sich eine vergessene Uhr vor dem Speichern korrigieren.
+const _timerKey = req => req.plmUser?.id ?? 0;
+function _timerOf(req) {
+  const t = get('SELECT * FROM time_timers WHERE user_key=?', [_timerKey(req)]);
+  if (!t) return null;
+  const target = t.item_id
+    ? get('SELECT id, item_number AS number, name, item_type, project_id FROM items WHERE id=?', [t.item_id])
+    : t.project_id ? get('SELECT id, number, name FROM projects WHERE id=?', [t.project_id])
+    : get('SELECT id, number, title AS name FROM orders WHERE id=?', [t.order_id]);
+  const kind = t.item_id ? 'item' : t.project_id ? 'project' : 'order';
+  return { id: t.id, kind, target_id: t.item_id || t.project_id || t.order_id, started_at: t.started_at,
+    description: t.description || '', target: target || null, missing: !target };
+}
+router.get('/api/timer', (req, res) => res.json(_timerOf(req)));
+router.post('/api/timer', (req, res) => {
+  if (_timerOf(req)) return res.status(409).json({ error: 'Es läuft schon eine Stoppuhr — erst stoppen', timer: _timerOf(req) });
+  const item_id = +req.body.item_id || null;
+  const project_id = item_id ? null : +req.body.project_id || null;
+  const order_id = item_id || project_id ? null : +req.body.order_id || null;
+  if (!item_id && !project_id && !order_id) return res.status(400).json({ error: 'Auftrag, Projekt oder Item fehlt' });
+  if (item_id && !get('SELECT 1 AS y FROM items WHERE id=?', [item_id])) return res.status(400).json({ error: 'Item nicht gefunden' });
+  if (project_id && !get('SELECT 1 AS y FROM projects WHERE id=?', [project_id])) return res.status(400).json({ error: 'Projekt nicht gefunden' });
+  if (order_id && !get('SELECT 1 AS y FROM orders WHERE id=?', [order_id])) return res.status(400).json({ error: 'Auftrag nicht gefunden' });
+  run('INSERT INTO time_timers (user_key, item_id, project_id, order_id, started_at, description) VALUES (?,?,?,?,?,?)',
+    [_timerKey(req), item_id, project_id, order_id, new Date().toISOString(), String(req.body.description || '').slice(0, 500)]);
+  res.json(_timerOf(req));
+});
+router.delete('/api/timer', (req, res) => {
+  run('DELETE FROM time_timers WHERE user_key=?', [_timerKey(req)]);
+  res.json({ success: true });
+});

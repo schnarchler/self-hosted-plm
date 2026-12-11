@@ -224,7 +224,8 @@ Implement (creates the revision to work in for each part) → Done.
 - **Time tracking per person**: every entry with its person and the hourly rate at the time it
   was logged; data sheet with **development time** and **development costs** (including the BOM,
   total only); the Times tab shows an **overview by person** (costs for admins only); in a team
-  only admins log time for others, everyone else only for themselves; time can also be logged
+  only admins log time for others, everyone else only for themselves; **⏱ quick entry** at the top,
+  a **stopwatch** per person (survives reloads), a prompt for the time on check-in; time can also be logged
   **directly on a project** (meetings, concept), its overview including all parts
 - Checkout import: optionally open the new item right away
 - **Virtual (phantom) assemblies**: only structure the BOM; no short code, not in orders; costing
@@ -742,7 +743,7 @@ PLM/
 │       │   ├── 01-core.js …  13-normteile-einkauf.js
 │       │   ├── 14-qr.js      ← QR encoder (standalone, no external library)
 │       │   ├── 15-mindmap.js ← dependency graph (SVG, pan/zoom)
-│       │   ├── 16-benutzer.js …  19-rueckmeldung.js ← users, change requests, traceability, feedback
+│       │   ├── 16-benutzer.js …  20-zeiterfassung.js ← users, change requests, traceability, feedback, stopwatch
 │       │   └── (load order in index.html, shared global scope)
 │       └── styles.css     ← design system (dark theme, high-contrast palette)
 ├── plm.config             ← configuration of this PC: data_dir, checkout_dir, port, cad_path, prusaslicer, bambustudio, crealityprint (created automatically)

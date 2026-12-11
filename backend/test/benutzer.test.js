@@ -364,6 +364,18 @@ test('Zeiterfassung: Nicht-Admins nur für sich selbst, Admins für alle', async
   await ok(`/api/projects/${proj.id}`, { method: 'DELETE', cookie: anna });
 });
 
+test('Stoppuhr: jede Person hat ihre eigene', async () => {
+  const proj = (await ok('/api/projects', { method: 'POST', body: { name: 'Uhren' }, cookie: anna })).body;
+  await ok('/api/timer', { method: 'POST', body: { project_id: proj.id }, cookie: ben });
+  assert.strictEqual((await ok('/api/timer', { cookie: anna })).body, null, 'Annas Uhr läuft nicht');
+  await ok('/api/timer', { method: 'POST', body: { project_id: proj.id, description: 'Anna' }, cookie: anna });
+  assert.deepStrictEqual([(await ok('/api/timer', { cookie: ben })).body.description, (await ok('/api/timer', { cookie: anna })).body.description], ['', 'Anna']);
+  await ok('/api/timer', { method: 'DELETE', cookie: ben });
+  assert.strictEqual((await ok('/api/timer', { cookie: ben })).body, null);
+  assert.ok((await ok('/api/timer', { cookie: anna })).body, 'Bens Stopp lässt Annas Uhr laufen');
+  await ok('/api/timer', { method: 'DELETE', cookie: anna });
+});
+
 test('Rückmeldungen: jeder reicht ein, nur Admins sehen und erledigen sie', async () => {
   const sent = { kind: 'BUG', text: 'Dropdown abgeschnitten\nim Dialog',
     context: { view: 'Projekte', item: '003-prt-003 – Abdeckung', errors: ['GET /api/x → 500 kaputt'], pin_hash: 'nicht übernehmen' } };

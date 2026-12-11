@@ -202,7 +202,8 @@ ECO-Weg steht dort weiterhin zur Verfügung.
 - **Zeiterfassung pro Person** – jede Zeit mit Person und dem Stundensatz beim Erfassen;
   Datenblatt mit **Entwicklungszeit** und **Entwicklungskosten** (samt Stückliste, nur das Total);
   im Tab Zeiten die **Übersicht nach Person** (Kosten nur für Admins); im Team erfassen nur
-  Admins Zeiten für andere, alle anderen nur für sich selbst; Zeit auch **direkt am Projekt**
+  Admins Zeiten für andere, alle anderen nur für sich selbst; **⏱ Schnellerfassung** oben,
+  **Stoppuhr** pro Person (läuft auch nach Neuladen weiter), Frage nach der Zeit beim Check-in; Zeit auch **direkt am Projekt**
   (Besprechung, Konzept), die Übersicht dort samt allen Teilen
 - Checkout-Import: neues Item auf Wunsch gleich öffnen
 - **Virtuelle Baugruppen (Phantom)** – ordnen nur die Stückliste: kein Kurzcode, nicht in Aufträgen;
@@ -702,7 +703,7 @@ PLM/
 │       │   ├── 01-core.js …  13-normteile-einkauf.js
 │       │   ├── 14-qr.js      ← QR-Encoder (eigenständig, keine externe Bibliothek)
 │       │   ├── 15-mindmap.js ← Abhängigkeitsgraph (SVG, Pan/Zoom)
-│       │   ├── 16-benutzer.js …  19-rueckmeldung.js ← Benutzer, Änderungsanträge, Rückverfolgung, Rückmeldungen
+│       │   ├── 16-benutzer.js …  20-zeiterfassung.js ← Benutzer, Änderungsanträge, Rückverfolgung, Rückmeldungen, Stoppuhr
 │       │   └── (Ladereihenfolge in index.html, gemeinsamer globaler Scope)
 │       └── styles.css     ← Design-System (Dark Theme, kontraststarke Palette)
 ├── plm.config             ← Konfiguration dieses PCs: data_dir, checkout_dir, port, cad_path, prusaslicer, bambustudio, crealityprint (wird auto-erstellt)

@@ -432,6 +432,35 @@ test('Arbeitszeit direkt am Projekt: Liste, Übersicht samt Teilen, Auswertung, 
   assert.ok(gone.items.some(i => i.project_level && i.hours === 2));
 });
 
+test('Zeit leichter erfassen: Check-in kennt die Checkout-Zeit, Stoppuhr läuft auf dem Server', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Stoppuhr' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Hebel', item_type: 'prt' });
+  await uploadText(await firstRev(teil.id), 'hebel.stl', 'solid h\nendsolid h\n');
+  const vorher = Date.now();
+  const co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  const ci = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.deepStrictEqual([ci.checked_out.item_id, ci.checked_out.item_number], [teil.id, teil.item_number]);
+  const since = Date.parse(ci.checked_out.since);
+  assert.ok(since >= vorher - 1000 && since <= Date.now(), 'Zeitpunkt des Auscheckens');
+
+  // Stoppuhr: eine pro Person, Ziel wird geprüft
+  await api('/api/timer', 'DELETE');
+  assert.strictEqual(await api('/api/timer'), null);
+  assert.strictEqual((await apiFails('/api/timer', 'POST', { item_id: 999999 })).status, 400);
+  assert.strictEqual((await apiFails('/api/timer', 'POST', {})).status, 400);
+  const t = await api('/api/timer', 'POST', { item_id: teil.id, project_id: proj.id, description: 'Skizze' });
+  assert.deepStrictEqual([t.kind, t.target_id, t.target.number, t.description, t.missing], ['item', teil.id, teil.item_number, 'Skizze', false]);
+  assert.strictEqual((await apiFails('/api/timer', 'POST', { project_id: proj.id })).status, 409, 'läuft schon');
+  assert.strictEqual((await api('/api/timer')).id, t.id, 'auch nach dem Neuladen');
+  await api('/api/timer', 'DELETE');
+  const p = await api('/api/timer', 'POST', { project_id: proj.id });
+  assert.deepStrictEqual([p.kind, p.target.name], ['project', 'Stoppuhr']);
+  // Ziel gelöscht: die Uhr meldet es, statt still zu verschwinden
+  await api(`/api/projects/${proj.id}`, 'DELETE');
+  assert.strictEqual((await api('/api/timer')).missing, true);
+  await api('/api/timer', 'DELETE');
+});
+
 test('Mindmap zeigt die Varianten des Teils in der Mitte', async () => {
   const proj = await api('/api/projects', 'POST', { name: 'Varianten' });
   const mk = (n, t = 'prt') => api(`/api/projects/${proj.id}/items`, 'POST', { name: n, item_type: t });

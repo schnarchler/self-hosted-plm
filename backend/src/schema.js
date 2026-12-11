@@ -493,6 +493,16 @@ function applySchema() {
     created_at TEXT DEFAULT (datetime('now'))
   )`);
 
+  // Laufende Stoppuhr: eine pro Person (user_key 0 = ohne Person). Liegt in der
+  // Datenbank, damit sie ein Neuladen und den Wechsel an einen anderen PC übersteht.
+  datenbank.db.run(`CREATE TABLE IF NOT EXISTS time_timers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_key INTEGER NOT NULL UNIQUE,
+    item_id INTEGER, project_id INTEGER, order_id INTEGER,
+    started_at TEXT NOT NULL,
+    description TEXT DEFAULT ''
+  )`);
+
   datenbank.db.run(`CREATE TABLE IF NOT EXISTS applied_migrations (key TEXT PRIMARY KEY)`);
 
   // One-time data migration: lowercase item types/numbers, revisions letters→numbers

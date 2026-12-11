@@ -20,6 +20,7 @@ async function loadTimeEntries(orderId) {
       <div class="sep-label" style="margin:0;flex:1">${_t('Zeiterfassung')}</div>
       <span style="font-size:13px;color:var(--t3)">${_t('Total:')} <strong style="color:var(--t1)">${_fmtDur(totalH)}</strong></span>
       ${billableAmt>0?`<span style="font-size:13px;color:var(--green)">${_t('verrechenbar:')} <strong>${_fmtDur(billableH - noRateH)} = ${fmtCHF(billableAmt)}</strong></span>`:''}
+      ${_timerButton('order', orderId)}
       <button class="btn btn-primary btn-sm" onclick="openTimeModal()">${_t('+ Eintrag')}</button>
     </div>
     ${noRateH > 0 ? `<div style="font-size:13px;color:var(--amber);margin-bottom:8px">⚠ ${_t('{time} verrechenbar, aber kein Standard-Stundensatz — sie kommen nicht auf die Rechnung. Unter Einstellungen → Belege & Preise hinterlegen.', { time: _fmtDur(noRateH) })}</div>` : ''}
@@ -342,7 +343,8 @@ async function _loadTimeTab(target) {
     ${_itemTimeOverview(byUser, kind)}
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
       <span style="font-size:13px;color:var(--t3)">${entries.length ? _t('{n} Einträge · {time} gesamt', { n: entries.length, time: _fmtDur(totalH) }) : _t('Noch keine Einträge')}</span>
-      <button class="btn btn-primary btn-sm" onclick="openItemTimeModal()">${_t('+ Eintrag')}</button>
+      <div style="display:flex;gap:6px">${_timerButton(kind, id)}
+        <button class="btn btn-primary btn-sm" onclick="openItemTimeModal()">${_t('+ Eintrag')}</button></div>
     </div>
     ${entries.length ? `<div class="tbl-wrap"><table>
       <thead><tr>
@@ -416,14 +418,16 @@ function _itemTimeOverview(rows, kind = 'item') {
     </div>`;
 }
 
-function openItemTimeModal(entry) {
+// opts (nach dem Check-in): title, intro (HTML oben), cancel (Text), foot (HTML links unten)
+function openItemTimeModal(entry, opts = {}) {
   const e = entry || {};
   _showDynModal(`<div class="modal" style="max-width:380px">
     <div class="modal-head">
-      <div class="modal-title">${e.id ? _t('Zeit bearbeiten') : _t('Zeit erfassen')}</div>
+      <div class="modal-title">${opts.title || (e.id ? _t('Zeit bearbeiten') : _t('Zeit erfassen'))}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
     </div>
     <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+      ${opts.intro || ''}
       <div class="fg"><label class="fl">${_t('Datum')}</label>
         <input id="ite-date" type="date" class="fi" value="${e.date||new Date().toISOString().slice(0,10)}"></div>
       ${_teTimeFields('ite', e)}
@@ -433,7 +437,8 @@ function openItemTimeModal(entry) {
       ${_teUserField('ite', e)}
     </div>
     <div class="modal-foot">
-      <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
+      ${opts.foot || ''}
+      <button class="btn btn-ghost" onclick="_hideDynModal()">${opts.cancel || _t('Abbrechen')}</button>
       <button class="btn btn-primary" onclick="saveItemTimeEntry(${e.id||'null'})">${_t('Speichern')}</button>
     </div>
   </div>`);
@@ -697,6 +702,8 @@ async function doCheckin(folder, btn) {
     }
     toast(_checkinMessage(r), r.folder_left ? 'err' : 'ok');
     await _refreshOpenViews(null, r.revisions?.length ? null : state.activeRevId);
+    // Noch geöffnet: es wird weitergearbeitet, gefragt wird beim nächsten Check-in
+    if (!r.folder_left) askTimeAfterCheckin(r.checked_out);
   } catch (e) {
     if (btn) { btn.innerHTML = orig; btn.disabled = false; }
     toast(_t('Fehler beim Einchecken:') + ' ' + (e.message||''), 'err');

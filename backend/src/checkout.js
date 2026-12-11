@@ -640,12 +640,16 @@ router.post('/api/checkout/checkin', (req, res) => {
     // Ordner löschen. Hängt eine Datei (noch geöffnet), bleibt der Ordner als
     // Checkout bestehen — das Hochgeladene ist dann schon in PLM, ein zweiter
     // Check-in nach dem Schliessen übernimmt nichts doppelt und räumt auf.
+    // Seit wann ausgecheckt — für den Vorschlag „Arbeitszeit erfassen?“ nach dem Check-in
+    const since = get('SELECT MIN(created_at) AS t FROM checkouts WHERE host=? AND folder=?', [_thisPc(), path.basename(folder)])?.t || null;
     const left = _removeCheckoutFolder(folder);
     if (!left.length) run('DELETE FROM checkouts WHERE host=? AND folder=?', [_thisPc(), path.basename(folder)]);
     if (meta) log('item', meta.item_id, 'Eingecheckt', `${uploaded.length} Datei(en) hochgeladen, `
       + (discarded ? `${discarded} geänderte verworfen, ` : '')
       + (left.length ? `Ordner nicht gelöscht (noch geöffnet: ${left.join(', ')})` : 'Ordner gelöscht'));
-    res.json({ success: true, uploaded, revisions, discarded, folder_left: left.length ? left : undefined });
+    const checked_out = meta?.item_id && get('SELECT id FROM items WHERE id=?', [meta.item_id])
+      ? { item_id: meta.item_id, item_number: meta.item_number, item_name: meta.item_name, since } : null;
+    res.json({ success: true, uploaded, revisions, discarded, folder_left: left.length ? left : undefined, checked_out });
   } catch (err) {
     res.status(500).json({ error: 'Einchecken fehlgeschlagen: ' + err.message });
   }

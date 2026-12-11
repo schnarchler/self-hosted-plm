@@ -587,6 +587,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   // Den Update-Dialog erst danach, sonst läge er unter der Auswahl
   loadSession().then(async s => {
     if (s?.mode === 'team' && !s.user) await askWhoIsThere('select');
+    loadTimer();   // laufende Stoppuhr dieser Person
     if (updateFromLauncher && await updateChecked) showUpdateDialog();
   });
   _renderRecent();

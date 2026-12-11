@@ -24,6 +24,7 @@
       onkeydown="if(event.key==='Enter'){event.preventDefault();onSearchEnter(this.value)}">
   </div>
   <div class="tb-right">
+    <button id="tb-time" class="btn btn-ghost btn-sm tb-time" onclick="onTimeButton()" title="Zeit erfassen oder Stoppuhr starten">⏱</button>
     <button id="tb-feedback" class="btn btn-ghost btn-sm tb-feedback" onclick="openFeedbackModal()" title="Fehler melden oder Idee einreichen" style="display:none">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
     </button>
@@ -904,5 +905,6 @@
 <script src="js/17-aenderungen.js"></script>
 <script src="js/18-rueckverfolgung.js"></script>
 <script src="js/19-rueckmeldung.js"></script>
+<script src="js/20-zeiterfassung.js"></script>
 </body>
 </html>

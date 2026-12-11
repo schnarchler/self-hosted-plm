@@ -564,6 +564,25 @@ Tab **Zeiten** → **+ Eintrag**: Stunden direkt eingeben oder **Von** und **Bis
 die Stunden selbst aus (auch über Mitternacht). Gleich funktioniert der Tab **Zeiten** eines
 Projekts (6.1) und eines Auftrags (11).
 
+**Schneller erfassen** — damit nichts vergessen geht:
+- **⏱ oben in der Leiste:** Schnellerfassung von überall. Unter **Zeiterfassung** stehen das gerade
+  geöffnete Teil, Projekt oder der Auftrag und die zuletzt geöffneten; **Anderes suchen** findet
+  Teile, Projekte und Aufträge. Dauer oder Von–Bis eintragen → **Speichern**, oder **▶ Stoppuhr
+  starten**.
+- **Stoppuhr:** **▶ Stoppuhr** im Tab **Zeiten** (Teil, Baugruppe, Projekt, Auftrag) oder in der
+  Schnellerfassung. Solange sie läuft, steht oben **⏱ 1:35 · Nummer ■** (gelb, mit rotem Punkt).
+  Klick darauf → **Stoppuhr stoppen**: Von–Bis ist vorgeschlagen und lässt sich anpassen, dazu eine
+  Beschreibung → **Speichern** legt den Eintrag an. **Weiterlaufen lassen** schliesst nur den Dialog,
+  **Verwerfen** löscht die Zeit. Die Uhr gehört zur Person und liegt in der Datenbank: Sie läuft
+  nach dem Neuladen und an einem anderen PC weiter. Es läuft immer nur eine Uhr pro Person; lief
+  sie über 20 Stunden, schlägt PLM keine Uhrzeiten vor (wohl vergessen) — Dauer eintragen.
+- **Nach dem Einchecken** (siehe 9) fragt PLM **Arbeitszeit erfassen?** für das eingecheckte Teil.
+  Heute ausgecheckt: vorgeschlagen ist Auschecken bis jetzt; früher ausgecheckt: Dauer eintragen.
+  **Überspringen** lässt es sein, **Nicht mehr fragen** schaltet die Frage in diesem Browser ab —
+  wieder einschalten in der Schnellerfassung **⏱**. Läuft die Stoppuhr für dieses Teil, kommt
+  stattdessen **Stoppuhr stoppen**. Bei **⬆ Alle einchecken** und wenn der Ordner noch geöffnet
+  ist, fragt PLM nicht.
+
 **Person:** Jeder Eintrag gehört zu einer Person. Vorgewählt ist, wer gerade dran ist; im Feld
 **Person** lässt sie sich ändern. Die Person steht mit ihrer Funktion unter der Beschreibung.
 Arbeiten mehrere Personen mit PLM, wählen nur **Admins** eine andere Person: Alle anderen erfassen
@@ -776,7 +795,7 @@ bearbeiten kann. Check-in holt die Änderungen zurück ins PLM.
 
 **Arbeiten im CAD:** Dateien bearbeiten oder neue erstellen.
 
-**Einchecken:** **⬆ Einchecken** am Item oder in der Übersicht **⬆ Checkouts** (dort auch **⬆ Alle einchecken**) → übernommen werden nur **geänderte** Dateien, danach wird der Ordner gelöscht (Eintrag in der Historie). Unveränderte Dateien (gleiches Änderungsdatum oder gleicher Inhalt) bleiben in PLM unangetastet — so kann nichts versehentlich überschrieben werden. Dateien eines Unterteils (Checkout einer Baugruppe) landen in der Revision dieses Unterteils.
+**Einchecken:** **⬆ Einchecken** am Item oder in der Übersicht **⬆ Checkouts** (dort auch **⬆ Alle einchecken**) → übernommen werden nur **geänderte** Dateien, danach wird der Ordner gelöscht (Eintrag in der Historie). Unveränderte Dateien (gleiches Änderungsdatum oder gleicher Inhalt) bleiben in PLM unangetastet — so kann nichts versehentlich überschrieben werden. Dateien eines Unterteils (Checkout einer Baugruppe) landen in der Revision dieses Unterteils. Danach fragt PLM, ob du die Arbeitszeit erfassen willst (siehe 6.14).
 
 Entscheidend ist der **heutige** Stand in PLM, nicht der beim Auschecken:
 

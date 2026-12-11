@@ -59,6 +59,7 @@ async function onUserChip() {
 
 // Nach einem Wechsel ändern sich die Rechte — was davon abhängt, neu zeichnen
 function _afterUserChange() {
+  loadTimer();   // jede Person hat ihre eigene Stoppuhr
   // Kein Admin mehr: ERP-Tab der Historie schliessen (Ansicht und Tab im Detail)
   if (!isAdmin() && state.view === 'erplog') return gotoView('changelog');
   if (!isAdmin() && document.querySelector('#od-log, #dd-log, #cd-log, #sd-log, #po-log')) closeDetail();

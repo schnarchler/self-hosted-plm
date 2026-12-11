@@ -1,0 +1,281 @@
+// 20-zeiterfassung.js — Zeit leichter erfassen: Stoppuhr, Schnellerfassung (⏱ oben)
+// und die Frage nach dem Check-in. Klassisches Script mit gemeinsamem globalem
+// Scope, Ladereihenfolge siehe index.html. Die Einträge selbst legt
+// POST /api/time-entries an, wie in den Tabs „Zeiten“.
+
+// ── ZIELE ─────────────────────────────────────────────────────
+// Ein Ziel ist { kind: 'item' | 'project' | 'order', id, number, name, itemType }
+const _ztIcon = t => t.kind === 'order' ? '📋' : t.kind === 'project' ? '📁' : _itemSvg(t.itemType || 'prt');
+const _ztLabel = t => `${t.number ? t.number + ' ' : ''}${t.name || ''}`.trim();
+const _ztBody = t => ({ [`${t.kind}_id`]: t.id });
+
+// Was rechts gerade offen ist: dorthin geht die Zeit am ehesten
+function _ztOpenTarget() {
+  if (document.getElementById('detail-panel')?.classList.contains('hidden')) return null;
+  const i = state.item;
+  if (i && document.getElementById('it-sheet')) return { kind: 'item', id: i.id, number: i.item_number, name: i.name, itemType: i.item_type };
+  if (state.orderDetailId && document.getElementById('od-pos')) {
+    const o = (state.orders || []).find(x => x.id === state.orderDetailId);
+    return { kind: 'order', id: state.orderDetailId, number: o?.number, name: o?.title };
+  }
+  const p = state.project;
+  if (p && document.getElementById('pt-files')) return { kind: 'project', id: p.id, number: p.number, name: p.name };
+  return null;
+}
+// Zuletzt geöffnet (Menü links), nur was Zeit aufnehmen kann
+function _ztRecentTargets() {
+  return (_recentItems || []).filter(r => ['item', 'project', 'order'].includes(r.type) && r.itemType !== 'doc')
+    .map(r => ({ kind: r.type, id: r.id, number: r.sub || '', name: r.label, itemType: r.itemType }));
+}
+
+// Nach dem Speichern: offene Ansichten mit Zeiten neu laden
+async function _ztAfterSaved(t) {
+  if (t.kind === 'order') {
+    if (_teOrderId === t.id && document.getElementById('time-entries-list')) loadTimeEntries(t.id);
+    if (state.orderDetailId === t.id) refreshOrderPositionen(t.id);
+    return;
+  }
+  _teTarget = { kind: t.kind, id: t.id };
+  await _refreshItemDevTime();
+}
+
+// ── STOPPUHR ──────────────────────────────────────────────────
+async function loadTimer() {
+  try { state.timer = await api('/api/timer'); } catch { state.timer = null; }
+  _renderTimeButton();
+}
+const _ztElapsedMin = t => Math.max(0, Math.floor((Date.now() - Date.parse(t.started_at)) / 60000));
+
+function _renderTimeButton() {
+  const el = document.getElementById('tb-time');
+  if (!el) return;
+  const t = state.timer;
+  el.classList.toggle('running', !!t);
+  if (!t) {
+    el.innerHTML = '⏱';
+    el.title = _t('Zeit erfassen oder Stoppuhr starten');
+    return;
+  }
+  const label = t.target ? (t.target.number || t.target.name || '') : _t('gelöscht');
+  el.innerHTML = `<span class="tb-time-dot"></span>⏱ <span style="font-family:var(--mono)">${_teHM(_ztElapsedMin(t))}</span>
+    <span class="tb-time-label">${esc(label)}</span> ■`;
+  el.title = _t('Stoppuhr läuft seit {time} — klicken zum Stoppen', { time: new Date(t.started_at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) });
+}
+setInterval(() => { if (state.timer) _renderTimeButton(); }, 30000);
+
+function onTimeButton() { return state.timer ? openTimerStop() : openQuickTime(); }
+
+// Start aus einem Tab „Zeiten“ oder aus der Schnellerfassung
+async function startTimer(kind, id, description = '') {
+  if (state.timer) {
+    const same = state.timer.kind === kind && state.timer.target_id === id;
+    if (same) return openTimerStop();
+    if (!confirm(_t('Die Stoppuhr läuft schon für {name}. Zuerst stoppen und speichern?', { name: _ztLabel(state.timer.target || {}) || '—' }))) return;
+    return openTimerStop();
+  }
+  state.timer = await api('/api/timer', 'POST', { [`${kind}_id`]: id, description });
+  _renderTimeButton();
+  _ztRefreshTabs();
+  toast(_t('Stoppuhr läuft — oben auf ⏱ klicken zum Stoppen'), 'ok');
+}
+// Knopf in den Tabs „Zeiten“: ▶ Stoppuhr bzw. ■ Stoppen, wenn sie für dieses Ziel läuft
+function _timerButton(kind, id) {
+  const t = state.timer;
+  if (t && t.kind === kind && t.target_id === id)
+    return `<button class="btn btn-amber btn-sm" onclick="openTimerStop()" title="${_t('Läuft seit {time}', { time: new Date(t.started_at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) })}">■ ${_t('Stoppen')} · ${_teHM(_ztElapsedMin(t))}</button>`;
+  return `<button class="btn btn-ghost btn-sm" onclick="startTimer('${kind}',${id})" title="${_t('Zeit mitlaufen lassen — beim Stoppen entsteht der Eintrag')}">▶ ${_t('Stoppuhr')}</button>`;
+}
+function _ztRefreshTabs() {
+  if (_teOrderId && document.getElementById('time-entries-list')) loadTimeEntries(_teOrderId);
+  if (_teTarget && document.getElementById(`${_teTarget.kind}-time-list`)) _loadTimeTab(_teTarget);
+}
+
+const _ztHHMM = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+function openTimerStop() {
+  const t = state.timer;
+  if (!t) return;
+  const start = new Date(t.started_at), now = new Date();
+  const min = _ztElapsedMin(t);
+  // Unter 20 Stunden: Von–Bis vorschlagen (auch über Mitternacht); länger lief sie wohl vergessen
+  const entry = min < 20 * 60
+    ? { date: start.toLocaleDateString('sv-SE'), start_time: _ztHHMM(start), end_time: _ztHHMM(now), hours: (min || 1) / 60 }
+    : { date: start.toLocaleDateString('sv-SE') };
+  const isOrder = t.kind === 'order';
+  _showDynModal(`<div class="modal" style="max-width:420px">
+    <div class="modal-head"><div class="modal-title">⏱ ${_t('Stoppuhr stoppen')}</div>
+      <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+      ${t.missing
+        ? `<div style="color:var(--amber);font-size:13px">${_t('Das Ziel der Stoppuhr wurde inzwischen gelöscht. Die Zeit lässt sich nur noch verwerfen.')}</div>`
+        : `<div style="font-size:13px;display:flex;align-items:center;gap:6px">${_ztIcon({ kind: t.kind, itemType: t.target.item_type })}
+            <strong>${esc(_ztLabel(t.target))}</strong></div>
+          <div style="font-size:12px;color:var(--t3)">${_t('Läuft seit {date} {time} · {dur}', { date: fmtD(entry.date), time: _ztHHMM(start), dur: _teHM(min) })}
+            ${min >= 20 * 60 ? '<br><span style="color:var(--amber)">' + _t('Sehr lange — wohl vergessen zu stoppen. Bitte die Dauer eintragen.') + '</span>' : ''}</div>
+          <div class="fg"><label class="fl">${_t('Datum')}</label><input id="ts-date" type="date" class="fi" value="${entry.date}"></div>
+          ${_teTimeFields('ts', entry)}
+          <div class="fg"><label class="fl">${_t('Beschreibung')}</label>
+            <input id="ts-desc" type="text" class="fi" value="${esc(t.description || '')}" placeholder="${_t('Was hast du gemacht?')}"></div>
+          ${isOrder ? `<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+            <input type="checkbox" id="ts-billable" style="width:15px;height:15px;accent-color:var(--blue)"> ${_t('Zeit verrechnen')}</label>` : ''}`}
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-red" onclick="_discardTimer()">${_t('Verwerfen')}</button>
+      <div style="flex:1"></div>
+      <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Weiterlaufen lassen')}</button>
+      ${t.missing ? '' : `<button class="btn btn-primary" onclick="_saveTimer()">${_t('Speichern')}</button>`}
+    </div>
+  </div>`);
+  document.getElementById('ts-desc')?.focus();
+}
+async function _saveTimer() {
+  const t = state.timer;
+  const time = _teTimeValues('ts');
+  if (!time.hours || time.hours <= 0) return toast(_t('Dauer (z.B. 1:30) oder Von und Bis eingeben'), 'err');
+  const billable = document.getElementById('ts-billable')?.checked ? 1 : 0;
+  await api('/api/time-entries', 'POST', { ..._ztBody({ kind: t.kind, id: t.target_id }), date: V('ts-date'), ...time,
+    description: V('ts-desc'), billable });
+  await api('/api/timer', 'DELETE');
+  state.timer = null;
+  _hideDynModal();
+  _renderTimeButton();
+  toast(_t('Zeit erfasst: {time}', { time: _fmtDur(time.hours) }), 'ok');
+  await _ztAfterSaved({ kind: t.kind, id: t.target_id });
+  _ztRefreshTabs();
+}
+async function _discardTimer() {
+  if (!confirm(_t('Stoppuhr verwerfen? Die Zeit wird nicht gespeichert.'))) return;
+  await api('/api/timer', 'DELETE');
+  state.timer = null;
+  _hideDynModal();
+  _renderTimeButton();
+  _ztRefreshTabs();
+}
+
+// ── SCHNELLERFASSUNG (⏱ oben) ─────────────────────────────────
+let _qtTarget = null, _qtTimer = null, _qtFound = [], _qtChoices = [];
+async function openQuickTime() {
+  const open = _ztOpenTarget();
+  const recent = _ztRecentTargets().filter(r => !(open && r.kind === open.kind && r.id === open.id));
+  const choices = [...(open ? [open] : []), ...recent].slice(0, 8);
+  _qtTarget = choices[0] || null;
+  _qtChoices = choices;
+  _showDynModal(`<div class="modal" style="max-width:480px">
+    <div class="modal-head"><div class="modal-title">⏱ ${_t('Zeit erfassen')}</div>
+      <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+      <div class="fg"><label class="fl">${_t('Zeiterfassung')}</label>
+        <div id="qt-choices" class="qt-choices">${_qtChoicesHtml(choices)}</div>
+        <div style="position:relative;margin-top:6px">
+          <input class="fi" id="qt-search" placeholder="${_t('Anderes suchen: Teil, Projekt, Auftrag…')}" oninput="_qtSearch(this.value)" autocomplete="off">
+          <div id="qt-results" class="pick-results" style="display:none"></div>
+        </div></div>
+      <div class="fg"><label class="fl">${_t('Datum')}</label>
+        <input id="qt-date" type="date" class="fi" value="${new Date().toLocaleDateString('sv-SE')}"></div>
+      ${_teTimeFields('qt', {})}
+      <div class="fg"><label class="fl">${_t('Beschreibung')}</label>
+        <input id="qt-desc" type="text" class="fi" placeholder="${_t('Was hast du gemacht?')}"></div>
+      ${_teUserField('qt', {})}
+      <label id="qt-billable-row" style="display:${_qtTarget?.kind === 'order' ? 'flex' : 'none'};align-items:center;gap:8px;font-size:13px;cursor:pointer">
+        <input type="checkbox" id="qt-billable" style="width:15px;height:15px;accent-color:var(--blue)"> ${_t('Zeit verrechnen')}</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t3);cursor:pointer;border-top:1px solid var(--line);padding-top:8px">
+        <input type="checkbox" ${_checkinAsk() ? 'checked' : ''} onchange="_setCheckinAsk(this.checked)" style="width:14px;height:14px">
+        ${_t('Nach dem Einchecken nach der Arbeitszeit fragen')}</label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
+      <div style="flex:1"></div>
+      <button class="btn btn-ghost" onclick="_qtStartTimer()" title="${_t('Ohne Dauer: die Uhr läuft, beim Stoppen entsteht der Eintrag')}">▶ ${_t('Stoppuhr starten')}</button>
+      <button class="btn btn-primary" onclick="_qtSave()">${_t('Speichern')}</button>
+    </div>
+  </div>`);
+  document.getElementById(choices.length ? 'qt-hours' : 'qt-search')?.focus();
+}
+function _qtChoicesHtml(choices) {
+  if (!choices.length) return `<div class="pick-muted" style="padding:4px 0">${_t('Noch nichts geöffnet — unten suchen.')}</div>`;
+  return choices.map((c, i) => `<button type="button" class="qt-choice${_qtTarget === c ? ' picked' : ''}" onclick="_qtPick(${i})">
+    ${_ztIcon(c)} <span class="qt-choice-label">${esc(_ztLabel(c))}</span></button>`).join('');
+}
+function _qtPick(i) {
+  _qtTarget = _qtChoices[i];
+  document.getElementById('qt-choices').innerHTML = _qtChoicesHtml(_qtChoices);
+  document.getElementById('qt-billable-row').style.display = _qtTarget?.kind === 'order' ? 'flex' : 'none';
+}
+function _qtSearch(q) {
+  clearTimeout(_qtTimer);
+  const res = document.getElementById('qt-results');
+  if (!q) { res.style.display = 'none'; return; }
+  _qtTimer = setTimeout(async () => {
+    const ql = q.toLowerCase();
+    const has = (...v) => v.some(x => String(x || '').toLowerCase().includes(ql));
+    if (!state.projects) state.projects = await api('/api/projects').catch(() => []);
+    if (!state.orders) state.orders = await api('/api/orders').catch(() => []);
+    const items = (await api('/api/items-all?q=' + encodeURIComponent(q)).catch(() => [])).filter(i => i.item_type !== 'doc').slice(0, 8)
+      .map(i => ({ kind: 'item', id: i.id, number: i.item_number, name: i.name, itemType: i.item_type }));
+    const projects = state.projects.filter(p => has(p.number, p.name)).slice(0, 4).map(p => ({ kind: 'project', id: p.id, number: p.number, name: p.name }));
+    const orders = state.orders.filter(o => !['CANCELLED'].includes(o.status) && has(o.number, o.title, o.customer_name)).slice(0, 4)
+      .map(o => ({ kind: 'order', id: o.id, number: o.number, name: o.title }));
+    _qtFound = [...items, ...projects, ...orders];
+    res.innerHTML = _qtFound.length
+      ? _qtFound.map((t, i) => _pickRow(`_qtTakeFound(${i})`, `${_ztIcon(t)}<span class="pick-num">${esc(t.number || '')}</span><span>${esc(t.name || '')}</span>`)).join('')
+      : `<div class="pick-muted">${_t('Keine Treffer')}</div>`;
+    res.style.display = 'block';
+  }, 150);
+}
+function _qtTakeFound(i) {
+  const t = _qtFound[i];
+  _qtChoices = [t, ..._qtChoices.filter(c => !(c.kind === t.kind && c.id === t.id))].slice(0, 8);
+  _qtPick(0);
+  const s = document.getElementById('qt-search');
+  s.value = '';
+  document.getElementById('qt-results').style.display = 'none';
+}
+async function _qtSave() {
+  const t = _qtTarget;
+  if (!t) return toast(_t('Bitte ein Teil, Projekt oder Auftrag wählen'), 'err');
+  const time = _teTimeValues('qt');
+  if (!time.hours || time.hours <= 0) return toast(_t('Dauer (z.B. 1:30) oder Von und Bis eingeben'), 'err');
+  await api('/api/time-entries', 'POST', { ..._ztBody(t), date: V('qt-date'), ...time, description: V('qt-desc'),
+    billable: t.kind === 'order' && document.getElementById('qt-billable').checked ? 1 : 0, ..._teUserValue('qt') });
+  _hideDynModal();
+  toast(_t('Zeit erfasst: {time} auf {name}', { time: _fmtDur(time.hours), name: _ztLabel(t) }), 'ok');
+  await _ztAfterSaved(t);
+}
+async function _qtStartTimer() {
+  const t = _qtTarget;
+  if (!t) return toast(_t('Bitte ein Teil, Projekt oder Auftrag wählen'), 'err');
+  const desc = V('qt-desc');
+  _hideDynModal();
+  await startTimer(t.kind, t.id, desc);
+}
+
+// ── NACH DEM CHECK-IN ─────────────────────────────────────────
+// Wer im CAD arbeitet, checkt aus und wieder ein: Beim Einchecken fragt PLM nach
+// der Zeit, vorgeschlagen ist Auschecken bis jetzt (wenn heute ausgecheckt).
+// Abschalten pro Browser — in der Schnellerfassung ⏱ wieder einschalten.
+const _checkinAsk = () => { try { return localStorage.getItem('plm.checkinTime') !== '0'; } catch { return true; } };
+const _setCheckinAsk = on => { try { localStorage.setItem('plm.checkinTime', on ? '1' : '0'); } catch {} };
+function askTimeAfterCheckin(co) {
+  if (!co?.item_id || !_checkinAsk()) return;
+  // Läuft die Stoppuhr für dieses Teil, ist sie die genauere Quelle
+  if (state.timer?.kind === 'item' && state.timer.target_id === co.item_id) return openTimerStop();
+  const since = co.since ? new Date(co.since) : null;
+  const now = new Date();
+  const today = since && since.toLocaleDateString('sv-SE') === now.toLocaleDateString('sv-SE');
+  const entry = { date: now.toLocaleDateString('sv-SE') };
+  if (today) {
+    const min = Math.max(1, Math.round((now - since) / 60000));
+    Object.assign(entry, { start_time: _ztHHMM(since), end_time: _ztHHMM(now), hours: min / 60 });
+  }
+  _teTarget = { kind: 'item', id: co.item_id };
+  openItemTimeModal(entry, {
+    title: _t('Arbeitszeit erfassen?'),
+    intro: `<div style="font-size:13px"><strong>${esc(co.item_number)}</strong> ${esc(co.item_name || '')}</div>
+      <div style="font-size:12px;color:var(--t3)">${since ? (today
+        ? _t('Eingecheckt — ausgecheckt um {time}. Vorschlag: bis jetzt, bitte anpassen.', { time: _ztHHMM(since) })
+        : _t('Eingecheckt — ausgecheckt seit {date} {time}. Bitte die Dauer eintragen.', { date: fmtD(since.toLocaleDateString('sv-SE')), time: _ztHHMM(since) }))
+        : _t('Eingecheckt. Bitte die Dauer eintragen.')}</div>`,
+    cancel: _t('Überspringen'),
+    foot: `<label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t3);cursor:pointer;margin-right:auto">
+      <input type="checkbox" onchange="_setCheckinAsk(!this.checked)" style="width:14px;height:14px"> ${_t('Nicht mehr fragen')}</label>`,
+  });
+}
