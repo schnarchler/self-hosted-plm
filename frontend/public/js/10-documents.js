@@ -827,18 +827,19 @@ async function generateDoc(id, type) {
 
   // Billable time entries (only for invoices/orders, not quotes)
   const billableTime = !isQuote && d.billable_time?.length ? d.billable_time : [];
+  // Jeder Eintrag zum Satz seiner Person, wie beim Erfassen festgehalten
   const timeRows = billableTime.map(t => {
     const hrs = parseFloat(t.hours) || 0;
-    const cost = hrs * hourlyRate;
+    const cost = hrs * (t.rate || 0);
     return '<tr style="border-bottom:1px solid #e5e7eb">'
       +'<td style="padding:8px 6px">'+(t.description||_d('Arbeitszeit'))+(t.date?' <span style="font-size:13px;color:#9ca3af">['+t.date+']</span>':'')+'</td>'
       +'<td style="padding:8px 6px;text-align:right">'+fmtN(hrs,2)+' h</td>'
-      +'<td style="padding:8px 6px;text-align:right">'+fmtP(hourlyRate)+'/h</td>'
+      +'<td style="padding:8px 6px;text-align:right">'+fmtP(t.rate || 0)+'/h</td>'
       +(hasDiscount?'<td style="padding:8px 6px"></td>':'')
       +'<td style="padding:8px 6px;text-align:right;font-weight:600">'+fmtP(cost)+'</td>'
       +'</tr>';
   }).join('');
-  const timeTotal = billableTime.reduce((s, t) => s + (parseFloat(t.hours)||0) * hourlyRate, 0);
+  const timeTotal = billableTime.reduce((s, t) => s + (parseFloat(t.hours)||0) * (t.rate || 0), 0);
   // Grand total including quote-level Arbeitszeit + billable time + tax
   const allWorkTotal = quoteWorkCost + timeTotal;
   const workTaxExtra = d.include_tax ? allWorkTotal * (d.tax_rate || 0) / 100 : 0;
@@ -923,7 +924,7 @@ async function generateDoc(id, type) {
     +'<div class="total-row" style="color:#d97706"><span>Rabatt '+d.discount_pct+'%</span><span>-'+fmtP(d.discount_amount)+'</span></div>' : ''}
   <div class="total-row"><span>${_d('Positionen Netto')}</span><span>${fmtP(d.net)}</span></div>
   ${quoteWorkCost > 0 ? '<div class="total-row"><span>' + _d('Arbeitszeit') + '</span><span>'+fmtP(quoteWorkCost)+'</span></div>' : ''}
-  ${billableTime.length && hourlyRate > 0 ? '<div class="total-row"><span>' + _d('Arbeitszeit (verrechenbar)') + '</span><span>'+fmtP(timeTotal)+'</span></div>' : ''}
+  ${billableTime.length ? '<div class="total-row"><span>' + _d('Arbeitszeit (verrechenbar)') + '</span><span>'+fmtP(timeTotal)+'</span></div>' : ''}
   ${d.include_tax ? '<div class="total-row"><span>MwSt. '+(d.tax_rate ?? 0)+'%</span><span>'+fmtP(d.tax_amount + workTaxExtra)+'</span></div>' : ''}
   <div class="total-gross"><span>${_d('Gesamtbetrag')}</span><span>${fmtPay(grandTotal)}</span></div>
 </div>

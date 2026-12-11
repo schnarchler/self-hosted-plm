@@ -12,7 +12,7 @@ module.exports = {
 };
 
 const { saveDb, run, tx, get, all, runGetId, getSetting } = require('./datenbank');
-const { keepTimeOfOrder, rejectPhantom, flatBom, calcLineItemCost } = require('./kosten');
+const { keepTimeOfOrder, billableTimeOfOrder, rejectPhantom, flatBom, calcLineItemCost } = require('./kosten');
 const { normUnit, unitLabel, docText } = require('./einheiten');
 const { nextOrderNumber, nextDeliveryNumber } = require('./nummern');
 const { getActiveRevision } = require('./revisionsstand');
@@ -348,9 +348,10 @@ function orderInvoiceAmounts(orderId) {
   const work = [];
   if (rate > 0 && o.include_hours && o.estimated_hours > 0)
     work.push({ label: docText('Arbeitszeit'), hours: +o.estimated_hours, rate, total: o.estimated_hours * rate });
-  if (rate > 0 && o.status !== 'QUOTE') {
-    for (const t of all('SELECT * FROM time_entries WHERE order_id=? AND billable=1 AND deleted_at IS NULL ORDER BY date,id', [o.id]))
-      work.push({ label: t.description || docText('Arbeitszeit'), hours: +t.hours || 0, rate, total: (+t.hours || 0) * rate });
+  // Erfasste Zeit: jeder Eintrag zum Satz seiner Person (siehe billableTimeOfOrder)
+  if (o.status !== 'QUOTE') {
+    for (const t of billableTimeOfOrder(o.id)) if (t.rate > 0)
+      work.push({ label: t.description || docText('Arbeitszeit'), hours: +t.hours || 0, rate: t.rate, total: (+t.hours || 0) * t.rate });
   }
   const workTotal = work.reduce((s, w) => s + w.total, 0);
   const workTax = o.include_tax ? workTotal * (o.tax_rate || 0) / 100 : 0;
@@ -409,15 +410,13 @@ router.post('/api/orders/:id/to-delivery', (req, res) => {
     }
 
     if (req.body.include_time) {
-      const hourlyRateRow = get("SELECT value FROM settings WHERE key='hourly_rate'");
-      const hourlyRate = parseFloat(hourlyRateRow?.value) || 0;
-      const billable = all("SELECT * FROM time_entries WHERE order_id=? AND billable=1 ORDER BY date,id", [o.id]);
+      const billable = billableTimeOfOrder(o.id);
       const basePos = oItems.length + 1;
       billable.forEach((te, idx) => {
         const desc = ['Arbeitszeit', te.date, te.description].filter(Boolean).join(' – ');
         run(`INSERT INTO delivery_items (delivery_id,description,quantity,unit,unit_price,notes,position)
              VALUES (?,?,?,?,?,?,?)`,
-          [id, desc, te.hours, 'h', hourlyRate || null, '', basePos + idx]);
+          [id, desc, te.hours, 'h', te.rate || null, '', basePos + idx]);
       });
     }
     return id;
@@ -436,7 +435,9 @@ router.get('/api/orders/:id/invoice-data', (req, res) => {
     WHERE oi.order_id=? AND ${ON_DOCS}`, [o.id]);
   attachSubItems(o.positions);
   computeTotals(o);
-  o.billable_time = all('SELECT * FROM time_entries WHERE order_id=? AND billable=1 ORDER BY date', [o.id]);
+  // Auf der Rechnung nur Zeit mit Satz, wie im Total (orderInvoiceAmounts)
+  o.billable_time = billableTimeOfOrder(o.id).filter(t => t.rate > 0)
+    .map(t => ({ id: t.id, date: t.date, hours: t.hours, description: t.description, rate: t.rate }));
   const hrRow = get("SELECT value FROM settings WHERE key='hourly_rate'");
   o.hourly_rate = hrRow ? parseFloat(hrRow.value) || 0 : 0;
   res.json(o);

@@ -659,11 +659,24 @@ function applySchema() {
   try { datenbank.db.run('ALTER TABLE time_entries ADD COLUMN deleted_label TEXT DEFAULT NULL'); } catch {}
   try { datenbank.db.run('ALTER TABLE time_entries ADD COLUMN deleted_project_id INTEGER DEFAULT NULL'); } catch {}
   try { datenbank.db.run('ALTER TABLE time_entries ADD COLUMN deleted_project_label TEXT DEFAULT NULL'); } catch {}
+  // Zeit direkt am Projekt (Besprechung, Konzept, Recherche — noch kein Teil)
+  try { datenbank.db.run('ALTER TABLE time_entries ADD COLUMN project_id INTEGER DEFAULT NULL'); } catch {}
   // Schon früher verwaiste Zeiten: als gelöscht markieren, die Namen sind nicht mehr bekannt
   migrateOnce('time-entries-orphans-v1', () => {
     datenbank.db.run(`UPDATE time_entries SET deleted_at=datetime('now') WHERE deleted_at IS NULL AND (
       (item_id IS NOT NULL AND item_id NOT IN (SELECT id FROM items)) OR
       (item_id IS NULL AND order_id IS NOT NULL AND order_id NOT IN (SELECT id FROM orders)))`);
+  });
+  // Gelöschtes Teil / gelöschter Auftrag: die alte ID steht in einer eigenen
+  // Spalte, item_id/order_id werden leer. Sonst verweisen sie ins Leere, und
+  // der Fremdschlüssel lässt das Teil bzw. den Auftrag nicht löschen.
+  try { datenbank.db.run('ALTER TABLE time_entries ADD COLUMN deleted_item_id INTEGER DEFAULT NULL'); } catch {}
+  try { datenbank.db.run('ALTER TABLE time_entries ADD COLUMN deleted_order_id INTEGER DEFAULT NULL'); } catch {}
+  migrateOnce('time-entries-deleted-ids-v1', () => {
+    datenbank.db.run(`UPDATE time_entries SET deleted_item_id=item_id, item_id=NULL
+      WHERE deleted_at IS NOT NULL AND item_id IS NOT NULL`);
+    datenbank.db.run(`UPDATE time_entries SET deleted_order_id=order_id, order_id=NULL
+      WHERE deleted_at IS NOT NULL AND order_id IS NOT NULL`);
   });
   // Bestehende Zeiten: einmalig der heutige Satz ihrer Person bzw. der Standard
   migrateOnce('time-entry-rates-v1', () => {

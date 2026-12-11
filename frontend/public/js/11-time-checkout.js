@@ -8,24 +8,30 @@ async function loadTimeEntries(orderId) {
   _teOrderId = orderId;
   const entries = await api(`/api/time-entries?order_id=${orderId}`);
   const totalH = entries.reduce((s, e) => s + (e.hours||0), 0);
-  const billableH = entries.filter(e=>e.billable).reduce((s,e)=>s+(e.hours||0),0);
-  const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
+  // Verrechnet wird jeder Eintrag zum Satz seiner Person (bill_rate vom Server)
+  const billable = entries.filter(e => e.billable);
+  const billableH = billable.reduce((s,e)=>s+(e.hours||0),0);
+  const billableAmt = billable.reduce((s,e)=>s+(e.hours||0)*(e.bill_rate||0),0);
+  const noRateH = billable.filter(e => !(e.bill_rate > 0)).reduce((s,e)=>s+(e.hours||0),0);
   const el = document.getElementById('time-entries-list');
   if (!el) return;
   el.innerHTML = `
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
       <div class="sep-label" style="margin:0;flex:1">${_t('Zeiterfassung')}</div>
       <span style="font-size:13px;color:var(--t3)">${_t('Total:')} <strong style="color:var(--t1)">${_fmtDur(totalH)}</strong></span>
-      ${billableH>0&&hourlyRate>0?`<span style="font-size:13px;color:var(--green)">${_t('verrechenbar:')} <strong>${_fmtDur(billableH)} = ${fmtCHF(billableH*hourlyRate)}</strong></span>`:''}
+      ${billableAmt>0?`<span style="font-size:13px;color:var(--green)">${_t('verrechenbar:')} <strong>${_fmtDur(billableH - noRateH)} = ${fmtCHF(billableAmt)}</strong></span>`:''}
       <button class="btn btn-primary btn-sm" onclick="openTimeModal()">${_t('+ Eintrag')}</button>
     </div>
+    ${noRateH > 0 ? `<div style="font-size:13px;color:var(--amber);margin-bottom:8px">⚠ ${_t('{time} verrechenbar ohne Stundensatz — sie kommen nicht auf die Rechnung. Satz bei der Person (Einstellungen → Benutzer) oder als Standard-Stundensatz (Belege & Preise) hinterlegen.', { time: _fmtDur(noRateH) })}</div>` : ''}
     ${entries.length ? `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Datum')}</th><th>${_t('Stunden')}</th><th>${_t('Beschreibung')}</th><th>${_t('Verrechnen')}</th><th></th></tr></thead>
       <tbody>${entries.map(e => `<tr>
         <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(e.date)}${_teRangeLine(e)}</td>
         <td style="font-family:var(--mono);font-size:13px;font-weight:600">${_fmtDur(e.hours)}</td>
         <td style="color:var(--t2)">${esc(e.description||'')}${_teUserLine(e)}</td>
-        <td style="text-align:center"><span style="font-size:13px;padding:1px 7px;border-radius:10px;background:${e.billable?'rgba(110,222,156,.12)':'var(--bg2)'};color:${e.billable?'var(--green)':'var(--t3)'}">${e.billable?_t('Ja'):'—'}</span></td>
+        <td style="text-align:center"><span style="font-size:13px;padding:1px 7px;border-radius:10px;background:${e.billable?'rgba(110,222,156,.12)':'var(--bg2)'};color:${e.billable?'var(--green)':'var(--t3)'}">${e.billable?_t('Ja'):'—'}</span>${
+          e.billable ? `<div style="font-family:var(--mono);font-size:12px;color:${e.bill_rate > 0 ? 'var(--t3)' : 'var(--amber)'};margin-top:2px;white-space:nowrap">${
+            e.bill_rate > 0 ? `${fmtCHF(e.bill_rate)}/h · ${fmtCHF(e.hours * e.bill_rate)}` : _t('ohne Satz')}</div>` : ''}</td>
         <td style="display:flex;gap:4px">${_teActions(e, 'openTimeModal', 'delTimeEntry')}</td>
       </tr>`).join('')}</tbody>
     </table></div>`
@@ -145,7 +151,6 @@ function _teRangeLine(e) {
 
 function openTimeModal(entry) {
   const e = entry || {};
-  const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
   _showDynModal(`<div class="modal" style="max-width:380px">
     <div class="modal-head"><div class="modal-title">${e.id ? _t('Zeiteintrag bearbeiten') : _t('Zeiteintrag erfassen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
@@ -159,7 +164,7 @@ function openTimeModal(entry) {
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;padding:6px 0;border-top:1px solid var(--line)">
         <input type="checkbox" id="te-billable" ${e.billable?'checked':''} style="width:15px;height:15px;cursor:pointer;accent-color:var(--blue)">
         <span style="color:var(--t2)">${_t('Zeit verrechnen')}</span>
-        ${hourlyRate>0?`<span style="color:var(--t3);margin-left:4px">(${fmtCHF(hourlyRate)}/h)</span>`:''}
+        <span style="color:var(--t3);margin-left:4px">(${e.bill_rate > 0 ? fmtCHF(e.bill_rate) + '/h' : _t('zum Satz der Person')})</span>
       </label>
     </div>
     <div class="modal-foot">
@@ -197,8 +202,9 @@ async function delTimeEntry(id) {
   refreshOrderPositionen(_teOrderId);
 }
 
-// ── ITEM ZEITERFASSUNG ────────────────────────────────────────
-let _teItemId = null;
+// ── ZEITERFASSUNG AM ITEM UND AM PROJEKT ──────────────────────
+// Was gerade offen ist: { kind: 'item' | 'project', id }
+let _teTarget = null;
 
 async function loadWhereUsed(itemId) {
   const el = document.getElementById('it-whereused-list');
@@ -316,20 +322,23 @@ async function loadErpUsage(itemId) {
   el.innerHTML = html || '<div style="color:var(--t3);font-size:13px;padding:8px 0">' + _t('Dieses Item wurde noch in keinem Auftrag, Angebot oder Produktionsauftrag verwendet.') + '</div>';
 }
 
-async function loadItemTimeEntries(itemId) {
-  _teItemId = itemId;
-  const el = document.getElementById('item-time-list');
+function loadItemTimeEntries(itemId) { return _loadTimeTab({ kind: 'item', id: itemId }); }
+function loadProjectTimeEntries(projectId) { return _loadTimeTab({ kind: 'project', id: projectId }); }
+async function _loadTimeTab(target) {
+  _teTarget = target;
+  const { kind, id } = target;
+  const el = document.getElementById(`${kind}-time-list`);
   if (!el) return;
   const [entries, byUser] = await Promise.all([
-    api(`/api/time-entries?item_id=${itemId}`),
-    api(`/api/items/${itemId}/time-summary`).catch(() => []),
+    api(`/api/time-entries?${kind}_id=${id}`),
+    api(`/api/${kind}s/${id}/time-summary`).catch(() => []),
   ]);
-  if (_teItemId !== itemId) return;   // inzwischen ein anderes Item offen
+  if (_teTarget !== target) return;   // inzwischen etwas anderes offen
   const totalH = entries.reduce((s, e) => s + (parseFloat(e.hours)||0), 0);
   // Kosten nur für Admins — der Server schickt sie sonst gar nicht
   const showCost = isAdmin() && entries.some(e => e.rate != null);
   el.innerHTML = `
-    ${_itemTimeOverview(byUser)}
+    ${_itemTimeOverview(byUser, kind)}
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
       <span style="font-size:13px;color:var(--t3)">${entries.length ? _t('{n} Einträge · {time} gesamt', { n: entries.length, time: _fmtDur(totalH) }) : _t('Noch keine Einträge')}</span>
       <button class="btn btn-primary btn-sm" onclick="openItemTimeModal()">${_t('+ Eintrag')}</button>
@@ -353,9 +362,11 @@ async function loadItemTimeEntries(itemId) {
 }
 
 // Wer wie lange daran gearbeitet hat — nur hier, nicht im Datenblatt.
-// Bei Baugruppen samt den Teilen der Stückliste, wie die Entwicklungszeit.
-function _itemTimeOverview(rows) {
+// Bei Baugruppen samt den Teilen der Stückliste, wie die Entwicklungszeit;
+// beim Projekt samt allen seinen Teilen.
+function _itemTimeOverview(rows, kind = 'item') {
   if (!rows.length) return '';
+  const isProject = kind === 'project';
   const total = rows.reduce((s, r) => s + (r.hours || 0), 0);
   const withTree = rows.some(r => r.hours - r.own_hours > 0.001);
   const showCost = isAdmin() && rows.some(r => r.cost != null);
@@ -376,7 +387,8 @@ function _itemTimeOverview(rows) {
   return `<div class="sep-label" style="margin-top:0">${_t('Übersicht nach Person')}</div>
     <div class="tbl-wrap" style="margin-bottom:6px"><table>
       <thead><tr><th>${_t('Person')}</th><th style="text-align:right">${_t('Stunden')}</th>
-        ${withTree ? `<th style="text-align:right" title="${_t('Direkt an diesem Item erfasst, ohne die Teile der Stückliste')}">${_t('davon hier')}</th>` : ''}
+        ${withTree ? `<th style="text-align:right" title="${isProject ? _t('Direkt am Projekt erfasst, ohne seine Teile')
+          : _t('Direkt an diesem Item erfasst, ohne die Teile der Stückliste')}">${_t('davon hier')}</th>` : ''}
         <th>${_t('Anteil')}</th>${showCost ? `<th style="text-align:right">${_t('Kosten')}</th>` : ''}</tr></thead>
       <tbody>
         ${rows.map(r => `<tr>
@@ -396,9 +408,10 @@ function _itemTimeOverview(rows) {
       </tbody>
     </table></div>
     <div style="font-size:12px;color:var(--t4);margin-bottom:16px;line-height:1.5">
-      ${withTree ? _t('Samt den Teilen der Stückliste, wie die Entwicklungszeit im Datenblatt. Die Einträge unten gehören nur zu diesem Item.') + ' ' : ''}
+      ${withTree ? (isProject ? _t('Samt allen Teilen des Projekts. Die Einträge unten stehen direkt am Projekt.')
+        : _t('Samt den Teilen der Stückliste, wie die Entwicklungszeit im Datenblatt. Die Einträge unten gehören nur zu diesem Item.')) + ' ' : ''}
       ${showCost && unpriced > 0 ? _t('{time} ohne Stundensatz sind nicht in den Kosten enthalten.', { time: _fmtHours(unpriced) }) + ' ' : ''}
-      ${_t('Diese Übersicht steht nur hier, nicht im Datenblatt.')}
+      ${isProject ? '' : _t('Diese Übersicht steht nur hier, nicht im Datenblatt.')}
     </div>`;
 }
 
@@ -414,7 +427,8 @@ function openItemTimeModal(entry) {
         <input id="ite-date" type="date" class="fi" value="${e.date||new Date().toISOString().slice(0,10)}"></div>
       ${_teTimeFields('ite', e)}
       <div class="fg"><label class="fl">${_t('Beschreibung')}</label>
-        <input id="ite-desc" type="text" class="fi" placeholder="${_t('Konstruktion, Recherche, CAD …')}" value="${esc(e.description||'')}"></div>
+        <input id="ite-desc" type="text" class="fi" placeholder="${_teTarget?.kind === 'project'
+          ? _t('Besprechung, Konzept, Recherche …') : _t('Konstruktion, Recherche, CAD …')}" value="${esc(e.description||'')}"></div>
       ${_teUserField('ite', e)}
     </div>
     <div class="modal-foot">
@@ -432,7 +446,7 @@ async function saveItemTimeEntry(id) {
   if (id) {
     await api(`/api/time-entries/${id}`, 'PUT', { date, ...time, description, billable: 0, ..._teUserValue('ite') });
   } else {
-    await api('/api/time-entries', 'POST', { item_id: _teItemId, date, ...time, description, billable: 0, ..._teUserValue('ite') });
+    await api('/api/time-entries', 'POST', { [`${_teTarget.kind}_id`]: _teTarget.id, date, ...time, description, billable: 0, ..._teUserValue('ite') });
   }
   _hideDynModal();
   await _refreshItemDevTime();
@@ -440,8 +454,17 @@ async function saveItemTimeEntry(id) {
 
 // Die Entwicklungszeit im Datenblatt kommt mit dem Item vom Server — nach einer
 // Änderung an den Zeiten das offene Item neu laden, damit sie nicht veraltet.
+// Beim Projekt ebenso, wegen der Stunden am Tab.
 async function _refreshItemDevTime() {
-  const itemId = _teItemId;
+  const { kind, id } = _teTarget;
+  if (kind === 'project') {
+    if (state.project?.id === id && document.getElementById('pt-time')) {
+      state.project = await api('/api/projects/' + id);
+      _rerenderProjectDetail();   // bleibt im Tab Zeiten, lädt die Liste neu
+    } else loadProjectTimeEntries(id);
+    return;
+  }
+  const itemId = id;
   if (state.item?.id === itemId) {
     state.item = await api('/api/items/' + itemId);
     renderItemDetail(state.item, state.activeRevId);   // bleibt im Tab Zeiten, lädt die Liste neu

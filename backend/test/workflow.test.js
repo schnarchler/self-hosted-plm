@@ -401,6 +401,37 @@ test('Check-in: hängt eine Datei, bleibt der Ordner als Checkout; Reste früher
   fs.rmSync(fremd, { recursive: true }); fs.rmSync(leerFremd, { recursive: true }); fs.rmSync(eigen, { recursive: true });
 });
 
+test('Arbeitszeit direkt am Projekt: Liste, Übersicht samt Teilen, Auswertung, Löschen behält sie', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Zeitprojekt' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Platte', item_type: 'prt' });
+  const amProjekt = await api('/api/time-entries', 'POST', { project_id: proj.id, date: '2026-12-01', hours: 2, description: 'Konzept' });
+  assert.deepStrictEqual([amProjekt.project_id, amProjekt.item_id, amProjekt.order_id], [proj.id, null, null]);
+  await api('/api/time-entries', 'POST', { item_id: teil.id, date: '2026-12-02', hours: 1.5, description: 'CAD' });
+  // Teil und Projekt zugleich: die Zeit gehört zum Teil
+  const beides = await api('/api/time-entries', 'POST', { item_id: teil.id, project_id: proj.id, hours: 0.5 });
+  assert.deepStrictEqual([beides.item_id, beides.project_id], [teil.id, null]);
+  assert.strictEqual((await apiFails('/api/time-entries', 'POST', { project_id: 999999, hours: 1 })).status, 400);
+
+  const list = await api(`/api/time-entries?project_id=${proj.id}`);
+  assert.deepStrictEqual(list.map(e => e.description), ['Konzept'], 'nur was direkt am Projekt steht');
+  const sum = await api(`/api/projects/${proj.id}/time-summary`);
+  assert.deepStrictEqual([sum.length, sum[0].hours, sum[0].own_hours], [1, 4, 2], 'samt Teilen, davon direkt am Projekt');
+  assert.strictEqual((await api(`/api/projects/${proj.id}`)).time_hours, 4);
+
+  const rep = await api('/api/users/none/time-report');
+  const rp = rep.projects.find(p => p.id === proj.id);
+  assert.strictEqual(rp.hours, 4);
+  assert.deepStrictEqual(rp.items.map(i => [i.project_level ? 'Projekt' : i.item_number, i.hours]).sort(),
+    [['Projekt', 2], [teil.item_number, 2]].sort());
+
+  // Projekt löschen: geleistete Arbeit bleibt in der Auswertung, unter dem alten Namen
+  await api(`/api/projects/${proj.id}`, 'DELETE');
+  const gone = (await api('/api/users/none/time-report')).projects.find(p => p.deleted && p.name === `${proj.number} · Zeitprojekt`);
+  assert.ok(gone, 'als gelöschtes Projekt');
+  assert.strictEqual(gone.hours, 4);
+  assert.ok(gone.items.some(i => i.project_level && i.hours === 2));
+});
+
 test('Mindmap zeigt die Varianten des Teils in der Mitte', async () => {
   const proj = await api('/api/projects', 'POST', { name: 'Varianten' });
   const mk = (n, t = 'prt') => api(`/api/projects/${proj.id}/items`, 'POST', { name: n, item_type: t });

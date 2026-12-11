@@ -298,6 +298,20 @@ test('Stundensatz pro Person: Zeiten tragen die Person, das Datenblatt rechnet d
   const r2020 = (await ok(`/api/users/${ids.ben}/time-report?from=2020-01-01&to=2020-12-31`, { cookie: anna })).body;
   assert.deepStrictEqual([r2020.total.hours, r2020.projects.length, r2020.orders.length], [2, 0, 1], 'Zeitraum');
   assert.strictEqual((await ok('/api/users/none/time-report', { cookie: anna })).body.user, null, 'ohne Person');
+
+  // Verrechnet wird jeder Eintrag zum Satz seiner Person: Ben 120, Cleo ohne eigenen → Standard 100
+  await ok('/api/time-entries', { method: 'POST', body: { order_id: auftrag.id, hours: 1, billable: 1, user_id: ids.cleo, date: '2020-03-06' }, cookie: anna });
+  await ok('/api/time-entries', { method: 'POST', body: { order_id: auftrag.id, hours: 3, billable: 0, date: '2020-03-07' }, cookie: ben });
+  const inv = (await ok(`/api/orders/${auftrag.id}/invoice-data`, { cookie: anna })).body;
+  assert.deepStrictEqual(inv.billable_time.map(t => [t.hours, t.rate]), [[2, 120], [1, 100]]);
+  const od = (await ok(`/api/orders/${auftrag.id}`, { cookie: anna })).body;
+  assert.ok(Math.abs(od.invoice_total - 340 * (1 + (od.include_tax ? od.tax_rate / 100 : 0))) < 0.001, 'Total wie auf der Rechnung');
+  // Den Verrechnungssatz sehen alle — er steht ohnehin auf der Rechnung —, die Kosten nur Admins
+  const asBen = (await ok(`/api/time-entries?order_id=${auftrag.id}`, { cookie: ben })).body;
+  assert.deepStrictEqual(asBen.map(e => [e.hours, e.bill_rate, 'rate' in e]), [[3, undefined, false], [1, 100, false], [2, 120, false]]);
+  const dl = (await ok(`/api/orders/${auftrag.id}/to-delivery`, { method: 'POST', body: { include_time: true }, cookie: anna })).body;
+  const dItems = (await ok(`/api/deliveries/${dl.id}`, { cookie: anna })).body.items.filter(i => i.unit === 'h');
+  assert.deepStrictEqual(dItems.map(i => [i.quantity, i.unit_price]), [[2, 120], [1, 100]], 'Produktionsauftrag übernimmt die Sätze');
   await ok(`/api/orders/${auftrag.id}`, { method: 'DELETE', cookie: anna });
 
   // Teil gelöscht: Zeiten bleiben im Projekt, als gelöscht; nicht mehr in der Liste des Teils

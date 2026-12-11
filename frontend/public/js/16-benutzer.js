@@ -378,10 +378,12 @@ function _trHtml(d) {
         <td><span style="color:var(--t4);display:inline-block;width:12px">${open ? '▾' : '▸'}</span>
           ${p.color ? `<span style="width:9px;height:9px;border-radius:50%;background:${esc(p.color)};display:inline-block;margin-right:4px"></span>` : ''}
           <span style="font-family:var(--mono);font-size:12px;color:var(--t3)">${esc(p.number || '')}</span> ${esc(p.name || (p.deleted ? _t('Gelöschtes Projekt') : _t('Ohne Projekt')))}${p.deleted ? gone : ''}
-          <span style="font-size:12px;color:var(--t4)">· ${_t('{n} Teile', { n: p.items.length })}</span></td>
+          <span style="font-size:12px;color:var(--t4)">· ${_t('{n} Teile', { n: p.items.filter(i => !i.project_level).length })}</span></td>
         <td style="${num}">${_fmtDur(p.hours)}</td><td>${bar(p.hours, p.color)}</td><td style="${num}">${cost(p)}</td>
       </tr>${open ? p.items.map(i => `<tr style="background:var(--bg2)">
-        <td style="padding-left:34px">${i.deleted
+        <td style="padding-left:34px">${i.project_level
+          ? `<span style="font-size:13px;color:var(--t2)">📁 ${_t('Direkt am Projekt')}</span>`
+          : i.deleted
           ? `<span style="font-size:13px;color:var(--t3)">${esc(i.name || _t('Gelöschtes Teil'))}</span>${gone}`
           : `<span style="display:inline-flex;align-items:center;gap:6px;cursor:pointer" onclick="_hideDynModal();gotoPlmItem(${i.id})" title="${_t('Item öffnen')}">
           ${_itemChip(i.item_type, 14)}<span style="font-family:var(--mono);font-size:12px;color:var(--blue)">${esc(i.item_number)}</span>

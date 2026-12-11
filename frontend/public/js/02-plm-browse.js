@@ -455,6 +455,7 @@ function openProjectDetail(p) {
     <button class="tab" onclick="switchTab(this,'pt-files')">${_t('Struktur')}</button>
     <button class="tab" onclick="switchTab(this,'pt-docs')">${_t('Dokumente')}${docCount?` <span style="background:var(--blue);color:var(--bg0);border-radius:8px;font-size:11px;font-family:var(--mono);padding:1px 5px;margin-left:3px">${docCount}</span>`:''}</button>
     <button class="tab" onclick="switchTab(this,'pt-orders')">${_t('Aufträge')}${orderCount ? _partnerTabCount(orderCount) : ''}</button>
+    <button class="tab" onclick="switchTab(this,'pt-time');loadProjectTimeEntries(${p.id})">${_t('Zeiten')}${p.time_hours > 0 ? _partnerTabCount(_fmtDur(p.time_hours)) : ''}</button>
     <button class="tab" onclick="switchTab(this,'pt-log')">Log</button>`;
 
   // Build files/BOM overview using BOM-based hierarchy
@@ -521,6 +522,9 @@ function openProjectDetail(p) {
     </div>
     <div id="pt-orders" style="display:none">
       ${_projectOrdersHtml(p)}
+    </div>
+    <div id="pt-time" style="display:none">
+      <div id="project-time-list"><div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Wird geladen…')}</div></div>
     </div>
     <div id="pt-info">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">

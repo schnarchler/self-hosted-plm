@@ -325,6 +325,47 @@ test('Projekte: Migration verknüpft den Freitext-Kunden, wenn genau ein Kunde s
   }
 });
 
+test('Zeiten: Migration legt die ID gelöschter Teile und Aufträge in eigene Spalten', async () => {
+  const SQL = await require('sql.js')();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plm-test-'));
+  const req = (url, method = 'GET', body) => fetch(`http://127.0.0.1:${PORT}${url}`, { method,
+    headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${PORT}` }, body: body && JSON.stringify(body) })
+    .then(async r => ({ status: r.status, body: await r.json() }));
+  let proc = await startServer(dir);
+  try {
+    const proj = (await req('/api/projects', 'POST', { name: 'Alt' })).body;
+    const teil = (await req(`/api/projects/${proj.id}/items`, 'POST', { name: 'Weg', item_type: 'prt' })).body;
+    const order = (await req('/api/orders', 'POST', { type: 'ORDER', title: 'Weg' })).body;
+    await req('/api/time-entries', 'POST', { item_id: teil.id, hours: 1 });
+    await req('/api/time-entries', 'POST', { order_id: order.id, hours: 2 });
+    await stopServer(proc);
+
+    // Alter Stand: gelöschte Zeiten behielten item_id/order_id, Teil und Auftrag sind weg
+    const db = new SQL.Database(fs.readFileSync(path.join(dir, 'plm.db')));
+    db.run(`UPDATE time_entries SET deleted_at=datetime('now'), deleted_label='${teil.item_number} – Weg',
+      deleted_project_id=${proj.id}, deleted_project_label='x' WHERE item_id=${teil.id}`);
+    db.run(`UPDATE time_entries SET deleted_at=datetime('now'), deleted_label='Auftrag weg' WHERE order_id=${order.id}`);
+    db.run(`DELETE FROM revisions WHERE item_id=${teil.id}`);
+    db.run(`DELETE FROM items WHERE id=${teil.id}`);
+    db.run(`DELETE FROM orders WHERE id=${order.id}`);
+    db.run("DELETE FROM applied_migrations WHERE key='time-entries-deleted-ids-v1'");
+    fs.writeFileSync(path.join(dir, 'plm.db'), Buffer.from(db.export()));
+    proc = await startServer(dir);
+
+    const rep = (await req('/api/users/none/time-report')).body;
+    const alt = rep.projects.find(p => p.id === proj.id);
+    assert.deepStrictEqual(alt.items.map(i => [i.name, i.hours, !!i.deleted]), [[`${teil.item_number} – Weg`, 1, true]]);
+    assert.deepStrictEqual(rep.orders.map(o => [o.title, o.hours, !!o.deleted]), [['Auftrag weg', 2, true]]);
+    // Gleich nach dem Start greifen die Fremdschlüssel: Löschen mit Zeiten geht trotzdem
+    const t2 = (await req(`/api/projects/${proj.id}/items`, 'POST', { name: 'Neu', item_type: 'prt' })).body;
+    await req('/api/time-entries', 'POST', { item_id: t2.id, hours: 0.5 });
+    assert.strictEqual((await req(`/api/projects/${proj.id}`, 'DELETE')).status, 200);
+  } finally {
+    await stopServer(proc).catch(() => {});
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+});
+
 test('Belege: _d() folgt der Sprache der Belege, nicht der Oberfläche', () => {
   const I = (0, eval)(read('js/00-i18n.js') + `; ({ _t, _d, _dunit, _docLocale, I18N, setLangForTest: l => { LANG = l; },
     setDocLang: l => { globalThis.state = { settings: { doc_lang: l } }; } })`);

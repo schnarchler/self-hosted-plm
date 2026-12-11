@@ -199,7 +199,8 @@ ECO-Weg steht dort weiterhin zur Verfügung.
 - **Zeiterfassung pro Person** – jede Zeit mit Person und dem Stundensatz beim Erfassen;
   Datenblatt mit **Entwicklungszeit** und **Entwicklungskosten** (samt Stückliste, nur das Total);
   im Tab Zeiten die **Übersicht nach Person** (Kosten nur für Admins); im Team erfassen nur
-  Admins Zeiten für andere, alle anderen nur für sich selbst
+  Admins Zeiten für andere, alle anderen nur für sich selbst; Zeit auch **direkt am Projekt**
+  (Besprechung, Konzept), die Übersicht dort samt allen Teilen
 - Checkout-Import: neues Item auf Wunsch gleich öffnen
 - **Virtuelle Baugruppen (Phantom)** – ordnen nur die Stückliste: kein Kurzcode, nicht in Aufträgen;
   in Kalkulation und auf Belegen stehen direkt ihre Teile
@@ -243,7 +244,7 @@ ECO-Weg steht dort weiterhin zur Verfügung.
 - Kundenverwaltung (KD-0001)
 - Kunde als Freitext eingeben möglich
 - **Angebot als Auftragsphase** – ein Vorgang statt zwei Datensätze (siehe unten)
-- Aufträge mit Rechnungs-PDF inkl. Arbeitszeit als Position (zum Standard-Stundensatz)
+- Aufträge mit Rechnungs-PDF inkl. Arbeitszeit als Position (erfasste Zeit zum Satz der Person, sonst zum Standard-Stundensatz)
 - Angebot annehmen heisst Phasenwechsel — gleiche Nummer, gleiche Positionen
 - **Kunde löschen behält die Belege**: der Name wandert ins Freitextfeld, Rechnungen
   bleiben vollständig nachdruckbar
@@ -850,7 +851,7 @@ Die wichtigsten Testdateien:
 |---|---|
 | `test/sperre.test.js` | geteiltes Datenverzeichnis: Warten und Übernehmen, Änderung von aussen, verwaiste Sperren, Checkout-Verzeichnis pro PC, Sperre beim Verschieben, fehlender Datenordner, Checkout-Vermerke, Datenstand |
 | `test/smoke.test.js` | Aufträge, Preis-Sync Auftrag ↔ Produktion, Lagerbuchungen, Backups |
-| `test/workflow.test.js` | Projektfarben, Klassifizierungs-Ableitung, 3MF-Druckparameter, Revisionsfixierung, einfacher Workflow, Normteil-Einkauf, Materialabzug, Angebotsphase, Kundenlöschung, Projekt ↔ Kunde ↔ Auftrag, Konstruktionspositionen |
+| `test/workflow.test.js` | Projektfarben, Klassifizierungs-Ableitung, 3MF-Druckparameter, Revisionsfixierung, einfacher Workflow, Normteil-Einkauf, Materialabzug, Angebotsphase, Kundenlöschung, Projekt ↔ Kunde ↔ Auftrag, Konstruktionspositionen, Zeit am Projekt |
 | `test/revisionen.test.js` | gelieferter Stand (Fixieren, Sperre, Lösen, Korrektur, Check-in), Revisionsvergleich, ECO-Übernahme, Suche mit Klassifizierung, Umbenennen von Klassifizierungen |
 | `test/backup.test.js` | Sicherung anlegen, wiederherstellen (Liste, `.db`, ZIP), Papierkorb, Schema-Update älterer Sicherungen |
 | `test/i18n.test.js` | Übersetzung: jeder `_t('…')`-Text hat einen englischen Eintrag, keine verwaisten Einträge, Platzhalter stimmen, Sprache für neue und bestehende Installationen |

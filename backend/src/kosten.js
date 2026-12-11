@@ -5,8 +5,8 @@ const express = require('express');
 const router = express.Router();
 
 module.exports = {
-  router, calcDevHours, keepTimeOfItem, keepTimeOfOrder, rejectPhantom, flatBom, rateForUser,
-  teRateSql, calcDevCost, devTimeByUser, calcItemCost, getEffectiveWeight, revEffectiveWeight,
+  router, calcDevHours, keepTimeOfItem, keepTimeOfOrder, keepTimeOfProject, rejectPhantom, flatBom, rateForUser,
+  teRateSql, billableTimeOfOrder, calcDevCost, devTimeByUser, projectTimeByUser, calcItemCost, getEffectiveWeight, revEffectiveWeight,
   bomWeight, calcLineItemCost,
 };
 
@@ -40,15 +40,24 @@ function keepTimeOfItem(itemId) {
   const i = get(`SELECT i.item_number, i.name, i.project_id, p.number AS pn, p.name AS pname
     FROM items i LEFT JOIN projects p ON p.id = i.project_id WHERE i.id=?`, [itemId]);
   if (!i) return;
-  run(`UPDATE time_entries SET deleted_at=datetime('now'), deleted_label=?, deleted_project_id=?, deleted_project_label=?
+  run(`UPDATE time_entries SET deleted_at=datetime('now'), deleted_label=?, deleted_project_id=?, deleted_project_label=?,
+      deleted_item_id=item_id, item_id=NULL
     WHERE item_id=? AND deleted_at IS NULL`,
     [`${i.item_number} – ${i.name}`, i.project_id, i.pn ? `${i.pn} · ${i.pname}` : null, itemId]);
 }
 function keepTimeOfOrder(orderId) {
   const o = get('SELECT number, title FROM orders WHERE id=?', [orderId]);
   if (!o) return;
-  run(`UPDATE time_entries SET deleted_at=datetime('now'), deleted_label=? WHERE order_id=? AND deleted_at IS NULL`,
+  run(`UPDATE time_entries SET deleted_at=datetime('now'), deleted_label=?, deleted_order_id=order_id, order_id=NULL
+    WHERE order_id=? AND deleted_at IS NULL`,
     [`${o.number} – ${o.title}`, orderId]);
+}
+function keepTimeOfProject(projectId) {
+  const p = get('SELECT number, name FROM projects WHERE id=?', [projectId]);
+  if (!p) return;
+  const label = `${p.number} · ${p.name}`;
+  run(`UPDATE time_entries SET deleted_at=datetime('now'), deleted_label=?, deleted_project_id=?, deleted_project_label=?
+    WHERE project_id=? AND deleted_at IS NULL`, [label, projectId, label, projectId]);
 }
 // Virtuelle Baugruppen gibt es nicht als Auftrags-, Produktions- oder Lagerposition.
 // Liefert true, wenn die Anfrage deshalb abgewiesen wurde.
@@ -89,6 +98,13 @@ function teRateSql() {
   const std = parseFloat(getSetting('hourly_rate', '0')) || 0;
   return `COALESCE(NULLIF(te.hourly_rate, 0), NULLIF(u.hourly_rate, 0), NULLIF(${Number(std) || 0}, 0))`;
 }
+// Verrechenbare Zeit eines Auftrags: jeder Eintrag zum Satz seiner Person, wie
+// beim Erfassen festgehalten; ohne eigenen Satz zum Standard-Stundensatz.
+// rate null = gar kein Satz, der Eintrag kommt nicht auf die Belege.
+function billableTimeOfOrder(orderId) {
+  return all(`SELECT te.*, ${teRateSql()} AS rate FROM time_entries te LEFT JOIN users u ON u.id = te.user_id
+    WHERE te.order_id=? AND te.billable=1 AND te.deleted_at IS NULL ORDER BY te.date, te.id`, [orderId]);
+}
 // Entwicklungskosten des Items samt Stückliste. cost null = keine Stunde hat einen Satz.
 // unpriced_hours: Stunden ganz ohne Satz.
 function calcDevCost(itemId) {
@@ -116,6 +132,21 @@ function devTimeByUser(itemId) {
     WHERE te.item_id IN (SELECT item_id FROM tree)
     GROUP BY te.user_id
     ORDER BY hours DESC`, [itemId, itemId]);
+}
+// Zeit am Projekt nach Person: direkt am Projekt (own_hours) und an allen
+// seinen Teilen — wie bei der Baugruppe samt Stückliste
+function projectTimeByUser(projectId) {
+  const rate = teRateSql();
+  return all(`SELECT te.user_id, u.name AS user_name, u.color AS user_color, u.job_title AS user_job_title,
+      SUM(te.hours) AS hours,
+      SUM(CASE WHEN te.project_id = ? THEN te.hours ELSE 0 END) AS own_hours,
+      SUM(CASE WHEN ${rate} IS NOT NULL THEN te.hours * ${rate} END) AS cost,
+      COALESCE(SUM(CASE WHEN ${rate} IS NULL THEN te.hours ELSE 0 END), 0) AS unpriced_hours
+    FROM time_entries te
+    LEFT JOIN users u ON u.id = te.user_id
+    WHERE te.deleted_at IS NULL AND (te.project_id = ? OR te.item_id IN (SELECT id FROM items WHERE project_id = ?))
+    GROUP BY te.user_id
+    ORDER BY hours DESC`, [projectId, projectId, projectId]);
 }
 function calcManufacturingCost(revisionId) {
   if (!revisionId) return null;

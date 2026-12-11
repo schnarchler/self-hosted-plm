@@ -736,12 +736,12 @@ async function _savePayment(kind, id, field, value) {
   else { openPoDetail(id); if (state.view === 'purchasing') renderPurchasing(); }
 }
 
+// Jeder Eintrag zum Satz seiner Person (bill_rate); ohne Satz nicht auf der Rechnung
 function _renderBillableTimeSection(timeEntries, taxRate, discountPct, includeTax, itemsTotal) {
-  const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
   const billable = timeEntries.filter(e => e.billable);
   if (!billable.length) return '';
-  const billableH = billable.reduce((s,e)=>s+(e.hours||0),0);
-  const timeCost = billableH * hourlyRate;
+  const billableH = billable.filter(e => e.bill_rate > 0).reduce((s,e)=>s+(e.hours||0),0);
+  const timeCost = billable.reduce((s,e)=>s+(e.hours||0)*(e.bill_rate||0),0);
   const discAmt = itemsTotal * discountPct / 100;
   const netItems = itemsTotal - discAmt;
   const grandNet = netItems + timeCost;
@@ -751,14 +751,15 @@ function _renderBillableTimeSection(timeEntries, taxRate, discountPct, includeTa
     <div style="padding:6px 8px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px">${_t('Arbeitszeit (verrechenbar)')}</div>
     <table style="width:100%"><tbody>
       ${billable.map(e => {
-        const cost = e.hours * hourlyRate;
+        const rate = e.bill_rate > 0 ? e.bill_rate : 0;
+        const cost = e.hours * rate;
         return `<tr style="border-bottom:1px solid var(--line)">
           <td style="padding:6px 8px;width:28px"></td>
           <td style="padding:6px 8px;font-size:13px">${esc(e.description||_t('Arbeitszeit'))}
             <div style="font-size:13px;color:var(--t3)">${fmtD(e.date,'')}</div></td>
           <td style="padding:6px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap">${_fmtDur(e.hours)}</td>
-          <td style="padding:6px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap">${fmtCHF(hourlyRate)}/h</td>
-          <td style="padding:6px 8px;text-align:right;font-family:var(--mono);font-size:13px">${fmtCHF(cost)}</td>
+          <td style="padding:6px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap">${rate ? fmtCHF(rate) + '/h' : `<span style="color:var(--amber)">${_t('ohne Satz')}</span>`}</td>
+          <td style="padding:6px 8px;text-align:right;font-family:var(--mono);font-size:13px">${rate ? fmtCHF(cost) : '—'}</td>
           <td style="padding:6px 8px"></td>
         </tr>`;
       }).join('')}
@@ -914,8 +915,8 @@ async function _projectFromOrder(id) {
 async function orderToDelivery(orderId) {
   const timeEntries = await api(`/api/time-entries?order_id=${orderId}`);
   const billable = timeEntries.filter(e => e.billable);
-  const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
   const billableH = billable.reduce((s,e)=>s+(e.hours||0),0);
+  const billableAmt = billable.reduce((s,e)=>s+(e.hours||0)*(e.bill_rate||0),0);
   _showDynModal(`<div class="modal" style="max-width:400px">
     <div class="modal-head"><div class="modal-title">${_t('Produktionsauftrag anlegen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
@@ -925,7 +926,7 @@ async function orderToDelivery(orderId) {
         <input type="checkbox" id="dtd-include-time" checked style="width:15px;height:15px;margin-top:1px;cursor:pointer;accent-color:var(--blue);flex-shrink:0">
         <div>
           <div style="font-size:13px;font-weight:500;color:var(--t1)">${_t('Verrechenbare Zeiten übernehmen')}</div>
-          <div style="font-size:13px;color:var(--t3);margin-top:2px">${_t('{n} Einträge', { n: billable.length })} · ${_fmtDur(billableH)}${hourlyRate>0?' · '+fmtCHF(billableH*hourlyRate):''}</div>
+          <div style="font-size:13px;color:var(--t3);margin-top:2px">${_t('{n} Einträge', { n: billable.length })} · ${_fmtDur(billableH)}${billableAmt>0?' · '+fmtCHF(billableAmt):''}</div>
         </div>
       </label>` : `<div style="font-size:13px;color:var(--t3);padding:8px 0">${_t('Keine verrechenbaren Zeiteinträge vorhanden.')}</div>`}
     </div>

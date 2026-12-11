@@ -6,7 +6,7 @@ const router = express.Router();
 module.exports = { router };
 
 const { run, get, all, runGetId } = require('./datenbank');
-const { rateForUser, teRateSql, devTimeByUser } = require('./kosten');
+const { rateForUser, teRateSql, devTimeByUser, projectTimeByUser } = require('./kosten');
 const { publicUser } = require('./benutzer');
 
 // Stundensätze und Kosten sehen nur Admins (allein ist man Admin)
@@ -15,13 +15,18 @@ function hideRates(req, rows) {
   if (!seesRates(req)) rows.forEach(r => { delete r.hourly_rate; delete r.rate; delete r.cost; });
   return rows;
 }
+// Zeiten direkt an einem Teil, Auftrag oder Projekt (beim Projekt ohne die seiner Teile)
 router.get('/api/time-entries', (req, res) => {
-  const { order_id, item_id } = req.query;
-  const col = item_id ? 'item_id' : order_id ? 'order_id' : null;
-  if (!col) return res.status(400).json({ error: 'Auftrag oder Item fehlt' });
+  const { order_id, item_id, project_id } = req.query;
+  const col = item_id ? 'item_id' : order_id ? 'order_id' : project_id ? 'project_id' : null;
+  if (!col) return res.status(400).json({ error: 'Auftrag, Projekt oder Item fehlt' });
   const sql = `SELECT te.*, ${teRateSql()} AS rate, u.name AS user_name, u.color AS user_color, u.job_title AS user_job_title
     FROM time_entries te LEFT JOIN users u ON u.id = te.user_id WHERE te.${col}=? AND te.deleted_at IS NULL ORDER BY te.date DESC, te.id DESC`;
-  res.json(hideRates(req, all(sql, [item_id || order_id])));
+  const rows = all(sql, [item_id || order_id || project_id]);
+  // Verrechenbare Zeit im Auftrag: ihr Satz steht ohnehin auf der Rechnung,
+  // darum sehen ihn alle (die Kosten intern weiterhin nur Admins)
+  if (col === 'order_id') rows.forEach(r => { if (r.billable) r.bill_rate = r.rate ?? null; });
+  res.json(hideRates(req, rows));
 });
 // Zeiten einer Person (oder „none“: ohne Person) nach Projekt und Teil bzw.
 // Auftrag, optional im Zeitraum from..to (YYYY-MM-DD). Nur für Admins (ADMIN_READ).
@@ -35,16 +40,18 @@ router.get('/api/users/:id/time-report', (req, res) => {
   if (from) { where.push('te.date >= ?'); params.push(from); }
   if (to) { where.push('te.date <= ?'); params.push(to); }
   const rows = all(`SELECT te.id, te.date, te.hours, te.billable, te.description, ${teRateSql()} AS rate,
-      te.item_id, i.item_number, i.name AS item_name, i.item_type,
+      COALESCE(te.item_id, te.deleted_item_id) AS item_id, i.item_number, i.name AS item_name, i.item_type,
+      te.project_id AS te_project_id,
       p.id AS project_id, p.number AS project_number, p.name AS project_name, p.color AS project_color,
-      te.order_id, o.number AS order_number, o.title AS order_title,
+      COALESCE(te.order_id, te.deleted_order_id) AS order_id, o.number AS order_number, o.title AS order_title,
       te.deleted_at, te.deleted_label, te.deleted_project_id, te.deleted_project_label
     FROM time_entries te
     LEFT JOIN users u ON u.id = te.user_id
     LEFT JOIN items i ON i.id = te.item_id AND te.deleted_at IS NULL
     LEFT JOIN orders o ON o.id = te.order_id AND te.deleted_at IS NULL
     -- Gelöschtes Teil in einem Projekt, das es noch gibt: dort einordnen
-    LEFT JOIN projects p ON p.id = COALESCE(i.project_id, te.deleted_project_id)
+    -- Zeit direkt am Projekt: dort, solange es das Projekt gibt
+    LEFT JOIN projects p ON p.id = COALESCE(i.project_id, te.project_id, te.deleted_project_id)
     WHERE ${where.join(' AND ')}
     ORDER BY te.date DESC, te.id DESC`, params);
 
@@ -62,16 +69,17 @@ router.get('/api/users/:id/time-report', (req, res) => {
     acc(total, r);
     if (r.billable) total.billable_hours += r.hours || 0;
     const gone = !!r.deleted_at;
-    if (r.item_id) {
+    if (r.item_id || r.te_project_id) {
       // Projekt gibt es noch (auch bei gelöschtem Teil) oder es ist mitgelöscht
       const pk = r.project_id != null ? 'p' + r.project_id : 'dp' + (r.deleted_project_id ?? '') + ':' + (r.deleted_project_label ?? '');
       if (!projects.has(pk)) projects.set(pk, blank(r.project_id != null
         ? { id: r.project_id, number: r.project_number, name: r.project_name, color: r.project_color, items: new Map() }
         : { id: null, number: null, name: r.deleted_project_label, deleted: true, items: new Map() }));
       const p = acc(projects.get(pk), r);
-      const ik = (gone ? 'd' : '') + r.item_id;
-      if (!p.items.has(ik)) p.items.set(ik, blank(gone
-        ? { id: null, item_number: null, name: r.deleted_label, deleted: true }
+      // Zeit direkt am Projekt: eine eigene Zeile neben den Teilen
+      const ik = !r.item_id ? 'project' : (gone ? 'd' : '') + r.item_id;
+      if (!p.items.has(ik)) p.items.set(ik, blank(!r.item_id ? { id: null, project_level: true }
+        : gone ? { id: null, item_number: null, name: r.deleted_label, deleted: true }
         : { id: r.item_id, item_number: r.item_number, name: r.item_name, item_type: r.item_type }));
       acc(p.items.get(ik), r);
     } else if (r.order_id) {
@@ -92,6 +100,10 @@ router.get('/api/users/:id/time-report', (req, res) => {
     months: Object.entries(rows.reduce((m, r) => { const k = String(r.date || '').slice(0, 7); if (k) m[k] = (m[k] || 0) + (r.hours || 0); return m; }, {}))
       .sort(([a], [b]) => a.localeCompare(b)).map(([month, hours]) => ({ month, hours })),
   });
+});
+router.get('/api/projects/:id/time-summary', (req, res) => {
+  if (!get('SELECT id FROM projects WHERE id=?', [req.params.id])) return res.status(404).json({ error: 'Nicht gefunden' });
+  res.json(hideRates(req, projectTimeByUser(Number(req.params.id))));
 });
 router.get('/api/items/:id/time-summary', (req, res) => {
   if (!get('SELECT id FROM items WHERE id=?', [req.params.id])) return res.status(404).json({ error: 'Nicht gefunden' });
@@ -125,12 +137,15 @@ function _timeUser(req) {
 
 router.post('/api/time-entries', (req, res) => {
   const { order_id, item_id, date, hours, description, billable } = req.body;
-  if (!order_id && !item_id) return res.status(400).json({ error: 'Auftrag oder Item fehlt' });
+  // Genau ein Ziel: Teil, Auftrag oder Projekt. Ein Projekt nur, wenn es das gibt.
+  const project_id = !order_id && !item_id ? +req.body.project_id || null : null;
+  if (!order_id && !item_id && !project_id) return res.status(400).json({ error: 'Auftrag, Projekt oder Item fehlt' });
+  if (project_id && !get('SELECT 1 AS y FROM projects WHERE id=?', [project_id])) return res.status(400).json({ error: 'Projekt nicht gefunden' });
   if (hours == null) return res.status(400).json({ error: 'Stunden fehlen' });
   const userId = _timeUser(req);   // Satz dieser Person wird mit dem Eintrag festgehalten
   const id = runGetId(
-    'INSERT INTO time_entries (order_id,item_id,date,hours,description,billable,start_time,end_time,user_id,hourly_rate) VALUES (?,?,?,?,?,?,?,?,?,?)',
-    [order_id||null, item_id||null, date||new Date().toISOString().slice(0,10), parseFloat(hours), description||'', billable?1:0, ..._timeRange(req.body),
+    'INSERT INTO time_entries (order_id,item_id,project_id,date,hours,description,billable,start_time,end_time,user_id,hourly_rate) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    [order_id||null, item_id||null, project_id, date||new Date().toISOString().slice(0,10), parseFloat(hours), description||'', billable?1:0, ..._timeRange(req.body),
      userId, rateForUser(userId)]
   );
   res.json(hideRates(req, [get('SELECT * FROM time_entries WHERE id=?', [id])])[0]);

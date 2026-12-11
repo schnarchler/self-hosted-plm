@@ -10,7 +10,7 @@ module.exports = { router };
 const konfig = require('./konfig');
 const { run, tx, get, all, runGetId } = require('./datenbank');
 const { trashFile, mimeType, guessType, upload } = require('./dateien');
-const { keepTimeOfItem } = require('./kosten');
+const { keepTimeOfItem, keepTimeOfProject } = require('./kosten');
 const { nextProjectNumber } = require('./nummern');
 const { getLatestRevision } = require('./revisionsstand');
 const { log, logChanges, PROJECT_HIST } = require('./historie');
@@ -113,6 +113,9 @@ router.get('/api/projects/:id', (req, res) => {
   p.changelog = all("SELECT * FROM changelog WHERE entity_type='project' AND entity_id=? ORDER BY created_at DESC LIMIT 20", [p.id]);
   p.documents = all('SELECT * FROM documents WHERE project_id=? ORDER BY uploaded_at DESC', [p.id]);
   p.orders = projectOrders(p.id);
+  // Arbeitszeit am Projekt samt seinen Teilen (für die Zahl am Tab Zeiten)
+  p.time_hours = get(`SELECT COALESCE(SUM(hours),0) AS h FROM time_entries WHERE deleted_at IS NULL
+    AND (project_id=? OR item_id IN (SELECT id FROM items WHERE project_id=?))`, [p.id, p.id]).h;
   res.json(p);
 });
 
@@ -159,6 +162,7 @@ router.delete('/api/projects/:id', (req, res) => {
     });
     run('DELETE FROM items WHERE project_id=?', [p.id]);
     run('DELETE FROM changelog WHERE entity_type=? AND entity_id=?', ['project', p.id]);
+    keepTimeOfProject(p.id);
     run('UPDATE orders SET project_id=NULL WHERE project_id=?', [p.id]);
     run('DELETE FROM projects WHERE id=?', [p.id]);
   });

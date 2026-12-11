@@ -329,6 +329,8 @@ verknüpft, wenn genau ein Kunde so heisst. Die anderen bleiben Freitext.
 - **Aufträge** — **Für dieses Projekt**: mit dem Projekt verknüpfte Aufträge und Angebote.
   **Mit Teilen aus diesem Projekt**: Aufträge, in denen ein Teil des Projekts als Position steht.
   **+ Auftrag** / **+ Angebot** legen einen neuen an, schon mit Projekt, Kunde und Bezeichnung.
+- **Zeiten** — Arbeitszeit direkt am Projekt, z. B. Besprechung, Konzept, Recherche, bevor es Teile
+  gibt (siehe 6.14). Am Tab stehen die Stunden des Projekts samt allen seinen Teilen.
 - **Log** — Historie des Projekts
 
 **Löschen:** Ein leeres Projekt über **Löschen**. Projekte mit Inhalt nur unter **Einstellungen → Datensätze löschen**.
@@ -559,7 +561,8 @@ Baugruppen, die es verwenden  ──►  [ Item ]  ──►  Teile, aus denen e
 ### 6.14 Zeiten
 
 Tab **Zeiten** → **+ Eintrag**: Stunden direkt eingeben oder **Von** und **Bis** — dann rechnet PLM
-die Stunden selbst aus (auch über Mitternacht). Gleich funktioniert der Tab **Zeiten** eines Auftrags.
+die Stunden selbst aus (auch über Mitternacht). Gleich funktioniert der Tab **Zeiten** eines
+Projekts (6.1) und eines Auftrags (11).
 
 **Person:** Jeder Eintrag gehört zu einer Person. Vorgewählt ist, wer gerade dran ist; im Feld
 **Person** lässt sie sich ändern. Die Person steht mit ihrer Funktion unter der Beschreibung.
@@ -579,6 +582,11 @@ Person, sonst den Standard-Stundensatz (siehe 20, Benutzer und Belege & Preise).
 Anteil pro Person, darunter das Total. Bei Baugruppen zählen die Teile der Stückliste mit, wie die
 Entwicklungszeit im Datenblatt; die Spalte **davon hier** zeigt, was direkt an der Baugruppe
 erfasst wurde. Die Einträge darunter gehören nur zu diesem Item.
+
+Beim **Projekt** zählt die Übersicht alle Teile des Projekts mit; **davon hier** ist die Zeit direkt
+am Projekt. Die Einträge darunter stehen direkt am Projekt. In der Auswertung **⏱ Zeiten** (siehe 20)
+erscheint diese Zeit unter dem Projekt als eigene Zeile **Direkt am Projekt**. Wird das Projekt
+gelöscht, bleibt sie wie die Zeiten seiner Teile erhalten, unter dem Namen von damals.
 
 **Kosten sehen nur Admins:** Die Kosten pro Person und pro Eintrag (mit Satz) erscheinen nur für
 Admins. **User** und **Superuser** erfassen Zeiten genauso, sehen aber keine Sätze und keine Kosten.
@@ -919,8 +927,14 @@ Fehlt eine Position des Auftrags in der Produktion, steht darunter ein Hinweis (
 
 **Preise und Rabatte laufen mit:** Der Produktionsauftrag übernimmt Preis und Rabatt jeder Position und den Rabatt des ganzen Auftrags. Wird im Auftrag später ein Preis oder Rabatt geändert, ändert er sich auch im Produktionsauftrag (Eintrag im Verlauf). In der Produktion steht der Preis nach Rabatt, darunter der Listenpreis durchgestrichen mit den Rabatten; auch die Belege rechnen mit dem Preis nach Rabatt. Ein in der Produktion geänderter Preis geht zurück in den Auftrag, der Rabatt wird nur im Auftrag geändert.
 
-**Zeit erfassen** — Tab **Zeiten** → **+ Eintrag** (wie 6.14, mit Person). Die Arbeitszeit kann als
-Position auf die Rechnung. Verrechnet wird sie zum **Standard-Stundensatz**, nicht zum Satz der Person.
+**Zeit erfassen** — Tab **Zeiten** → **+ Eintrag** (wie 6.14, mit Person). Mit **Zeit verrechnen**
+kommt der Eintrag als Position auf die Rechnung, zum **Satz seiner Person**, wie ihn PLM beim Erfassen
+festhält; ohne eigenen Satz zum **Standard-Stundensatz**. Satz und Betrag stehen beim Eintrag in der
+Spalte **Verrechnen**, oben die Summe. Ein Eintrag **ohne Satz** (weder bei der Person noch als
+Standard) kommt nicht auf die Rechnung — PLM weist im Tab darauf hin. Den Verrechnungssatz sehen
+alle, die den Auftrag sehen, denn er steht ohnehin auf der Rechnung; die internen Kosten der übrigen
+Zeiten weiterhin nur Admins. Der Produktionsauftrag übernimmt die Sätze mit **Verrechenbare Zeiten
+übernehmen**. Die geschätzte **Arbeitszeit** des Auftrags rechnet weiter mit dem Standard-Stundensatz.
 
 ---
 
@@ -1343,7 +1357,7 @@ Wer was gemacht hat — für die Nachvollziehbarkeit, nicht als Schutz. Ohne Pas
   - **Sperre nach Fehlversuchen:** Nach 5 falschen Eingaben für eine Person muss man 30 Sekunden warten, jeder weitere Fehlversuch verdoppelt die Wartezeit (höchstens 15 Minuten). Eine richtige Eingabe, ein Zurücksetzen durch den Admin oder ein Neustart von PLM setzt den Zähler zurück.
 - **Farbe:** Jede Person bekommt automatisch eine eigene Farbe. Sie erscheint auf der Kachel bei **Wer ist dran?** (Streifen oben, Kreis mit den Initialen) und oben beim Namen — so findet man sich schneller. Ändern: unter Einstellungen → Benutzer auf den farbigen Kreis klicken (nur Admins).
 - **Funktion:** z. B. Entwicklungsingenieur, Konstrukteur, Projektleiter — aus der Vorschlagsliste oder frei eingetippt, auch gleich beim Anlegen. Sie steht auf der Kachel bei **Wer ist dran?**, in der Personenliste und bei den Zeiteinträgen. Ändern nur Admins; sehen dürfen sie alle.
-- **Stundensatz (CHF/h):** pro Person, für ihre Zeiten und die Entwicklungskosten im Datenblatt (siehe 6.14). Leer heisst: Es gilt der **Standard-Stundensatz** unter Belege & Preise. Sätze sehen und ändern nur Admins.
+- **Stundensatz (CHF/h):** pro Person, für ihre Zeiten, die Entwicklungskosten im Datenblatt (siehe 6.14) und verrechnete Zeit im Auftrag (siehe 11). Leer heisst: Es gilt der **Standard-Stundensatz** unter Belege & Preise. Sätze sehen und ändern nur Admins.
 - **⏱ Zeiten:** zeigt, für welche Projekte und Aufträge eine Person wie viel gearbeitet hat (nur Admins).
   - Zeitraum: **Dieser Monat**, **Letzter Monat**, **Dieses Jahr**, **Letztes Jahr**, **Alles** oder ein eigenes Von–Bis.
   - Oben Stunden, Kosten, Anzahl Projekte und Aufträge, verrechenbare Stunden; über mehrere Monate auch der **Verlauf** pro Monat.
@@ -1376,7 +1390,7 @@ Name, Adresse, UID, Bankverbindung — erscheinen auf Rechnungen, Angeboten, Lie
 
 ### Belege & Preise
 - Standard-MwSt., Angebotsgültigkeit (Tage), Zahlungsbedingungen
-- **Standard-Stundensatz (CHF/h)** — für die Arbeitszeit in Angeboten und Rechnungen und für alle Personen ohne eigenen Stundensatz (siehe Benutzer)
+- **Standard-Stundensatz (CHF/h)** — für die geschätzte Arbeitszeit in Angeboten und Rechnungen und für alle Personen ohne eigenen Stundensatz (siehe Benutzer); erfasste Zeit verrechnet der Auftrag zum Satz der Person
 - **Sprache der Belege** — für alle Belege und Etiketten, unabhängig von der Sprache der Oberfläche
 - **Fusszeilen** für Rechnung und Angebot
 
@@ -1610,7 +1624,7 @@ Personen unter Einstellungen → Benutzer deaktivieren.
 | **Entwicklungszeit** / **Entwicklungskosten** | Summe der erfassten Zeiten eines Items samt Stückliste, mit dem Satz von damals (siehe 6.14) |
 | **Funktion** | Aufgabe einer Person, z. B. Konstrukteur |
 | **Virtuelle Baugruppe** (Phantom) | Baugruppe, die nur die Stückliste ordnet; ohne Kurzcode, nicht in Aufträgen (siehe 6.4) |
-| **Standard-Stundensatz** | gilt für Angebote, Rechnungen und Personen ohne eigenen Satz |
+| **Standard-Stundensatz** | gilt für die geschätzte Arbeitszeit in Angeboten und Rechnungen und für Personen ohne eigenen Satz |
 | **Revision** | Stand eines Items: `rev1`, `rev2` … Alte Revisionen bleiben erhalten |
 | **BOM** / Stückliste | Positionen einer Baugruppenrevision |
 | **Datei** | Datei an einer Revision (CAD, PDF, …) |
