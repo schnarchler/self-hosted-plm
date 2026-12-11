@@ -755,7 +755,11 @@ async function generateDoc(id, type) {
   const s = state.settings;
   const today = new Date().toLocaleDateString(_docLocale());
   const isQuote = type === 'order-quote';
-  const docLabel = isQuote ? _d('Angebot') : _d('Rechnung');
+  // Auftrag zum Bestätigen: wie die Rechnung, aber ohne erfasste Zeiten, mit
+  // Bestätigungsfeld für den Kunden (bestätigt / abgelehnt, Ort, Datum, Unterschrift)
+  const isOrderDoc = type === 'order';
+  const docLabel = isQuote ? _d('Angebot') : isOrderDoc ? _d('Auftrag') : _d('Rechnung');
+  const recipient = isQuote ? _d('Angebotsempfänger') : isOrderDoc ? _d('Auftraggeber') : _d('Rechnungsempfänger');
   const color = '#1d4ed8';
 
   // Company address block from settings
@@ -773,6 +777,7 @@ async function generateDoc(id, type) {
 
   const footer = isQuote
     ? (s.quote_footer   || _d('Dieses Angebot ist freibleibend.'))
+    : isOrderDoc ? (s.order_footer || _d('Bitte prüfen Sie den Auftrag und senden Sie ihn bestätigt oder abgelehnt an uns zurück.'))
     : (s.invoice_footer || _d('Bitte begleichen Sie den Betrag gemäss Zahlungsbedingungen.'));
 
   // Customer address
@@ -826,7 +831,7 @@ async function generateDoc(id, type) {
     : '';
 
   // Billable time entries (only for invoices/orders, not quotes)
-  const billableTime = !isQuote && d.billable_time?.length ? d.billable_time : [];
+  const billableTime = !isQuote && !isOrderDoc && d.billable_time?.length ? d.billable_time : [];
   // Satz pro Eintrag vom Server (Standard-Stundensatz)
   const timeRows = billableTime.map(t => {
     const hrs = parseFloat(t.hours) || 0;
@@ -840,10 +845,16 @@ async function generateDoc(id, type) {
       +'</tr>';
   }).join('');
   const timeTotal = billableTime.reduce((s, t) => s + (parseFloat(t.hours)||0) * (t.rate || 0), 0);
-  // Grand total including quote-level Arbeitszeit + billable time + tax
+  // Gesamtbetrag: Positionen + Arbeitszeit (geschätzt und erfasst), der Rabatt des
+  // Auftrags gilt für alles, darauf die MwSt. (wie orderInvoiceAmounts im Server)
   const allWorkTotal = quoteWorkCost + timeTotal;
-  const workTaxExtra = d.include_tax ? allWorkTotal * (d.tax_rate || 0) / 100 : 0;
-  const grandTotal = (d.total || 0) + allWorkTotal + workTaxExtra;
+  const orderPct = d.discount_pct || 0;
+  const workDiscount = allWorkTotal * orderPct / 100;
+  const workNet = allWorkTotal - workDiscount;
+  const workTaxExtra = d.include_tax ? workNet * (d.tax_rate || 0) / 100 : 0;
+  const grandTotal = (d.total || 0) + workNet + workTaxExtra;
+  const workRows = (quoteWorkCost > 0 ? '<div class="total-row"><span>' + _d('Arbeitszeit') + '</span><span>'+fmtP(quoteWorkCost)+'</span></div>' : '')
+    + (billableTime.length ? '<div class="total-row"><span>' + _d('Arbeitszeit (verrechenbar)') + '</span><span>'+fmtP(timeTotal)+'</span></div>' : '');
 
   const html = `<!DOCTYPE html>
 <html lang="${_docLang()}">
@@ -864,6 +875,13 @@ async function generateDoc(id, type) {
   .total-row{display:flex;justify-content:space-between;padding:5px 0;font-size:13px;border-bottom:1px solid #f3f4f6}
   .total-gross{display:flex;justify-content:space-between;padding:10px 0;font-size:16px;font-weight:700;border-top:2px solid ${color};margin-top:4px;color:${color}}
   .footer{margin-top:50px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:13px;color:#9ca3af}
+  .confirm{margin-top:36px;padding:16px 18px;border:1px solid #d1d5db;border-radius:8px;page-break-inside:avoid}
+  .confirm-title{font-weight:700;font-size:14px;margin-bottom:12px}
+  .confirm-boxes{display:flex;gap:40px;font-size:14px;margin-bottom:28px}
+  .confirm-box{display:inline-block;width:14px;height:14px;border:1.5px solid #374151;border-radius:2px;vertical-align:-2px;margin-right:8px}
+  .sign{display:flex;gap:40px}
+  .sign > div{flex:1;font-size:12px;color:#6b7280}
+  .sign-line{border-bottom:1px solid #374151;height:30px;margin-bottom:4px}
   .badge{display:inline-block;background:#dbeafe;color:${color};font-size:13px;padding:2px 8px;border-radius:20px;font-weight:600}
   @media print{body{padding:20px}}
 </style>
@@ -894,16 +912,16 @@ async function generateDoc(id, type) {
 
 <div class="addr-block">
   ${d.customer_name ? `<div>
-    <div class="addr-label">${isQuote ? _d('Angebotsempfänger') : _d('Rechnungsempfänger')}</div>
+    <div class="addr-label">${recipient}</div>
     <div style="font-weight:600;font-size:13px">${escHtml(d.customer_name)}</div>
     ${d.customer_number ? '<div style="font-size:13px;color:#6b7280">'+d.customer_number+'</div>' : ''}
     <div style="margin-top:4px;line-height:1.7;color:#374151">${custAddrLines.map(l=>escHtml(l)).join('<br>')}</div>
     ${d.customer_email ? '<div style="margin-top:4px;color:#6b7280">'+escHtml(d.customer_email)+'</div>' : ''}
-  </div>` : `<div><div class="addr-label">${isQuote ? _d('Angebotsempfänger') : _d('Rechnungsempfänger')}</div><div style="color:#9ca3af">${_d('Kein Kunde zugewiesen')}</div></div>`}
+  </div>` : `<div><div class="addr-label">${recipient}</div><div style="color:#9ca3af">${_d('Kein Kunde zugewiesen')}</div></div>`}
   <div>
     <div class="addr-label">${isQuote ? _d('Betreff') : _d('Auftrag')}</div>
     <div style="font-weight:600">${escHtml(d.title)}</div>
-    <div style="margin-top:4px"><span class="badge">${esc(_dSt('order', d.status))}</span></div>
+    ${isOrderDoc ? '' : `<div style="margin-top:4px"><span class="badge">${esc(_dSt('order', d.status))}</span></div>`}
     ${d.notes ? '<div style="margin-top:6px;font-size:13px;color:#6b7280">'+escHtml(d.notes)+'</div>' : ''}
   </div>
 </div>
@@ -920,14 +938,21 @@ async function generateDoc(id, type) {
 </table>
 
 <div class="totals">
-  ${(d.discount_pct||0)>0 ? '<div class="total-row"><span>' + _d('Zwischentotal') + '</span><span>'+fmtP(d.subtotal)+'</span></div>'
-    +'<div class="total-row" style="color:#d97706"><span>Rabatt '+d.discount_pct+'%</span><span>-'+fmtP(d.discount_amount)+'</span></div>' : ''}
-  <div class="total-row"><span>${_d('Positionen Netto')}</span><span>${fmtP(d.net)}</span></div>
-  ${quoteWorkCost > 0 ? '<div class="total-row"><span>' + _d('Arbeitszeit') + '</span><span>'+fmtP(quoteWorkCost)+'</span></div>' : ''}
-  ${billableTime.length ? '<div class="total-row"><span>' + _d('Arbeitszeit (verrechenbar)') + '</span><span>'+fmtP(timeTotal)+'</span></div>' : ''}
+  ${orderPct > 0
+    ? (allWorkTotal > 0 ? '<div class="total-row"><span>' + _d('Positionen') + '</span><span>'+fmtP(d.subtotal)+'</span></div>' + workRows : '')
+      + '<div class="total-row"><span>' + _d('Zwischentotal') + '</span><span>'+fmtP(d.subtotal + allWorkTotal)+'</span></div>'
+      + '<div class="total-row" style="color:#d97706"><span>' + _d('Rabatt') + ' '+orderPct+'%</span><span>-'+fmtP(d.discount_amount + workDiscount)+'</span></div>'
+      + '<div class="total-row"><span>' + _d('Netto') + '</span><span>'+fmtP(d.net + workNet)+'</span></div>'
+    : '<div class="total-row"><span>' + _d('Positionen Netto') + '</span><span>'+fmtP(d.net)+'</span></div>' + workRows}
   ${d.include_tax ? '<div class="total-row"><span>MwSt. '+(d.tax_rate ?? 0)+'%</span><span>'+fmtP(d.tax_amount + workTaxExtra)+'</span></div>' : ''}
   <div class="total-gross"><span>${_d('Gesamtbetrag')}</span><span>${fmtPay(grandTotal)}</span></div>
 </div>
+
+${isOrderDoc ? `<div class="confirm">
+  <div class="confirm-title">${_d('Bestätigung durch den Auftraggeber')}</div>
+  <div class="confirm-boxes"><span><span class="confirm-box"></span>${_d('Auftrag bestätigt')}</span><span><span class="confirm-box"></span>${_d('Auftrag abgelehnt')}</span></div>
+  <div class="sign"><div><div class="sign-line"></div>${_d('Ort, Datum')}</div><div><div class="sign-line"></div>${_d('Unterschrift')}</div></div>
+</div>` : ''}
 
 <div class="footer">
   <div style="margin-bottom:4px">${escHtml(footer)}</div>

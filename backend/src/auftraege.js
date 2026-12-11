@@ -430,9 +430,12 @@ function orderInvoiceAmounts(orderId) {
     for (const t of billableTimeOfOrder(o.id)) if (t.rate > 0)
       work.push({ label: t.description || docText('Arbeitszeit'), hours: +t.hours || 0, rate: t.rate, total: (+t.hours || 0) * t.rate });
   }
+  // Der Rabatt des Auftrags gilt für alles, auch für die Arbeitszeit
   const workTotal = work.reduce((s, w) => s + w.total, 0);
-  const workTax = o.include_tax ? workTotal * (o.tax_rate || 0) / 100 : 0;
-  return { o, work, workTax, total: o.total + workTotal + workTax };
+  const workDiscount = workTotal * (o.discount_pct || 0) / 100;
+  const workNet = workTotal - workDiscount;
+  const workTax = o.include_tax ? workNet * (o.tax_rate || 0) / 100 : 0;
+  return { o, work, workTotal, workDiscount, workTax, total: o.total + workNet + workTax };
 }
 
 // -- SHARED HELPERS --------------------------------------------

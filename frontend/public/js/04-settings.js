@@ -203,7 +203,8 @@ async function renderSettings(page) {
           `<option value="${code}"${_docLang() === code ? ' selected' : ''}>${name}</option>`).join('')}</select>`)
       + _stCard(_t('Fusszeilen'), _t('Stehen so auf den Belegen, wie sie hier eingetragen sind.'), `
         <div class="form-row">${ft('invoice_footer',_t('Fusszeile Rechnung'),s.invoice_footer,_t('Zahlungshinweis, Bankverbindung …'))}</div>
-        <div class="form-row" style="margin-bottom:0">${ft('quote_footer',_t('Fusszeile Angebot'),s.quote_footer,_t('Hinweis Gültigkeit, Lieferbedingungen …'))}</div>`)
+        <div class="form-row">${ft('quote_footer',_t('Fusszeile Angebot'),s.quote_footer,_t('Hinweis Gültigkeit, Lieferbedingungen …'))}</div>
+        <div class="form-row" style="margin-bottom:0">${ft('order_footer',_t('Fusszeile Auftrag'),s.order_footer,_t('Bitte um Bestätigung, Lieferbedingungen …'))}</div>`)
       + _stSave('saveSettings()')),
 
     _stPage('bon', _t('Bon & Etiketten'), _t('Ausdrucke auf dem Thermodrucker.'),
@@ -731,7 +732,7 @@ async function saveSettings() {
     'bank_name','bank_iban','bank_bic',
     'default_tax_rate','quote_validity_days','default_payment_terms',
     'hourly_rate',
-    'invoice_footer','quote_footer','receipt_footer','receipt_line_width','doc_lang'];   // Checkout-Pfad: eigener Knopf
+    'invoice_footer','quote_footer','order_footer','receipt_footer','receipt_line_width','doc_lang'];   // Checkout-Pfad: eigener Knopf
   const checkboxKeys = ['receipt_show_datetime','receipt_show_customer','receipt_show_item_number','receipt_show_notes','receipt_production_prices','label_show_qr'];
   const body = {};
   keys.forEach(k => {

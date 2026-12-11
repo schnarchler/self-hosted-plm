@@ -271,7 +271,9 @@ Implement (creates the revision to work in for each part) → Done.
 - Customer management (KD-0001)
 - Customer can also be entered as free text
 - **Quote as an order phase**: one record instead of two (see below)
-- Orders with invoice PDF, including labour time as a line item (at the default hourly rate)
+- Orders with invoice PDF, including labour time as a line item (at the default hourly rate); the
+  order discount applies to labour time too
+- Order PDF for confirmation: the customer ticks "confirmed" or "declined" and signs
 - Accepting a quote is a phase change: same number, same lines
 - **Deleting a customer keeps the documents**: the name moves into the free-text field,
   invoices can still be reprinted in full
@@ -503,7 +505,8 @@ Quote ──► Confirmed ──► Delivered ──► Invoiced
 ```
 
 - A new transaction starts either as a **quote** or as a **draft**
-- In the quote phase, the document button prints the **quote PDF**, otherwise the invoice
+- In the quote phase, the document button prints the **quote PDF**, otherwise the invoice — or
+  the **order PDF** with a field for the customer to confirm or decline and sign
 - "Quote accepted" changes the phase: **no new number, no new record, the lines stay**
 - "Valid until" only appears in the quote phase
 

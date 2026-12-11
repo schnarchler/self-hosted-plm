@@ -865,7 +865,9 @@ function _renderBillableTimeSection(timeEntries, taxRate, discountPct, includeTa
   const timeCost = billable.reduce((s,e)=>s+(e.hours||0)*(e.bill_rate||0),0);
   const discAmt = itemsTotal * discountPct / 100;
   const netItems = itemsTotal - discAmt;
-  const grandNet = netItems + timeCost;
+  // Der Auftragsrabatt gilt auch für die Arbeitszeit
+  const timeDisc = timeCost * discountPct / 100;
+  const grandNet = netItems + timeCost - timeDisc;
   const tax = includeTax ? grandNet * taxRate / 100 : 0;
   const grandTotal = grandNet + tax;
   return `<div style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px">
@@ -890,6 +892,7 @@ function _renderBillableTimeSection(timeEntries, taxRate, discountPct, includeTa
         <div style="text-align:right">
           <div style="color:var(--t3)">${_t('Positionen:')} <span style="font-family:var(--mono)">${fmtCHF(netItems)}</span></div>
           <div style="color:var(--t2)">+ ${_t('Arbeitszeit {time}:', { time: _fmtDur(billableH) })} <span style="font-family:var(--mono)">${fmtCHF(timeCost)}</span></div>
+          ${timeDisc > 0 ? `<div style="color:var(--amber)">− ${_t('Rabatt {pct}% auf Arbeitszeit:', { pct: discountPct })} <span style="font-family:var(--mono)">${fmtCHF(timeDisc)}</span></div>` : ''}
           ${includeTax?`<div style="color:var(--t3)">${_t('MwSt. {rate}%:', { rate: taxRate })} <span style="font-family:var(--mono)">${fmtCHF(tax)}</span></div>`:''}
           <div style="font-size:13px;font-weight:600;margin-top:4px;color:var(--green)">${_t('Gesamttotal:')} <span style="font-family:var(--mono)">${fmtPay(grandTotal)}</span></div>
         </div>
@@ -907,10 +910,12 @@ function _orderPosHtml(o, timeEntries) {
   const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
   const estHours = o.estimated_hours || 0;
   const hoursCost = estHours * hourlyRate;
+  const hoursNet = hoursCost * (1 - (o.discount_pct||0) / 100);
   const hoursSection = estHours > 0 ? (() => {
     const discAmt = subtotal * (o.discount_pct||0) / 100;
     const net = subtotal - discAmt;
-    const grandNet = o.include_hours ? net + hoursCost : net;
+    // Der Auftragsrabatt gilt auch für die Arbeitszeit
+    const grandNet = o.include_hours ? net + hoursNet : net;
     const tax = o.include_tax ? grandNet * (o.tax_rate||0) / 100 : 0;
     const grandTotal = grandNet + tax;
     return `<div style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:10px;font-size:13px">
@@ -921,6 +926,7 @@ function _orderPosHtml(o, timeEntries) {
       <div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap">
         <span style="color:var(--t3)">${fmtN(estHours,2)} h × ${fmtCHF(hourlyRate)}/h</span>
         <span style="font-family:var(--mono);font-weight:600;color:${o.include_hours?'var(--green)':'var(--t3)'}">${fmtCHF(hoursCost)}</span>
+        ${(o.discount_pct||0) > 0 ? `<span style="color:var(--amber)">− ${o.discount_pct}% ${_t('Rabatt')} = <span style="font-family:var(--mono)">${fmtCHF(hoursNet)}</span></span>` : ''}
         <span style="font-size:13px;padding:1px 7px;border-radius:10px;background:${o.include_hours?'rgba(110,222,156,.12)':'var(--bg2)'};color:${o.include_hours?'var(--green)':'var(--t3)'}">${o.include_hours?'eingerechnet':_t('nicht eingerechnet')}</span>
       </div>
       ${o.include_hours && items.length ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:flex;justify-content:flex-end">
@@ -1008,13 +1014,15 @@ async function openOrderDetail(id) {
         <button class="btn btn-ghost btn-sm" onclick="openOrderModal(${id})">${_t('✏️ Bearbeiten')}</button>
         ${o.status === 'QUOTE'
           ? `<button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'order-quote')">${_t('&#128196; Angebot PDF')}</button>`
-          : `<button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'invoice')">${_t('&#128196; Rechnung PDF')}</button>
+          : `<button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'order')" title="${_t('Auftrag zum Bestätigen an den Kunden — mit Feld für Bestätigung oder Ablehnung')}">${_t('&#128196; Auftrag PDF')}</button>
+             <button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'invoice')">${_t('&#128196; Rechnung PDF')}</button>
              <button class="btn btn-teal btn-sm" onclick="printOrderReceipt(${id})" title="${_t('Quittung mit Preisen und Rabatt auf dem Thermodrucker')}">${_t('🖶 Bon')}</button>`}
         <button class="btn btn-ghost btn-sm" onclick="cloneOrder(${id})">${_t('⧉ Duplizieren')}</button>
         ${o.status === 'QUOTE'
           ? `<button class="btn btn-primary btn-sm" onclick="acceptQuotePhase(${id})">${_t('✓ Angebot angenommen')}</button>
              <button class="btn btn-ghost btn-sm" onclick="declineQuotePhase(${id})">${_t('Abgelehnt')}</button>`
-          : `<button class="btn btn-primary btn-sm" onclick="orderToDelivery(${id})">${_t('🔧 Produktionsauftrag anlegen')}</button>`}
+          : `<button class="btn btn-primary btn-sm" onclick="orderToDelivery(${id})">${_t('🔧 Produktionsauftrag anlegen')}</button>
+             ${o.status === 'DRAFT' ? `<button class="btn btn-ghost btn-sm" onclick="declineQuotePhase(${id})" title="${_t('Der Kunde hat den Auftrag abgelehnt')}">${_t('Abgelehnt')}</button>` : ''}`}
         ${(o.status==='DRAFT'||o.status==='QUOTE'||o.status==='DECLINED') ? `<button class="btn btn-red btn-sm" onclick="delOrder(${id})">${_t('🗑 Löschen')}</button>` : ''}
       </div>
     </div>

@@ -235,7 +235,7 @@ router.post('/api/print-receipt-delivery', (req, res) => {
 function orderReceiptData(orderId) {
   const a = orderInvoiceAmounts(orderId);
   if (!a) return null;
-  const { o, work, workTax } = a;
+  const { o, work, workTotal, workDiscount, workTax } = a;
   return {
     ...receiptSettings(),
     customer: o.customer_name || '',
@@ -246,7 +246,8 @@ function orderReceiptData(orderId) {
         price: p.unit_price || 0, gross, discount_pct: p.discount_pct || 0, discount: gross * (p.discount_pct || 0) / 100 };
     }),
     work,
-    subtotal: o.subtotal, discount_pct: o.discount_pct || 0, discount_amount: o.discount_amount,
+    // Zwischentotal und Rabatt samt Arbeitszeit — der Auftragsrabatt gilt für alles
+    subtotal: o.subtotal + workTotal, discount_pct: o.discount_pct || 0, discount_amount: o.discount_amount + workDiscount,
     tax_rate: o.tax_rate || 0, tax_amount: o.include_tax ? o.tax_amount + workTax : null,
     total: a.total,
     labels: receiptLabels(),

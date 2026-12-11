@@ -328,6 +328,7 @@ function applySchema() {
     default_filament_price_kg: '', default_machine_cost_hr: '',
     invoice_footer: 'Bitte begleichen Sie den Betrag gemäss Zahlungsbedingungen. Vielen Dank!',
     quote_footer: 'Dieses Angebot ist freibleibend. Preise exkl. MwSt., sofern nicht anders angegeben.',
+    order_footer: 'Bitte prüfen Sie den Auftrag und senden Sie ihn bestätigt oder abgelehnt an uns zurück. Vielen Dank!',
     receipt_footer: '',
     receipt_line_width: '32',
     receipt_show_datetime: '1',

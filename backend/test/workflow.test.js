@@ -953,6 +953,24 @@ test('Projekt mit Kunde und Aufträgen verknüpfen', async () => {
   assert.strictEqual(pAfter.customer_name, 'Verknüpft AG');
 });
 
+test('Auftragsrabatt gilt auch für die Arbeitszeit (geschätzt und erfasst)', async () => {
+  const before = (await api('/api/settings')).hourly_rate;
+  await api('/api/settings', 'PUT', { hourly_rate: '100' });
+  try {
+    const o = await api('/api/orders', 'POST', { title: 'Rabatt', discount_pct: 50, include_tax: 1, tax_rate: 10,
+      estimated_hours: 2, include_hours: 1 });
+    await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Teil', quantity: 1, unit_price: 100 });
+    await api('/api/time-entries', 'POST', { order_id: o.id, hours: 1, billable: 1 });
+    // Positionen 100 + Arbeitszeit 2 h + 1 h à 100 = 400, −50 % = 200, +10 % MwSt. = 220
+    assert.ok(Math.abs((await api(`/api/orders/${o.id}`)).invoice_total - 220) < 0.001);
+    const full = await api(`/api/orders/${o.id}`);
+    await api(`/api/orders/${o.id}`, 'PUT', { ...full, discount_pct: 100 });
+    assert.ok(Math.abs((await api(`/api/orders/${o.id}`)).invoice_total) < 0.001, '100 % Rabatt: nichts zu bezahlen');
+  } finally {
+    await api('/api/settings', 'PUT', { hourly_rate: before ?? '' });
+  }
+});
+
 test('Konstruktion Soll/Ist: Zeit am Bauteil oder Projekt, Ist übernehmen, zurück auf Soll', async () => {
   const proj = await api('/api/projects', 'POST', { name: 'Vorrichtung SI' });
   const bg = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Gestell', item_type: 'asm' });

@@ -248,7 +248,9 @@ ECO-Weg steht dort weiterhin zur Verfügung.
 - Kundenverwaltung (KD-0001)
 - Kunde als Freitext eingeben möglich
 - **Angebot als Auftragsphase** – ein Vorgang statt zwei Datensätze (siehe unten)
-- Aufträge mit Rechnungs-PDF inkl. Arbeitszeit als Position (zum Standard-Stundensatz)
+- Aufträge mit Rechnungs-PDF inkl. Arbeitszeit als Position (zum Standard-Stundensatz); der
+  Auftragsrabatt gilt auch für die Arbeitszeit
+- Auftrags-PDF zum Bestätigen: Kunde kreuzt „bestätigt“ oder „abgelehnt“ an und unterschreibt
 - Angebot annehmen heisst Phasenwechsel — gleiche Nummer, gleiche Positionen
 - **Kunde löschen behält die Belege**: der Name wandert ins Freitextfeld, Rechnungen
   bleiben vollständig nachdruckbar
@@ -479,7 +481,8 @@ Angebot ──► Bestätigt ──► Geliefert ──► Fakturiert
 ```
 
 - Ein neuer Vorgang startet wahlweise als **Angebot** oder als **Entwurf**
-- In der Phase Angebot druckt der Beleg-Knopf das **Angebots-PDF**, sonst die Rechnung
+- In der Phase Angebot druckt der Beleg-Knopf das **Angebots-PDF**, sonst die Rechnung — oder
+  das **Auftrags-PDF** mit Feld zum Bestätigen oder Ablehnen und Unterschrift für den Kunden
 - „Angebot angenommen“ wechselt die Phase — **keine neue Nummer, kein neuer Datensatz,
   Positionen bleiben stehen**
 - „Gültig bis“ erscheint nur in der Angebotsphase

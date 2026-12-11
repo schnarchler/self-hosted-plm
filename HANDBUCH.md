@@ -232,6 +232,10 @@ Funktionen. Details stehen jeweils im verlinkten Kapitel.
 4. Sind alle Produktionsaufträge geliefert, steht der Auftrag auf **Geliefert**.
 5. **📄 Rechnung PDF** → danach fragt PLM, ob der Auftrag **als fakturiert markiert** werden soll.
 
+Ohne Angebot (Auftrag als **Entwurf** angelegt): **📄 Auftrag PDF** an den Kunden senden. Er kreuzt
+**bestätigt** oder **abgelehnt** an und schickt es zurück → **✓ Auftrag bestätigen** bzw.
+**Abgelehnt**.
+
 Damit ist der Ablauf einmal komplett durchlaufen.
 
 ---
@@ -945,6 +949,8 @@ ansteht und bis wann das reicht, z. B. um bei einer Offerte einen Termin zu nenn
 |---|---|
 | **✏️ Bearbeiten** | Kopfdaten ändern (Kunde, Daten, Rabatt, MwSt. …) |
 | **+ Position** | Position hinzufügen (siehe 10) |
+| **Abgelehnt** | nur im Entwurf: der Kunde hat den Auftrag abgelehnt (Status Abgelehnt) |
+| **📄 Auftrag PDF** | Auftrag zum Bestätigen an den Kunden: Positionen, geschätzte Arbeitszeit, Rabatt und Total, unten ein Feld zum Ankreuzen **Auftrag bestätigt** / **Auftrag abgelehnt** mit Ort, Datum und Unterschrift. Erfasste Zeiten stehen nicht darauf. Bestätigt der Kunde → **✓ Auftrag bestätigen**; lehnt er ab → **Abgelehnt** (Knopf bei Entwürfen) |
 | **📄 Rechnung PDF** | Rechnung drucken; danach bietet PLM **Als fakturiert markieren** an |
 | **🖶 Bon** | Quittung auf dem Thermodrucker: alle Positionen mit Preis und Rabatt, Zwischentotal, Auftragsrabatt, Arbeitszeit, MwSt. und Total — dieselben Beträge wie auf der Rechnung |
 | **🔧 Produktionsauftrag anlegen** | Produktionsauftrag zum Auftrag anlegen; bearbeitet wird er im Tab **Produktion** (mehrere für Teillieferungen möglich) |
@@ -985,6 +991,11 @@ Satz der Person — der ist intern und rechnet die Kosten. Satz und Betrag stehe
 Spalte **Verrechnen**, oben die Summe. Ohne Standard-Stundensatz kommt die Zeit nicht auf die
 Rechnung — PLM weist im Tab darauf hin. Der Produktionsauftrag übernimmt den Satz mit
 **Verrechenbare Zeiten übernehmen**.
+
+**Rabatt auf die Arbeitszeit:** Der Gesamtrabatt des Auftrags gilt auch für die Arbeitszeit — für
+die geschätzten Stunden im Kopf und für die verrechenbaren Zeiten. Bei 100 % Rabatt kostet auch die
+Arbeitszeit nichts. Rechnung, Auftrags-PDF, Bon und der Tab **Zeiten** zeigen die Zeile
+„Rabatt … auf Arbeitszeit“. Der Rabatt einer einzelnen Position gilt nur für diese Position.
 
 ---
 
@@ -1442,7 +1453,7 @@ Name, Adresse, UID, Bankverbindung — erscheinen auf Rechnungen, Angeboten, Lie
 - Standard-MwSt., Angebotsgültigkeit (Tage), Zahlungsbedingungen
 - **Standard-Stundensatz (CHF/h)** — für die Arbeitszeit in Angeboten und Rechnungen (Kundensatz), als Vorschlag in Konstruktionspositionen und für alle Personen ohne eigenen Stundensatz (siehe Benutzer)
 - **Sprache der Belege** — für alle Belege und Etiketten, unabhängig von der Sprache der Oberfläche
-- **Fusszeilen** für Rechnung und Angebot
+- **Fusszeilen** für Rechnung, Angebot und Auftrag (Auftrags-PDF zum Bestätigen)
 
 ### Bon & Etiketten
 Einstellungen für den Pipsta-Thermodrucker: Fusszeile und Aufbau des **Kassabons** (Zeilenbreite,

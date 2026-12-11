@@ -68,6 +68,7 @@ const FRESH_DEFAULTS = {
     default_payment_terms: '30 Tage netto',
     invoice_footer: 'Bitte begleichen Sie den Betrag gemäss Zahlungsbedingungen. Vielen Dank!',
     quote_footer: 'Dieses Angebot ist freibleibend. Preise exkl. MwSt., sofern nicht anders angegeben.',
+    order_footer: 'Bitte prüfen Sie den Auftrag und senden Sie ihn bestätigt oder abgelehnt an uns zurück. Vielen Dank!',
     prefix_order: '', prefix_delivery: '', prefix_customer: '', prefix_po: '', prefix_supplier: '',   // leer = AUF, LS, KD, EK, LF
     item_classifications: '',                                                                         // leer = Standardliste im Code
   },
@@ -75,6 +76,7 @@ const FRESH_DEFAULTS = {
     default_payment_terms: '30 days net',
     invoice_footer: 'Please pay the amount in accordance with the payment terms. Thank you!',
     quote_footer: 'This quote is non-binding. Prices excl. VAT unless stated otherwise.',
+    order_footer: 'Please check the order and return it to us confirmed or declined. Thank you!',
     prefix_order: 'ORD', prefix_delivery: 'PRD', prefix_customer: 'CUS', prefix_po: 'PO', prefix_supplier: 'SUP',
     item_classifications: JSON.stringify([['In-house part', '#9db4ff'], ['Purchased part', '#79dde3'], ['Standard part', '#f5c061'],
       ['Semi-finished product', '#c4a2ff'], ['Raw material', '#9aa3b2']].map(([name, color]) => ({ name, color }))),
