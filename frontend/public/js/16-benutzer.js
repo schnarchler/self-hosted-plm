@@ -60,6 +60,7 @@ async function onUserChip() {
 // Nach einem Wechsel ändern sich die Rechte — was davon abhängt, neu zeichnen
 function _afterUserChange() {
   loadTimer();   // jede Person hat ihre eigene Stoppuhr
+  checkTimeReminder();   // vergessene Zeit der neuen Person
   // Kein Admin mehr: ERP-Tab der Historie schliessen (Ansicht und Tab im Detail)
   if (!isAdmin() && state.view === 'erplog') return gotoView('changelog');
   if (!isAdmin() && document.querySelector('#od-log, #dd-log, #cd-log, #sd-log, #po-log')) closeDetail();
@@ -72,8 +73,7 @@ function _afterUserChange() {
   if (_teOrderId && document.getElementById('time-entries-list')) loadTimeEntries(_teOrderId);
 }
 
-// Kacheln in der Reihenfolge vom Server (zuletzt aktiv zuerst); beim
-// Nachfragen steht die bisherige Person ganz vorne
+// Kacheln alphabetisch; beim Nachfragen ist die bisherige Person markiert
 // openFeedback: offene Rückmeldungen — markiert bei den Admins, die sie bearbeiten
 // Immer alphabetisch: Jede Kachel bleibt an ihrem Platz, die bisherige Person ist nur markiert
 const _userByName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }) || a.id - b.id;

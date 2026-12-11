@@ -152,17 +152,21 @@ async function _discardTimer() {
 }
 
 // ── SCHNELLERFASSUNG (⏱ oben) ─────────────────────────────────
-let _qtTarget = null, _qtTimer = null, _qtFound = [], _qtChoices = [];
-async function openQuickTime() {
+// preset (Erinnerung): { date, choices, intro, after } — Datum und Vorschläge
+// des vergessenen Tages, after() läuft nach dem Speichern
+let _qtTarget = null, _qtTimer = null, _qtFound = [], _qtChoices = [], _qtAfter = null;
+async function openQuickTime(preset = {}) {
   const open = _ztOpenTarget();
   const recent = _ztRecentTargets().filter(r => !(open && r.kind === open.kind && r.id === open.id));
-  const choices = [...(open ? [open] : []), ...recent].slice(0, 8);
+  const choices = preset.choices?.length ? preset.choices.slice(0, 8) : [...(open ? [open] : []), ...recent].slice(0, 8);
   _qtTarget = choices[0] || null;
   _qtChoices = choices;
+  _qtAfter = preset.after || null;
   _showDynModal(`<div class="modal" style="max-width:480px">
     <div class="modal-head"><div class="modal-title">⏱ ${_t('Zeit erfassen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
     <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+      ${preset.intro || ''}
       <div class="fg"><label class="fl">${_t('Zeiterfassung')}</label>
         <div id="qt-choices" class="qt-choices">${_qtChoicesHtml(choices)}</div>
         <div style="position:relative;margin-top:6px">
@@ -170,7 +174,7 @@ async function openQuickTime() {
           <div id="qt-results" class="pick-results" style="display:none"></div>
         </div></div>
       <div class="fg"><label class="fl">${_t('Datum')}</label>
-        <input id="qt-date" type="date" class="fi" value="${new Date().toLocaleDateString('sv-SE')}"></div>
+        <input id="qt-date" type="date" class="fi" value="${preset.date || new Date().toLocaleDateString('sv-SE')}"></div>
       ${_teTimeFields('qt', {})}
       <div class="fg"><label class="fl">${_t('Beschreibung')}</label>
         <input id="qt-desc" type="text" class="fi" placeholder="${_t('Was hast du gemacht?')}"></div>
@@ -180,6 +184,9 @@ async function openQuickTime() {
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t3);cursor:pointer;border-top:1px solid var(--line);padding-top:8px">
         <input type="checkbox" ${_checkinAsk() ? 'checked' : ''} onchange="_setCheckinAsk(this.checked)" style="width:14px;height:14px">
         ${_t('Nach dem Einchecken nach der Arbeitszeit fragen')}</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t3);cursor:pointer;margin-top:-4px">
+        <input type="checkbox" ${_remindOn() ? 'checked' : ''} onchange="_setRemindOn(this.checked)" style="width:14px;height:14px">
+        ${_t('An Tage ohne erfasste Zeit erinnern')}</label>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -238,7 +245,9 @@ async function _qtSave() {
     billable: t.kind === 'order' && document.getElementById('qt-billable').checked ? 1 : 0, ..._teUserValue('qt') });
   _hideDynModal();
   toast(_t('Zeit erfasst: {time} auf {name}', { time: _fmtDur(time.hours), name: _ztLabel(t) }), 'ok');
+  const after = _qtAfter; _qtAfter = null;
   await _ztAfterSaved(t);
+  after?.();
 }
 async function _qtStartTimer() {
   const t = _qtTarget;
@@ -278,4 +287,78 @@ function askTimeAfterCheckin(co) {
     foot: `<label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t3);cursor:pointer;margin-right:auto">
       <input type="checkbox" onchange="_setCheckinAsk(!this.checked)" style="width:14px;height:14px"> ${_t('Nicht mehr fragen')}</label>`,
   });
+}
+
+// ── ERINNERUNG: GEARBEITET, KEINE ZEIT ERFASST ────────────────
+// Nach der Auswahl der Person (und beim Öffnen): Tage der letzten Woche, an
+// denen sie in PLM etwas geändert, aber keine Zeit erfasst hat. „Nachtragen“
+// öffnet die Schnellerfassung mit Datum und den bearbeiteten Teilen, „Ignorieren“
+// blendet den Tag in diesem Browser aus. Abschalten wie die Frage beim Check-in.
+const _remindOn = () => { try { return localStorage.getItem('plm.timeRemind') !== '0'; } catch { return true; } };
+const _setRemindOn = on => { try { localStorage.setItem('plm.timeRemind', on ? '1' : '0'); } catch {} };
+const _remindSkipped = () => { try { return JSON.parse(localStorage.getItem('plm.timeRemindSkip') || '[]'); } catch { return []; } };
+const _remindUid = () => state.session?.user?.id ?? 0;
+let _trmDays = [];
+const _trmAsked = new Set();   // pro Person einmal je Seitenaufruf
+async function checkTimeReminder() {
+  const uid = _remindUid();
+  if (!_remindOn() || _trmAsked.has(uid)) return;
+  if (state.session?.mode === 'team' && !state.session.user) return;
+  _trmAsked.add(uid);
+  const days = await api('/api/time-reminder?today=' + new Date().toLocaleDateString('sv-SE')).catch(() => []);
+  const skip = new Set(_remindSkipped());
+  _trmDays = (days || []).filter(d => !skip.has(uid + ':' + d.date));
+  // Kein anderer Dialog offen (Update, Check-in …): nicht dazwischenfunken
+  if (_trmDays.length && !document.getElementById('dynModal')) _showTimeReminder();
+}
+const _trmDayLabel = iso => new Date(iso + 'T12:00:00').toLocaleDateString(LOCALE, { weekday: 'short', day: '2-digit', month: '2-digit' });
+const _trmTarget = t => ({ kind: t.kind, id: t.id, number: t.number, name: t.name, itemType: t.item_type });
+function _trmRows(days) {
+  return days.map((d, i) => `<div class="trm-row">
+      <div style="flex:1;min-width:0">
+        <div><strong>${esc(_trmDayLabel(d.date))}</strong> · <span style="color:var(--t3)">${esc(_t(d.changes === 1 ? '1 Änderung' : '{n} Änderungen', { n: d.changes }))}</span></div>
+        ${d.targets.length ? `<div class="trm-targets">${d.targets.slice(0, 3).map(t => `${_ztIcon(_trmTarget(t))} ${esc(_ztLabel(t))}`).join(' · ')}${d.targets.length > 3 ? ' …' : ''}</div>` : ''}
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="_trmFill(${i})">${_t('Nachtragen')}</button>
+      <button class="btn btn-ghost btn-sm" onclick="_trmSkip(${i})" title="${_t('An diesen Tag nicht mehr erinnern')}">${_t('Ignorieren')}</button>
+    </div>`).join('');
+}
+function _showTimeReminder() {
+  _showDynModal(`<div class="modal" style="max-width:540px">
+    <div class="modal-head"><div class="modal-title">⏱ ${_t('Zeit nachtragen?')}</div>
+      <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;color:var(--t2)">${_t('An diesen Tagen hast du in PLM gearbeitet, aber keine Zeit erfasst:')}</div>
+      <div id="trm-list" style="display:flex;flex-direction:column;gap:6px">${_trmRows(_trmDays)}</div>
+    </div>
+    <div class="modal-foot">
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t3);cursor:pointer;margin-right:auto">
+        <input type="checkbox" onchange="_setRemindOn(!this.checked)" style="width:14px;height:14px"> ${_t('Nicht mehr erinnern')}</label>
+      <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Später')}</button>
+    </div>
+  </div>`);
+}
+function _trmDone(i) {
+  _trmDays.splice(i, 1);
+  if (!_trmDays.length) return _hideDynModal();
+  _showTimeReminder();
+}
+function _trmFill(i) {
+  const d = _trmDays[i];
+  if (!d) return;
+  openQuickTime({
+    date: d.date, choices: d.targets.map(_trmTarget),
+    intro: `<div style="font-size:12px;color:var(--t3)">${esc(_t('Nachtragen für {day} — vorgeschlagen ist, was du an dem Tag bearbeitet hast.', { day: _trmDayLabel(d.date) }))}</div>`,
+    // Danach die übrigen Tage wieder zeigen
+    after: () => { const k = _trmDays.indexOf(d); if (k >= 0) _trmDays.splice(k, 1); if (_trmDays.length) _showTimeReminder(); },
+  });
+}
+function _trmSkip(i) {
+  const d = _trmDays[i];
+  if (!d) return;
+  try {
+    const list = [..._remindSkipped(), _remindUid() + ':' + d.date].slice(-60);
+    localStorage.setItem('plm.timeRemindSkip', JSON.stringify(list));
+  } catch {}
+  _trmDone(i);
 }

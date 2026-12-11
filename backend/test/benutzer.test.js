@@ -414,6 +414,29 @@ test('Stoppuhr: jede Person hat ihre eigene', async () => {
   await ok('/api/timer', { method: 'DELETE', cookie: anna });
 });
 
+test('Erinnerung: Tage mit Änderungen, aber ohne erfasste Zeit — je Person', async () => {
+  const iso = d => d.toLocaleDateString('sv-SE');
+  const today = iso(new Date()), tomorrow = iso(new Date(Date.now() + 864e5));
+  // Eigene Person: die anderen haben heute in früheren Tests schon Zeit erfasst
+  const dora = (await ok('/api/users', { method: 'POST', body: { name: 'Dora' }, cookie: anna })).body;
+  const doraCookie = (await ok('/api/session', { method: 'POST', body: { user_id: dora.id } })).cookie;
+  const proj = (await ok('/api/projects', { method: 'POST', body: { name: 'Vergessen' }, cookie: doraCookie })).body;
+  const dayOf = async (cookie, ref) => (await ok(`/api/time-reminder?today=${ref}`, { cookie })).body.find(d => d.date === today);
+
+  assert.strictEqual(await dayOf(doraCookie, today), undefined, 'der laufende Tag zählt noch nicht');
+  const d = await dayOf(doraCookie, tomorrow);
+  assert.ok(d && d.changes >= 1, 'am nächsten Tag: heute gearbeitet, keine Zeit');
+  assert.ok(d.targets.some(t => t.kind === 'project' && t.id === proj.id && t.name === 'Vergessen'), 'mit dem Projekt als Vorschlag');
+  const a = await dayOf(anna, tomorrow);
+  assert.ok(!a || !a.targets.some(t => t.kind === 'project' && t.id === proj.id), 'Doras Arbeit erinnert nur Dora');
+
+  await ok('/api/time-entries', { method: 'POST', body: { project_id: proj.id, date: today, hours: 1 }, cookie: doraCookie });
+  assert.strictEqual(await dayOf(doraCookie, tomorrow), undefined, 'mit erfasster Zeit ist der Tag erledigt');
+  assert.ok((await ok(`/api/time-reminder?today=${iso(new Date(Date.now() + 9 * 864e5))}`, { cookie: doraCookie })).body.every(x => x.date !== today),
+    'älter als eine Woche: keine Erinnerung');
+  await ok(`/api/users/${dora.id}`, { method: 'PUT', body: { active: false }, cookie: anna });
+});
+
 test('Rückmeldungen: jeder reicht ein, nur Admins sehen und erledigen sie', async () => {
   const sent = { kind: 'BUG', text: 'Dropdown abgeschnitten\nim Dialog',
     context: { view: 'Projekte', item: '003-prt-003 – Abdeckung', errors: ['GET /api/x → 500 kaputt'], pin_hash: 'nicht übernehmen' } };

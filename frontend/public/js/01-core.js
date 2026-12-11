@@ -589,6 +589,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (s?.mode === 'team' && !s.user) await askWhoIsThere('select');
     loadTimer();   // laufende Stoppuhr dieser Person
     if (updateFromLauncher && await updateChecked) showUpdateDialog();
+    else checkTimeReminder();   // gearbeitet, aber keine Zeit erfasst?
   });
   _renderRecent();
   setupUploadDrag();

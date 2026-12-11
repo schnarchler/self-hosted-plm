@@ -586,6 +586,15 @@ Projekts (6.1) und eines Auftrags (11).
   wieder einschalten in der Schnellerfassung **⏱**. Läuft die Stoppuhr für dieses Teil, kommt
   stattdessen **Stoppuhr stoppen**. Bei **⬆ Alle einchecken** und wenn der Ordner noch geöffnet
   ist, fragt PLM nicht.
+- **Erinnerung an vergessene Tage:** Beim Öffnen und nach dem Wechseln der Person zeigt PLM
+  **Zeit nachtragen?**, wenn du in den letzten 7 Tagen (ohne heute) an einem Tag Teile, Revisionen
+  oder Projekte geändert, aber keine Zeit erfasst hast. Pro Tag: wie viele Änderungen und woran.
+  **Nachtragen** öffnet die Schnellerfassung mit dem Datum und den Teilen und Projekten dieses Tages
+  als Vorschlag (Dokumente zählen für ihr Projekt); danach erscheinen die übrigen Tage.
+  **Ignorieren** erinnert in diesem Browser nicht mehr an den Tag, **Später** beim nächsten Öffnen
+  wieder. Ein Tag gilt als erledigt, sobald irgendeine Zeit der Person an dem Tag erfasst ist.
+  **Nicht mehr erinnern** schaltet es in diesem Browser ab — wieder einschalten in der
+  Schnellerfassung **⏱**. Aufträge und andere ERP-Änderungen zählen nicht.
 
 **Person:** Jeder Eintrag gehört zu einer Person. Vorgewählt ist, wer gerade dran ist; im Feld
 **Person** lässt sie sich ändern. Die Person steht mit ihrer Funktion unter der Beschreibung.

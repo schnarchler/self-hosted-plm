@@ -1421,3 +1421,85 @@ test('Frontend: kein globaler Name (const/let/class) in zwei Skripten', () => {
   }
   assert.deepStrictEqual(Object.entries(seen).filter(([, v]) => v.length > 1).map(([k, v]) => `${k}: ${v.join(', ')}`), []);
 });
+
+// Alle Skripte so laden, wie der Browser sie lädt: der Reihe nach in einem
+// gemeinsamen globalen Bereich. Fällt eine Datei beim Laden um (Syntaxfehler,
+// doppelter Name, fehlende Funktion beim Start), fehlt im Browser alles aus ihr —
+// z. B. „Wer ist dran?“, der Name oben und die Einstellungen.
+function loadFrontend(override = {}) {
+  const vm = require('node:vm');
+  const el = () => ({ style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, getAttribute: () => null, addEventListener() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [] });
+  const store = {};
+  const ctx = {
+    console: { ...console, log() {}, info() {} },   // Ausgaben beim Laden stören den Testbericht nicht
+    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0,
+    URL, URLSearchParams, TextEncoder, TextDecoder, Blob, FormData,
+    document: { ...el(), getElementById: () => null, createElement: el, body: el(), head: el(), documentElement: el(), readyState: 'loading' },
+    navigator: { language: 'de-CH', userAgent: 'node' }, location: { hash: '', search: '', pathname: '/', href: 'http://localhost/' },
+    history: { pushState() {}, replaceState() {} },
+    localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    fetch: () => new Promise(() => {}), matchMedia: () => ({ matches: false, addEventListener() {} }),
+    MutationObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} disconnect() {} },
+    IntersectionObserver: class { observe() {} disconnect() {} },
+    addEventListener() {}, removeEventListener() {}, getComputedStyle: () => ({ getPropertyValue: () => '' }),
+  };
+  ctx.window = ctx.self = ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  const files = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(f => !/^https?:/.test(f));
+  const errors = [];
+  for (const f of files) {
+    try { vm.runInContext(override[f] ?? read(f), ctx, { filename: f }); }
+    catch (e) { errors.push(`${f}: ${e.message}`); }
+  }
+  return { ctx, files, errors };
+}
+
+test('Frontend: alle Skripte laden zusammen ohne Fehler', () => {
+  const { files, errors } = loadFrontend();
+  assert.ok(files.length > 15, 'Skripte aus index.html gefunden');
+  assert.deepStrictEqual(errors, []);
+});
+
+test('Frontend-Ladetest erkennt eine Datei, die beim Laden umfällt', () => {
+  // Gegenprobe mit dem Fehler, der „Wer ist dran?“ lahmgelegt hat: ein globaler Name doppelt
+  const f = 'js/16-benutzer.js';
+  const { errors } = loadFrontend({ [f]: 'const _byName = 1;\n' + read(f) });
+  assert.strictEqual(errors.length, 1);
+  assert.match(errors[0], /16-benutzer\.js: .*_byName/);
+});
+
+test('Frontend: jede Funktion, die index.html per onclick/onchange aufruft, gibt es', () => {
+  const { ctx } = loadFrontend();
+  const html = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '');
+  const called = new Set();
+  for (const m of html.matchAll(/\son[a-z]+="([^"]*)"/g)) {
+    for (const c of m[1].matchAll(/(?:^|[^.\w$])([A-Za-z_$][\w$]*)\s*\(/g)) called.add(c[1]);
+  }
+  const builtin = new Set(['if', 'return', 'event', 'confirm', 'alert', 'parseInt', 'parseFloat', 'Number', 'String', 'setTimeout', 'function']);
+  // typeof im Kontext: sieht wie der Browser auch globale const/let
+  const isFn = n => require('node:vm').runInContext(`typeof ${n}`, ctx) === 'function';
+  const missing = [...called].filter(n => !builtin.has(n) && !isFn(n));
+  assert.ok(called.size > 20, 'Aufrufe in index.html gefunden');
+  assert.deepStrictEqual(missing, []);
+});
+
+test('Erinnerung: Zeilen mit Tag, Änderungen und Vorschlägen, Namen escaped', () => {
+  const { ctx } = loadFrontend();
+  const vm = require('node:vm');
+  ctx._days = [{ date: '2026-12-07', changes: 3, targets: [
+    { kind: 'item', id: 5, number: 'P-1', name: '<b>Halter</b>', item_type: 'prt', changes: 2 },
+    { kind: 'project', id: 2, number: 'PRJ-2', name: 'Anlage', changes: 1 }] },
+    { date: '2026-12-08', changes: 1, targets: [] }];
+  const h = vm.runInContext('_trmRows(_days)', ctx);
+  assert.strictEqual((h.match(/class="trm-row"/g) || []).length, 2);
+  assert.match(h, /07\.12\./);
+  assert.match(h, /3 Änderungen/);
+  assert.match(h, /1 Änderung</);
+  assert.ok(!h.includes('<b>Halter'), 'Name escaped');
+  assert.match(h, /P-1 &lt;b&gt;Halter/);
+  assert.match(h, /📁 PRJ-2 Anlage/);
+  assert.match(h, /_trmFill\(1\)/);
+  assert.match(h, /_trmSkip\(0\)/);
+});

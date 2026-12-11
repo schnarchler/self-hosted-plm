@@ -203,7 +203,7 @@ ECO-Weg steht dort weiterhin zur Verfügung.
   Datenblatt mit **Entwicklungszeit** und **Entwicklungskosten** (samt Stückliste, nur das Total);
   im Tab Zeiten die **Übersicht nach Person** (Kosten nur für Admins); im Team erfassen nur
   Admins Zeiten für andere, alle anderen nur für sich selbst; **⏱ Schnellerfassung** oben,
-  **Stoppuhr** pro Person (läuft auch nach Neuladen weiter), Frage nach der Zeit beim Check-in; Zeit auch **direkt am Projekt**
+  **Stoppuhr** pro Person (läuft auch nach Neuladen weiter), Frage nach der Zeit beim Check-in, **Erinnerung an Tage ohne erfasste Zeit**; Zeit auch **direkt am Projekt**
   (Besprechung, Konzept), die Übersicht dort samt allen Teilen
 - Checkout-Import: neues Item auf Wunsch gleich öffnen
 - **Virtuelle Baugruppen (Phantom)** – ordnen nur die Stückliste: kein Kurzcode, nicht in Aufträgen;

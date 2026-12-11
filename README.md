@@ -225,7 +225,7 @@ Implement (creates the revision to work in for each part) → Done.
   was logged; data sheet with **development time** and **development costs** (including the BOM,
   total only); the Times tab shows an **overview by person** (costs for admins only); in a team
   only admins log time for others, everyone else only for themselves; **⏱ quick entry** at the top,
-  a **stopwatch** per person (survives reloads), a prompt for the time on check-in; time can also be logged
+  a **stopwatch** per person (survives reloads), a prompt for the time on check-in, a **reminder of days without logged time**; time can also be logged
   **directly on a project** (meetings, concept), its overview including all parts
 - Checkout import: optionally open the new item right away
 - **Virtual (phantom) assemblies**: only structure the BOM; no short code, not in orders; costing

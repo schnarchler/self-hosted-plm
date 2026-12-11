@@ -207,3 +207,68 @@ router.delete('/api/timer', (req, res) => {
   run('DELETE FROM time_timers WHERE user_key=?', [_timerKey(req)]);
   res.json({ success: true });
 });
+
+// ── ERINNERUNG: GEARBEITET, KEINE ZEIT ERFASST ────────────────
+// Tage der letzten Woche (ohne heute), an denen die Person in PLM etwas geändert
+// hat (Teile, Revisionen, Projekte), aber keine Zeit erfasst ist. Je Tag die
+// meistbearbeiteten Teile und Projekte als Vorschlag zum Nachtragen.
+// Allein oder ohne Personen zählen die Einträge ohne Person.
+const REMIND_DAYS = 7;
+const _isoDay = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : null;
+router.get('/api/time-reminder', (req, res) => {
+  const uid = req.plmUser?.id ?? 0;
+  // Bezugstag: der heutige Tag des Browsers (die Zeiten tragen dessen Datum)
+  const today = _isoDay(req.query.today) || get("SELECT date('now','localtime') AS d").d;
+  const from = get('SELECT date(?, ?) AS d', [today, `-${REMIND_DAYS} days`]).d;
+  const rows = all(`SELECT date(created_at,'localtime') AS day, entity_type, entity_id FROM changelog
+    WHERE COALESCE(user_id,0)=? AND entity_type IN ('item','revision','project')
+      AND date(created_at,'localtime') >= ? AND date(created_at,'localtime') < ?`, [uid, from, today]);
+  const booked = new Set(all(`SELECT DISTINCT date FROM time_entries WHERE COALESCE(user_id,0)=? AND deleted_at IS NULL
+    AND date >= ? AND date < ?`, [uid, from, today]).map(r => r.date));
+
+  const itemOf = new Map(), revItem = new Map(), projOf = new Map();
+  const item = id => {
+    if (!itemOf.has(id)) itemOf.set(id, get('SELECT id, item_number, name, item_type, project_id FROM items WHERE id=?', [id]) || null);
+    return itemOf.get(id);
+  };
+  const project = id => {
+    if (!projOf.has(id)) projOf.set(id, get('SELECT id, number, name FROM projects WHERE id=?', [id]) || null);
+    return projOf.get(id);
+  };
+  // Dokumente nehmen keine Zeit auf: dafür ihr Projekt
+  const targetOf = r => {
+    let it = null;
+    if (r.entity_type === 'project') {
+      const p = project(r.entity_id);
+      return p && { kind: 'project', id: p.id, number: p.number, name: p.name };
+    }
+    if (r.entity_type === 'revision') {
+      if (!revItem.has(r.entity_id)) revItem.set(r.entity_id, get('SELECT item_id FROM revisions WHERE id=?', [r.entity_id])?.item_id ?? null);
+      it = revItem.get(r.entity_id) && item(revItem.get(r.entity_id));
+    } else it = item(r.entity_id);
+    if (!it) return null;
+    if (it.item_type === 'doc') {
+      const p = it.project_id && project(it.project_id);
+      return p && { kind: 'project', id: p.id, number: p.number, name: p.name };
+    }
+    return { kind: 'item', id: it.id, number: it.item_number, name: it.name, item_type: it.item_type };
+  };
+
+  const days = new Map();
+  for (const r of rows) {
+    if (booked.has(r.day)) continue;
+    const d = days.get(r.day) || { date: r.day, changes: 0, targets: new Map() };
+    d.changes++;
+    const t = targetOf(r);
+    if (t) {
+      const key = t.kind + ':' + t.id;
+      const had = d.targets.get(key);
+      d.targets.set(key, had ? { ...had, changes: had.changes + 1 } : { ...t, changes: 1 });
+    }
+    days.set(r.day, d);
+  }
+  res.json([...days.values()].sort((a, b) => b.date.localeCompare(a.date)).map(d => ({
+    date: d.date, changes: d.changes,
+    targets: [...d.targets.values()].sort((a, b) => b.changes - a.changes).slice(0, 6),
+  })));
+});
