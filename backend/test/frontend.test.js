@@ -1410,3 +1410,14 @@ test('Projekte: Freigabetext, «Geändert vor …», Suche und Filter', () => {
   P._pjSetFilterRaw('open');
   assert.deepStrictEqual(P._pjVisible().map(p => p.id), [2], 'nicht alles freigegeben');
 });
+
+// Alle Skripte teilen einen globalen Bereich: Ein zweites `const x` in einer anderen
+// Datei ist ein SyntaxError und legt die ganze zweite Datei lahm (z. B. Benutzer oben weg)
+test('Frontend: kein globaler Name (const/let/class) in zwei Skripten', () => {
+  const files = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(f => !/^https?:/.test(f));
+  const seen = {};
+  for (const f of files) {
+    for (const m of read(f).matchAll(/^(?:const|let|class)\s+([A-Za-z_$][\w$]*)/gm)) (seen[m[1]] ??= []).push(f);
+  }
+  assert.deepStrictEqual(Object.entries(seen).filter(([, v]) => v.length > 1).map(([k, v]) => `${k}: ${v.join(', ')}`), []);
+});

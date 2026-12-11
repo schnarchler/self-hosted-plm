@@ -76,9 +76,9 @@ function _afterUserChange() {
 // Nachfragen steht die bisherige Person ganz vorne
 // openFeedback: offene Rückmeldungen — markiert bei den Admins, die sie bearbeiten
 // Immer alphabetisch: Jede Kachel bleibt an ihrem Platz, die bisherige Person ist nur markiert
-const _byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }) || a.id - b.id;
+const _userByName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }) || a.id - b.id;
 function _whoTiles(users, currentId, openFeedback = 0) {
-  const list = [...users].sort(_byName);
+  const list = [...users].sort(_userByName);
   return list.map(u => `<button type="button" class="who-tile${u.id === currentId ? ' current' : ''}" data-id="${u.id}"${
       /^#[0-9a-f]{6}$/i.test(u.color || '') ? ` style="--uc:${u.color}"` : ''}>
       ${_avatar(u.name, 44, u.color)}
@@ -228,7 +228,7 @@ function _usersPanel(users, s, admin) {
   const stdRate = parseFloat(state.settings?.hourly_rate) || 0;
   const readRow = u => `<div class="user-row">${_avatar(u.name, 30, u.color)}<span style="flex:1;display:flex;flex-direction:column">${esc(u.name)}${_jobLine(u)}</span>
     ${[u.phone, u.email].filter(Boolean).map(x => `<span style="font-size:12px;color:var(--t3)">${esc(x)}</span>`).join('')}${roleChip(u)}</div>`;
-  const rows = [...active].sort(_byName).map(admin ? editRow : readRow).join('');
+  const rows = [...active].sort(_userByName).map(admin ? editRow : readRow).join('');
   const noPin = mode === 'team' && admin && active.some(u => u.role === 'admin' && !u.has_pin);
 
   return `
