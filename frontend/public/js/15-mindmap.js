@@ -1,6 +1,7 @@
 // 15-mindmap.js — Abhaengigkeitsgraph eines Items als Mindmap.
 // Links die Baugruppen, die das Item verwenden (Where-Used), rechts die
-// Teile, aus denen es besteht (Stueckliste). Daten von /api/items/:id/graph.
+// Teile, aus denen es besteht (Stueckliste), unter der Mitte seine Varianten.
+// Daten von /api/items/:id/graph.
 // Teil der aufgeteilten app.js; klassisches Script mit globalem Scope.
 
 const _MM = {
@@ -34,9 +35,10 @@ function _mmLayout(data) {
     if (!levels.has(n.level)) levels.set(n.level, []);
     levels.get(n.level).push(n);
   }
-  // Nachbarschaften
+  // Nachbarschaften (nur Stückliste — Varianten sind keine Ebene davor oder danach)
   const parentsOf = new Map(), childrenOf = new Map();
-  for (const e of data.edges) {
+  const bomEdges = data.edges.filter(e => e.kind !== 'variant');
+  for (const e of bomEdges) {
     if (!parentsOf.has(e.to)) parentsOf.set(e.to, []);
     if (!childrenOf.has(e.from)) childrenOf.set(e.from, []);
     parentsOf.get(e.to).push(e.from);
@@ -48,6 +50,12 @@ function _mmLayout(data) {
   const order = [...levels.keys()].sort((a, b) => Math.abs(a) - Math.abs(b) || a - b);
   for (const lv of order) {
     const nodes = levels.get(lv);
+    // Mitte: das Item, darunter mit etwas Abstand seine Varianten
+    if (lv === 0) {
+      nodes.sort((a, b) => (b.is_root ? 1 : 0) - (a.is_root ? 1 : 0));
+      nodes.forEach((n, i) => { n._y = i ? i * (_MM.NODE_H + _MM.GAP_Y) + _MM.GAP_Y * 2 : 0; });
+      continue;
+    }
     const refSide = lv >= 0 ? parentsOf : childrenOf;   // rechts an Eltern, links an Kindern
     nodes.forEach((n, i) => {
       const refs = (refSide.get(n.key) || []).map(k => byKey.get(k)).filter(r => r && r._y != null);
@@ -70,14 +78,14 @@ function _mmLayout(data) {
 
   const xs = data.nodes.map(n => n._x), ys = data.nodes.map(n => n._y);
   // Rechts Platz fuer die Schlaufen gleich-Ebene-Kanten lassen (bulge 52 + Rand)
-  const hasBackward = data.edges.some(e => {
+  const hasBackward = bomEdges.some(e => {
     const a = byKey.get(e.from), b = byKey.get(e.to);
     return a && b && b._x <= a._x + _MM.NODE_W + 12;
   });
   return {
     byKey,
     bounds: {
-      x0: Math.min(...xs) - 20,
+      x0: Math.min(...xs) - (data.edges.some(e => e.kind === 'variant') ? 50 : 20),   // links Platz für die Variantenklammer
       x1: Math.max(...xs) + _MM.NODE_W + (hasBackward ? 80 : 20),
       y0: Math.min(...ys) - 20, y1: Math.max(...ys) + _MM.NODE_H + 20,
     },
@@ -90,7 +98,8 @@ function _mmNodeSvg(n) {
   // Normteile tragen rechts oben die NORM-Marke, deshalb bleibt dort weniger Platz
   const maxName = n.kind === 'std' ? 20 : 24;
   const name = n.name && n.name.length > maxName ? n.name.slice(0, maxName - 1) + '…' : (n.name || '');
-  const num = n.item_number && n.item_number.length > 22 ? '…' + n.item_number.slice(-21) : (n.item_number || '');
+  const numMax = n.variant ? 19 : 22;   // Varianten tragen rechts oben die VAR-Marke
+  const num = n.item_number && n.item_number.length > numMax ? '…' + n.item_number.slice(-(numMax - 1)) : (n.item_number || '');
   const clickable = n.kind === 'item';
   // CSS-Variablen funktionieren nur in style, nicht in Praesentationsattributen.
   return `<g class="mm-node" data-key="${esc(n.key)}"${clickable ? ` onclick="_mmNodeClick(event, ${n.id})"` : ''}
@@ -106,6 +115,8 @@ function _mmNodeSvg(n) {
       style="fill:${_mmStatusColor(n.status)}"><title>rev${esc(n.rev)} · ${esc(n.status)}</title></circle>` : ''}
     ${n.kind === 'std' ? `<text x="${n._x + _MM.NODE_W - 9}" y="${n._y + 17}" text-anchor="end"
       style="font-family:var(--mono);font-size:9.5px;fill:var(--t4)">${_t('NORM')}</text>` : ''}
+    ${n.variant ? `<text x="${n._x + _MM.NODE_W - 21}" y="${n._y + 17}" text-anchor="end"
+      style="font-family:var(--mono);font-size:9.5px;fill:var(--purple)">${_t('VAR')}<title>${_t('Variante')}</title></text>` : ''}
   </g>`;
 }
 
@@ -115,9 +126,27 @@ function _mmBezier(t, p0, p1, p2, p3) {
   return u*u*u*p0 + 3*u*u*t*p1 + 3*u*t*t*p2 + t*t*t*p3;
 }
 
+// Variante: gestrichelte violette Klammer links von der Mitte zur Variante
+// darunter; steht die Variante schon anderswo im Graph, eine gestrichelte Kurve
+function _mmVariantEdgeSvg(e, a, b) {
+  const stroke = 'var(--purple)';
+  let d;
+  if (Math.abs(a._x - b._x) < 1) {
+    const x = a._x, y1 = a._y + _MM.NODE_H * 0.7, y2 = b._y + _MM.NODE_H / 2, bulge = 30;
+    d = `M${x} ${y1} C${x - bulge} ${y1}, ${x - bulge} ${y2}, ${x} ${y2}`;
+  } else {
+    const ax = a._x + _MM.NODE_W / 2, ay = a._y + _MM.NODE_H, bx = b._x + _MM.NODE_W / 2, by = b._y;
+    d = `M${ax} ${ay} C${ax} ${(ay + by) / 2}, ${bx} ${(ay + by) / 2}, ${bx} ${by}`;
+  }
+  return `<g class="mm-edge" data-from="${esc(e.from)}" data-to="${esc(e.to)}">
+    <path d="${d}" data-stroke="${stroke}" style="fill:none;stroke:${stroke};stroke-width:1.4;stroke-dasharray:5 4;opacity:.85"/>
+  </g>`;
+}
+
 function _mmEdgeSvg(e, L) {
   const a = L.byKey.get(e.from), b = L.byKey.get(e.to);
   if (!a || !b) return '';
+  if (e.kind === 'variant') return _mmVariantEdgeSvg(e, a, b);
   const ax = a._x + _MM.NODE_W, ay = a._y + _MM.NODE_H / 2;
   const bxL = b._x,             by = b._y + _MM.NODE_H / 2;
   const bxR = b._x + _MM.NODE_W;
@@ -259,13 +288,13 @@ function _mmWire() {
       host.querySelectorAll('.mm-edge').forEach(ed => {
         const on = ed.dataset.from === key || ed.dataset.to === key;
         const path = ed.querySelector('path');
-        path.style.stroke = on ? 'var(--blue)' : 'var(--line3)';
+        path.style.stroke = on ? 'var(--blue)' : path.dataset.stroke || 'var(--line3)';
         path.style.strokeWidth = on ? '2.2' : '1.4';
       });
     });
     g.addEventListener('mouseleave', () => {
       host.querySelectorAll('.mm-edge path').forEach(p => {
-        p.style.stroke = 'var(--line3)';
+        p.style.stroke = p.dataset.stroke || 'var(--line3)';
         p.style.strokeWidth = '1.4';
       });
     });
@@ -342,6 +371,7 @@ function _mmInfo() {
     <span>${_t('{n} verwenden es', { n: upN })}</span><span style="color:var(--line2)">│</span>
     <span>${_t('{n} enthalten', { n: downN })}</span><span style="color:var(--line2)">│</span>
     <span>${_t('{n} Teile', { n: items })}${std ? ' + ' + _t('{n} Normteile', { n: std }) : ''}</span>
+    ${d.variants ? `<span style="color:var(--line2)">│</span><span style="color:var(--purple)">${_t(d.variants === 1 ? '1 Variante' : '{n} Varianten', { n: d.variants })}</span>` : ''}
     ${d.historic_up ? `<span style="color:var(--line2)">│</span><span style="color:var(--amber)">${_t('{n} nur in älteren Revisionen', { n: d.historic_up })}</span>` : ''}
     ${warn.length ? `<span style="color:var(--line2)">│</span><span style="color:var(--amber)">⚠ ${warn.join(', ')}</span>` : ''}`;
 }
@@ -396,6 +426,7 @@ function openItemMindmap(itemId) {
           .map(([l,c]) => `<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:2px;background:${c}"></span>${l}</span>`).join('')}
         <span style="color:var(--line2)">│</span>
         <span style="display:inline-flex;align-items:center;gap:5px"><span style="font-family:var(--mono);color:var(--amber)">rev1</span> ${_t('feste Revision')}</span>
+        <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:16px;border-top:1.5px dashed var(--purple)"></span>${_t('Variante')}</span>
         <span style="color:var(--line2)">│</span>
         <span>${_t('Ziehen zum Verschieben · Rad zum Zoomen · Klick: Mindmap dieses Teils · Doppelklick: Teil öffnen')}</span>
       </div>

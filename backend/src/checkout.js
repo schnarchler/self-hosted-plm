@@ -7,7 +7,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const router = express.Router();
 
-module.exports = { router, getCheckoutDir, migrateCheckoutDir, _draftRevision };
+module.exports = { router, getCheckoutDir, slicerDir, migrateCheckoutDir, _draftRevision };
 
 const konfig = require('./konfig');
 const { PLM_CONFIG_PATH, loadConfig, saveConfig } = require('./konfig');
@@ -166,6 +166,28 @@ function _checkinLeftovers() {
   return result;
 }
 
+// Slicer-Ordner: „Im Slicer öffnen“ legt dort Arbeitskopien ab (programme.js),
+// der Slicer speichert dazu Projekte und G-Code. in_plm: unveränderte Kopien
+// und alles, was inhaltlich schon im PLM liegt — das räumt „Aufräumen“ weg.
+// other: der Rest, gelöscht nur auf ausdrücklichen Wunsch (slicer_all).
+// Unterordner und Links bleiben unberührt.
+function slicerDir() { return path.join(getCheckoutDir(), 'Slicer'); }
+function _slicerFiles() {
+  const dir = slicerDir(), r = { in_plm: [], other: [] };
+  if (!_isDir(dir)) return r;
+  for (const e of fs.readdirSync(dir).sort()) {
+    if (e.startsWith('.') || _IGNORED_LEFTOVER.has(e.toLowerCase())) continue;
+    const p = path.join(dir, e);
+    let st; try { st = fs.lstatSync(p); } catch { continue; }
+    if (st.isFile()) (_contentInPlm(p, st) ? r.in_plm : r.other).push({ name: e, size: st.size, p });
+  }
+  return r;
+}
+const _slicerScan = () => {
+  const s = _slicerFiles();
+  return { in_plm: s.in_plm.map(({ name, size }) => ({ name, size })), other: s.other.map(({ name, size }) => ({ name, size })) };
+};
+
 // Ordner und Dateien aus einer Anfrage: nur direkt im Checkout-Verzeichnis.
 // Sonst liesse sich über den Check-in jeder Ordner auf dem PC löschen und
 // über den Import jede Datei einlesen. Symlinks zählen nicht.
@@ -258,9 +280,10 @@ router.post('/api/items/:id/checkout', (req, res) => {
 router.get('/api/checkout/scan', (req, res) => {
   try {
     const checkoutDir = getCheckoutDir();
-    if (!fs.existsSync(checkoutDir)) return res.json({ item_files: [], root_files: [], in_plm: [], leftovers: [] });
+    if (!fs.existsSync(checkoutDir)) return res.json({ item_files: [], root_files: [], in_plm: [], leftovers: [], slicer: { in_plm: [], other: [] } });
 
-    const result = { item_files: [], root_files: [], in_plm: [], leftovers: _checkinLeftovers().map(({ name, files }) => ({ name, files })) };
+    const result = { item_files: [], root_files: [], in_plm: [], leftovers: _checkinLeftovers().map(({ name, files }) => ({ name, files })),
+      slicer: _slicerScan() };
     const entries = fs.readdirSync(checkoutDir);
 
     // Root-level files (not directories, not hidden). Was schon im PLM ist —
@@ -395,10 +418,18 @@ router.post('/api/checkout/import', (req, res) => {
 // Aufräumen: Dateien auf oberster Ebene des Checkout-Verzeichnisses löschen,
 // deren Inhalt schon im PLM liegt (als neues Item angelegt oder angehängt),
 // und liegen gebliebene Ordner früherer Check-ins (siehe _checkinLeftovers).
-// Was PLM nicht hat, bleibt — ebenso die Ordner aktiver Checkouts.
+// Was PLM nicht hat, bleibt — ebenso die Ordner aktiver Checkouts. Im
+// Slicer-Ordner ebenso; slicer_all: true löscht dort auch den Rest (G-Code,
+// gespeicherte Slicer-Projekte) — nur auf diesem PC, der Ordner gehört zu ihm.
 router.post('/api/checkout/cleanup', (req, res) => {
+  const all_ = !!req.body?.slicer_all;
+  if (all_ && !_isLocalRequest(req)) return res.status(403).json({ error: 'Der Slicer-Ordner lässt sich nur auf dem PC leeren, auf dem das PLM läuft.' });
   const checkoutDir = getCheckoutDir();
-  const deleted = [], folders = [], failed = [];
+  const deleted = [], folders = [], failed = [], slicer = [];
+  const sl = _slicerFiles();
+  for (const f of all_ ? [...sl.in_plm, ...sl.other] : sl.in_plm) {
+    try { fs.unlinkSync(f.p); slicer.push(f.name); } catch { failed.push('Slicer/' + f.name); }
+  }
   for (const l of _checkinLeftovers()) {
     if (_removeCheckoutFolder(l.folder, null).length) failed.push(l.name); else folders.push(l.name);
   }
@@ -412,7 +443,7 @@ router.post('/api/checkout/cleanup', (req, res) => {
       } catch {}
     }
   }
-  res.json({ deleted, folders, failed });
+  res.json({ deleted, folders, failed, slicer });
 });
 
 router.get('/api/checkout/list', (req, res) => {

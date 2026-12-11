@@ -401,6 +401,51 @@ test('Check-in: hängt eine Datei, bleibt der Ordner als Checkout; Reste früher
   fs.rmSync(fremd, { recursive: true }); fs.rmSync(leerFremd, { recursive: true }); fs.rmSync(eigen, { recursive: true });
 });
 
+test('Mindmap zeigt die Varianten des Teils in der Mitte', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Varianten' });
+  const mk = (n, t = 'prt') => api(`/api/projects/${proj.id}/items`, 'POST', { name: n, item_type: t });
+  const m3 = await mk('Halter M3'), m4 = await mk('Halter M4'), m5 = await mk('Halter M5'), fremd = await mk('Deckel');
+  const bg = await mk('Gruppe', 'asm');
+  await api(`/api/items/${m3.id}/link-variant`, 'POST', { other_item_id: m4.id });
+  await api(`/api/items/${m3.id}/link-variant`, 'POST', { other_item_id: m5.id });
+  // M3 steckt in einer Baugruppe: die Verwendung bleibt links wie bisher
+  await api(`/api/revisions/${await firstRev(bg.id)}/bom`, 'POST', { child_item_id: m3.id, quantity: 1 });
+
+  const g = await api(`/api/items/${m3.id}/graph`);
+  assert.strictEqual(g.variants, 2);
+  const varEdges = g.edges.filter(e => e.kind === 'variant').map(e => e.to).sort();
+  assert.deepStrictEqual(varEdges, ['i' + m4.id, 'i' + m5.id].sort());
+  const node = k => g.nodes.find(n => n.key === k);
+  assert.deepStrictEqual([node('i' + m4.id).level, node('i' + m4.id).variant], [0, true], 'neben der Mitte');
+  assert.ok(!g.nodes.some(n => n.id === fremd.id), 'nur die eigene Gruppe');
+  assert.strictEqual(node('i' + bg.id).level, -1, 'Verwendung wie bisher');
+
+  // Ohne Variantengruppe: keine Variantenkanten
+  const ohne = await api(`/api/items/${fremd.id}/graph`);
+  assert.deepStrictEqual([ohne.variants, ohne.edges.length], [0, 0]);
+});
+
+test('Aufräumen: Slicer-Ordner — Arbeitskopien weg, Eigenes nur auf Wunsch', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Slicer' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Haken', item_type: 'prt' });
+  await uploadText(await firstRev(teil.id), 'haken.stl', 'solid haken\nendsolid haken\n');
+  const dir = path.join((await api('/api/checkout-dir')).effective, 'Slicer');
+  fs.mkdirSync(path.join(dir, 'Unterordner'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'K7-haken.stl'), 'solid haken\nendsolid haken\n');      // unveränderte Arbeitskopie
+  fs.writeFileSync(path.join(dir, 'K7-haken.gcode'), 'G28\nG1 X10\n');                    // vom Slicer erzeugt
+  fs.writeFileSync(path.join(dir, 'Thumbs.db'), 'windows');
+
+  const scan = await api('/api/checkout/scan');
+  assert.deepStrictEqual([scan.slicer.in_plm.map(f => f.name), scan.slicer.other.map(f => f.name)], [['K7-haken.stl'], ['K7-haken.gcode']]);
+  let r = await api('/api/checkout/cleanup', 'POST', {});
+  assert.deepStrictEqual(r.slicer, ['K7-haken.stl']);
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['K7-haken.gcode', 'Thumbs.db', 'Unterordner'], 'Eigenes bleibt');
+  r = await api('/api/checkout/cleanup', 'POST', { slicer_all: true });
+  assert.deepStrictEqual(r.slicer, ['K7-haken.gcode']);
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['Thumbs.db', 'Unterordner'], 'Unterordner bleiben');
+  fs.rmSync(dir, { recursive: true });
+});
+
 test('Kopieren: neues Item als Variante, mit Stückliste und Druckparametern, Dateien auf Wunsch', async () => {
   const proj = await api('/api/projects', 'POST', { name: 'Kopie' });
   const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Rohrhalter 20', item_type: 'prt' });

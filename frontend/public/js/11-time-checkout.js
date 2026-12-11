@@ -712,17 +712,35 @@ async function openCheckoutFolder(folder) {
 }
 
 // Dateien und liegen gebliebene Ordner früherer Check-ins löschen, die PLM
-// schon hat — der Server prüft den Inhalt noch einmal
+// schon hat, dazu unveränderte Arbeitskopien im Slicer-Ordner — der Server
+// prüft den Inhalt noch einmal
 async function cleanupCheckoutDir(btn) {
-  const n = _scanResult.in_plm?.length || 0, f = _scanResult.leftovers?.length || 0;
+  const n = (_scanResult.in_plm?.length || 0) + (_scanResult.slicer?.in_plm?.length || 0), f = _scanResult.leftovers?.length || 0;
   const what = [n && _t(n === 1 ? '1 Datei' : '{n} Dateien', { n }), f && _t(f === 1 ? '1 Ordner' : '{n} Ordner', { n: f })].filter(Boolean).join(' + ');
   if (!confirm(_t('{what} aus dem Checkout-Verzeichnis löschen?', { what }) + '\n\n' + _t('Gelöscht wird nur, was inhaltlich gleich schon in PLM liegt.'))) return;
   if (btn) btn.disabled = true;
   const r = await api('/api/checkout/cleanup', 'POST', {});
-  const done = [r.deleted.length && _t(r.deleted.length === 1 ? '1 Datei' : '{n} Dateien', { n: r.deleted.length }),
+  const nDel = r.deleted.length + (r.slicer?.length || 0);
+  const done = [nDel && _t(nDel === 1 ? '1 Datei' : '{n} Dateien', { n: nDel }),
     r.folders?.length && _t(r.folders.length === 1 ? '1 Ordner' : '{n} Ordner', { n: r.folders.length })].filter(Boolean).join(' + ');
   if (r.failed?.length) toast(_t('Nicht gelöscht (noch geöffnet?): {list}', { list: r.failed.join(', ') }), 'err');
   else toast(done ? _t('Aufgeräumt: {what}', { what: done }) : _t('Nichts aufzuräumen'), 'ok');
+  showCheckoutList();
+}
+
+// Slicer-Ordner ganz leeren: auch G-Code und im Slicer gespeicherte Projekte,
+// die PLM nicht hat — darum mit Liste und ausdrücklicher Rückfrage
+async function emptySlicerDir(btn) {
+  const files = [...(_scanResult.slicer?.in_plm || []), ...(_scanResult.slicer?.other || [])].map(f => f.name);
+  if (!files.length) return;
+  if (!confirm(_t('Alle {n} Dateien im Slicer-Ordner löschen?', { n: files.length }) + '\n\n' + files.join('\n') + '\n\n'
+    + _t('Auch G-Code und im Slicer gespeicherte Projekte, die nicht in PLM liegen. Das lässt sich nicht rückgängig machen.'))) return;
+  if (btn) btn.disabled = true;
+  let r;
+  try { r = await api('/api/checkout/cleanup', 'POST', { slicer_all: true }); }
+  catch { if (btn) btn.disabled = false; return; }
+  if (r.failed?.length) toast(_t('Nicht gelöscht (noch geöffnet?): {list}', { list: r.failed.join(', ') }), 'err');
+  else toast(_t('Slicer-Ordner geleert: {what}', { what: _t(r.slicer.length === 1 ? '1 Datei' : '{n} Dateien', { n: r.slicer.length }) }), 'ok');
   showCheckoutList();
 }
 
@@ -736,6 +754,38 @@ async function _coForget(i, btn) {
   catch { btn.disabled = false; return; }
   showCheckoutList();
   if (state.item) renderItemDetail(state.item, state.activeRevId);
+}
+
+// Was sich aufräumen lässt: Dateien und Ordner, die PLM schon hat (🧹), und
+// eigene Dateien im Slicer-Ordner, die nur auf Wunsch gelöscht werden
+function _cleanupBoxHtml() {
+  const s = _scanResult, inPlm = s.in_plm || [], left = s.leftovers || [];
+  const slPlm = s.slicer?.in_plm || [], slOther = s.slicer?.other || [];
+  if (!inPlm.length && !left.length && !slPlm.length && !slOther.length) return '';
+  const names = list => `<div style="font-family:var(--mono);font-size:12.5px;color:var(--t3);margin-top:6px;line-height:1.6">${list.join(' · ')}</div>`;
+  const safe = inPlm.length || left.length || slPlm.length;
+  return `<div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:10px 12px;display:flex;flex-direction:column;gap:10px">
+    ${safe ? `<div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:13px;color:var(--t2);flex:1;min-width:200px">
+          ${inPlm.length ? _t(inPlm.length === 1 ? '<strong>1 Datei</strong> im Checkout-Verzeichnis ist schon in PLM (als Item angelegt oder angehängt).' : '<strong>{n} Dateien</strong> im Checkout-Verzeichnis sind schon in PLM (als Item angelegt oder angehängt).', { n: inPlm.length }) : ''}
+          ${left.length ? _t(left.length === 1 ? '<strong>1 Ordner</strong> eines früheren Check-ins ist liegen geblieben (alles darin ist in PLM).' : '<strong>{n} Ordner</strong> früherer Check-ins sind liegen geblieben (alles darin ist in PLM).', { n: left.length }) : ''}
+          ${slPlm.length ? _t(slPlm.length === 1 ? '<strong>1 Arbeitskopie</strong> im Slicer-Ordner ist unverändert in PLM.' : '<strong>{n} Arbeitskopien</strong> im Slicer-Ordner sind unverändert in PLM.', { n: slPlm.length }) : ''}
+        </span>
+        <button class="btn btn-ghost btn-sm" onclick="cleanupCheckoutDir(this)">${_t('🧹 Aufräumen')}</button>
+      </div>
+      ${names([...inPlm.map(f => esc(f.name)), ...left.map(l => '📁 ' + esc(l.name)), ...slPlm.map(f => 'Slicer/' + esc(f.name))])}
+    </div>` : ''}
+    ${slOther.length ? `<div${safe ? ' style="border-top:1px solid var(--line);padding-top:10px"' : ''}>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:13px;color:var(--t2);flex:1;min-width:200px">${_t(slOther.length === 1
+          ? '<strong>1 Datei</strong> im Slicer-Ordner ist nicht in PLM (G-Code oder im Slicer gespeichertes Projekt).'
+          : '<strong>{n} Dateien</strong> im Slicer-Ordner sind nicht in PLM (G-Code oder im Slicer gespeicherte Projekte).', { n: slOther.length })}</span>
+        <button class="btn btn-ghost btn-sm" onclick="emptySlicerDir(this)" title="${_t('Alle Dateien im Slicer-Ordner löschen, mit Rückfrage')}">${_t('Slicer-Ordner leeren…')}</button>
+      </div>
+      ${names(slOther.map(f => 'Slicer/' + esc(f.name)))}
+    </div>` : ''}
+  </div>`;
 }
 
 async function showCheckoutList() {
@@ -781,17 +831,7 @@ async function showCheckoutList() {
         </div>
       </div>` : ''}
 
-      ${_scanResult.in_plm?.length || _scanResult.leftovers?.length ? `<div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:10px 12px">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-size:13px;color:var(--t2);flex:1;min-width:200px">
-            ${_scanResult.in_plm?.length ? _t(_scanResult.in_plm.length === 1 ? '<strong>1 Datei</strong> im Checkout-Verzeichnis ist schon in PLM (als Item angelegt oder angehängt).' : '<strong>{n} Dateien</strong> im Checkout-Verzeichnis sind schon in PLM (als Item angelegt oder angehängt).', { n: _scanResult.in_plm.length }) : ''}
-            ${_scanResult.leftovers?.length ? _t(_scanResult.leftovers.length === 1 ? '<strong>1 Ordner</strong> eines früheren Check-ins ist liegen geblieben (alles darin ist in PLM).' : '<strong>{n} Ordner</strong> früherer Check-ins sind liegen geblieben (alles darin ist in PLM).', { n: _scanResult.leftovers.length }) : ''}
-          </span>
-          <button class="btn btn-ghost btn-sm" onclick="cleanupCheckoutDir(this)">${_t('🧹 Aufräumen')}</button>
-        </div>
-        <div style="font-family:var(--mono);font-size:12.5px;color:var(--t3);margin-top:6px;line-height:1.6">${[
-          ...(_scanResult.in_plm || []).map(f => esc(f.name)), ...(_scanResult.leftovers || []).map(l => '📁 ' + esc(l.name))].join(' · ')}</div>
-      </div>` : ''}
+      ${_cleanupBoxHtml()}
 
       ${list.length ? `<div>
         <div style="font-size:13px;font-weight:600;color:var(--t3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em">${_t('Aktive Checkouts')}</div>

@@ -14,7 +14,7 @@ const { loadConfig, saveConfig } = require('./konfig');
 const { get, all, getSetting } = require('./datenbank');
 const { _isLocalRequest } = require('./zugriff');
 const { printCode } = require('./kurzcode');
-const { getCheckoutDir } = require('./checkout');
+const { slicerDir } = require('./checkout');
 
 // ── SLICER ────────────────────────────────────────────────────
 // „Im Slicer öffnen": Die Modelldatei wird als Arbeitskopie nach
@@ -158,7 +158,7 @@ router.post('/api/datasets/:id/open-in-slicer', async (req, res) => {
 
   // Eine vorhandene, abweichende Arbeitskopie bleibt stehen: Ein im Slicer
   // gespeichertes Projekt (Kurzcode gesetzt, Teile angeordnet) ginge sonst verloren.
-  const dir = path.join(getCheckoutDir(), 'Slicer');
+  const dir = slicerDir();
   const dest = path.join(dir, slicerFileName(ds, ext));
   let kept = false;
   try {

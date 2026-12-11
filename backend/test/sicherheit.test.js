@@ -186,6 +186,8 @@ test('Aufräumen: löscht nur Dateien, deren Inhalt PLM schon hat', { skip }, as
   assert.deepStrictEqual([fs.existsSync(schon), fs.existsSync(fremd), fs.existsSync(unterordner)], [false, true, true],
     'nur was PLM hat, Ordner bleiben');
   assert.ok(!(await api('/api/checkout/scan')).in_plm.some(f => f.name === 'Klammer.stl'));
+  // Slicer-Ordner leeren löscht auch, was PLM nicht hat: nur auf diesem PC
+  assert.strictEqual(await foreignHost('/api/checkout/cleanup', 'POST', { slicer_all: true }), 403);
 });
 
 test('Ordner öffnen: nur Checkout-Ordner, nur von diesem PC', { skip }, async () => {

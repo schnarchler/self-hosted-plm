@@ -466,10 +466,25 @@ router.get('/api/items/:id/graph', (req, res) => {
     }
   })(rootId, 'i' + rootId, 1, [rootId]);
 
+  // ── daneben: Varianten (verknüpfte Ausführungen) des Items in der Mitte.
+  // Schon im Graph (z. B. in der Stückliste) bleibt ein Teil, wo es ist, und
+  // bekommt nur die Variantenkante.
+  let variants = 0;
+  if (root.variant_group_id) {
+    for (const v of all('SELECT * FROM items WHERE variant_group_id=? AND id<>? ORDER BY item_number', [root.variant_group_id, rootId])) {
+      if (!nodes.has('i' + v.id) && nodes.size >= MAX_NODES) break;
+      const node = nodes.get('i' + v.id) || addItemNode(v, 0);
+      node.variant = true;
+      edges.push({ from: 'i' + rootId, to: node.key, kind: 'variant' });
+      variants++;
+    }
+  }
+
   res.json({
     root: 'i' + rootId,
     nodes: [...nodes.values()],
     edges,
+    variants,
     historic_up: historicUp,
     truncated: { up: truncatedUp, down: truncatedDown },
     limits: { up, down, max_nodes: MAX_NODES },

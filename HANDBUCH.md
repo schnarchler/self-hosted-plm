@@ -551,6 +551,9 @@ Baugruppen, die es verwenden  ──►  [ Item ]  ──►  Teile, aus denen e
 - **Klick** stellt die Mindmap auf das angeklickte Teil um, **Doppelklick** öffnet das Item
 - Tiefe für beide Richtungen getrennt einstellbar (0–6 Ebenen)
 - Normteile erscheinen als Endpunkte, Mengen stehen an den Verbindungen
+- **Varianten** (verknüpfte Ausführungen, siehe 6.15) stehen unter dem Teil in der Mitte, mit
+  **VAR** markiert und mit einer gestrichelten violetten Linie verbunden. Klick auf eine Variante
+  stellt die Mindmap auf sie um
 - Fest fixierte Positionen zeigen ihre Revision in Amber
 
 ### 6.14 Zeiten
@@ -795,7 +798,13 @@ Eingecheckt wird an dem PC, auf dem ausgecheckt wurde. Gibt es den PC oder den O
 mehr, entfernt **Vermerk entfernen** den Eintrag; Dateien werden dabei keine gelöscht. Ordner, die
 auf diesem PC von Hand gelöscht wurden, trägt PLM beim nächsten Öffnen der Übersicht selbst aus.
 
-**Aufräumen:** Dateien im Hauptordner, die schon in PLM sind (als Item angelegt oder angehängt), bleiben zunächst liegen — falls eine Baugruppe im CAD noch auf sie verweist. Die Checkout-Übersicht listet sie unter „… sind schon in PLM“; **🧹 Aufräumen** löscht sie. Gelöscht wird nur, was inhaltlich gleich in PLM liegt (Prüfsumme). Ebenso räumt es **liegen gebliebene Ordner früherer Check-ins** weg (📁 in der Liste): Ordner mit der Nummer eines Items, aber ohne laufenden Checkout, deren Dateien alle schon in PLM sind oder die leer sind. Geänderte oder unbekannte Dateien, eigene Ordner, der Ordner `Slicer` und die Ordner aktiver Checkouts bleiben.
+**Aufräumen:** Dateien im Hauptordner, die schon in PLM sind (als Item angelegt oder angehängt), bleiben zunächst liegen — falls eine Baugruppe im CAD noch auf sie verweist. Die Checkout-Übersicht listet sie unter „… sind schon in PLM“; **🧹 Aufräumen** löscht sie. Gelöscht wird nur, was inhaltlich gleich in PLM liegt (Prüfsumme). Ebenso räumt es **liegen gebliebene Ordner früherer Check-ins** weg (📁 in der Liste): Ordner mit der Nummer eines Items, aber ohne laufenden Checkout, deren Dateien alle schon in PLM sind oder die leer sind. Geänderte oder unbekannte Dateien, eigene Ordner und die Ordner aktiver Checkouts bleiben.
+
+**Slicer-Ordner:** «Im Slicer öffnen» legt Arbeitskopien in den Ordner `Slicer` im Checkout-Verzeichnis.
+Unveränderte Arbeitskopien und alles, was inhaltlich schon in PLM liegt, löscht **🧹 Aufräumen** mit.
+Was der Slicer dort selbst gespeichert hat (G-Code, Slicer-Projekte mit angeordneten Teilen), ist
+nicht in PLM und bleibt. Die Übersicht listet es separat; **Slicer-Ordner leeren…** löscht nach einer
+Rückfrage mit allen Dateinamen auch diese Dateien — nur am PC, auf dem PLM läuft. Unterordner bleiben.
 
 ---
 
