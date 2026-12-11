@@ -827,7 +827,7 @@ async function generateDoc(id, type) {
 
   // Billable time entries (only for invoices/orders, not quotes)
   const billableTime = !isQuote && d.billable_time?.length ? d.billable_time : [];
-  // Jeder Eintrag zum Satz seiner Person, wie beim Erfassen festgehalten
+  // Satz pro Eintrag vom Server (Standard-Stundensatz)
   const timeRows = billableTime.map(t => {
     const hrs = parseFloat(t.hours) || 0;
     const cost = hrs * (t.rate || 0);

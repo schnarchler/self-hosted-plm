@@ -208,7 +208,10 @@ Implement (creates the revision to work in for each part) → Done.
   an order can belong to a project (even before it has parts); the project lists its orders,
   the customer its projects; "📁 Create project" turns an order straight into its design project
 - **Design items in orders**: what needs to be designed, with an internal description, either
-  billed (hours × rate) or just a reminder; can be ticked off, open ones show on the dashboard
+  billed (hours × rate) or just a reminder; can be ticked off, open ones show on the dashboard;
+  **planned/actual** against the time logged on the part or project, "Use actual" for the invoice
+- **Design planning** (Orders → Design) – open design hours from orders and quotes, booked until,
+  earliest start and a date estimate for a new quote
 - Revision management rev1, rev2, … (all old revisions are kept)
 - Release workflow: DFT → REL → ECO → new revision, optionally with two-person approval (REV)
 - **Change requests (ECR)** with impact analysis
@@ -267,7 +270,7 @@ Implement (creates the revision to work in for each part) → Done.
 - Customer management (KD-0001)
 - Customer can also be entered as free text
 - **Quote as an order phase**: one record instead of two (see below)
-- Orders with invoice PDF, including labour time as a line item (logged time at the person's rate, otherwise the default hourly rate)
+- Orders with invoice PDF, including labour time as a line item (at the default hourly rate)
 - Accepting a quote is a phase change: same number, same lines
 - **Deleting a customer keeps the documents**: the name moves into the free-text field,
   invoices can still be reprinted in full
@@ -892,7 +895,7 @@ The most important test files:
 |---|---|
 | `test/sperre.test.js` | shared data directory: waiting and taking over, external changes, orphaned locks, checkout directory per PC, lock when moving, missing data folder, checkout records, data version |
 | `test/smoke.test.js` | orders, price sync order ↔ production, stock bookings, backups |
-| `test/workflow.test.js` | project colours, classification derivation, 3MF print parameters, revision pinning, simple workflow, standard part purchasing, material consumption, quote phase, customer deletion, project ↔ customer ↔ order, design items, time on a project |
+| `test/workflow.test.js` | project colours, classification derivation, 3MF print parameters, revision pinning, simple workflow, standard part purchasing, material consumption, quote phase, customer deletion, project ↔ customer ↔ order, design items with planned/actual and planning, time on a project |
 | `test/revisionen.test.js` | as-delivered configuration (pinning, locking, releasing, correction, check-in), revision comparison, ECO carry-over, search with classification, renaming classifications |
 | `test/backup.test.js` | creating and restoring backups (list, `.db`, ZIP), trash, schema update of older backups |
 | `test/frontend.test.js` | QR encoder (against the ISO reference values), URL sanitising, data sheet, BOM revision display, mind map layout, workflow switching, revision badges in production, revision comparison |

@@ -8,7 +8,7 @@ async function loadTimeEntries(orderId) {
   _teOrderId = orderId;
   const entries = await api(`/api/time-entries?order_id=${orderId}`);
   const totalH = entries.reduce((s, e) => s + (e.hours||0), 0);
-  // Verrechnet wird jeder Eintrag zum Satz seiner Person (bill_rate vom Server)
+  // Verrechnet wird zum Standard-Stundensatz (bill_rate vom Server)
   const billable = entries.filter(e => e.billable);
   const billableH = billable.reduce((s,e)=>s+(e.hours||0),0);
   const billableAmt = billable.reduce((s,e)=>s+(e.hours||0)*(e.bill_rate||0),0);
@@ -22,7 +22,7 @@ async function loadTimeEntries(orderId) {
       ${billableAmt>0?`<span style="font-size:13px;color:var(--green)">${_t('verrechenbar:')} <strong>${_fmtDur(billableH - noRateH)} = ${fmtCHF(billableAmt)}</strong></span>`:''}
       <button class="btn btn-primary btn-sm" onclick="openTimeModal()">${_t('+ Eintrag')}</button>
     </div>
-    ${noRateH > 0 ? `<div style="font-size:13px;color:var(--amber);margin-bottom:8px">⚠ ${_t('{time} verrechenbar ohne Stundensatz — sie kommen nicht auf die Rechnung. Satz bei der Person (Einstellungen → Benutzer) oder als Standard-Stundensatz (Belege & Preise) hinterlegen.', { time: _fmtDur(noRateH) })}</div>` : ''}
+    ${noRateH > 0 ? `<div style="font-size:13px;color:var(--amber);margin-bottom:8px">⚠ ${_t('{time} verrechenbar, aber kein Standard-Stundensatz — sie kommen nicht auf die Rechnung. Unter Einstellungen → Belege & Preise hinterlegen.', { time: _fmtDur(noRateH) })}</div>` : ''}
     ${entries.length ? `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Datum')}</th><th>${_t('Stunden')}</th><th>${_t('Beschreibung')}</th><th>${_t('Verrechnen')}</th><th></th></tr></thead>
       <tbody>${entries.map(e => `<tr>
@@ -151,6 +151,7 @@ function _teRangeLine(e) {
 
 function openTimeModal(entry) {
   const e = entry || {};
+  const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
   _showDynModal(`<div class="modal" style="max-width:380px">
     <div class="modal-head"><div class="modal-title">${e.id ? _t('Zeiteintrag bearbeiten') : _t('Zeiteintrag erfassen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
@@ -164,7 +165,7 @@ function openTimeModal(entry) {
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;padding:6px 0;border-top:1px solid var(--line)">
         <input type="checkbox" id="te-billable" ${e.billable?'checked':''} style="width:15px;height:15px;cursor:pointer;accent-color:var(--blue)">
         <span style="color:var(--t2)">${_t('Zeit verrechnen')}</span>
-        <span style="color:var(--t3);margin-left:4px">(${e.bill_rate > 0 ? fmtCHF(e.bill_rate) + '/h' : _t('zum Satz der Person')})</span>
+        ${hourlyRate>0?`<span style="color:var(--t3);margin-left:4px">(${fmtCHF(hourlyRate)}/h)</span>`:''}
       </label>
     </div>
     <div class="modal-foot">

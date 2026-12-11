@@ -106,6 +106,7 @@ const ORDER_ITEM_HIST = [
   ['estimated_hours', 'Arbeitszeit (h)', 'num'], ['printer_name', 'Drucker'],
   ['estimated_print_hours', 'Druckzeit (h)', 'num'], ['notes', 'Notizen'],
   ['brief', 'Beschreibung (intern)'], ['billable', 'Verrechnet', 'bool'],
+  ['design_item_id', 'Zeit gebucht an Item', 'item'], ['design_project_id', 'Zeit gebucht an Projekt', 'project'],
 ];
 const DELIVERY_HIST = [
   ['title', 'Bezeichnung'], ['status', 'Status', 'text', DELIVERY_ST_LABEL], ['order_id', 'Auftrag', 'order'],

@@ -249,7 +249,7 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 
 - **Navigation links:** Klick wechselt den Bereich. Die Zahlen neben den Einträgen zeigen die Anzahl.
 - **Listenbereich:** Alle Einträge des aktiven Bereichs. Manche Bereiche haben oben Tabs:
-  **Historie** (PLM / ERP), **Lager** (Artikel / Rohmaterial), **Aufträge** (Aufträge / Kalkulation)
+  **Historie** (PLM / ERP), **Lager** (Artikel / Rohmaterial), **Aufträge** (Aufträge / Konstruktion / Kalkulation)
 - **Detailbereich:** Tabs mit Informationen des gewählten Eintrags — mit **Escape** schliessen
 - **Zuletzt geöffnet:** Zuletzt geöffnete Items und Belege unten in der Navigation. Ein Klick auf
   die Überschrift klappt die Liste ein oder aus.
@@ -888,6 +888,39 @@ Umgekehrt geht es aus dem Projekt: Tab **Aufträge** → **+ Auftrag** oder **+ 
 - **Erledigt** abhaken mit dem Kästchen vor dem Titel. Offene Konstruktionspositionen laufender
   Aufträge (nicht in Angeboten) stehen im Dashboard unter **Zu erledigen** (KONSTRUKTION):
   rot nach dem Liefertermin, gelb in der Woche davor. Beim **⧉ Duplizieren** sind sie wieder offen.
+- **Soll/Ist:** Unter **Zeit gebucht an** das Bauteil, die Baugruppe oder das Projekt wählen, an dem du
+  die Konstruktionszeit erfasst. Neu ist das Projekt des Auftrags vorgeschlagen. Die Position zeigt
+  dann **Soll** (die offerierten Stunden) und **Ist** (dort gebuchte Zeit: bei einer Baugruppe samt
+  Stückliste, beim Projekt samt allen Teilen und der Zeit direkt am Projekt), mit Balken; über dem
+  Soll wird das Ist gelb.
+  - **Ist übernehmen** setzt die Stunden der Position auf das Ist — so kommt die effektive
+    Konstruktionszeit auf die Rechnung, zum Stundensatz der Position. Das Soll bleibt gespeichert.
+    Kommt danach weitere Zeit dazu, erscheint der Knopf wieder.
+  - **Zurück auf Soll** verrechnet wieder die offerierten Stunden.
+  - Solange das Ist nicht übernommen ist, sind geänderte Stunden das neue Soll; danach bleibt das
+    Soll, auch wenn die Stunden von Hand geändert werden.
+  - Typischer Ablauf: Angebot mit Konstruktionsposition (Soll), Zeit am Bauteil erfassen, vor der
+    Rechnung **Ist übernehmen**, mit ✓ abhaken. Nichts löschen: Ohne die Position würde die
+    Konstruktion nicht verrechnet — Zeit am Bauteil kommt nie auf eine Rechnung.
+
+**Konstruktionsplanung** — Tab **Konstruktion** unter **Aufträge**: was an Konstruktion noch
+ansteht und bis wann das reicht, z. B. um bei einer Offerte einen Termin zu nennen.
+- **Zeit für Konstruktion pro Woche** — wie viele Stunden du pro Woche konstruierst (Vorschlag 20,
+  nur Admins ändern). Danach rechnet die Seite alle Termine.
+- **Rest** jeder offenen Konstruktionsposition = **Soll** − **Ist** (siehe Soll/Ist). Ohne verknüpftes
+  Bauteil oder Projekt zählt das ganze Soll. Liegt das Ist über dem Soll, steht **über Soll** — die
+  Position bleibt offen, bis du sie abhakst.
+- Eingeplant werden zuerst die **Aufträge** (nach Liefertermin), danach die **offenen Angebote**,
+  Montag bis Freitag mit gleichmässig verteilten Wochenstunden. **Fertig ca.** zeigt pro Position,
+  wann sie erledigt wäre; rot mit ⚠, wenn das nach dem Liefertermin ist. Abgelaufene Angebote
+  stehen unten und werden nicht eingeplant.
+- Oben: **Offen in Aufträgen** (Stunden und Wochen), **Ausgelastet bis**, **In offenen Angeboten**
+  und **Neues frühestens ab** — der erste freie Tag nach den laufenden Aufträgen.
+- **Neue Offerte abschätzen:** geschätzte Stunden eingeben → wann sie fertig wäre, nach den
+  laufenden Aufträgen und falls auch alle offenen Angebote kommen.
+- Klick auf eine Zeile öffnet den Auftrag. Sind zwei Positionen mit demselben Bauteil oder Projekt
+  verknüpft, zählt dessen Zeit bei beiden als Ist.
+- Die geschätzte **Arbeitszeit** im Kopf des Auftrags zählt hier nicht, nur Konstruktionspositionen.
 
 | Knopf | Funktion |
 |---|---|
@@ -928,13 +961,11 @@ Fehlt eine Position des Auftrags in der Produktion, steht darunter ein Hinweis (
 **Preise und Rabatte laufen mit:** Der Produktionsauftrag übernimmt Preis und Rabatt jeder Position und den Rabatt des ganzen Auftrags. Wird im Auftrag später ein Preis oder Rabatt geändert, ändert er sich auch im Produktionsauftrag (Eintrag im Verlauf). In der Produktion steht der Preis nach Rabatt, darunter der Listenpreis durchgestrichen mit den Rabatten; auch die Belege rechnen mit dem Preis nach Rabatt. Ein in der Produktion geänderter Preis geht zurück in den Auftrag, der Rabatt wird nur im Auftrag geändert.
 
 **Zeit erfassen** — Tab **Zeiten** → **+ Eintrag** (wie 6.14, mit Person). Mit **Zeit verrechnen**
-kommt der Eintrag als Position auf die Rechnung, zum **Satz seiner Person**, wie ihn PLM beim Erfassen
-festhält; ohne eigenen Satz zum **Standard-Stundensatz**. Satz und Betrag stehen beim Eintrag in der
-Spalte **Verrechnen**, oben die Summe. Ein Eintrag **ohne Satz** (weder bei der Person noch als
-Standard) kommt nicht auf die Rechnung — PLM weist im Tab darauf hin. Den Verrechnungssatz sehen
-alle, die den Auftrag sehen, denn er steht ohnehin auf der Rechnung; die internen Kosten der übrigen
-Zeiten weiterhin nur Admins. Der Produktionsauftrag übernimmt die Sätze mit **Verrechenbare Zeiten
-übernehmen**. Die geschätzte **Arbeitszeit** des Auftrags rechnet weiter mit dem Standard-Stundensatz.
+kommt der Eintrag als Position auf die Rechnung, zum **Standard-Stundensatz** (Kundensatz), nicht zum
+Satz der Person — der ist intern und rechnet die Kosten. Satz und Betrag stehen beim Eintrag in der
+Spalte **Verrechnen**, oben die Summe. Ohne Standard-Stundensatz kommt die Zeit nicht auf die
+Rechnung — PLM weist im Tab darauf hin. Der Produktionsauftrag übernimmt den Satz mit
+**Verrechenbare Zeiten übernehmen**.
 
 ---
 
@@ -1357,7 +1388,7 @@ Wer was gemacht hat — für die Nachvollziehbarkeit, nicht als Schutz. Ohne Pas
   - **Sperre nach Fehlversuchen:** Nach 5 falschen Eingaben für eine Person muss man 30 Sekunden warten, jeder weitere Fehlversuch verdoppelt die Wartezeit (höchstens 15 Minuten). Eine richtige Eingabe, ein Zurücksetzen durch den Admin oder ein Neustart von PLM setzt den Zähler zurück.
 - **Farbe:** Jede Person bekommt automatisch eine eigene Farbe. Sie erscheint auf der Kachel bei **Wer ist dran?** (Streifen oben, Kreis mit den Initialen) und oben beim Namen — so findet man sich schneller. Ändern: unter Einstellungen → Benutzer auf den farbigen Kreis klicken (nur Admins).
 - **Funktion:** z. B. Entwicklungsingenieur, Konstrukteur, Projektleiter — aus der Vorschlagsliste oder frei eingetippt, auch gleich beim Anlegen. Sie steht auf der Kachel bei **Wer ist dran?**, in der Personenliste und bei den Zeiteinträgen. Ändern nur Admins; sehen dürfen sie alle.
-- **Stundensatz (CHF/h):** pro Person, für ihre Zeiten, die Entwicklungskosten im Datenblatt (siehe 6.14) und verrechnete Zeit im Auftrag (siehe 11). Leer heisst: Es gilt der **Standard-Stundensatz** unter Belege & Preise. Sätze sehen und ändern nur Admins.
+- **Stundensatz (CHF/h):** pro Person, intern: für ihre Zeiten und die Entwicklungskosten im Datenblatt (siehe 6.14). Auf Rechnungen steht immer der Standard-Stundensatz. Leer heisst: Es gilt der **Standard-Stundensatz** unter Belege & Preise. Sätze sehen und ändern nur Admins.
 - **⏱ Zeiten:** zeigt, für welche Projekte und Aufträge eine Person wie viel gearbeitet hat (nur Admins).
   - Zeitraum: **Dieser Monat**, **Letzter Monat**, **Dieses Jahr**, **Letztes Jahr**, **Alles** oder ein eigenes Von–Bis.
   - Oben Stunden, Kosten, Anzahl Projekte und Aufträge, verrechenbare Stunden; über mehrere Monate auch der **Verlauf** pro Monat.
@@ -1366,7 +1397,7 @@ Wer was gemacht hat — für die Nachvollziehbarkeit, nicht als Schutz. Ohne Pas
   - Gelöschte Teile, Projekte und Aufträge bleiben drin, mit Nummer und Name von damals und dem Vermerk **gelöscht**.
   - **Zeiten ohne Person anzeigen** (unter der Personenliste) zeigt Einträge, die keiner Person gehören — z. B. solche von vor der Personenzuordnung.
 - **Deaktivieren** statt löschen: Die Person bleibt in der Historie, steht aber nicht mehr zur Auswahl. Es braucht immer mindestens einen aktiven Admin.
-- **Rückmeldung (ab zwei Personen):** Das Sprechblasen-Symbol oben rechts meldet einen **Fehler** oder reicht eine **Idee** ein. Mitgeschickt werden Name, aktuelle Ansicht, geöffnetes Item, Version, Browser und die letzten Fehlermeldungen. Admins sehen offene Rückmeldungen oben auf dem **Dashboard**; ein Klick zeigt die Details, dort **✓ Erledigt** oder **Löschen**. **Liste →** zeigt alle, auch die erledigten — sind alle erledigt, steht dafür eine Zeile „Rückmeldungen: alle … erledigt · Liste →“ auf dem Dashboard.
+- **Rückmeldung (ab zwei Personen):** Das Sprechblasen-Symbol oben rechts meldet einen **Fehler** oder reicht eine **Idee** ein. Mitgeschickt werden Name, aktuelle Ansicht, geöffnetes Item, Version, Browser und die letzten Fehlermeldungen. Admins sehen offene Rückmeldungen oben auf dem **Dashboard**; ein Klick zeigt die Details, dort **✓ Erledigt** oder **Löschen**. **Liste →** zeigt alle, auch die erledigten — sind alle erledigt, steht dafür eine Zeile „Rückmeldungen: alle … erledigt · Liste →“ auf dem Dashboard. Wer im Alltag nicht als Admin arbeitet, sieht offene Rückmeldungen in **Wer ist dran?** (beim Öffnen, beim Wechseln und nach einer Pause): Die Kachel jedes Admins trägt dann oben rechts eine gelbe Markierung **✉** mit der Zahl — als Admin anmelden, um sie zu bearbeiten. Die Markierung zeigt nur die Zahl, nicht den Inhalt.
 
 > Die Benutzerverwaltung schützt nicht vor Absicht: Wer im Netz Zugriff auf PLM hat, kann ohne
 > PIN jede Kachel wählen. Sie dient der Nachvollziehbarkeit. PLM läuft ohne Verschlüsselung (HTTP):
@@ -1390,7 +1421,7 @@ Name, Adresse, UID, Bankverbindung — erscheinen auf Rechnungen, Angeboten, Lie
 
 ### Belege & Preise
 - Standard-MwSt., Angebotsgültigkeit (Tage), Zahlungsbedingungen
-- **Standard-Stundensatz (CHF/h)** — für die geschätzte Arbeitszeit in Angeboten und Rechnungen und für alle Personen ohne eigenen Stundensatz (siehe Benutzer); erfasste Zeit verrechnet der Auftrag zum Satz der Person
+- **Standard-Stundensatz (CHF/h)** — für die Arbeitszeit in Angeboten und Rechnungen (Kundensatz), als Vorschlag in Konstruktionspositionen und für alle Personen ohne eigenen Stundensatz (siehe Benutzer)
 - **Sprache der Belege** — für alle Belege und Etiketten, unabhängig von der Sprache der Oberfläche
 - **Fusszeilen** für Rechnung und Angebot
 
@@ -1624,7 +1655,7 @@ Personen unter Einstellungen → Benutzer deaktivieren.
 | **Entwicklungszeit** / **Entwicklungskosten** | Summe der erfassten Zeiten eines Items samt Stückliste, mit dem Satz von damals (siehe 6.14) |
 | **Funktion** | Aufgabe einer Person, z. B. Konstrukteur |
 | **Virtuelle Baugruppe** (Phantom) | Baugruppe, die nur die Stückliste ordnet; ohne Kurzcode, nicht in Aufträgen (siehe 6.4) |
-| **Standard-Stundensatz** | gilt für die geschätzte Arbeitszeit in Angeboten und Rechnungen und für Personen ohne eigenen Satz |
+| **Standard-Stundensatz** | gilt für Angebote, Rechnungen und Personen ohne eigenen Satz |
 | **Revision** | Stand eines Items: `rev1`, `rev2` … Alte Revisionen bleiben erhalten |
 | **BOM** / Stückliste | Positionen einer Baugruppenrevision |
 | **Datei** | Datei an einer Revision (CAD, PDF, …) |

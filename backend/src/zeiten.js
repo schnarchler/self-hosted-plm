@@ -6,7 +6,7 @@ const router = express.Router();
 module.exports = { router };
 
 const { run, get, all, runGetId } = require('./datenbank');
-const { rateForUser, teRateSql, devTimeByUser, projectTimeByUser } = require('./kosten');
+const { rateForUser, teRateSql, devTimeByUser, projectTimeByUser, billableOrderRate } = require('./kosten');
 const { publicUser } = require('./benutzer');
 
 // Stundensätze und Kosten sehen nur Admins (allein ist man Admin)
@@ -23,9 +23,9 @@ router.get('/api/time-entries', (req, res) => {
   const sql = `SELECT te.*, ${teRateSql()} AS rate, u.name AS user_name, u.color AS user_color, u.job_title AS user_job_title
     FROM time_entries te LEFT JOIN users u ON u.id = te.user_id WHERE te.${col}=? AND te.deleted_at IS NULL ORDER BY te.date DESC, te.id DESC`;
   const rows = all(sql, [item_id || order_id || project_id]);
-  // Verrechenbare Zeit im Auftrag: ihr Satz steht ohnehin auf der Rechnung,
-  // darum sehen ihn alle (die Kosten intern weiterhin nur Admins)
-  if (col === 'order_id') rows.forEach(r => { if (r.billable) r.bill_rate = r.rate ?? null; });
+  // Verrechenbare Zeit im Auftrag: zum Standard-Stundensatz, wie auf der Rechnung
+  // (sehen alle); der interne Satz der Person weiterhin nur Admins
+  if (col === 'order_id') { const br = billableOrderRate(); rows.forEach(r => { if (r.billable) r.bill_rate = br; }); }
   res.json(hideRates(req, rows));
 });
 // Zeiten einer Person (oder „none“: ohne Person) nach Projekt und Teil bzw.

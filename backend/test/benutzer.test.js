@@ -299,19 +299,19 @@ test('Stundensatz pro Person: Zeiten tragen die Person, das Datenblatt rechnet d
   assert.deepStrictEqual([r2020.total.hours, r2020.projects.length, r2020.orders.length], [2, 0, 1], 'Zeitraum');
   assert.strictEqual((await ok('/api/users/none/time-report', { cookie: anna })).body.user, null, 'ohne Person');
 
-  // Verrechnet wird jeder Eintrag zum Satz seiner Person: Ben 120, Cleo ohne eigenen → Standard 100
+  // Verrechnet wird zum Standard-Stundensatz 100, nicht zum internen Satz der Person (Ben 120)
   await ok('/api/time-entries', { method: 'POST', body: { order_id: auftrag.id, hours: 1, billable: 1, user_id: ids.cleo, date: '2020-03-06' }, cookie: anna });
   await ok('/api/time-entries', { method: 'POST', body: { order_id: auftrag.id, hours: 3, billable: 0, date: '2020-03-07' }, cookie: ben });
   const inv = (await ok(`/api/orders/${auftrag.id}/invoice-data`, { cookie: anna })).body;
-  assert.deepStrictEqual(inv.billable_time.map(t => [t.hours, t.rate]), [[2, 120], [1, 100]]);
+  assert.deepStrictEqual(inv.billable_time.map(t => [t.hours, t.rate]), [[2, 100], [1, 100]]);
   const od = (await ok(`/api/orders/${auftrag.id}`, { cookie: anna })).body;
-  assert.ok(Math.abs(od.invoice_total - 340 * (1 + (od.include_tax ? od.tax_rate / 100 : 0))) < 0.001, 'Total wie auf der Rechnung');
-  // Den Verrechnungssatz sehen alle — er steht ohnehin auf der Rechnung —, die Kosten nur Admins
+  assert.ok(Math.abs(od.invoice_total - 300 * (1 + (od.include_tax ? od.tax_rate / 100 : 0))) < 0.001, 'Total wie auf der Rechnung');
+  // Den Verrechnungssatz sehen alle — er steht ohnehin auf der Rechnung —, den Satz der Person nur Admins
   const asBen = (await ok(`/api/time-entries?order_id=${auftrag.id}`, { cookie: ben })).body;
-  assert.deepStrictEqual(asBen.map(e => [e.hours, e.bill_rate, 'rate' in e]), [[3, undefined, false], [1, 100, false], [2, 120, false]]);
+  assert.deepStrictEqual(asBen.map(e => [e.hours, e.bill_rate, 'rate' in e]), [[3, undefined, false], [1, 100, false], [2, 100, false]]);
   const dl = (await ok(`/api/orders/${auftrag.id}/to-delivery`, { method: 'POST', body: { include_time: true }, cookie: anna })).body;
   const dItems = (await ok(`/api/deliveries/${dl.id}`, { cookie: anna })).body.items.filter(i => i.unit === 'h');
-  assert.deepStrictEqual(dItems.map(i => [i.quantity, i.unit_price]), [[2, 120], [1, 100]], 'Produktionsauftrag übernimmt die Sätze');
+  assert.deepStrictEqual(dItems.map(i => [i.quantity, i.unit_price]), [[2, 100], [1, 100]], 'Produktionsauftrag übernimmt den Satz');
   await ok(`/api/orders/${auftrag.id}`, { method: 'DELETE', cookie: anna });
 
   // Teil gelöscht: Zeiten bleiben im Projekt, als gelöscht; nicht mehr in der Liste des Teils
@@ -372,6 +372,11 @@ test('Rückmeldungen: jeder reicht ein, nur Admins sehen und erledigen sie', asy
   assert.strictEqual((await req('/api/feedback', { method: 'POST', body: { kind: 'IDEA', text: '  ' }, cookie: ben })).status, 400);
   assert.strictEqual((await req('/api/feedback', { method: 'POST', body: { kind: 'LOB', text: 'x' }, cookie: ben })).status, 400);
 
+  // „Wer ist dran?“ zeigt allen nur die Zahl offener Rückmeldungen (Markierung beim Admin), ohne Inhalt
+  const sess = (await ok('/api/session')).body;
+  assert.strictEqual(sess.open_feedback, 2);
+  assert.ok(!('feedback' in sess) && !JSON.stringify(sess).includes('Dropdown'), 'kein Inhalt');
+
   // Auf dem Dashboard nur für Admins
   assert.deepStrictEqual((await ok('/api/dashboard', { cookie: cleo })).body.openFeedback, []);
   const dash = (await ok('/api/dashboard', { cookie: anna })).body.openFeedback;
@@ -389,6 +394,7 @@ test('Rückmeldungen: jeder reicht ein, nur Admins sehen und erledigen sie', asy
   assert.deepStrictEqual([done.status, done.done_by], ['DONE', 'Anna Muster']);
   const after = (await ok('/api/dashboard', { cookie: anna })).body;
   assert.deepStrictEqual([after.openFeedback.length, after.doneFeedback], [1, 1], 'erledigte nur noch gezählt');
+  assert.strictEqual((await ok('/api/session', { cookie: cleo })).body.open_feedback, 1, 'erledigte nicht markiert');
   assert.strictEqual((await ok('/api/dashboard', { cookie: cleo })).body.doneFeedback, 0);
   assert.strictEqual((await req(`/api/feedback/${id}`, { method: 'DELETE', cookie: cleo })).status, 403);
   await ok(`/api/feedback/${id}`, { method: 'DELETE', cookie: anna });

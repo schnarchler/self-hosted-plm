@@ -73,7 +73,8 @@ function _afterUserChange() {
 
 // Kacheln in der Reihenfolge vom Server (zuletzt aktiv zuerst); beim
 // Nachfragen steht die bisherige Person ganz vorne
-function _whoTiles(users, currentId) {
+// openFeedback: offene Rückmeldungen — markiert bei den Admins, die sie bearbeiten
+function _whoTiles(users, currentId, openFeedback = 0) {
   const list = currentId
     ? [...users.filter(u => u.id === currentId), ...users.filter(u => u.id !== currentId)]
     : users;
@@ -83,6 +84,9 @@ function _whoTiles(users, currentId) {
       <span class="who-name">${esc(u.name)}</span>
       ${u.job_title ? `<span class="who-job">${esc(u.job_title)}</span>` : ''}
       <span class="who-role">${esc(ROLE_LABEL[u.role] || u.role)}${u.has_pin ? ' · PIN' : ''}</span>
+      ${u.role === 'admin' && openFeedback > 0 ? `<span class="who-badge" title="${esc(_t(openFeedback === 1
+        ? '1 offene Rückmeldung — als Admin anmelden, um sie zu bearbeiten'
+        : '{n} offene Rückmeldungen — als Admin anmelden, um sie zu bearbeiten', { n: openFeedback }))}">✉ ${openFeedback}</span>` : ''}
     </button>`).join('');
 }
 
@@ -112,7 +116,7 @@ function _showWhoOverlay(kind, s, done) {
   ov.innerHTML = `<div class="who-card" role="dialog" aria-modal="true" aria-labelledby="who-title">
       <div class="who-title" id="who-title">${title}</div>
       <div class="who-sub">${sub}</div>
-      <div class="who-grid">${_whoTiles(s.users, cur)}</div>
+      <div class="who-grid">${_whoTiles(s.users, cur, s.open_feedback)}</div>
       <form class="who-pin" hidden>
         <label class="fl" for="who-pin-input"></label>
         <div style="display:flex;gap:8px">

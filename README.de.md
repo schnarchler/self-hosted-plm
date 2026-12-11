@@ -187,7 +187,10 @@ ECO-Weg steht dort weiterhin zur Verfügung.
   Projekt (auch bevor es Teile gibt); das Projekt zeigt seine Aufträge, der Kunde seine Projekte;
   „📁 Projekt anlegen“ macht aus einem Auftrag direkt das Konstruktionsprojekt
 - **Konstruktionspositionen im Auftrag** – was zu konstruieren ist, mit interner Beschreibung,
-  wahlweise verrechnet (Stunden × Satz) oder nur als Gedankenstütze; abhakbar, offene im Dashboard
+  wahlweise verrechnet (Stunden × Satz) oder nur als Gedankenstütze; abhakbar, offene im Dashboard;
+  **Soll/Ist** mit der am Bauteil oder Projekt gebuchten Zeit, „Ist übernehmen“ für die Rechnung
+- **Konstruktionsplanung** (Aufträge → Konstruktion) – offene Konstruktionsstunden aus Aufträgen und
+  Angeboten, ausgelastet bis, frühester Start und Termin für eine neue Offerte
 - Revisionsverwaltung rev1, rev2, … (alle alten Revisionen bleiben erhalten)
 - Freigabe-Workflow: DFT → REL → ECO → neue Revision, optional mit Vier-Augen-Prüfung (REV)
 - Stückliste (BOM) pro Revision – mehrere Positionen gleichzeitig hinzufügen (Warenkorb)
@@ -244,7 +247,7 @@ ECO-Weg steht dort weiterhin zur Verfügung.
 - Kundenverwaltung (KD-0001)
 - Kunde als Freitext eingeben möglich
 - **Angebot als Auftragsphase** – ein Vorgang statt zwei Datensätze (siehe unten)
-- Aufträge mit Rechnungs-PDF inkl. Arbeitszeit als Position (erfasste Zeit zum Satz der Person, sonst zum Standard-Stundensatz)
+- Aufträge mit Rechnungs-PDF inkl. Arbeitszeit als Position (zum Standard-Stundensatz)
 - Angebot annehmen heisst Phasenwechsel — gleiche Nummer, gleiche Positionen
 - **Kunde löschen behält die Belege**: der Name wandert ins Freitextfeld, Rechnungen
   bleiben vollständig nachdruckbar
@@ -851,7 +854,7 @@ Die wichtigsten Testdateien:
 |---|---|
 | `test/sperre.test.js` | geteiltes Datenverzeichnis: Warten und Übernehmen, Änderung von aussen, verwaiste Sperren, Checkout-Verzeichnis pro PC, Sperre beim Verschieben, fehlender Datenordner, Checkout-Vermerke, Datenstand |
 | `test/smoke.test.js` | Aufträge, Preis-Sync Auftrag ↔ Produktion, Lagerbuchungen, Backups |
-| `test/workflow.test.js` | Projektfarben, Klassifizierungs-Ableitung, 3MF-Druckparameter, Revisionsfixierung, einfacher Workflow, Normteil-Einkauf, Materialabzug, Angebotsphase, Kundenlöschung, Projekt ↔ Kunde ↔ Auftrag, Konstruktionspositionen, Zeit am Projekt |
+| `test/workflow.test.js` | Projektfarben, Klassifizierungs-Ableitung, 3MF-Druckparameter, Revisionsfixierung, einfacher Workflow, Normteil-Einkauf, Materialabzug, Angebotsphase, Kundenlöschung, Projekt ↔ Kunde ↔ Auftrag, Konstruktionspositionen samt Soll/Ist und Planung, Zeit am Projekt |
 | `test/revisionen.test.js` | gelieferter Stand (Fixieren, Sperre, Lösen, Korrektur, Check-in), Revisionsvergleich, ECO-Übernahme, Suche mit Klassifizierung, Umbenennen von Klassifizierungen |
 | `test/backup.test.js` | Sicherung anlegen, wiederherstellen (Liste, `.db`, ZIP), Papierkorb, Schema-Update älterer Sicherungen |
 | `test/i18n.test.js` | Übersetzung: jeder `_t('…')`-Text hat einen englischen Eintrag, keine verwaisten Einträge, Platzhalter stimmen, Sprache für neue und bestehende Installationen |

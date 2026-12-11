@@ -51,6 +51,127 @@ function _exportProfitCsv() {
   URL.revokeObjectURL(a.href);
 }
 
+// ── KONSTRUKTIONSPLANUNG ──────────────────────────────────────
+// Was an Konstruktion noch ansteht (Rest = Soll − Ist der offenen Konstruktions-
+// positionen) und bis wann das bei den Stunden pro Woche reicht: zuerst die
+// Aufträge nach Liefertermin, danach die offenen Angebote.
+let _dpData = null, _dpEstimate = '';
+const _DP_DEFAULT_HPW = 20;
+const _dpIso = d => d.toLocaleDateString('sv-SE');
+const _dpWorkday = d => d.getDay() !== 0 && d.getDay() !== 6;
+// Datum, an dem nach `hours` Stunden ab heute alles erledigt ist (Mo–Fr,
+// Wochenstunden gleichmässig auf 5 Tage verteilt, heute zählt als erster Tag)
+function _dpFinish(hours, hpw, from = new Date()) {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  while (!_dpWorkday(d)) d.setDate(d.getDate() + 1);
+  let days = Math.max(1, Math.ceil(hours / (hpw / 5) - 1e-9));
+  while (--days > 0) { d.setDate(d.getDate() + 1); while (!_dpWorkday(d)) d.setDate(d.getDate() + 1); }
+  return _dpIso(d);
+}
+// Erster freier Arbeitstag nach `hours` Stunden (ohne Stunden: heute bzw. Montag)
+function _dpFreeFrom(hours, hpw, from = new Date()) {
+  const d = hours > 0 ? new Date(_dpFinish(hours, hpw, from) + 'T00:00') : new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  if (hours > 0) d.setDate(d.getDate() + 1);
+  while (!_dpWorkday(d)) d.setDate(d.getDate() + 1);
+  return _dpIso(d);
+}
+function _dpSchedule(items, hpw, today = _todayIso()) {
+  const expiredQ = i => i.status === 'QUOTE' && i.valid_until && i.valid_until < today;
+  let cum = 0;
+  const plan = list => list.map(i => { cum += i.remaining; return { ...i, finish: i.remaining > 0 ? _dpFinish(cum, hpw) : null }; });
+  const orders = plan(items.filter(i => i.status !== 'QUOTE'));
+  const ordersH = cum;
+  const quotes = plan(items.filter(i => i.status === 'QUOTE' && !expiredQ(i)));
+  return { orders, quotes, expired: items.filter(expiredQ), ordersH, quotesH: cum - ordersH };
+}
+
+async function renderDesignPlan() {
+  setLeftHeader(_t('Aufträge'), `<button class="btn btn-ghost btn-sm" onclick="renderDesignPlan()" title="${_t('Neu laden')}">↺</button>`);
+  setLeftTabs('orders', 'designplan');
+  _dpData = await api('/api/design-plan');
+  _dpRender();
+}
+async function _dpSetHpw(v) {
+  const hpw = parseFloat(v);
+  if (!(hpw > 0)) return toast(_t('Stunden pro Woche eingeben'), 'err');
+  state.settings = await api('/api/settings', 'PUT', { design_hours_per_week: hpw });
+  _dpData.hours_per_week = hpw;
+  _dpRender();
+}
+function _dpEstimateHtml(s, hpw) {
+  const h = parseFloat(_dpEstimate);
+  if (!(h > 0)) return `<span style="color:var(--t4)">${_t('Stunden eingeben')}</span>`;
+  return `${_t('fertig ca.')} <strong style="color:var(--t1)">${fmtD(_dpFinish(s.ordersH + h, hpw))}</strong> ${_t('nach den laufenden Aufträgen')}${
+    s.quotesH > 0 ? ` · <strong style="color:var(--t2)">${fmtD(_dpFinish(s.ordersH + s.quotesH + h, hpw))}</strong> ${_t('wenn auch alle offenen Angebote kommen')}` : ''}`;
+}
+function _dpEstimateInput(v) {
+  _dpEstimate = v;
+  const hpw = _dpData.hours_per_week || _DP_DEFAULT_HPW;
+  document.getElementById('dp-est-out').innerHTML = _dpEstimateHtml(_dpSchedule(_dpData.items, hpw), hpw);
+}
+function _dpTable(rows, isQuote) {
+  const num = 'font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap';
+  return `<div class="tbl-wrap" style="margin-bottom:14px"><table>
+    <thead><tr><th>${isQuote ? _t('Angebot') : _t('Auftrag')}</th><th>${_t('Konstruktion')}</th>
+      <th style="text-align:right">${_t('Soll')}</th><th style="text-align:right">${_t('Ist')}</th><th style="text-align:right">${_t('Rest')}</th>
+      <th>${isQuote ? _t('Gültig bis') : _t('Liefertermin')}</th><th>${_t('Fertig ca.')}</th></tr></thead>
+    <tbody>${rows.map(i => {
+      const over = i.design_link && i.actual > i.planned + 0.001;
+      const late = !isQuote && i.finish && i.delivery_date && i.finish > i.delivery_date;
+      const l = i.design_link;
+      return `<tr style="cursor:pointer" onclick="openOrderDetail(${i.order_id})">
+        <td><span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.order_number)}</span> ${esc(i.order_title || '')}
+          <div style="font-size:12px;color:var(--t3)">${[i.customer_name && esc(i.customer_name), i.project_number && '📁 ' + esc(i.project_number + ' ' + i.project_name)].filter(Boolean).join(' · ') || '—'}</div></td>
+        <td style="font-size:13px">📐 ${esc(i.description)}${i.billable ? '' : ` <span class="chip" style="color:var(--t3)">${_t('nur intern')}</span>`}
+          <div style="font-size:12px;color:var(--t4)">${l ? `⏱ ${l.type === 'project' ? '📁 ' : ''}${esc(l.number)} ${esc(l.name)}` : _t('ohne Verknüpfung — Ist unbekannt')}</div></td>
+        <td style="${num};color:var(--t3)">${_fmtDur(i.planned)}</td>
+        <td style="${num};color:${over ? 'var(--amber)' : 'var(--t3)'}">${l ? _fmtDur(i.actual) : '—'}</td>
+        <td style="${num};font-weight:600">${i.remaining > 0 ? _fmtDur(i.remaining) : `<span style="color:var(--amber);font-weight:400" title="${_t('Ist hat das Soll erreicht, die Position ist aber noch nicht abgehakt')}">${_t('über Soll')}</span>`}</td>
+        <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(isQuote ? i.valid_until : i.delivery_date) || '—'}</td>
+        <td style="font-family:var(--mono);font-size:13px;white-space:nowrap;color:${late ? 'var(--red)' : 'var(--t2)'}"${late ? ` title="${_t('Nach dem Liefertermin')}"` : ''}>${i.finish ? (late ? '⚠ ' : '') + fmtD(i.finish) : '—'}</td>
+      </tr>`; }).join('')}</tbody></table></div>`;
+}
+function _dpRender() {
+  const hpw = _dpData.hours_per_week || _DP_DEFAULT_HPW;
+  const s = _dpSchedule(_dpData.items, hpw);
+  const late = s.orders.filter(i => i.finish && i.delivery_date && i.finish > i.delivery_date).length;
+  const kpi = (label, val, sub, color = 'var(--t1)') =>
+    `<div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);padding:10px 16px;min-width:150px;flex:1">
+      <div style="font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">${label}</div>
+      <div style="font-size:20px;font-weight:600;color:${color}">${val}</div>
+      ${sub ? `<div style="font-size:12px;color:var(--t4);margin-top:3px">${sub}</div>` : ''}</div>`;
+  const weeks = h => _t('{n} Wochen', { n: fmtN(h / hpw, 1) });
+  setLeftBody(`<div style="padding:4px 0;max-width:1200px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;font-size:13px;color:var(--t2)">
+      ${_t('Zeit für Konstruktion pro Woche:')}
+      <input class="fi" type="number" min="1" max="80" step="1" style="width:80px" value="${hpw}" ${isAdmin() ? '' : 'disabled'}
+        onchange="_dpSetHpw(this.value)" aria-label="${_t('Stunden pro Woche')}"> h
+      <span style="color:var(--t4)">${_dpData.hours_per_week ? '' : _t('(Vorschlag — anpassen, dann wird gerechnet)')}</span>
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+      ${kpi(_t('Offen in Aufträgen'), _fmtDur(s.ordersH), `${_t('{n} Positionen', { n: s.orders.length })} · ${weeks(s.ordersH)}`)}
+      ${kpi(_t('Ausgelastet bis'), s.ordersH > 0 ? fmtD(_dpFinish(s.ordersH, hpw)) : _t('frei'),
+        late ? _t('{n} nach dem Liefertermin', { n: late }) : _t('alle Liefertermine haltbar'), late ? 'var(--red)' : 'var(--green)')}
+      ${kpi(_t('In offenen Angeboten'), _fmtDur(s.quotesH), s.quotesH > 0
+        ? _t('mit allen Angeboten ausgelastet bis {date}', { date: fmtD(_dpFinish(s.ordersH + s.quotesH, hpw)) }) : _t('abgelaufene nicht gezählt'), 'var(--t2)')}
+      ${kpi(_t('Neues frühestens ab'), fmtD(_dpFreeFrom(s.ordersH, hpw)), _t('nach den laufenden Aufträgen'), 'var(--blue)')}
+    </div>
+    <div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);padding:12px 16px;margin-bottom:18px;font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <strong>${_t('Neue Offerte abschätzen:')}</strong>
+      <input class="fi" type="number" min="0" step="0.5" style="width:90px" value="${esc(_dpEstimate)}" placeholder="h"
+        oninput="_dpEstimateInput(this.value)" aria-label="${_t('Geschätzte Stunden')}"> h
+      <span id="dp-est-out" style="color:var(--t3)">${_dpEstimateHtml(s, hpw)}</span>
+    </div>
+    ${s.orders.length ? `<div class="sep-label">${_t('Aufträge')} · ${_fmtDur(s.ordersH)} ${_t('offen')}</div>${_dpTable(s.orders, false)}` : ''}
+    ${s.quotes.length ? `<div class="sep-label">${_t('Offene Angebote — falls sie kommen')} · ${_fmtDur(s.quotesH)}</div>${_dpTable(s.quotes, true)}` : ''}
+    ${s.expired.length ? `<div class="sep-label">${_t('Abgelaufene Angebote — nicht eingeplant')}</div>${_dpTable(s.expired, true)}` : ''}
+    ${_dpData.items.length ? '' : `<div class="empty"><div class="empty-icon">📐</div><div class="empty-text">${_t('Keine offenen Konstruktionspositionen. Im Auftrag: 📐 + Konstruktion.')}</div></div>`}
+    <div style="font-size:12px;color:var(--t4);line-height:1.6;margin-top:6px">
+      ${_t('Rest = Soll minus Ist der offenen Konstruktionspositionen (ohne verknüpftes Bauteil oder Projekt: das ganze Soll). Eingeplant werden zuerst die Aufträge nach Liefertermin, danach die offenen Angebote; Montag bis Freitag, die Wochenstunden gleichmässig verteilt. Abgehakte Positionen zählen nicht mehr.')}
+    </div>
+  </div>`);
+}
+
 async function renderProfitOverview() {
   setLeftHeader(_t('Aufträge'), `<div style="display:flex;gap:6px">
     <button class="btn btn-ghost btn-sm" onclick="_exportProfitCsv()">${_t('↓ CSV')}</button>
@@ -736,7 +857,7 @@ async function _savePayment(kind, id, field, value) {
   else { openPoDetail(id); if (state.view === 'purchasing') renderPurchasing(); }
 }
 
-// Jeder Eintrag zum Satz seiner Person (bill_rate); ohne Satz nicht auf der Rechnung
+// Zum Standard-Stundensatz (bill_rate vom Server); ohne Satz nicht auf der Rechnung
 function _renderBillableTimeSection(timeEntries, taxRate, discountPct, includeTax, itemsTotal) {
   const billable = timeEntries.filter(e => e.billable);
   if (!billable.length) return '';

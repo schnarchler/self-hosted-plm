@@ -622,6 +622,7 @@ async function gotoView(v) {
   else if (v === 'fileindex') await renderFileIndex();
   else if (v === 'search') renderSearchView();
   else if (v === 'profit') await renderProfitOverview();
+  else if (v === 'designplan') await renderDesignPlan();
   else if (v === 'inventory') await renderInventory();
   else if (v === 'rawmaterials') await renderRawMaterials();
   else if (v === 'normteile') await renderNormteile();

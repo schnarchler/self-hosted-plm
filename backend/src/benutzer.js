@@ -169,8 +169,13 @@ router.use((req, res, next) => {
   userContext.run(user, next);
 });
 
+// open_feedback: nur die Zahl offener Rückmeldungen, für die Markierung bei den
+// Admins in „Wer ist dran?“ — wer im Alltag nicht als Admin arbeitet, sieht so,
+// dass etwas wartet. Den Inhalt sehen weiterhin nur Admins.
 function sessionInfo(user, users = activeUsers()) {
-  return { mode: userMode(users), user, users: users.map(publicUser), idle_minutes: idleMinutes(), roles: ROLE_LABEL };
+  const mode = userMode(users);
+  const open_feedback = mode === 'team' ? get("SELECT COUNT(*) AS n FROM feedback WHERE status='OPEN'")?.n || 0 : 0;
+  return { mode, user, users: users.map(publicUser), idle_minutes: idleMinutes(), roles: ROLE_LABEL, open_feedback };
 }
 router.get('/api/session', (req, res) => {
   const users = activeUsers();

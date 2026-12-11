@@ -777,6 +777,10 @@ test('Benutzer: Kacheln escapen Namen, beim Nachfragen steht die bisherige Perso
   assert.match(h, /Superuser/);
   assert.ok(WHO._whoTiles(users, null).indexOf('data-id="1"') < WHO._whoTiles(users, null).indexOf('data-id="3"'),
     'ohne bisherige Person: Reihenfolge vom Server');
+  assert.ok(!h.includes('who-badge'), 'ohne offene Rückmeldungen keine Markierung');
+  const withFb = WHO._whoTiles(users, null, 2);
+  assert.strictEqual((withFb.match(/who-badge/g) || []).length, 1, 'nur beim Admin');
+  assert.match(withFb, /data-id="1"[\s\S]*who-badge[^>]*>✉ 2</);
 });
 
 test('Benutzer: allein darf man alles, im Team gilt die Rolle', () => {
@@ -1222,8 +1226,33 @@ test('Menü: Tabs unter einem Menüpunkt, ERP-Verlauf nur für Admins', () => {
     assert.strictEqual(el.hidden, true, 'ohne Admin nur PLM — kein einzelner Tab');
     T.setLeftTabs('inventory', 'rawmaterials');
     assert.match(el.innerHTML, /Artikel[\s\S]*class="tab active"[^>]*>Rohmaterial/);
-    assert.deepStrictEqual(T.NAV_OF_VIEW, { erplog: 'changelog', rawmaterials: 'inventory', profit: 'orders' });
+    assert.deepStrictEqual(T.NAV_OF_VIEW, { erplog: 'changelog', rawmaterials: 'inventory', profit: 'orders', designplan: 'orders' });
+    T.setLeftTabs('orders', 'designplan');
+    assert.match(el.innerHTML, /Aufträge[\s\S]*class="tab active" onclick="gotoView\('designplan'\)">Konstruktion<[\s\S]*Kalkulation/);
   } finally { global.document = prev; global.isAdmin = prevAdmin; }
+});
+
+test('Konstruktionsplanung: Termine Mo–Fr, zuerst Aufträge, dann gültige Angebote', () => {
+  const prev = global._todayIso;
+  global._todayIso = () => '2026-12-09';
+  try {
+    const P = evalPart('js/05-erp-views.js', 'const _dpIso', 'async function renderDesignPlan', '({ _dpFinish, _dpFreeFrom, _dpSchedule })');
+    const wed = new Date(2026, 11, 9), sat = new Date(2026, 11, 12);
+    // 20 h pro Woche = 4 h pro Tag, heute zählt als erster Tag
+    assert.strictEqual(P._dpFinish(4, 20, wed), '2026-12-09');
+    assert.strictEqual(P._dpFinish(4.5, 20, wed), '2026-12-10');
+    assert.strictEqual(P._dpFinish(20, 20, wed), '2026-12-15', 'über das Wochenende');
+    assert.strictEqual(P._dpFinish(1, 20, sat), '2026-12-14', 'am Wochenende: ab Montag');
+    assert.strictEqual(P._dpFreeFrom(20, 20, wed), '2026-12-16', 'am Tag danach frei');
+    assert.strictEqual(P._dpFreeFrom(0, 20, sat), '2026-12-14');
+    const s = P._dpSchedule([
+      { id: 1, status: 'CONFIRMED', remaining: 8 }, { id: 2, status: 'QUOTE', remaining: 4, valid_until: '2026-12-31' },
+      { id: 3, status: 'QUOTE', remaining: 9, valid_until: '2026-12-01' }, { id: 4, status: 'DRAFT', remaining: 0 },
+    ], 20);
+    assert.deepStrictEqual([s.ordersH, s.quotesH, s.expired.map(i => i.id)], [8, 4, [3]], 'abgelaufenes Angebot nicht eingeplant');
+    assert.deepStrictEqual([s.orders.map(i => i.id), s.quotes.map(i => i.id)], [[1, 4], [2]]);
+    assert.strictEqual(s.orders[1].finish, null, 'ohne Rest kein Termin');
+  } finally { global._todayIso = prev; }
 });
 
 // Ein Baustein für den Tab „Positionen“: Öffnen, Aktualisieren und Verschieben

@@ -588,6 +588,15 @@ function applySchema() {
   try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN brief TEXT DEFAULT NULL'); } catch {}
   try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN billable INTEGER DEFAULT 1'); } catch {}
   try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN done_at TEXT DEFAULT NULL'); } catch {}
+  // Soll/Ist der Konstruktion: verknüpftes Item oder Projekt (dort wird die Zeit
+  // gebucht), offerierte Stunden (Soll) und wann das Ist übernommen wurde
+  try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN design_item_id INTEGER DEFAULT NULL'); } catch {}
+  try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN design_project_id INTEGER DEFAULT NULL'); } catch {}
+  try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN planned_hours REAL DEFAULT NULL'); } catch {}
+  try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN actual_taken_at TEXT DEFAULT NULL'); } catch {}
+  migrateOnce('design-planned-hours-v1', () => {
+    datenbank.db.run(`UPDATE order_items SET planned_hours=quantity WHERE kind='design' AND planned_hours IS NULL`);
+  });
   // Stückgewicht eines Normteils — zählt in das Gewicht der Baugruppe
   try { datenbank.db.run('ALTER TABLE standard_parts ADD COLUMN weight_g REAL DEFAULT NULL'); } catch {}
   try { datenbank.db.run("ALTER TABLE standard_parts ADD COLUMN manufacturer TEXT DEFAULT ''"); } catch {}

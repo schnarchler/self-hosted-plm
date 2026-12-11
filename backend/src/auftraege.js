@@ -12,7 +12,7 @@ module.exports = {
 };
 
 const { saveDb, run, tx, get, all, runGetId, getSetting } = require('./datenbank');
-const { keepTimeOfOrder, billableTimeOfOrder, rejectPhantom, flatBom, calcLineItemCost } = require('./kosten');
+const { keepTimeOfOrder, billableTimeOfOrder, rejectPhantom, flatBom, calcLineItemCost, calcDevHours, projectHours } = require('./kosten');
 const { normUnit, unitLabel, docText } = require('./einheiten');
 const { nextOrderNumber, nextDeliveryNumber } = require('./nummern');
 const { getActiveRevision } = require('./revisionsstand');
@@ -51,16 +51,39 @@ function orderItemFields(b, kind) {
     unit_price: b.unit_price || 0, discount_pct: b.discount_pct || 0, notes: b.notes || '',
     raw_material_id: b.raw_material_id || null, estimated_hours: b.estimated_hours || null,
     printer_name: b.printer_name || '', estimated_print_hours: b.estimated_print_hours || null,
-    kind: null, brief: null, billable: 1,
+    kind: null, brief: null, billable: 1, design_item_id: null, design_project_id: null,
   };
   if (kind !== 'design') return f;
   const billable = !(b.billable === false || b.billable === 0 || b.billable === '0');
+  // Wo die Konstruktionszeit gebucht wird: ein Item oder ein Projekt
+  const design_item_id = +b.design_item_id || null;
   return { ...f, item_id: null, raw_material_id: null, estimated_hours: null, printer_name: '', estimated_print_hours: null,
     unit: b.unit ? normUnit(b.unit) : 'h', notes: '', kind: 'design', brief: String(b.brief || '').trim() || null,
-    billable: billable ? 1 : 0, unit_price: billable ? f.unit_price : 0, discount_pct: billable ? f.discount_pct : 0 };
+    billable: billable ? 1 : 0, unit_price: billable ? f.unit_price : 0, discount_pct: billable ? f.discount_pct : 0,
+    design_item_id, design_project_id: design_item_id ? null : +b.design_project_id || null };
 }
 const ITEM_COLS = ['item_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_pct', 'notes', 'raw_material_id',
-  'estimated_hours', 'printer_name', 'estimated_print_hours', 'kind', 'brief', 'billable'];
+  'estimated_hours', 'printer_name', 'estimated_print_hours', 'kind', 'brief', 'billable', 'design_item_id', 'design_project_id'];
+function designLinkError(f) {
+  if (f.design_item_id && !get('SELECT 1 AS y FROM items WHERE id=?', [f.design_item_id])) return 'Item nicht gefunden';
+  if (f.design_project_id && !get('SELECT 1 AS y FROM projects WHERE id=?', [f.design_project_id])) return 'Projekt nicht gefunden';
+  return null;
+}
+// Ist der Konstruktion: die am verknüpften Item (samt Stückliste) bzw. Projekt
+// (samt allen Teilen) gebuchte Zeit
+const _h2 = h => Math.round((h || 0) * 100) / 100;
+function designLink(oi) {
+  if (oi.design_item_id) {
+    const i = get('SELECT id, item_number, name, item_type, project_id FROM items WHERE id=?', [oi.design_item_id]);
+    return i && { type: 'item', id: i.id, number: i.item_number, name: i.name, item_type: i.item_type,
+      project_id: i.project_id, hours: _h2(calcDevHours(i.id)) };
+  }
+  if (oi.design_project_id) {
+    const p = get('SELECT id, number, name, color FROM projects WHERE id=?', [oi.design_project_id]);
+    return p && { type: 'project', id: p.id, number: p.number, name: p.name, color: p.color, hours: _h2(projectHours(p.id)) };
+  }
+  return null;
+}
 const PROJECT_COLS = `p.number AS project_number, p.name AS project_name, p.color AS project_color`;
 
 // ==============================================================
@@ -98,7 +121,10 @@ router.get('/api/orders/:id', (req, res) => {
     FROM orders o LEFT JOIN customers c ON o.customer_id=c.id ${PROJECT_JOIN} WHERE o.id=?`, [req.params.id]);
   if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
   o.items = all('SELECT oi.*,i.item_number,i.item_type,i.default_price,i.weight_g FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id WHERE oi.order_id=? ORDER BY COALESCE(oi.position,oi.id),oi.id', [o.id]);
-  o.items.forEach(li => { li.manufacturing_cost = calcLineItemCost(li) || null; });
+  o.items.forEach(li => {
+    li.manufacturing_cost = calcLineItemCost(li) || null;
+    if (li.kind === 'design') li.design_link = designLink(li);
+  });
   // Fertigungslose zum Auftrag — damit der Fertigung-Tab ohne zweiten Request
   // auskommt und man nicht in die Produktionsliste wechseln muss.
   o.deliveries = all(`SELECT d.*, (SELECT COUNT(*) FROM delivery_items di WHERE di.delivery_id=d.id) as item_count
@@ -228,9 +254,12 @@ router.delete('/api/orders/:id', (req, res) => {
 router.post('/api/orders/:id/items', (req, res) => {
   const f = orderItemFields(req.body, req.body.kind);
   if (f.kind === 'design' && !String(f.description || '').trim()) return res.status(400).json({ error: 'Titel fehlt' });
+  const linkErr = designLinkError(f);
+  if (linkErr) return res.status(400).json({ error: linkErr });
   if (rejectPhantom(res, f.item_id)) return;
   const id = runGetId(`INSERT INTO order_items (order_id,${ITEM_COLS.join(',')}) VALUES (?${',?'.repeat(ITEM_COLS.length)})`,
     [req.params.id, ...ITEM_COLS.map(c => f[c])]);
+  if (f.kind === 'design') run('UPDATE order_items SET planned_hours=quantity WHERE id=?', [id]);   // Soll = offeriert
   const row = get('SELECT * FROM order_items WHERE id=?', [id]);
   log('order', row.order_id, 'Position hinzugefügt', `${_histPos(row)} · ${_histNum(row.quantity)} ${row.unit} à ${HIST_FMT.money(row.unit_price || 0)}`);
   res.json(row);
@@ -290,8 +319,15 @@ router.put('/api/order-items/:id', (req, res) => {
   // Die Art bleibt, wie die Position angelegt wurde
   const f = orderItemFields(req.body, before.kind);
   if (f.kind === 'design' && !String(f.description || '').trim()) return res.status(400).json({ error: 'Titel fehlt' });
+  // Ohne Angabe bleibt die Verknüpfung, wie sie war
+  if (f.kind === 'design' && req.body.design_item_id === undefined && req.body.design_project_id === undefined)
+    Object.assign(f, { design_item_id: before.design_item_id, design_project_id: before.design_project_id });
+  const linkErr = designLinkError(f);
+  if (linkErr) return res.status(400).json({ error: linkErr });
   if (rejectPhantom(res, f.item_id)) return;
   run(`UPDATE order_items SET ${ITEM_COLS.map(c => c + '=?').join(',')} WHERE id=?`, [...ITEM_COLS.map(c => f[c]), req.params.id]);
+  // Bis das Ist übernommen ist, sind die Stunden der Position das Soll
+  if (f.kind === 'design' && !before.actual_taken_at) run('UPDATE order_items SET planned_hours=quantity WHERE id=?', [req.params.id]);
   const priceSynced = syncPriceFromOrderItem(req.params.id);
   const row = get('SELECT * FROM order_items WHERE id=?', [req.params.id]);
   if (before && row) logChanges('order', row.order_id, before, row, ORDER_ITEM_HIST, 'Position geändert', _histPos(before) + ': ');
@@ -309,6 +345,47 @@ router.put('/api/order-items/:id/done', (req, res) => {
   run(`UPDATE order_items SET done_at=${done ? "datetime('now')" : 'NULL'} WHERE id=?`, [oi.id]);
   log('order', oi.order_id, done ? 'Konstruktion erledigt' : 'Konstruktion wieder offen', _histPos(oi));
   res.json(get('SELECT * FROM order_items WHERE id=?', [oi.id]));
+});
+
+// Konstruktionsplanung: alle offenen Konstruktionspositionen laufender Aufträge
+// und Angebote mit Soll, Ist und Rest; dazu die Stunden pro Woche für Konstruktion
+router.get('/api/design-plan', (req, res) => {
+  const items = all(`SELECT oi.id, oi.order_id, oi.description, oi.quantity, oi.planned_hours, oi.billable,
+      oi.design_item_id, oi.design_project_id, oi.actual_taken_at,
+      o.number AS order_number, o.title AS order_title, o.status, o.delivery_date, o.valid_until, o.order_date,
+      COALESCE(c.name, o.customer_name_free) AS customer_name, ${PROJECT_COLS}
+    FROM order_items oi JOIN orders o ON o.id=oi.order_id LEFT JOIN customers c ON c.id=o.customer_id ${PROJECT_JOIN}
+    WHERE oi.kind='design' AND oi.done_at IS NULL AND o.status IN ('QUOTE','DRAFT','CONFIRMED','DELIVERED','INVOICED')
+    ORDER BY o.delivery_date IS NULL, o.delivery_date, o.number, COALESCE(oi.position,oi.id), oi.id`);
+  for (const r of items) {
+    r.design_link = designLink(r);
+    r.planned = _h2(r.planned_hours ?? r.quantity);
+    r.actual = r.design_link?.hours ?? 0;
+    r.remaining = Math.max(0, _h2(r.planned - r.actual));   // ohne Verknüpfung: das ganze Soll
+  }
+  res.json({ hours_per_week: parseFloat(getSetting('design_hours_per_week', '')) || null, items });
+});
+
+// Soll/Ist: die Stunden der Konstruktionsposition auf das gebuchte Ist setzen
+// (use: 'actual') oder zurück auf das offerierte Soll (use: 'planned')
+router.put('/api/order-items/:id/hours', (req, res) => {
+  const oi = get('SELECT * FROM order_items WHERE id=?', [req.params.id]);
+  if (!oi) return res.status(404).json({ error: 'Nicht gefunden' });
+  if (oi.kind !== 'design') return res.status(400).json({ error: 'Nur bei Konstruktionspositionen' });
+  if (req.body?.use === 'planned') {
+    if (oi.planned_hours == null) return res.status(400).json({ error: 'Kein Soll hinterlegt' });
+    run('UPDATE order_items SET quantity=planned_hours, actual_taken_at=NULL WHERE id=?', [oi.id]);
+  } else {
+    const link = designLink(oi);
+    if (!link) return res.status(400).json({ error: 'Erst ein Item oder Projekt verknüpfen, an dem die Zeit gebucht wird' });
+    if (!(link.hours > 0)) return res.status(400).json({ error: 'Dort ist noch keine Zeit gebucht' });
+    run(`UPDATE order_items SET planned_hours=COALESCE(planned_hours, quantity), quantity=?, actual_taken_at=datetime('now') WHERE id=?`,
+      [link.hours, oi.id]);
+  }
+  const row = get('SELECT * FROM order_items WHERE id=?', [oi.id]);
+  logChanges('order', oi.order_id, oi, row, [['quantity', 'Stunden', 'num']],
+    req.body?.use === 'planned' ? 'Konstruktion zurück auf Soll' : 'Konstruktion: Ist übernommen', _histPos(oi) + ': ');
+  res.json(row);
 });
 
 router.delete('/api/order-items/:id', (req, res) => {
@@ -348,7 +425,7 @@ function orderInvoiceAmounts(orderId) {
   const work = [];
   if (rate > 0 && o.include_hours && o.estimated_hours > 0)
     work.push({ label: docText('Arbeitszeit'), hours: +o.estimated_hours, rate, total: o.estimated_hours * rate });
-  // Erfasste Zeit: jeder Eintrag zum Satz seiner Person (siehe billableTimeOfOrder)
+  // Erfasste Zeit zum Standard-Stundensatz (siehe billableTimeOfOrder)
   if (o.status !== 'QUOTE') {
     for (const t of billableTimeOfOrder(o.id)) if (t.rate > 0)
       work.push({ label: t.description || docText('Arbeitszeit'), hours: +t.hours || 0, rate: t.rate, total: (+t.hours || 0) * t.rate });
@@ -472,9 +549,10 @@ router.post('/api/orders/:id/clone', (req, res) => {
     [number, o.customer_id||null, o.customer_name_free||null, o.title, o.notes||'',
      new Date().toISOString().slice(0,10), o.tax_rate??0, o.discount_pct||0, o.payment_terms||'', o.include_tax||0, o.project_id||null]);
   all('SELECT * FROM order_items WHERE order_id=?', [o.id]).forEach((oi, idx) => {
-    run('INSERT INTO order_items (order_id,item_id,description,quantity,unit,unit_price,discount_pct,notes,position,kind,brief,billable) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+    // Konstruktion: ohne Verknüpfung (neuer Auftrag, neue Zeit), Soll = Stunden der Vorlage
+    run('INSERT INTO order_items (order_id,item_id,description,quantity,unit,unit_price,discount_pct,notes,position,kind,brief,billable,planned_hours) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [newId, oi.item_id||null, oi.description, oi.quantity, normUnit(oi.unit), oi.unit_price||0, oi.discount_pct||0, oi.notes||'', idx+1,
-       oi.kind||null, oi.brief||null, oi.billable ?? 1]);
+       oi.kind||null, oi.brief||null, oi.billable ?? 1, oi.kind === 'design' ? oi.quantity : null]);
   });
   log('order', newId, 'Erstellt', `${number} – ${o.title} · Kopie von ${o.number}`);
   saveDb();

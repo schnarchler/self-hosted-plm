@@ -6,7 +6,7 @@ const router = express.Router();
 
 module.exports = {
   router, calcDevHours, keepTimeOfItem, keepTimeOfOrder, keepTimeOfProject, rejectPhantom, flatBom, rateForUser,
-  teRateSql, billableTimeOfOrder, calcDevCost, devTimeByUser, projectTimeByUser, calcItemCost, getEffectiveWeight, revEffectiveWeight,
+  teRateSql, billableTimeOfOrder, billableOrderRate, projectHours, calcDevCost, devTimeByUser, projectTimeByUser, calcItemCost, getEffectiveWeight, revEffectiveWeight,
   bomWeight, calcLineItemCost,
 };
 
@@ -34,6 +34,11 @@ function calcDevHours(itemId) {
     WHERE te.item_id IN (SELECT item_id FROM tree)
   `, [itemId]);
   return row?.total || 0;
+}
+// Arbeitszeit am Projekt samt allen seinen Teilen
+function projectHours(projectId) {
+  return get(`SELECT COALESCE(SUM(hours),0) AS h FROM time_entries WHERE deleted_at IS NULL
+    AND (project_id=? OR item_id IN (SELECT id FROM items WHERE project_id=?))`, [projectId, projectId]).h;
 }
 // Vor dem Löschen: Zeiten behalten, mit Nummer und Name von Teil/Projekt bzw. Auftrag
 function keepTimeOfItem(itemId) {
@@ -98,12 +103,17 @@ function teRateSql() {
   const std = parseFloat(getSetting('hourly_rate', '0')) || 0;
   return `COALESCE(NULLIF(te.hourly_rate, 0), NULLIF(u.hourly_rate, 0), NULLIF(${Number(std) || 0}, 0))`;
 }
-// Verrechenbare Zeit eines Auftrags: jeder Eintrag zum Satz seiner Person, wie
-// beim Erfassen festgehalten; ohne eigenen Satz zum Standard-Stundensatz.
-// rate null = gar kein Satz, der Eintrag kommt nicht auf die Belege.
+// Verrechenbare Zeit eines Auftrags, zum Standard-Stundensatz (Kundensatz).
+// Der Satz der Person ist intern (Kosten) und kommt nicht auf die Belege.
+// rate null = kein Standard-Stundensatz, der Eintrag kommt nicht auf die Belege.
+function billableOrderRate() {
+  const std = parseFloat(getSetting('hourly_rate', '0')) || 0;
+  return std > 0 ? std : null;
+}
 function billableTimeOfOrder(orderId) {
-  return all(`SELECT te.*, ${teRateSql()} AS rate FROM time_entries te LEFT JOIN users u ON u.id = te.user_id
-    WHERE te.order_id=? AND te.billable=1 AND te.deleted_at IS NULL ORDER BY te.date, te.id`, [orderId]);
+  const rate = billableOrderRate();
+  return all(`SELECT * FROM time_entries WHERE order_id=? AND billable=1 AND deleted_at IS NULL ORDER BY date, id`, [orderId])
+    .map(t => ({ ...t, rate }));
 }
 // Entwicklungskosten des Items samt Stückliste. cost null = keine Stunde hat einen Satz.
 // unpriced_hours: Stunden ganz ohne Satz.

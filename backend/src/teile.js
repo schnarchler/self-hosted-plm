@@ -598,6 +598,7 @@ router.delete('/api/items/:id', (req, res) => {
       run('DELETE FROM print_settings WHERE revision_id=?', [rev.id]);
     });
     keepTimeOfItem(item.id);
+    run('UPDATE order_items SET design_item_id=NULL WHERE design_item_id=?', [item.id]);
     run('DELETE FROM revisions WHERE item_id=?', [item.id]);
     run('DELETE FROM bom WHERE child_item_id=?', [item.id]);
     run('DELETE FROM changelog WHERE entity_type=? AND entity_id=?', ['item', item.id]);

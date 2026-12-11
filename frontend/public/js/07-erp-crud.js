@@ -349,6 +349,7 @@ function _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal) {
         ${i.billable ? '' : `<span class="chip" style="color:var(--t3)" title="${_t('Nicht auf Angebot und Rechnung')}">${_t('nur intern')}</span>`}
       </div>
       ${i.brief ? `<div class="design-brief">${esc(i.brief)}</div>` : ''}
+      ${_designSollIst(i, orderId)}
     </td>
     <td style="${cell}">${i.quantity} ${_unit(i.unit)}</td>
     <td style="${cell}">${muted(fmtChf(i.unit_price))}</td>
@@ -360,9 +361,68 @@ function _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal) {
   </tr>`;
 }
 
+// Soll/Ist unter der Konstruktionsposition: wo die Zeit gebucht wird, offerierte
+// und gebuchte Stunden, Ist übernehmen bzw. zurück auf Soll
+function _designSollIst(i, orderId) {
+  const l = i.design_link;
+  if (!l) return `<div class="design-si" style="color:var(--t4)">⏱ ${_t('Keine Zeit verknüpft — ✏ Bauteil oder Projekt wählen, um Soll und Ist zu vergleichen')}</div>`;
+  const soll = i.planned_hours ?? i.quantity, ist = l.hours || 0;
+  const over = soll > 0 && ist > soll + 0.001;
+  const pct = soll > 0 ? Math.min(100, Math.round(ist / soll * 100)) : 0;
+  const open = l.type === 'item' ? `gotoPlmItem(${l.id})` : `_gotoRecord('projects',${l.id})`;
+  const diff = Math.abs(ist - i.quantity) > 0.001;
+  const stop = 'event.stopPropagation();';
+  return `<div class="design-si">
+    <span>⏱ ${_t('Zeit an')}</span>
+    <span class="design-si-link" onclick="${stop}${open}" title="${l.type === 'item' ? _t('Item öffnen') : _t('Projekt öffnen')}">${
+      l.type === 'item' ? _itemChip(l.item_type, 14) : '📁'} <span style="font-family:var(--mono)">${esc(l.number)}</span> ${esc(l.name)}</span>
+    <span>· ${_t('Soll')} <strong style="font-family:var(--mono)">${_fmtDur(soll)}</strong></span>
+    <span>· ${_t('Ist')} <strong style="font-family:var(--mono);color:${over ? 'var(--amber)' : 'var(--green)'}">${_fmtDur(ist)}</strong></span>
+    <span class="design-si-bar" title="${soll > 0 ? Math.round(ist / soll * 100) + '%' : ''}"><span style="width:${pct}%;background:${over ? 'var(--amber)' : 'var(--green)'}"></span></span>
+    ${ist > 0 && diff ? `<button class="btn btn-ghost btn-sm" onclick="${stop}_designUseHours(${i.id},${orderId},'actual')" title="${_t('Stunden der Position auf das gebuchte Ist setzen — so kommt es auf die Rechnung')}">${_t('Ist übernehmen')}</button>` : ''}
+    ${i.actual_taken_at && i.planned_hours != null ? `<button class="btn btn-ghost btn-sm" onclick="${stop}_designUseHours(${i.id},${orderId},'planned')" title="${_t('Wieder die offerierten Stunden verrechnen')}">${_t('Zurück auf Soll')}</button>` : ''}
+  </div>`;
+}
+async function _designUseHours(itemId, orderId, use) {
+  const r = await api(`/api/order-items/${itemId}/hours`, 'PUT', { use });
+  toast(use === 'actual' ? _t('Ist übernommen: {time}', { time: _fmtDur(r.quantity) }) : _t('Zurück auf Soll: {time}', { time: _fmtDur(r.quantity) }), 'ok');
+  refreshOrderPositionen(orderId);
+}
+
+// Wo die Konstruktionszeit gebucht wird: ein Item (Baugruppe samt Stückliste) oder ein Projekt
+let _dzTimer = null;
+function _dzLinkSearch(q) {
+  clearTimeout(_dzTimer);
+  const res = _pickEl('dz', 'link', 'results');
+  if (!q) { res.style.display = 'none'; return; }
+  _dzTimer = setTimeout(async () => {
+    const ql = q.toLowerCase();
+    const projects = (state.projects || []).filter(p => [p.number, p.name].some(v => String(v || '').toLowerCase().includes(ql))).slice(0, 5);
+    const items = (await api('/api/items-all?q=' + encodeURIComponent(q)).catch(() => [])).filter(i => i.item_type !== 'doc').slice(0, 10);
+    window._dzItems = items;
+    res.innerHTML = projects.length || items.length
+      ? projects.map(p => _pickRow(`_dzLinkSet('project',${p.id})`, `📁 <span class="pick-num">${esc(p.number)}</span><span>${esc(p.name)}</span><span class="pick-sub">${_t('Projekt, samt allen Teilen')}</span>`)).join('')
+        + items.map(i => _pickRow(`_dzLinkSet('item',${i.id})`, `${_itemChip(i.item_type, 16)}<span class="pick-num">${esc(i.item_number)}</span><span>${esc(i.name)}</span>${
+            i.item_type === 'asm' ? `<span class="pick-sub">${_t('samt Stückliste')}</span>` : ''}`)).join('')
+      : `<div class="pick-muted">${_t('Keine Treffer')}</div>`;
+    res.style.display = 'block';
+  }, 150);
+}
+function _dzLinkSet(type, id, label) {
+  if (!label) {
+    const x = type === 'project' ? (state.projects || []).find(p => p.id === id) : (window._dzItems || []).find(i => i.id === id);
+    label = x ? (type === 'project' ? '📁 ' + _projLabel(x) : x.item_number + ' ' + x.name) : '';
+  }
+  _pickEl('dz', 'link').value = type && id ? `${type}:${id}` : '';
+  _pickShow('dz', 'link', label);
+}
+
 async function openDesignModal(orderId, itemId) {
-  const o = itemId ? await api(`/api/orders/${orderId}`) : null;
-  const i = o?.items.find(x => x.id === itemId) || null;
+  const o = await api(`/api/orders/${orderId}`);
+  const i = itemId ? o.items.find(x => x.id === itemId) || null : null;
+  if (!state.projects) state.projects = await api('/api/projects').catch(() => []);
+  // Neue Konstruktion: vorgeschlagen ist das Projekt des Auftrags
+  const l = i ? i.design_link : o.project_id ? { type: 'project', id: o.project_id, number: o.project_number, name: o.project_name } : null;
   const rate = parseFloat(state.settings?.hourly_rate) || 0;
   const billable = i ? !!i.billable : true;
   _showDynModal(`<div class="modal" style="max-width:560px">
@@ -375,8 +435,9 @@ async function openDesignModal(orderId, itemId) {
         <textarea class="ft" id="dz-brief" rows="7" placeholder="${_t('Anforderungen, Masse, Vorgaben des Kunden, offene Fragen …')}">${esc(i?.brief || '')}</textarea>
         <div style="font-size:12px;color:var(--t3);margin-top:4px">${_t('Nur intern — erscheint nicht auf Angebot, Rechnung oder in der Produktion.')}</div></div></div>
       <div class="form-row cols2">
-        <div class="fg"><label class="fl">${_t('Stunden (geschätzt)')}</label>
-          <input class="fi" id="dz-hours" type="number" step="0.25" min="0" value="${i ? i.quantity : ''}" placeholder="0"></div>
+        <div class="fg"><label class="fl">${i?.actual_taken_at ? _t('Stunden (verrechnet)') : _t('Stunden (geschätzt)')}</label>
+          <input class="fi" id="dz-hours" type="number" step="0.25" min="0" value="${i ? i.quantity : ''}" placeholder="0">
+          ${i?.actual_taken_at && i.planned_hours != null ? `<div style="font-size:12px;color:var(--t3);margin-top:4px">${_t('Ist übernommen · offeriert (Soll): {time}', { time: _fmtDur(i.planned_hours) })}</div>` : ''}</div>
         <div class="fg" style="display:flex;align-items:center;gap:8px;padding-top:20px">
           <input type="checkbox" id="dz-billable" ${billable ? 'checked' : ''} onchange="document.getElementById('dz-rate-wrap').style.display=this.checked?'':'none'" style="width:16px;height:16px;cursor:pointer">
           <label for="dz-billable" class="fl" style="cursor:pointer;margin:0">${_t('Verrechnen (auf Angebot und Rechnung)')}</label>
@@ -386,12 +447,25 @@ async function openDesignModal(orderId, itemId) {
         <div class="fg"><label class="fl">${_t('Stundensatz (CHF/h)')}</label>
           <input class="fi" id="dz-rate" type="number" step="0.05" min="0" value="${i && i.billable ? i.unit_price : rate || ''}"></div>
       </div>
+      <div class="form-row"><div class="fg"><label class="fl">${_t('Zeit gebucht an (für Soll/Ist)')}</label>
+        <div style="position:relative">
+          <input class="fi" id="dz-link-search" placeholder="${_t('Bauteil, Baugruppe oder Projekt suchen…')}" oninput="_dzLinkSearch(this.value)" autocomplete="off">
+          <div id="dz-link-results" class="pick-results" style="display:none"></div>
+        </div>
+        <input type="hidden" id="dz-link">
+        <div id="dz-link-selected" class="pick-selected" style="display:none">
+          <span id="dz-link-name"></span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="_dzLinkSet(null,null,'')">✕</button>
+        </div>
+        <div style="font-size:12px;color:var(--t3);margin-top:4px">${_t('Dort erfasst du deine Konstruktionszeit. Die Position zeigt sie als Ist neben den offerierten Stunden (Soll).')}</div>
+      </div></div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
       <button class="btn btn-primary" onclick="_saveDesign(${orderId},${i ? i.id : 'null'})">${_t('Speichern')}</button>
     </div>
   </div>`);
+  if (l) _dzLinkSet(l.type, l.id, (l.type === 'project' ? '📁 ' : '') + l.number + ' ' + l.name);
   document.getElementById('dz-title').focus();
 }
 
@@ -399,8 +473,10 @@ async function _saveDesign(orderId, itemId) {
   const description = V('dz-title');
   if (!description) return toast(_t('Titel fehlt'), 'err');
   const billable = document.getElementById('dz-billable').checked;
+  const [linkType, linkId] = (document.getElementById('dz-link').value || ':').split(':');
   const body = { kind: 'design', description, brief: document.getElementById('dz-brief').value,
-    quantity: parseFloat(V('dz-hours')) || 1, unit: 'h', billable, unit_price: billable ? parseFloat(V('dz-rate')) || 0 : 0 };
+    quantity: parseFloat(V('dz-hours')) || 1, unit: 'h', billable, unit_price: billable ? parseFloat(V('dz-rate')) || 0 : 0,
+    design_item_id: linkType === 'item' ? +linkId : null, design_project_id: linkType === 'project' ? +linkId : null };
   if (itemId) {
     const o = await api(`/api/orders/${orderId}`);
     const before = o.items.find(x => x.id === itemId);

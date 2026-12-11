@@ -924,6 +924,83 @@ test('Projekt mit Kunde und Aufträgen verknüpfen', async () => {
   assert.strictEqual(pAfter.customer_name, 'Verknüpft AG');
 });
 
+test('Konstruktion Soll/Ist: Zeit am Bauteil oder Projekt, Ist übernehmen, zurück auf Soll', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Vorrichtung SI' });
+  const bg = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Gestell', item_type: 'asm' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Platte', item_type: 'prt' });
+  await api(`/api/revisions/${await firstRev(bg.id)}/bom`, 'POST', { child_item_id: teil.id, quantity: 1 });
+  const o = await api('/api/orders', 'POST', { title: 'Vorrichtung', project_id: proj.id });
+  const pos = await api(`/api/orders/${o.id}/items`, 'POST', { kind: 'design', description: 'Konstruktion Gestell',
+    quantity: 8, unit_price: 120, design_item_id: bg.id, design_project_id: proj.id });
+  assert.deepStrictEqual([pos.planned_hours, pos.design_item_id, pos.design_project_id], [8, bg.id, null], 'Soll = offeriert, Item vor Projekt');
+  assert.strictEqual((await apiFails(`/api/orders/${o.id}/items`, 'POST', { kind: 'design', description: 'X', design_item_id: 999999 })).status, 400);
+  const link = async () => (await api(`/api/orders/${o.id}`)).items.find(i => i.id === pos.id);
+
+  // Noch keine Zeit: nichts zu übernehmen
+  assert.strictEqual((await link()).design_link.hours, 0);
+  assert.strictEqual((await apiFails(`/api/order-items/${pos.id}/hours`, 'PUT', { use: 'actual' })).status, 400);
+
+  // Zeit an der Baugruppe und am Teil darin zählt mit, am Projekt direkt nicht
+  await api('/api/time-entries', 'POST', { item_id: bg.id, hours: 4 });
+  await api('/api/time-entries', 'POST', { item_id: teil.id, hours: 6.5 });
+  await api('/api/time-entries', 'POST', { project_id: proj.id, hours: 1 });
+  let li = await link();
+  assert.deepStrictEqual([li.design_link.type, li.design_link.number, li.design_link.hours], ['item', bg.item_number, 10.5]);
+
+  // Bearbeiten vor dem Übernehmen: neue Stunden sind das neue Soll
+  await api(`/api/order-items/${pos.id}`, 'PUT', { ...li, quantity: 9 });
+  assert.strictEqual((await link()).planned_hours, 9);
+
+  const taken = await api(`/api/order-items/${pos.id}/hours`, 'PUT', { use: 'actual' });
+  assert.deepStrictEqual([taken.quantity, taken.planned_hours, !!taken.actual_taken_at], [10.5, 9, true]);
+  // Nach dem Übernehmen bleibt das Soll, auch wenn die Stunden später von Hand geändert werden
+  await api(`/api/order-items/${pos.id}`, 'PUT', { ...(await link()), quantity: 10 });
+  li = await link();
+  assert.deepStrictEqual([li.quantity, li.planned_hours, li.design_item_id], [10, 9, bg.id], 'Verknüpfung bleibt');
+  const inv = await api(`/api/orders/${o.id}/invoice-data`);
+  assert.strictEqual(inv.positions.find(p => p.id === pos.id).quantity, 10, 'Rechnung mit den Stunden der Position');
+
+  const back = await api(`/api/order-items/${pos.id}/hours`, 'PUT', { use: 'planned' });
+  assert.deepStrictEqual([back.quantity, back.actual_taken_at], [9, null]);
+  const hist = (await api(`/api/orders/${o.id}`)).changelog.map(c => c.action);
+  assert.ok(hist.includes('Konstruktion: Ist übernommen') && hist.includes('Konstruktion zurück auf Soll'));
+
+  // Am Projekt: samt allen Teilen und der Zeit direkt am Projekt
+  await api(`/api/order-items/${pos.id}`, 'PUT', { ...(await link()), design_item_id: null, design_project_id: proj.id });
+  li = await link();
+  assert.deepStrictEqual([li.design_link.type, li.design_link.hours], ['project', 11.5]);
+
+  // Projekt gelöscht: Verknüpfung weg, die Position bleibt
+  await api(`/api/projects/${proj.id}`, 'DELETE');
+  li = await link();
+  assert.deepStrictEqual([li.design_project_id, li.design_link, li.quantity], [null, null, 9]);
+});
+
+test('Konstruktionsplanung: offene Konstruktion aus Aufträgen und Angeboten mit Rest = Soll − Ist', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Planung' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Arm', item_type: 'prt' });
+  const auftrag = await api('/api/orders', 'POST', { title: 'Roboterarm', delivery_date: '2027-02-01' });
+  const angebot = await api('/api/orders', 'POST', { title: 'Greifer', status: 'QUOTE' });
+  const mitIst = await api(`/api/orders/${auftrag.id}/items`, 'POST', { kind: 'design', description: 'Arm', quantity: 10, unit_price: 120, design_item_id: teil.id });
+  const fertig = await api(`/api/orders/${auftrag.id}/items`, 'POST', { kind: 'design', description: 'Sockel', quantity: 3, unit_price: 120 });
+  await api(`/api/order-items/${fertig.id}/done`, 'PUT', { done: true });
+  await api(`/api/orders/${angebot.id}/items`, 'POST', { kind: 'design', description: 'Greifer', quantity: 6, billable: false });
+  await api(`/api/orders/${auftrag.id}/items`, 'POST', { description: 'Kein Konstrukt', quantity: 1, unit_price: 5 });
+  await api('/api/time-entries', 'POST', { item_id: teil.id, hours: 4 });
+
+  const plan = await api('/api/design-plan');
+  const mine = plan.items.filter(i => [auftrag.id, angebot.id].includes(i.order_id));
+  assert.deepStrictEqual(mine.map(i => [i.description, i.status, i.planned, i.actual, i.remaining]).sort(),
+    [['Arm', 'DRAFT', 10, 4, 6], ['Greifer', 'QUOTE', 6, 0, 6]].sort(), 'abgehakt und gewöhnliche Positionen fehlen');
+  assert.strictEqual(mine.find(i => i.id === mitIst.id).delivery_date, '2027-02-01');
+
+  await api('/api/settings', 'PUT', { design_hours_per_week: 16 });
+  assert.strictEqual((await api('/api/design-plan')).hours_per_week, 16);
+  // Ist über Soll: Rest 0, die Position bleibt offen in der Liste
+  await api('/api/time-entries', 'POST', { item_id: teil.id, hours: 8 });
+  assert.strictEqual((await api('/api/design-plan')).items.find(i => i.id === mitIst.id).remaining, 0);
+});
+
 test('Konstruktionsposition: intern beschrieben, wählbar verrechnet, abhakbar, nie in der Produktion', async () => {
   const o = await api('/api/orders', 'POST', { title: 'Vorrichtung', delivery_date: '2026-01-15' });
   const teil = await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Halter', quantity: 2, unit_price: 30 });

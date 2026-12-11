@@ -142,10 +142,10 @@ function setLeftHeader(title, actionsHtml) {
 const LEFT_TAB_GROUPS = {
   changelog: [['changelog', 'PLM'], ['erplog', 'ERP']],
   inventory: [['inventory', _t('@tab:Artikel')], ['rawmaterials', _t('Rohmaterial')]],
-  orders:    [['orders', _t('Aufträge')], ['profit', _t('Kalkulation')]],
+  orders:    [['orders', _t('Aufträge')], ['designplan', _t('Konstruktion')], ['profit', _t('Kalkulation')]],
 };
 // Welcher Menüpunkt zu einer Ansicht gehört, die als Tab unter einem anderen steht
-const NAV_OF_VIEW = { erplog: 'changelog', rawmaterials: 'inventory', profit: 'orders' };
+const NAV_OF_VIEW = { erplog: 'changelog', rawmaterials: 'inventory', profit: 'orders', designplan: 'orders' };
 function setLeftTabs(group, current) {
   const el = document.getElementById('left-tabs');
   if (!el) return;
