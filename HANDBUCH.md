@@ -845,7 +845,7 @@ Rückfrage mit allen Dateinamen auch diese Dateien — nur am PC, auf dem PLM l�
 
 Ein Angebot ist die erste **Phase eines Auftrags** — kein eigener Datensatz. Navigation → Aufträge → **+ Angebot** (oder **+ Auftrag** mit Status **Angebot**).
 
-Felder: Bezeichnung (Pflicht), Kunde, Angebotsdatum, **Gültig bis**, Gesamtrabatt (%), Zahlungsbedingungen, MwSt. (%), geschätzte Stunden, Notizen. Vorgaben kommen aus Einstellungen → Belege & Preise — bei einem neuen Angebot auch das Datum „Gültig bis“ (heute + „Angebot gültig (Tage)“).
+Felder: Bezeichnung (Pflicht), Kunde, Angebotsdatum, **Gültig bis**, Gesamtrabatt (%), Zahlungsbedingungen, MwSt. (%), geschätzte Stunden, **Ansprechpartner**, Notizen. Vorgaben kommen aus Einstellungen → Belege & Preise — bei einem neuen Angebot auch das Datum „Gültig bis“ (heute + „Angebot gültig (Tage)“).
 
 Phasen: `Angebot → Bestätigt → Geliefert → Fakturiert` (oder `Angebot → Abgelehnt`)
 
@@ -1418,6 +1418,9 @@ Wer was gemacht hat — für die Nachvollziehbarkeit, nicht als Schutz. Ohne Pas
   - **Sperre nach Fehlversuchen:** Nach 5 falschen Eingaben für eine Person muss man 30 Sekunden warten, jeder weitere Fehlversuch verdoppelt die Wartezeit (höchstens 15 Minuten). Eine richtige Eingabe, ein Zurücksetzen durch den Admin oder ein Neustart von PLM setzt den Zähler zurück.
 - **Farbe:** Jede Person bekommt automatisch eine eigene Farbe. Sie erscheint auf der Kachel bei **Wer ist dran?** (Streifen oben, Kreis mit den Initialen) und oben beim Namen — so findet man sich schneller. Ändern: unter Einstellungen → Benutzer auf den farbigen Kreis klicken (nur Admins).
 - **Funktion:** z. B. Entwicklungsingenieur, Konstrukteur, Projektleiter — aus der Vorschlagsliste oder frei eingetippt, auch gleich beim Anlegen. Sie steht auf der Kachel bei **Wer ist dran?**, in der Personenliste und bei den Zeiteinträgen. Ändern nur Admins; sehen dürfen sie alle.
+- **E-Mail und Telefon:** in der Zeile der Person (nur Admins). Mit Funktion stehen sie als **Ihr Ansprechpartner** auf Angebot, Auftrag und Rechnung; leere Felder fehlen dort einfach.
+- **Ansprechpartner im Auftrag:** Feld **Ansprechpartner** im Auftrag (**✏️ Bearbeiten**). Bei einem neuen Auftrag ist die angemeldete Person vorgewählt, bei **⧉ Duplizieren** wer die Kopie anlegt. Steht dort «— wer den Beleg erstellt —» (z. B. bei älteren Aufträgen), kommt die Person aufs PDF, die es gerade erstellt.
+- **Reihenfolge:** Die Kacheln bei **Wer ist dran?** und die Personenliste stehen immer alphabetisch — jede Kachel bleibt an ihrem Platz, die bisherige Person ist nur hervorgehoben.
 - **Stundensatz (CHF/h):** pro Person, intern: für ihre Zeiten und die Entwicklungskosten im Datenblatt (siehe 6.14). Auf Rechnungen steht immer der Standard-Stundensatz. Leer heisst: Es gilt der **Standard-Stundensatz** unter Belege & Preise. Sätze sehen und ändern nur Admins.
 - **⏱ Zeiten:** zeigt, für welche Projekte und Aufträge eine Person wie viel gearbeitet hat (nur Admins).
   - Zeitraum: **Dieser Monat**, **Letzter Monat**, **Dieses Jahr**, **Letztes Jahr**, **Alles** oder ein eigenes Von–Bis.

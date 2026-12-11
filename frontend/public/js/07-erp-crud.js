@@ -163,10 +163,13 @@ function getCustBody(pfx) {
 // Kunden oder "+ Auftrag" aus dem Projekt
 async function openOrderModal(id, preset = {}) {
   editingOrderId=id||null;
-  [state.customers, state.projects] = await Promise.all([api('/api/customers'), api('/api/projects')]);
+  let users;
+  [state.customers, state.projects, users] = await Promise.all([api('/api/customers'), api('/api/projects'), api('/api/users').catch(() => [])]);
   clearCustomerFor('om'); clearOrderProject();
+  const o = id ? await api(`/api/orders/${id}`) : null;
+  // Neu: wer den Auftrag anlegt; ohne Personen kein Feld
+  _fillOrderContact(users, o ? o.contact_user_id : state.session?.user?.id);
   if (id) {
-    const o=await api(`/api/orders/${id}`);
     set('om-title-f',o.title);
     setCustomerFor('om', o.customer_id, o.customer_name_free);
     if (o.project_id) selectOrderProject(o.project_id, false);
@@ -200,6 +203,18 @@ async function openOrderModal(id, preset = {}) {
   openModal('orderModal');
 }
 
+// Ansprechpartner auf den Belegen: aktive Personen, dazu die bisherige, falls deaktiviert.
+// Leer: es steht die Person auf dem Beleg, die ihn erstellt.
+function _fillOrderContact(users, selectedId) {
+  const wrap = document.getElementById('om-contact-wrap'), sel = document.getElementById('om-contact');
+  if (!wrap || !sel) return;
+  const list = (users || []).filter(u => u.active || u.id === selectedId);
+  wrap.style.display = list.length ? '' : 'none';
+  sel.innerHTML = `<option value="">${_t('— wer den Beleg erstellt —')}</option>`
+    + list.map(u => `<option value="${u.id}">${esc(u.name)}${u.job_title ? ' · ' + esc(u.job_title) : ''}</option>`).join('');
+  sel.value = selectedId && list.some(u => u.id === selectedId) ? String(selectedId) : '';
+}
+
 // "Gültig bis" gehoert nur zur Angebotsphase. Ein neues Angebot bekommt das
 // Datum aus der Einstellung "Angebot gültig (Tage)" vorgeschlagen.
 function _syncOrderQuoteFields() {
@@ -221,6 +236,7 @@ async function saveOrder() {
     tax_rate:parseFloat(V('om-tax'))||0, discount_pct:parseFloat(V('om-disc'))||0,
     payment_terms:V('om-terms'), include_tax:document.getElementById('om-include-tax').checked?1:0,
     estimated_hours:parseFloat(V('om-hours'))||0, include_hours:document.getElementById('om-include-hours').checked?1:0};
+  if (document.getElementById('om-contact-wrap')?.style.display !== 'none') body.contact_user_id = V('om-contact') || null;
   if (editingOrderId) {
     const r = await api(`/api/orders/${editingOrderId}`,'PUT',body);
     toast(_t('Gespeichert'),'ok'); closeModal('orderModal');

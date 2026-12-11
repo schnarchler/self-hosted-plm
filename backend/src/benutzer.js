@@ -42,8 +42,9 @@ const sessions = new Map();                    // Token → { userId, lastActivi
 const sessionCookie = () => 'plm_user_' + konfig.PORT; // Cookies kennen keinen Port
 
 function activeUsers() {
+  // Alphabetisch, damit die Kacheln bei „Wer ist dran?" immer am selben Platz stehen
   return all(`SELECT id, name, role, color, job_title, pin_hash, last_seen_at FROM users WHERE active=1
-    ORDER BY COALESCE(last_seen_at,'') DESC, name COLLATE NOCASE`);
+    ORDER BY name COLLATE NOCASE, id`);
 }
 const publicUser = u => u && ({ id: u.id, name: u.name, role: u.role, color: u.color || null, job_title: u.job_title || null, has_pin: !!u.pin_hash });
 const userMode = users => users.length === 0 ? 'none' : users.length === 1 ? 'single' : 'team';
@@ -220,7 +221,7 @@ router.put('/api/session/pin', (req, res) => {
 });
 
 router.get('/api/users', (req, res) => {
-  const users = all(`SELECT id, name, role, color, job_title, active, created_at, last_seen_at, pin_hash IS NOT NULL AS has_pin, hourly_rate
+  const users = all(`SELECT id, name, role, color, job_title, email, phone, active, created_at, last_seen_at, pin_hash IS NOT NULL AS has_pin, hourly_rate
     FROM users ORDER BY active DESC, name COLLATE NOCASE`);
   // Stundensätze sehen nur Admins (allein ist man Admin)
   const admin = req.plmMode !== 'team' || req.plmUser?.role === 'admin';
@@ -229,6 +230,9 @@ router.get('/api/users', (req, res) => {
 });
 const cleanName = n => String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
 const cleanJobTitle = t => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+const cleanEmail = t => String(t ?? '').replace(/\s+/g, '').slice(0, 120);
+const cleanPhone = t => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+const emailError = e => e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? 'E-Mail-Adresse ungültig' : null;
 const nameTaken = (name, exceptId) => all('SELECT id, name FROM users WHERE active=1')
   .some(u => u.id !== exceptId && u.name.toLowerCase() === name.toLowerCase());
 
@@ -240,8 +244,10 @@ router.post('/api/users', (req, res) => {
   // Die erste Person ist allein und darf alles
   const role = before.length === 0 ? 'admin' : (ROLES.includes(req.body?.role) ? req.body.role : 'user');
   // Keine PIN beim Anlegen: Jede Person setzt ihre eigene (Einstellungen → Benutzer)
-  const id = runGetId('INSERT INTO users (name, role, color, pin_hash, job_title) VALUES (?,?,?,?,?)',
-    [name, role, validColor(req.body?.color) || nextUserColor(), null, cleanJobTitle(req.body?.job_title) || null]);
+  const email = cleanEmail(req.body?.email), phone = cleanPhone(req.body?.phone);
+  if (emailError(email)) return res.status(400).json({ error: emailError(email) });
+  const id = runGetId('INSERT INTO users (name, role, color, pin_hash, job_title, email, phone) VALUES (?,?,?,?,?,?,?)',
+    [name, role, validColor(req.body?.color) || nextUserColor(), null, cleanJobTitle(req.body?.job_title) || null, email || null, phone || null]);
   log('user', id, 'Person angelegt', `${name} (${ROLE_LABEL[role]})`);
   // Aus „allein" wird „Team": Die bisherige Person bleibt an diesem Gerät gewählt
   if (before.length === 1 && !resolveUser(req).session) startSession(req, res, before[0].id);
@@ -261,6 +267,9 @@ router.put('/api/users/:id', (req, res) => {
   if (b.hourly_rate !== undefined && rateIn !== null && !(rateIn >= 0)) return res.status(400).json({ error: 'Stundensatz als Zahl' });
   const rate = b.hourly_rate !== undefined ? (rateIn || null) : u.hourly_rate;
   const job = b.job_title !== undefined ? (cleanJobTitle(b.job_title) || null) : u.job_title;
+  const email = b.email !== undefined ? (cleanEmail(b.email) || null) : u.email;
+  const phone = b.phone !== undefined ? (cleanPhone(b.phone) || null) : u.phone;
+  if (emailError(email) && email !== u.email) return res.status(400).json({ error: emailError(email) });
   if (!name) return res.status(400).json({ error: 'Name fehlt' });
   if (!ROLES.includes(role)) return res.status(400).json({ error: 'Unbekannte Rolle' });
   if (active && nameTaken(name, u.id)) return res.status(400).json({ error: `„${name}" gibt es schon` });
@@ -277,12 +286,14 @@ router.put('/api/users/:id', (req, res) => {
     pinHash = b.pin ? hashPin(String(b.pin)) : null;
     if (!pinHash) _pinFails.delete(u.id);
   }
-  run('UPDATE users SET name=?, role=?, active=?, color=?, pin_hash=?, hourly_rate=?, job_title=? WHERE id=?', [name, role, active, color, pinHash, rate, job, u.id]);
+  run('UPDATE users SET name=?, role=?, active=?, color=?, pin_hash=?, hourly_rate=?, job_title=?, email=?, phone=? WHERE id=?', [name, role, active, color, pinHash, rate, job, email, phone, u.id]);
   if (!active) endSessionsOf(u.id);
   const changes = [name !== u.name && `Name ${u.name} → ${name}`, role !== u.role && `Rolle ${ROLE_LABEL[role]}`,
     active !== u.active && (active ? 'aktiviert' : 'deaktiviert'), color !== u.color && 'Farbe',
     rate !== u.hourly_rate && (rate ? `Stundensatz ${rate}/h` : 'Stundensatz entfernt'),
     job !== u.job_title && (job ? `Funktion ${job}` : 'Funktion entfernt'),
+    email !== u.email && (email ? `E-Mail ${email}` : 'E-Mail entfernt'),
+    phone !== u.phone && (phone ? `Telefon ${phone}` : 'Telefon entfernt'),
     pinHash !== u.pin_hash && (pinHash ? 'PIN gesetzt' : u.id === req.plmUser?.id ? 'PIN entfernt' : 'PIN zurückgesetzt')]
     .filter(Boolean);
   if (changes.length) log('user', u.id, 'Person geändert', `${name}: ${changes.join(', ')}`);

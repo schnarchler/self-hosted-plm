@@ -218,6 +218,44 @@ test('Funktion: frei wählbar, auf den Kacheln und bei den Zeiten', async () => 
   assert.strictEqual((await ok('/api/users', { cookie: anna })).body.find(u => u.id === ids.ben).job_title, null, 'leer entfernt sie');
 });
 
+test('Kontakt: E-Mail und Telefon der Person, Ansprechpartner auf Angebot, Auftrag und Rechnung', async () => {
+  assert.strictEqual((await req(`/api/users/${ids.ben}`, { method: 'PUT', body: { email: 'b@firma.ch' }, cookie: cleo })).status, 403, 'nur Admins');
+  assert.strictEqual((await req(`/api/users/${ids.ben}`, { method: 'PUT', body: { email: 'kein-mail' }, cookie: anna })).status, 400);
+  const b = (await ok(`/api/users/${ids.ben}`, { method: 'PUT', body: { email: ' ben@firma.ch ', phone: ' 044  123 45 67 ', job_title: 'Konstrukteur' }, cookie: anna })).body;
+  const u = (await ok('/api/users', { cookie: anna })).body.find(x => x.id === b.id);
+  assert.deepStrictEqual([u.email, u.phone], ['ben@firma.ch', '044 123 45 67']);
+  assert.ok(await log(e => e.entity_type === 'user' && /Telefon 044 123 45 67/.test(e.details || '')), 'in der Historie');
+
+  // Neu angelegt: die angemeldete Person ist Ansprechpartner
+  const o = (await ok('/api/orders', { method: 'POST', body: { title: 'Kontakt', status: 'QUOTE' }, cookie: ben })).body;
+  assert.strictEqual(o.contact_user_id, ids.ben);
+  assert.strictEqual((await ok(`/api/orders/${o.id}`, { cookie: anna })).body.contact_name, 'Ben');
+  const q = (await ok(`/api/orders/${o.id}/order-quote-data`, { cookie: anna })).body;
+  assert.deepStrictEqual(q.contact, { name: 'Ben', job_title: 'Konstrukteur', email: 'ben@firma.ch', phone: '044 123 45 67' },
+    'auf dem Angebot steht der Ansprechpartner, nicht wer druckt');
+  // Leere Angaben fehlen einfach; ohne Ansprechpartner steht da, wer den Beleg erstellt
+  await ok(`/api/orders/${o.id}`, { method: 'PUT', body: { ...o, contact_user_id: null }, cookie: anna });
+  const inv = (await ok(`/api/orders/${o.id}/invoice-data`, { cookie: anna })).body;
+  assert.strictEqual(inv.contact.name, 'Anna Muster');
+  assert.strictEqual(inv.contact.phone, null);
+  const ch = (await ok(`/api/orders/${o.id}`, { cookie: anna })).body.changelog;
+  assert.ok(ch.some(e => /Ansprechpartner/.test(e.details || '')), 'Wechsel in der Historie: ' + JSON.stringify(ch.map(e => e.details)));
+  // Bearbeiten ohne das Feld lässt ihn stehen
+  await ok(`/api/orders/${o.id}`, { method: 'PUT', body: { ...o, contact_user_id: ids.ben }, cookie: anna });
+  const { contact_user_id, ...rest } = o;
+  await ok(`/api/orders/${o.id}`, { method: 'PUT', body: { ...rest, title: 'Kontakt 2' }, cookie: anna });
+  assert.strictEqual((await ok(`/api/orders/${o.id}`, { cookie: anna })).body.contact_user_id, ids.ben);
+  assert.strictEqual((await req(`/api/orders/${o.id}`, { method: 'PUT', body: { ...o, contact_user_id: 9999 }, cookie: anna })).status, 400);
+
+  await ok(`/api/orders/${o.id}`, { method: 'DELETE', cookie: anna });
+  await ok(`/api/users/${ids.ben}`, { method: 'PUT', body: { email: '', phone: '', job_title: '' }, cookie: anna });
+});
+
+test('Wer ist dran?: Personen alphabetisch, egal wer zuletzt dran war', async () => {
+  const names = (await ok('/api/session', { cookie: ben })).body.users.map(u => u.name);
+  assert.deepStrictEqual(names, [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+});
+
 test('Stundensatz pro Person: Zeiten tragen die Person, das Datenblatt rechnet die Entwicklungskosten', async () => {
   const proj = (await ok('/api/projects', { method: 'POST', body: { name: 'Kosten' }, cookie: anna })).body;
   const teil = (await ok(`/api/projects/${proj.id}/items`, { method: 'POST', body: { name: 'Halter', item_type: 'prt' }, cookie: anna })).body;

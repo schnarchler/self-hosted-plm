@@ -530,6 +530,9 @@ function applySchema() {
   try { datenbank.db.run('ALTER TABLE users ADD COLUMN hourly_rate REAL DEFAULT NULL'); } catch {}
   // Funktion der Person (Konstrukteur, Entwicklungsingenieur …) — Freitext
   try { datenbank.db.run('ALTER TABLE users ADD COLUMN job_title TEXT DEFAULT NULL'); } catch {}
+  // Kontakt der Person — steht als Ansprechpartner auf Angebot, Auftrag und Rechnung
+  try { datenbank.db.run('ALTER TABLE users ADD COLUMN email TEXT DEFAULT NULL'); } catch {}
+  try { datenbank.db.run('ALTER TABLE users ADD COLUMN phone TEXT DEFAULT NULL'); } catch {}
   // Jede Person hat eine Farbe — bestehende bekommen der Reihe nach eine
   migrateOnce('user-colors-v1', () => {
     all('SELECT id FROM users WHERE color IS NULL ORDER BY id').forEach((u, i) =>
@@ -627,6 +630,8 @@ function applySchema() {
   });
   try { datenbank.db.run('ALTER TABLE orders ADD COLUMN valid_until TEXT DEFAULT NULL'); } catch {}
   try { datenbank.db.run('ALTER TABLE orders ADD COLUMN origin_quote_number TEXT DEFAULT NULL'); } catch {}
+  // Ansprechpartner des Auftrags (Person aus Einstellungen → Benutzer)
+  try { datenbank.db.run('ALTER TABLE orders ADD COLUMN contact_user_id INTEGER DEFAULT NULL'); } catch {}
   // Zahlung: Kundenrechnung (Auftrag) und Lieferantenrechnung (Bestellung).
   // Rechnungsdatum und Fälligkeit setzt PLM beim Fakturieren, bezahlt von Hand.
   for (const col of ['invoice_date', 'due_date', 'paid_at'])

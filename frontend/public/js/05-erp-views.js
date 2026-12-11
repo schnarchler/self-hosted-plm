@@ -1002,6 +1002,7 @@ async function openOrderDetail(id) {
           ? `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();_gotoRecord('projects',${o.project_id})">${esc(o.project_number)} ${esc(o.project_name)}</a>`
           : `<span style="color:var(--t3)">${_t('keins')}</span>
              <button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="_projectFromOrder(${id})" title="${_t('Neues Projekt mit Bezeichnung, Kunde und Notizen dieses Auftrags')}">${_t('📁 Projekt anlegen')}</button>`}</div>
+        ${o.contact_name ? `<div style="grid-column:span 2"><div class="ps-label">${_t('Ansprechpartner')}</div>${esc(o.contact_name)}</div>` : ''}
         <div><div class="ps-label">${_t('Datum')}</div>${fmtD(o.order_date)}</div>
         <div><div class="ps-label">${_t('Lieferdatum')}</div><span id="od-delivery-date">${fmtD(o.delivery_date)}</span></div>
         <div><div class="ps-label">${_t('MwSt.')}</div>${o.tax_rate??0} % ${o.include_tax?'<span style="color:var(--green);font-size:13px">' + _t('(ausgewiesen)') + '</span>':'<span style="color:var(--t3);font-size:13px">' + _t('(ohne)') + '</span>'}</div>

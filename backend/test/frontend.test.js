@@ -766,17 +766,16 @@ test('Lieferanten: Website als Link, nur http(s)', () => {
 
 // ── Benutzer ──────────────────────────────────────────────────
 
-test('Benutzer: Kacheln escapen Namen, beim Nachfragen steht die bisherige Person vorne', () => {
-  const users = [{ id: 1, name: 'Anna', role: 'admin', has_pin: true }, { id: 2, name: '<b>Ben</b>', role: 'user' },
-    { id: 3, name: 'Cleo', role: 'superuser' }];
+test('Benutzer: Kacheln escapen Namen, stehen immer alphabetisch, die bisherige Person ist markiert', () => {
+  const users = [{ id: 3, name: 'Cleo', role: 'superuser' }, { id: 1, name: 'Anna', role: 'admin', has_pin: true },
+    { id: 2, name: 'Ben <b>x</b>', role: 'user' }, { id: 4, name: 'bea', role: 'user' }];
   const h = WHO._whoTiles(users, 3);
-  assert.ok(!h.includes('<b>Ben'), 'Name escaped');
-  assert.ok(h.indexOf('data-id="3"') < h.indexOf('data-id="1"'), 'bisherige Person zuerst');
+  assert.ok(!h.includes('<b>x'), 'Name escaped');
+  const order = [...h.matchAll(/data-id="(\d+)"/g)].map(m => +m[1]);
+  assert.deepStrictEqual(order, [1, 4, 2, 3], 'alphabetisch, Gross/Klein egal — auch die bisherige Person bleibt an ihrem Platz');
   assert.match(h, /who-tile current" data-id="3"/);
   assert.match(h, /Admin · PIN/);
   assert.match(h, /Superuser/);
-  assert.ok(WHO._whoTiles(users, null).indexOf('data-id="1"') < WHO._whoTiles(users, null).indexOf('data-id="3"'),
-    'ohne bisherige Person: Reihenfolge vom Server');
   assert.ok(!h.includes('who-badge'), 'ohne offene Rückmeldungen keine Markierung');
   const withFb = WHO._whoTiles(users, null, 2);
   assert.strictEqual((withFb.match(/who-badge/g) || []).length, 1, 'nur beim Admin');

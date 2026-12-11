@@ -351,7 +351,7 @@ When adding a line, the following costs can be calculated automatically:
 Sections by topic on the left, the page on the right; every page with inputs has its own Save
 button. Settings reopen on the page used last.
 - **General**: **Appearance** (language, font size, design), **Users** (user, superuser, admin;
-  names in history and release; function and hourly rate per person; **⏱ Times**: which projects
+  names in history and release; function, email, phone and hourly rate per person, shown as contact on quote, order and invoice; **⏱ Times**: which projects
   and orders someone worked on and for how long, by period), **Version** (running version, updates, what has changed)
 - **Data**: **Backup & export** (create, download and restore backups; export, file index),
   **Storage location** (data path, moving the data)

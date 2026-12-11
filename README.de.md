@@ -321,7 +321,7 @@ Beim Hinzufügen einer Position können folgende Kosten automatisch berechnet we
 Links die Bereiche nach Thema, rechts die Seite; jede Seite mit Eingaben hat ihren eigenen
 Speichern-Knopf. Beim Öffnen erscheint die zuletzt gewählte Seite.
 - **Allgemein** – **Darstellung** (Sprache, Schriftgrösse, Design), **Benutzer** (User, Superuser,
-  Admin; Namen in Historie und Freigabe; Funktion und Stundensatz pro Person; **⏱ Zeiten**: wer für
+  Admin; Namen in Historie und Freigabe; Funktion, E-Mail, Telefon und Stundensatz pro Person, als Ansprechpartner auf Angebot, Auftrag und Rechnung; **⏱ Zeiten**: wer für
   welche Projekte und Aufträge wie lange gearbeitet hat, nach Zeitraum), **Version** (laufende Version, Updates, was sich geändert hat)
 - **Daten** – **Sicherung & Export** (Sicherungen anlegen, herunterladen, wiederherstellen; Export,
   Datei-Index), **Speicherort** (Datenpfad, Daten verschieben)

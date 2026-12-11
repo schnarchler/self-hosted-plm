@@ -102,14 +102,32 @@ router.get('/api/orders', (req, res) => {
   res.json(orders);
 });
 
+// Ansprechpartner: eine Person aus Einstellungen → Benutzer. Fehlt sie im Body,
+// gilt bei neuen Aufträgen die angemeldete Person, beim Ändern bleibt es, wie es war.
+function contactIdOf(v, fallback) {
+  if (v === undefined) return { id: fallback ?? null };
+  if (v === null || v === '' || v === 0 || v === '0') return { id: null };
+  const u = get('SELECT id FROM users WHERE id=?', [+v]);
+  return u ? { id: u.id } : { error: 'Person nicht gefunden' };
+}
+// Für die Belege: der Ansprechpartner des Auftrags, sonst wer gerade druckt.
+// Leere Angaben (Funktion, E-Mail, Telefon) bleiben weg.
+function orderContact(o, req) {
+  const id = o.contact_user_id || req.plmUser?.id;
+  const u = id && get('SELECT name, job_title, email, phone FROM users WHERE id=?', [id]);
+  return u ? { name: u.name, job_title: u.job_title || null, email: u.email || null, phone: u.phone || null } : null;
+}
+
 router.post('/api/orders', (req, res) => {
   const { customer_id, customer_name_free, title, notes, order_date, delivery_date, tax_rate, discount_pct, payment_terms, include_tax, estimated_hours, include_hours, status, valid_until } = req.body;
   if (!title) return res.status(400).json({ error: 'Bezeichnung fehlt' });
   const proj = projectIdOf(req.body.project_id);
   if (proj.error) return res.status(400).json({ error: proj.error });
+  const contact = contactIdOf(req.body.contact_user_id, req.plmUser?.id);
+  if (contact.error) return res.status(400).json({ error: contact.error });
   const number = nextOrderNumber();
-  const id = runGetId('INSERT INTO orders (number,customer_id,customer_name_free,title,notes,order_date,delivery_date,valid_until,tax_rate,discount_pct,payment_terms,include_tax,estimated_hours,include_hours,status,project_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    [number, customer_id||null, customer_name_free||null, title, notes||'', order_date||null, delivery_date||null, valid_until||null, tax_rate??19, discount_pct??0, payment_terms||'', include_tax?1:0, parseFloat(estimated_hours)||0, include_hours?1:0, status||'DRAFT', proj.id]);
+  const id = runGetId('INSERT INTO orders (number,customer_id,customer_name_free,title,notes,order_date,delivery_date,valid_until,tax_rate,discount_pct,payment_terms,include_tax,estimated_hours,include_hours,status,project_id,contact_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    [number, customer_id||null, customer_name_free||null, title, notes||'', order_date||null, delivery_date||null, valid_until||null, tax_rate??19, discount_pct??0, payment_terms||'', include_tax?1:0, parseFloat(estimated_hours)||0, include_hours?1:0, status||'DRAFT', proj.id, contact.id]);
   log('order', id, status === 'QUOTE' ? 'Angebot erstellt' : 'Erstellt', `${number} – ${title}`);
   res.json(get('SELECT * FROM orders WHERE id=?', [id]));
 });
@@ -117,8 +135,9 @@ router.post('/api/orders', (req, res) => {
 router.get('/api/orders/:id', (req, res) => {
   const o = get(`SELECT o.*,c.name as customer_name,c.email as customer_email,
     c.street as customer_street,c.postal_code as customer_postal_code,
-    c.city as customer_city,c.country as customer_country,c.number as customer_number, ${PROJECT_COLS}
-    FROM orders o LEFT JOIN customers c ON o.customer_id=c.id ${PROJECT_JOIN} WHERE o.id=?`, [req.params.id]);
+    c.city as customer_city,c.country as customer_country,c.number as customer_number, ${PROJECT_COLS},
+    u.name as contact_name
+    FROM orders o LEFT JOIN customers c ON o.customer_id=c.id ${PROJECT_JOIN} LEFT JOIN users u ON u.id=o.contact_user_id WHERE o.id=?`, [req.params.id]);
   if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
   o.items = all('SELECT oi.*,i.item_number,i.item_type,i.default_price,i.weight_g FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id WHERE oi.order_id=? ORDER BY COALESCE(oi.position,oi.id),oi.id', [o.id]);
   o.items.forEach(li => {
@@ -141,10 +160,12 @@ router.put('/api/orders/:id', (req, res) => {
   // Ohne project_id im Body bleibt das Projekt, wie es war
   const proj = req.body.project_id === undefined ? { id: before?.project_id ?? null } : projectIdOf(req.body.project_id);
   if (proj.error) return res.status(400).json({ error: proj.error });
+  const contact = contactIdOf(req.body.contact_user_id, before?.contact_user_id);
+  if (contact.error) return res.status(400).json({ error: contact.error });
   run(`UPDATE orders SET customer_id=?,customer_name_free=?,title=?,status=?,notes=?,order_date=?,delivery_date=?,
-    valid_until=?,tax_rate=?,discount_pct=?,payment_terms=?,include_tax=?,estimated_hours=?,include_hours=?,project_id=?,updated_at=datetime('now') WHERE id=?`,
+    valid_until=?,tax_rate=?,discount_pct=?,payment_terms=?,include_tax=?,estimated_hours=?,include_hours=?,project_id=?,contact_user_id=?,updated_at=datetime('now') WHERE id=?`,
     [customer_id||null, customer_name_free||null, title, status, notes, order_date, delivery_date,
-     valid_until||null, tax_rate??19, discount_pct??0, payment_terms||'', include_tax?1:0, parseFloat(estimated_hours)||0, include_hours?1:0, proj.id, req.params.id]);
+     valid_until||null, tax_rate??19, discount_pct??0, payment_terms||'', include_tax?1:0, parseFloat(estimated_hours)||0, include_hours?1:0, proj.id, contact.id, req.params.id]);
   const after = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
   if (before) logChanges('order', before.id, before, after, ORDER_HIST);
   if (after) syncDiscountFromOrder(after.id);
@@ -520,6 +541,7 @@ router.get('/api/orders/:id/invoice-data', (req, res) => {
     .map(t => ({ id: t.id, date: t.date, hours: t.hours, description: t.description, rate: t.rate }));
   const hrRow = get("SELECT value FROM settings WHERE key='hourly_rate'");
   o.hourly_rate = hrRow ? parseFloat(hrRow.value) || 0 : 0;
+  o.contact = orderContact(o, req);
   res.json(o);
 });
 
@@ -538,6 +560,7 @@ router.get('/api/orders/:id/order-quote-data', (req, res) => {
   computeTotals(o);
   const hrRow = get("SELECT value FROM settings WHERE key='hourly_rate'");
   o.hourly_rate = hrRow ? parseFloat(hrRow.value) || 0 : 0;
+  o.contact = orderContact(o, req);
   res.json(o);
 });
 
@@ -548,9 +571,11 @@ router.post('/api/orders/:id/clone', (req, res) => {
   const o = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
   if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
   const number = nextOrderNumber();
-  const newId = runGetId('INSERT INTO orders (number,customer_id,customer_name_free,title,notes,order_date,tax_rate,discount_pct,payment_terms,include_tax,project_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+  // Ansprechpartner der Kopie: wer sie anlegt, sonst der der Vorlage
+  const newId = runGetId('INSERT INTO orders (number,customer_id,customer_name_free,title,notes,order_date,tax_rate,discount_pct,payment_terms,include_tax,project_id,contact_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
     [number, o.customer_id||null, o.customer_name_free||null, o.title, o.notes||'',
-     new Date().toISOString().slice(0,10), o.tax_rate??0, o.discount_pct||0, o.payment_terms||'', o.include_tax||0, o.project_id||null]);
+     new Date().toISOString().slice(0,10), o.tax_rate??0, o.discount_pct||0, o.payment_terms||'', o.include_tax||0, o.project_id||null,
+     req.plmUser?.id ?? o.contact_user_id ?? null]);
   all('SELECT * FROM order_items WHERE order_id=?', [o.id]).forEach((oi, idx) => {
     // Konstruktion: ohne Verknüpfung (neuer Auftrag, neue Zeit), Soll = Stunden der Vorlage
     run('INSERT INTO order_items (order_id,item_id,description,quantity,unit,unit_price,discount_pct,notes,position,kind,brief,billable,planned_hours) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',

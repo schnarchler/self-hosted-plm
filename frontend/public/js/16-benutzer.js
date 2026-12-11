@@ -75,10 +75,10 @@ function _afterUserChange() {
 // Kacheln in der Reihenfolge vom Server (zuletzt aktiv zuerst); beim
 // Nachfragen steht die bisherige Person ganz vorne
 // openFeedback: offene Rückmeldungen — markiert bei den Admins, die sie bearbeiten
+// Immer alphabetisch: Jede Kachel bleibt an ihrem Platz, die bisherige Person ist nur markiert
+const _byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }) || a.id - b.id;
 function _whoTiles(users, currentId, openFeedback = 0) {
-  const list = currentId
-    ? [...users.filter(u => u.id === currentId), ...users.filter(u => u.id !== currentId)]
-    : users;
+  const list = [...users].sort(_byName);
   return list.map(u => `<button type="button" class="who-tile${u.id === currentId ? ' current' : ''}" data-id="${u.id}"${
       /^#[0-9a-f]{6}$/i.test(u.color || '') ? ` style="--uc:${u.color}"` : ''}>
       ${_avatar(u.name, 44, u.color)}
@@ -204,6 +204,12 @@ function _usersPanel(users, s, admin) {
       <input class="fi" style="flex:1;min-width:140px;max-width:220px" list="job-titles" maxlength="60" value="${esc(u.job_title || '')}"
         placeholder="${_t('Funktion')}" onchange="_saveUser(${u.id}, { job_title: this.value })" aria-label="${_t('Funktion')}"
         title="${_t('Funktion der Person, z.B. Konstrukteur — aus der Liste oder frei')}">
+      <input class="fi" type="email" style="flex:1;min-width:170px;max-width:240px" maxlength="120" value="${esc(u.email || '')}"
+        placeholder="${_t('E-Mail')}" onchange="_saveUser(${u.id}, { email: this.value })" aria-label="${_t('E-Mail')}"
+        title="${_t('Steht als Ansprechpartner auf Angebot, Auftrag und Rechnung — leer: fehlt dort einfach')}">
+      <input class="fi" type="tel" style="width:140px" maxlength="40" value="${esc(u.phone || '')}"
+        placeholder="${_t('Telefon')}" onchange="_saveUser(${u.id}, { phone: this.value })" aria-label="${_t('Telefon')}"
+        title="${_t('Steht als Ansprechpartner auf Angebot, Auftrag und Rechnung — leer: fehlt dort einfach')}">
       <span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0" title="${_t('Stundensatz dieser Person — leer: es gilt der Standard-Stundensatz')}">
         <input class="fi" type="number" min="0" step="1" style="width:90px" value="${u.hourly_rate ?? ''}"
           placeholder="${stdRate > 0 ? stdRate : _t('Satz')}" onchange="_saveUser(${u.id}, { hourly_rate: this.value })" aria-label="${_t('Stundensatz (CHF/h)')}">
@@ -220,8 +226,9 @@ function _usersPanel(users, s, admin) {
         : `<button class="btn btn-ghost btn-sm" onclick="_saveUser(${u.id}, { active: false })" title="${_t('Bleibt in der Historie, steht aber nicht mehr zur Auswahl')}">${_t('Deaktivieren')}</button>`}
     </div>`;
   const stdRate = parseFloat(state.settings?.hourly_rate) || 0;
-  const readRow = u => `<div class="user-row">${_avatar(u.name, 30, u.color)}<span style="flex:1;display:flex;flex-direction:column">${esc(u.name)}${_jobLine(u)}</span>${roleChip(u)}</div>`;
-  const rows = active.map(admin ? editRow : readRow).join('');
+  const readRow = u => `<div class="user-row">${_avatar(u.name, 30, u.color)}<span style="flex:1;display:flex;flex-direction:column">${esc(u.name)}${_jobLine(u)}</span>
+    ${[u.phone, u.email].filter(Boolean).map(x => `<span style="font-size:12px;color:var(--t3)">${esc(x)}</span>`).join('')}${roleChip(u)}</div>`;
+  const rows = [...active].sort(_byName).map(admin ? editRow : readRow).join('');
   const noPin = mode === 'team' && admin && active.some(u => u.role === 'admin' && !u.has_pin);
 
   return `

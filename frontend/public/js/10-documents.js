@@ -775,6 +775,7 @@ async function generateDoc(id, type) {
     s.bank_bic  ? 'BIC: '  + s.bank_bic  : ''
   ].filter(Boolean).join(' · ');
 
+  const ct = d.contact;   // Ansprechpartner: leere Angaben fehlen einfach
   const footer = isQuote
     ? (s.quote_footer   || _d('Dieses Angebot ist freibleibend.'))
     : isOrderDoc ? (s.order_footer || _d('Bitte prüfen Sie den Auftrag und senden Sie ihn bestätigt oder abgelehnt an uns zurück.'))
@@ -924,6 +925,11 @@ async function generateDoc(id, type) {
     ${isOrderDoc ? '' : `<div style="margin-top:4px"><span class="badge">${esc(_dSt('order', d.status))}</span></div>`}
     ${d.notes ? '<div style="margin-top:6px;font-size:13px;color:#6b7280">'+escHtml(d.notes)+'</div>' : ''}
   </div>
+  ${ct ? `<div>
+    <div class="addr-label">${_d('Ihr Ansprechpartner')}</div>
+    <div style="font-weight:600">${escHtml(ct.name)}</div>
+    <div style="line-height:1.7;color:#374151">${[ct.job_title, ct.phone, ct.email].filter(Boolean).map(l => escHtml(l)).join('<br>')}</div>
+  </div>` : ''}
 </div>
 
 <table>

@@ -64,6 +64,7 @@ const HIST_FMT = {
   money:    v => (+v).toFixed(2),
   bool:     v => v ? 'ja' : 'nein',
   customer: _histRef('SELECT name as n FROM customers WHERE id=?'),
+  user:     _histRef('SELECT name as n FROM users WHERE id=?'),
   supplier: _histRef('SELECT name as n FROM suppliers WHERE id=?'),
   order:    _histRef('SELECT number as n FROM orders WHERE id=?'),
   project:  _histRef("SELECT number || ' ' || name as n FROM projects WHERE id=?"),
@@ -99,6 +100,7 @@ const ORDER_HIST = [
   ['tax_rate', 'MwSt.', 'pct'], ['include_tax', 'MwSt. ausweisen', 'bool'], ['discount_pct', 'Rabatt', 'pct'],
   ['payment_terms', 'Zahlungsbedingungen'], ['estimated_hours', 'Arbeitszeit (h)', 'num'],
   ['include_hours', 'Arbeitszeit eingerechnet', 'bool'], ['notes', 'Notizen'],
+  ['contact_user_id', 'Ansprechpartner', 'user'],
 ];
 const ORDER_ITEM_HIST = [
   ['description', 'Beschreibung'], ['item_id', 'Item', 'item'], ['quantity', 'Menge', 'num'], ['unit', 'Einheit'],
