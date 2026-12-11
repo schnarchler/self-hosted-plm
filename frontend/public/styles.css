@@ -421,6 +421,13 @@ body {
 .pick-muted { padding: 9px 12px; font-size: 13px; color: var(--t3); }
 .pick-selected { margin-top: 4px; font-size: 12px; color: var(--t2); align-items: center; gap: 6px; }
 .pick-selected .btn { font-size: 10px; padding: 1px 6px; }
+
+/* Konstruktionsposition im Auftrag: Beschreibung mehrzeilig, erledigt durchgestrichen */
+.design-pos .design-title { font-weight: 500; }
+.design-pos .design-brief { margin-top: 4px; padding-left: 22px; color: var(--t3); white-space: pre-wrap; line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.design-pos.done .design-title { text-decoration: line-through; color: var(--t3); }
+.design-pos.done .design-brief { opacity: .6; }
 .partner-table th, .partner-table td { padding-left: 8px; padding-right: 8px; }
 .partner-table th:first-child, .partner-table td:first-child { padding-left: 12px; }
 .partner-table th:last-child, .partner-table td:last-child { padding-right: 12px; }

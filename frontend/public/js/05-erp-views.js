@@ -814,6 +814,7 @@ function _orderPosHtml(o, timeEntries) {
     ${_renderBillableTimeSection(timeEntries, o.tax_rate??0, o.discount_pct||0, !!o.include_tax, subtotal)}
     <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
       <button class="btn btn-ghost btn-sm" onclick="openLineItemModal(${id})">${_t('+ Position')}</button>
+      <button class="btn btn-ghost btn-sm" onclick="openDesignModal(${id})" title="${_t('Was zu konstruieren ist, direkt im Auftrag — wenn es kein eigenes Projekt gibt')}">${_t('📐 + Konstruktion')}</button>
       <button class="btn btn-ghost btn-sm" onclick="openBomImport(${id})" title="${_t('Alle Teile einer Baugruppe einzeln kalkulieren und als Positionen übernehmen')}">${_t('📦 Aus BOM kalkulieren')}</button>
     </div>`;
 }

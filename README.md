@@ -207,6 +207,8 @@ Implement (creates the revision to work in for each part) → Done.
 - **Project, customer and order linked**: the project's customer comes from the customer list,
   an order can belong to a project (even before it has parts); the project lists its orders,
   the customer its projects; "📁 Create project" turns an order straight into its design project
+- **Design items in orders**: what needs to be designed, with an internal description, either
+  billed (hours × rate) or just a reminder; can be ticked off, open ones show on the dashboard
 - Revision management rev1, rev2, … (all old revisions are kept)
 - Release workflow: DFT → REL → ECO → new revision, optionally with two-person approval (REV)
 - **Change requests (ECR)** with impact analysis
@@ -889,7 +891,7 @@ The most important test files:
 |---|---|
 | `test/sperre.test.js` | shared data directory: waiting and taking over, external changes, orphaned locks, checkout directory per PC, lock when moving, missing data folder, checkout records, data version |
 | `test/smoke.test.js` | orders, price sync order ↔ production, stock bookings, backups |
-| `test/workflow.test.js` | project colours, classification derivation, 3MF print parameters, revision pinning, simple workflow, standard part purchasing, material consumption, quote phase, customer deletion, project ↔ customer ↔ order |
+| `test/workflow.test.js` | project colours, classification derivation, 3MF print parameters, revision pinning, simple workflow, standard part purchasing, material consumption, quote phase, customer deletion, project ↔ customer ↔ order, design items |
 | `test/revisionen.test.js` | as-delivered configuration (pinning, locking, releasing, correction, check-in), revision comparison, ECO carry-over, search with classification, renaming classifications |
 | `test/backup.test.js` | creating and restoring backups (list, `.db`, ZIP), trash, schema update of older backups |
 | `test/frontend.test.js` | QR encoder (against the ISO reference values), URL sanitising, data sheet, BOM revision display, mind map layout, workflow switching, revision badges in production, revision comparison |

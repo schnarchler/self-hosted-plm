@@ -860,6 +860,18 @@ der Liste findet Aufträge auch über das Projekt. Beim **⧉ Duplizieren** blei
 
 Umgekehrt geht es aus dem Projekt: Tab **Aufträge** → **+ Auftrag** oder **+ Angebot**.
 
+**Konstruktionsposition** — wenn die Konstruktion kein eigenes Projekt bekommt: Tab
+**Positionen** → **📐 + Konstruktion**.
+- **Titel** (Pflicht) und **Was ist zu konstruieren?**: Anforderungen, Masse, Vorgaben des Kunden.
+  Die Beschreibung ist nur intern. Sie erscheint nicht auf Angebot, Rechnung oder in der Produktion.
+- **Stunden (geschätzt)** und **Verrechnen**: angehakt steht die Position mit Titel, Stunden und
+  **Stundensatz** (vorgeschlagen: Standard-Stundensatz) auf Angebot und Rechnung. Nicht angehakt
+  ist sie nur eine Gedankenstütze im Auftrag, ohne Preis («nur intern»).
+- In den Produktionsauftrag geht eine Konstruktionsposition nie.
+- **Erledigt** abhaken mit dem Kästchen vor dem Titel. Offene Konstruktionspositionen laufender
+  Aufträge (nicht in Angeboten) stehen im Dashboard unter **Zu erledigen** (KONSTRUKTION):
+  rot nach dem Liefertermin, gelb in der Woche davor. Beim **⧉ Duplizieren** sind sie wieder offen.
+
 | Knopf | Funktion |
 |---|---|
 | **✏️ Bearbeiten** | Kopfdaten ändern (Kunde, Daten, Rabatt, MwSt. …) |

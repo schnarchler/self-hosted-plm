@@ -64,6 +64,13 @@ function _dashTodo(d, newInCheckout) {
     add(2, _t('RECHNUNG'), `${esc(o.number)} · ${esc(o.title)}`, _t('geliefert — Rechnung stellen'), _t('Öffnen'), `gotoView('orders');openOrderDetail(${o.id})`);
   for (const r of d.inReview || [])
     add(2, _t('FREIGABE'), `${esc(r.name)} · rev${esc(r.rev)}`, _t('{number} wartet auf Prüfung', { number: esc(r.item_number) }), _t('Prüfen'), `gotoPlmItem(${r.id})`);
+  // Offene Konstruktion im Auftrag: rot nach dem Liefertermin, gelb in der Woche davor
+  for (const x of d.openDesign || []) {
+    const n = x.delivery_date ? _daysFrom(x.delivery_date) : null;
+    add(n == null ? 2 : n < 0 ? 0 : n <= 7 ? 1 : 2, _t('KONSTRUKTION'), `${esc(x.order_number)} · ${esc(x.description)}`,
+      [esc(x.customer_name || x.order_title), x.delivery_date ? _t('Liefertermin {date}', { date: fmtD(x.delivery_date) }) : ''].filter(Boolean).join(' · '),
+      _t('Öffnen'), `gotoView('orders');openOrderDetail(${x.order_id})`, x.delivery_date || 'y');
+  }
   if ((d.openFeedback || []).length)
     add(2, _t('RÜCKMELDUNG'), _t(d.openFeedback.length === 1 ? '1 offene Rückmeldung' : '{n} offene Rückmeldungen', { n: d.openFeedback.length }),
       esc(_feedbackTitle(d.openFeedback[0].text)), _t('Ansehen'), 'showFeedbackList()');

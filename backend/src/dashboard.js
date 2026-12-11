@@ -50,6 +50,15 @@ router.get('/api/dashboard', (req, res) => {
     WHERE d.status != 'DELIVERED'
     ORDER BY d.delivery_date IS NULL, d.delivery_date, d.id DESC`);
 
+  // Offene Konstruktionspositionen in laufenden Aufträgen (nicht in Angeboten:
+  // dort ist noch nichts beauftragt), die mit dem frühesten Liefertermin zuerst
+  const openDesign = all(`
+    SELECT oi.id, oi.description, oi.order_id, o.number AS order_number, o.title AS order_title, o.delivery_date,
+      COALESCE(c.name, o.customer_name_free) AS customer_name
+    FROM order_items oi JOIN orders o ON o.id=oi.order_id LEFT JOIN customers c ON c.id=o.customer_id
+    WHERE oi.kind='design' AND oi.done_at IS NULL AND o.status IN ('DRAFT','CONFIRMED','DELIVERED','INVOICED')
+    ORDER BY o.delivery_date IS NULL, o.delivery_date, o.number, COALESCE(oi.position,oi.id)`);
+
   // PLM items currently in REV (awaiting approval)
   const inReview = all(`
     SELECT i.id, i.item_number, i.item_type, i.name, i.project_id,
@@ -135,7 +144,7 @@ router.get('/api/dashboard', (req, res) => {
   // Erledigte zählen nur, damit die Liste auch ohne offene erreichbar bleibt
   const doneFeedback = isAdminReq(req) ? n("SELECT COUNT(*) n FROM feedback WHERE status='DONE'") : 0;
 
-  res.json({ openDeliveries, openOrders, openQuotes, inReview, lowStock, openEcrs, openFeedback, doneFeedback, payments: openPayments(), checkouts,
+  res.json({ openDeliveries, openOrders, openQuotes, inReview, openDesign, lowStock, openEcrs, openFeedback, doneFeedback, payments: openPayments(), checkouts,
     revenueMonth: revenue(true), revenueTotal: revenue(false), revenueMonths: revenueMonths(), stats });
 });
 

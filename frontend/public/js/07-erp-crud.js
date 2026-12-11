@@ -271,6 +271,7 @@ function renderLineItems(items, orderId, taxRate, discountPct, includeTax) {
         ${items.map((i,idx)=>{
           const lineTotal = i.quantity*i.unit_price*(1-(i.discount_pct||0)/100);
           const isFirst = idx===0, isLast = idx===items.length-1;
+          if (i.kind === 'design') return _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal);
           const mc = i.manufacturing_cost;
           const costTotal = mc ? mc.total * i.quantity : null;
           const margin = (costTotal != null) ? lineTotal - costTotal : null;
@@ -322,6 +323,100 @@ function renderLineItems(items, orderId, taxRate, discountPct, includeTax) {
       </div>
     </div>
   </div>`;
+}
+
+// ── KONSTRUKTIONSPOSITION ─────────────────────────────────────
+// Was zu konstruieren ist, direkt im Auftrag — wenn es kein eigenes Projekt
+// gibt. Die Beschreibung bleibt intern, verrechnet wird nach Wahl (Stunden ×
+// Satz), in die Produktion geht sie nie. Abgehakt verschwindet sie aus dem Dashboard.
+function _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal) {
+  const done = !!i.done_at;
+  const cell = 'padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap';
+  const muted = v => i.billable ? v : `<span style="color:var(--t4)">—</span>`;
+  return `<tr style="border-bottom:1px solid var(--line)" onclick="openDesignModal(${orderId},${i.id})">
+    <td style="padding:3px 4px;width:28px" onclick="event.stopPropagation()">
+      <div style="display:flex;flex-direction:column;gap:1px">
+        <button class="btn btn-icon btn-ghost btn-sm" style="padding:0;height:14px;font-size:11px;opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'up')">▲</button>
+        <button class="btn btn-icon btn-ghost btn-sm" style="padding:0;height:14px;font-size:11px;opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'down')">▼</button>
+      </div>
+    </td>
+    <td class="design-pos${done ? ' done' : ''}" style="padding:7px 8px;font-size:13px;cursor:pointer">
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+        <input type="checkbox" ${done ? 'checked' : ''} title="${done ? _t('Erledigt — klicken, um wieder zu öffnen') : _t('Als erledigt abhaken')}"
+          onclick="event.stopPropagation();_toggleDesignDone(${i.id},${orderId},this.checked)" style="width:15px;height:15px;cursor:pointer;accent-color:var(--green)">
+        <span class="chip" style="color:var(--purple);border-color:var(--purple)">📐 ${_t('Konstruktion')}</span>
+        <span class="design-title">${esc(i.description)}</span>
+        ${i.billable ? '' : `<span class="chip" style="color:var(--t3)" title="${_t('Nicht auf Angebot und Rechnung')}">${_t('nur intern')}</span>`}
+      </div>
+      ${i.brief ? `<div class="design-brief">${esc(i.brief)}</div>` : ''}
+    </td>
+    <td style="${cell}">${i.quantity} ${_unit(i.unit)}</td>
+    <td style="${cell}">${muted(fmtChf(i.unit_price))}</td>
+    ${showDiscount ? `<td style="${cell};color:var(--amber)">${muted((i.discount_pct||0) + '%')}</td>` : ''}
+    <td style="${cell}">${muted(fmtChf(lineTotal))}</td>
+    <td style="padding:7px 8px;white-space:nowrap">
+      <button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delLineItem(${i.id},${orderId})">✕</button>
+    </td>
+  </tr>`;
+}
+
+async function openDesignModal(orderId, itemId) {
+  const o = itemId ? await api(`/api/orders/${orderId}`) : null;
+  const i = o?.items.find(x => x.id === itemId) || null;
+  const rate = parseFloat(state.settings?.hourly_rate) || 0;
+  const billable = i ? !!i.billable : true;
+  _showDynModal(`<div class="modal" style="max-width:560px">
+    <div class="modal-head"><div class="modal-title">${i ? _t('Konstruktion bearbeiten') : _t('📐 Konstruktion hinzufügen')}</div>
+      <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
+    <div class="modal-body">
+      <div class="form-row"><div class="fg"><label class="fl">${_t('Titel *')}</label>
+        <input class="fi" id="dz-title" value="${esc(i?.description || '')}" placeholder="${_t('z.B. Konstruktion Bohrvorrichtung')}"></div></div>
+      <div class="form-row"><div class="fg"><label class="fl">${_t('Was ist zu konstruieren?')}</label>
+        <textarea class="ft" id="dz-brief" rows="7" placeholder="${_t('Anforderungen, Masse, Vorgaben des Kunden, offene Fragen …')}">${esc(i?.brief || '')}</textarea>
+        <div style="font-size:12px;color:var(--t3);margin-top:4px">${_t('Nur intern — erscheint nicht auf Angebot, Rechnung oder in der Produktion.')}</div></div></div>
+      <div class="form-row cols2">
+        <div class="fg"><label class="fl">${_t('Stunden (geschätzt)')}</label>
+          <input class="fi" id="dz-hours" type="number" step="0.25" min="0" value="${i ? i.quantity : ''}" placeholder="0"></div>
+        <div class="fg" style="display:flex;align-items:center;gap:8px;padding-top:20px">
+          <input type="checkbox" id="dz-billable" ${billable ? 'checked' : ''} onchange="document.getElementById('dz-rate-wrap').style.display=this.checked?'':'none'" style="width:16px;height:16px;cursor:pointer">
+          <label for="dz-billable" class="fl" style="cursor:pointer;margin:0">${_t('Verrechnen (auf Angebot und Rechnung)')}</label>
+        </div>
+      </div>
+      <div class="form-row cols2" id="dz-rate-wrap" style="${billable ? '' : 'display:none'}">
+        <div class="fg"><label class="fl">${_t('Stundensatz (CHF/h)')}</label>
+          <input class="fi" id="dz-rate" type="number" step="0.05" min="0" value="${i && i.billable ? i.unit_price : rate || ''}"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
+      <button class="btn btn-primary" onclick="_saveDesign(${orderId},${i ? i.id : 'null'})">${_t('Speichern')}</button>
+    </div>
+  </div>`);
+  document.getElementById('dz-title').focus();
+}
+
+async function _saveDesign(orderId, itemId) {
+  const description = V('dz-title');
+  if (!description) return toast(_t('Titel fehlt'), 'err');
+  const billable = document.getElementById('dz-billable').checked;
+  const body = { kind: 'design', description, brief: document.getElementById('dz-brief').value,
+    quantity: parseFloat(V('dz-hours')) || 1, unit: 'h', billable, unit_price: billable ? parseFloat(V('dz-rate')) || 0 : 0 };
+  if (itemId) {
+    const o = await api(`/api/orders/${orderId}`);
+    const before = o.items.find(x => x.id === itemId);
+    await api(`/api/order-items/${itemId}`, 'PUT', { ...before, ...body });
+  } else {
+    await api(`/api/orders/${orderId}/items`, 'POST', body);
+  }
+  _hideDynModal();
+  toast(_t('Gespeichert'), 'ok');
+  await renderOrders(); openOrderDetail(orderId);
+}
+
+async function _toggleDesignDone(itemId, orderId, done) {
+  await api(`/api/order-items/${itemId}/done`, 'PUT', { done });
+  toast(done ? _t('Konstruktion erledigt') : _t('Konstruktion wieder offen'), 'ok');
+  refreshOrderPositionen(orderId);
 }
 
 let _liSearchTimer;

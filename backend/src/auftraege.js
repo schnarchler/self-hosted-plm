@@ -39,6 +39,28 @@ function projectIdOf(v) {
   return { id };
 }
 const PROJECT_JOIN = `LEFT JOIN projects p ON p.id=o.project_id`;
+// Positionen auf Angebot, Rechnung und Bon: ohne nicht verrechnete Konstruktion
+const ON_DOCS = `NOT (COALESCE(oi.kind,'')='design' AND COALESCE(oi.billable,1)=0)`;
+
+// Felder einer Position aus dem Request. Eine Konstruktionsposition hat kein
+// Teil, kein Material und keinen Drucker, Menge sind Stunden; nicht verrechnet
+// kostet sie nichts, damit sie in keinem Total und auf keinem Beleg erscheint.
+function orderItemFields(b, kind) {
+  const f = {
+    item_id: b.item_id || null, description: b.description, quantity: b.quantity || 1, unit: normUnit(b.unit),
+    unit_price: b.unit_price || 0, discount_pct: b.discount_pct || 0, notes: b.notes || '',
+    raw_material_id: b.raw_material_id || null, estimated_hours: b.estimated_hours || null,
+    printer_name: b.printer_name || '', estimated_print_hours: b.estimated_print_hours || null,
+    kind: null, brief: null, billable: 1,
+  };
+  if (kind !== 'design') return f;
+  const billable = !(b.billable === false || b.billable === 0 || b.billable === '0');
+  return { ...f, item_id: null, raw_material_id: null, estimated_hours: null, printer_name: '', estimated_print_hours: null,
+    unit: b.unit ? normUnit(b.unit) : 'h', notes: '', kind: 'design', brief: String(b.brief || '').trim() || null,
+    billable: billable ? 1 : 0, unit_price: billable ? f.unit_price : 0, discount_pct: billable ? f.discount_pct : 0 };
+}
+const ITEM_COLS = ['item_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_pct', 'notes', 'raw_material_id',
+  'estimated_hours', 'printer_name', 'estimated_print_hours', 'kind', 'brief', 'billable'];
 const PROJECT_COLS = `p.number AS project_number, p.name AS project_name, p.color AS project_color`;
 
 // ==============================================================
@@ -124,7 +146,7 @@ function logStatus(type, id, labels, from, to, details = '') {
 // positionen ohne Verknüpfung zählen über Item und Beschreibung (wie beim Preis-Sync).
 function orderItemsMissingInProduction(orderId) {
   return all(`SELECT oi.id, oi.description, oi.quantity, oi.unit FROM order_items oi
-    WHERE oi.order_id=? AND COALESCE(oi.skip_production,0)=0 AND NOT EXISTS (
+    WHERE oi.order_id=? AND COALESCE(oi.skip_production,0)=0 AND COALESCE(oi.kind,'')<>'design' AND NOT EXISTS (
       SELECT 1 FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id
       WHERE d.order_id=oi.order_id AND (di.order_item_id=oi.id
         OR (di.order_item_id IS NULL AND COALESCE(di.item_id,-1)=COALESCE(oi.item_id,-1) AND di.description=oi.description)))
@@ -204,10 +226,11 @@ router.delete('/api/orders/:id', (req, res) => {
 });
 
 router.post('/api/orders/:id/items', (req, res) => {
-  const { item_id, description, quantity, unit, unit_price, discount_pct, notes, raw_material_id, estimated_hours, printer_name, estimated_print_hours } = req.body;
-  if (rejectPhantom(res, item_id)) return;
-  const id = runGetId('INSERT INTO order_items (order_id,item_id,description,quantity,unit,unit_price,discount_pct,notes,raw_material_id,estimated_hours,printer_name,estimated_print_hours) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-    [req.params.id, item_id||null, description, quantity||1, normUnit(unit), unit_price||0, discount_pct||0, notes||'', raw_material_id||null, estimated_hours||null, printer_name||'', estimated_print_hours||null]);
+  const f = orderItemFields(req.body, req.body.kind);
+  if (f.kind === 'design' && !String(f.description || '').trim()) return res.status(400).json({ error: 'Titel fehlt' });
+  if (rejectPhantom(res, f.item_id)) return;
+  const id = runGetId(`INSERT INTO order_items (order_id,${ITEM_COLS.join(',')}) VALUES (?${',?'.repeat(ITEM_COLS.length)})`,
+    [req.params.id, ...ITEM_COLS.map(c => f[c])]);
   const row = get('SELECT * FROM order_items WHERE id=?', [id]);
   log('order', row.order_id, 'Position hinzugefügt', `${_histPos(row)} · ${_histNum(row.quantity)} ${row.unit} à ${HIST_FMT.money(row.unit_price || 0)}`);
   res.json(row);
@@ -262,16 +285,30 @@ function deliveryNetPrice(unitPrice, itemPct, deliveryPct) {
 }
 
 router.put('/api/order-items/:id', (req, res) => {
-  const { item_id, description, quantity, unit, unit_price, discount_pct, notes, raw_material_id, estimated_hours, printer_name, estimated_print_hours } = req.body;
-  if (rejectPhantom(res, item_id)) return;
   const before = get('SELECT * FROM order_items WHERE id=?', [req.params.id]);
-  run('UPDATE order_items SET item_id=?,description=?,quantity=?,unit=?,unit_price=?,discount_pct=?,notes=?,raw_material_id=?,estimated_hours=?,printer_name=?,estimated_print_hours=? WHERE id=?',
-    [item_id||null, description, quantity||1, normUnit(unit), unit_price||0, discount_pct||0, notes||'', raw_material_id||null, estimated_hours||null, printer_name||'', estimated_print_hours||null, req.params.id]);
+  if (!before) return res.status(404).json({ error: 'Nicht gefunden' });
+  // Die Art bleibt, wie die Position angelegt wurde
+  const f = orderItemFields(req.body, before.kind);
+  if (f.kind === 'design' && !String(f.description || '').trim()) return res.status(400).json({ error: 'Titel fehlt' });
+  if (rejectPhantom(res, f.item_id)) return;
+  run(`UPDATE order_items SET ${ITEM_COLS.map(c => c + '=?').join(',')} WHERE id=?`, [...ITEM_COLS.map(c => f[c]), req.params.id]);
   const priceSynced = syncPriceFromOrderItem(req.params.id);
   const row = get('SELECT * FROM order_items WHERE id=?', [req.params.id]);
   if (before && row) logChanges('order', row.order_id, before, row, ORDER_ITEM_HIST, 'Position geändert', _histPos(before) + ': ');
   if (row) row.price_synced = priceSynced;
   res.json(row);
+});
+
+// Konstruktionsposition abhaken (done: true) oder wieder öffnen
+router.put('/api/order-items/:id/done', (req, res) => {
+  const oi = get('SELECT * FROM order_items WHERE id=?', [req.params.id]);
+  if (!oi) return res.status(404).json({ error: 'Nicht gefunden' });
+  if (oi.kind !== 'design') return res.status(400).json({ error: 'Nur Konstruktionspositionen lassen sich abhaken' });
+  const done = !!req.body?.done;
+  if (done === !!oi.done_at) return res.json(oi);
+  run(`UPDATE order_items SET done_at=${done ? "datetime('now')" : 'NULL'} WHERE id=?`, [oi.id]);
+  log('order', oi.order_id, done ? 'Konstruktion erledigt' : 'Konstruktion wieder offen', _histPos(oi));
+  res.json(get('SELECT * FROM order_items WHERE id=?', [oi.id]));
 });
 
 router.delete('/api/order-items/:id', (req, res) => {
@@ -305,7 +342,7 @@ function orderInvoiceAmounts(orderId) {
     FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?`, [orderId]);
   if (!o) return null;
   o.positions = all(`SELECT oi.*, i.item_number FROM order_items oi LEFT JOIN items i ON i.id=oi.item_id
-    WHERE oi.order_id=? ORDER BY COALESCE(oi.position,oi.id), oi.id`, [o.id]);
+    WHERE oi.order_id=? AND ${ON_DOCS} ORDER BY COALESCE(oi.position,oi.id), oi.id`, [o.id]);
   computeTotals(o);
   const rate = parseFloat(getSetting('hourly_rate', '0')) || 0;
   const work = [];
@@ -353,7 +390,9 @@ router.post('/api/orders/:id/to-delivery', (req, res) => {
     );
     // order_item_ids: nur diese Positionen (z. B. die in der Produktion fehlenden)
     const only = Array.isArray(req.body?.order_item_ids) ? new Set(req.body.order_item_ids.map(Number)) : null;
-    const oItems = all('SELECT * FROM order_items WHERE order_id=? ORDER BY COALESCE(position,id), id', [o.id]).filter(oi => !only || only.has(oi.id));
+    // Konstruktionspositionen bleiben im Büro, in die Werkstatt geht nur, was gefertigt wird
+    const oItems = all("SELECT * FROM order_items WHERE order_id=? AND COALESCE(kind,'')<>'design' ORDER BY COALESCE(position,id), id", [o.id])
+      .filter(oi => !only || only.has(oi.id));
     oItems.forEach((oi, idx) => {
       run(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,notes,position,order_item_id,discount_pct,raw_material_id)
            VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
@@ -393,7 +432,8 @@ router.get('/api/orders/:id/invoice-data', (req, res) => {
     c.city as customer_city,c.country as customer_country,c.number as customer_number
     FROM orders o LEFT JOIN customers c ON o.customer_id=c.id WHERE o.id=?`, [req.params.id]);
   if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
-  o.positions = all('SELECT oi.*,i.item_number,i.item_type FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id WHERE oi.order_id=?', [o.id]);
+  o.positions = all(`SELECT oi.*,i.item_number,i.item_type FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id
+    WHERE oi.order_id=? AND ${ON_DOCS}`, [o.id]);
   attachSubItems(o.positions);
   computeTotals(o);
   o.billable_time = all('SELECT * FROM time_entries WHERE order_id=? AND billable=1 ORDER BY date', [o.id]);
@@ -411,7 +451,8 @@ router.get('/api/orders/:id/order-quote-data', (req, res) => {
     FROM orders o LEFT JOIN customers c ON o.customer_id=c.id WHERE o.id=?`, [req.params.id]);
   if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
   o.quote_date = o.order_date;
-  o.positions = all('SELECT oi.*,i.item_number,i.item_type FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id WHERE oi.order_id=? ORDER BY COALESCE(oi.position,oi.id),oi.id', [o.id]);
+  o.positions = all(`SELECT oi.*,i.item_number,i.item_type FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id
+    WHERE oi.order_id=? AND ${ON_DOCS} ORDER BY COALESCE(oi.position,oi.id),oi.id`, [o.id]);
   attachSubItems(o.positions);
   computeTotals(o);
   const hrRow = get("SELECT value FROM settings WHERE key='hourly_rate'");
@@ -430,8 +471,9 @@ router.post('/api/orders/:id/clone', (req, res) => {
     [number, o.customer_id||null, o.customer_name_free||null, o.title, o.notes||'',
      new Date().toISOString().slice(0,10), o.tax_rate??0, o.discount_pct||0, o.payment_terms||'', o.include_tax||0, o.project_id||null]);
   all('SELECT * FROM order_items WHERE order_id=?', [o.id]).forEach((oi, idx) => {
-    run('INSERT INTO order_items (order_id,item_id,description,quantity,unit,unit_price,discount_pct,notes,position) VALUES (?,?,?,?,?,?,?,?,?)',
-      [newId, oi.item_id||null, oi.description, oi.quantity, normUnit(oi.unit), oi.unit_price||0, oi.discount_pct||0, oi.notes||'', idx+1]);
+    run('INSERT INTO order_items (order_id,item_id,description,quantity,unit,unit_price,discount_pct,notes,position,kind,brief,billable) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+      [newId, oi.item_id||null, oi.description, oi.quantity, normUnit(oi.unit), oi.unit_price||0, oi.discount_pct||0, oi.notes||'', idx+1,
+       oi.kind||null, oi.brief||null, oi.billable ?? 1]);
   });
   log('order', newId, 'Erstellt', `${number} – ${o.title} · Kopie von ${o.number}`);
   saveDb();

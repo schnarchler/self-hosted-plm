@@ -848,6 +848,58 @@ test('Projekt mit Kunde und Aufträgen verknüpfen', async () => {
   assert.strictEqual(pAfter.customer_name, 'Verknüpft AG');
 });
 
+test('Konstruktionsposition: intern beschrieben, wählbar verrechnet, abhakbar, nie in der Produktion', async () => {
+  const o = await api('/api/orders', 'POST', { title: 'Vorrichtung', delivery_date: '2026-01-15' });
+  const teil = await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Halter', quantity: 2, unit_price: 30 });
+  const verrechnet = await api(`/api/orders/${o.id}/items`, 'POST', { kind: 'design', description: 'Konstruktion Vorrichtung',
+    brief: 'Bohrvorrichtung für Flansch, 4 Bohrungen Ø8', quantity: 3, unit_price: 100, item_id: teil.id, notes: 'nicht hier' });
+  assert.strictEqual(verrechnet.kind, 'design');
+  assert.strictEqual(verrechnet.unit, 'h', 'Menge sind Stunden');
+  assert.strictEqual(verrechnet.item_id, null, 'kein Teil');
+  assert.strictEqual(verrechnet.notes, '', 'nichts, was auf den Beleg käme');
+  const intern = await api(`/api/orders/${o.id}/items`, 'POST', { kind: 'design', description: 'Anschlag prüfen',
+    brief: 'Nur Gedankenstütze', quantity: 1, unit_price: 100, billable: false });
+  assert.strictEqual(intern.billable, 0);
+  assert.strictEqual(intern.unit_price, 0, 'nicht verrechnet kostet nichts');
+  assert.strictEqual((await apiFails(`/api/orders/${o.id}/items`, 'POST', { kind: 'design', description: ' ' })).status, 400);
+
+  // Belege: verrechnete Konstruktion ohne interne Beschreibung, nicht verrechnete gar nicht
+  const inv = await api(`/api/orders/${o.id}/invoice-data`);
+  assert.deepStrictEqual(inv.positions.map(p => p.description).sort(), ['Halter', 'Konstruktion Vorrichtung']);
+  assert.strictEqual(inv.total, 360);
+  assert.deepStrictEqual((await api(`/api/orders/${o.id}/order-quote-data`)).positions.map(p => p.id).sort(), [teil.id, verrechnet.id].sort());
+
+  // Bearbeiten: wird sie nicht mehr verrechnet, fällt der Preis weg; die Art bleibt
+  const upd = await api(`/api/order-items/${verrechnet.id}`, 'PUT', { ...verrechnet, billable: 0, brief: 'Bohrvorrichtung, 6 Bohrungen' });
+  assert.deepStrictEqual([upd.kind, upd.billable, upd.unit_price], ['design', 0, 0]);
+  const teilUpd = await api(`/api/order-items/${teil.id}`, 'PUT', { ...teil, kind: 'design', quantity: 3 });
+  assert.strictEqual(teilUpd.kind, null, 'eine Teileposition wird nicht zur Konstruktion');
+  await api(`/api/order-items/${verrechnet.id}`, 'PUT', { ...upd, billable: 1, unit_price: 100 });
+
+  // Produktion: nur das Teil
+  const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  assert.deepStrictEqual((await api(`/api/deliveries/${d.id}`)).items.map(i => i.description), ['Halter']);
+  assert.deepStrictEqual((await api(`/api/orders/${o.id}`)).missing_in_production, [], 'Konstruktion fehlt nicht in der Produktion');
+
+  // Offen im Dashboard, abgehakt nicht mehr
+  const open = () => api('/api/dashboard').then(x => x.openDesign.filter(p => p.order_id === o.id).map(p => p.id).sort());
+  assert.deepStrictEqual(await open(), [verrechnet.id, intern.id].sort());
+  const done = await api(`/api/order-items/${intern.id}/done`, 'PUT', { done: true });
+  assert.ok(done.done_at);
+  assert.deepStrictEqual(await open(), [verrechnet.id]);
+  assert.strictEqual((await apiFails(`/api/order-items/${teil.id}/done`, 'PUT', { done: true })).status, 400);
+  const log = (await api(`/api/orders/${o.id}`)).changelog.map(c => c.action);
+  assert.ok(log.includes('Konstruktion erledigt'));
+
+  // Kopie: Konstruktion wieder offen, Beschreibung und Verrechnung bleiben
+  const copy = await api(`/api/orders/${o.id}/clone`, 'POST');
+  const ci = (await api(`/api/orders/${copy.id}`)).items.filter(i => i.kind === 'design');
+  assert.deepStrictEqual(ci.map(i => [i.description, i.billable, i.brief, i.done_at]).sort(), [
+    ['Anschlag prüfen', 0, 'Nur Gedankenstütze', null],
+    ['Konstruktion Vorrichtung', 1, 'Bohrvorrichtung, 6 Bohrungen', null],
+  ]);
+});
+
 test('ERP-Historie hält fest, was sich geändert hat', async () => {
   const k = await api('/api/customers', 'POST', { name: 'Historie AG' });
   const o = await api('/api/orders', 'POST', { title: 'Gehäuse', customer_id: k.id, delivery_date: '2026-11-12' });

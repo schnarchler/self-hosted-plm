@@ -581,6 +581,13 @@ function applySchema() {
   try { datenbank.db.run('ALTER TABLE delivery_items ADD COLUMN lot_number TEXT DEFAULT NULL'); } catch {}
   // Auftragsposition gehört bewusst nicht in die Produktion (Versand, Montage …)
   try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN skip_production INTEGER DEFAULT 0'); } catch {}
+  // Konstruktionsposition (kind 'design'): brief = was zu konstruieren ist, nur
+  // intern; billable 0 = nicht verrechnet (Preis 0, nicht auf den Belegen);
+  // done_at = erledigt. Geht nie in die Produktion.
+  try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN kind TEXT DEFAULT NULL'); } catch {}
+  try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN brief TEXT DEFAULT NULL'); } catch {}
+  try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN billable INTEGER DEFAULT 1'); } catch {}
+  try { datenbank.db.run('ALTER TABLE order_items ADD COLUMN done_at TEXT DEFAULT NULL'); } catch {}
   // Stückgewicht eines Normteils — zählt in das Gewicht der Baugruppe
   try { datenbank.db.run('ALTER TABLE standard_parts ADD COLUMN weight_g REAL DEFAULT NULL'); } catch {}
   try { datenbank.db.run("ALTER TABLE standard_parts ADD COLUMN manufacturer TEXT DEFAULT ''"); } catch {}
