@@ -262,6 +262,8 @@ ECO-Weg steht dort weiterhin zur Verfügung.
 - **Status läuft mit**: Produktionsauftrag erzeugen bestätigt den Auftrag, der letzte
   gelieferte Produktionsauftrag setzt ihn auf „Geliefert", nach dem Rechnungsdruck
   wird „Fakturiert" angeboten
+- **Ab Lager ohne Produktion** – Position aus dem Lager abbuchen und die Produktion überspringen:
+  sie steht gleich auf „Hergestellt“ und lässt sich liefern
 - **Materialabzug beim Abschliessen** – verbrauchtes Rohmaterial wird beim Setzen auf
   „Geliefert" vorgerechnet und nach Bestätigung vom Lot abgebucht (siehe unten)
 

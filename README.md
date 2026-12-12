@@ -286,6 +286,8 @@ Implement (creates the revision to work in for each part) → Done.
 - **Status follows along**: creating a production order confirms the order, the last
   delivered production order sets it to "Delivered", and after printing the invoice
   "Invoiced" is offered
+- **From stock without production**: book a line out of stock and skip production —
+  it goes straight to “Made” and can be delivered
 - **Material consumption on completion**: consumed raw material is calculated when setting
   "Delivered" and booked out of the lot after confirmation (see below)
 - **Traceability**: per production order line the revision, the material lot used and the

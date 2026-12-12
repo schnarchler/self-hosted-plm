@@ -1043,7 +1043,8 @@ async function _projectFromOrder(id) {
 }
 
 async function orderToDelivery(orderId) {
-  const timeEntries = await api(`/api/time-entries?order_id=${orderId}`);
+  const [timeEntries, ord] = await Promise.all([api(`/api/time-entries?order_id=${orderId}`), api(`/api/orders/${orderId}`).catch(() => null)]);
+  const stockLot = (ord?.deliveries || []).some(d => d.from_stock);
   const billable = timeEntries.filter(e => e.billable);
   const billableH = billable.reduce((s,e)=>s+(e.hours||0),0);
   const billableAmt = billable.reduce((s,e)=>s+(e.hours||0)*(e.bill_rate||0),0);
@@ -1051,7 +1052,7 @@ async function orderToDelivery(orderId) {
     <div class="modal-head"><div class="modal-title">${_t('Produktionsauftrag anlegen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
     <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
-      <div style="font-size:13px;color:var(--t2)">${_t('Alle Positionen des Auftrags werden übernommen.')}</div>
+      <div style="font-size:13px;color:var(--t2)">${stockLot ? _t('Alle Positionen des Auftrags werden übernommen — ohne die aus dem Lager.') : _t('Alle Positionen des Auftrags werden übernommen.')}</div>
       ${billable.length ? `<label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r)">
         <input type="checkbox" id="dtd-include-time" checked style="width:15px;height:15px;margin-top:1px;cursor:pointer;accent-color:var(--blue);flex-shrink:0">
         <div>
@@ -1115,6 +1116,8 @@ function _orderFlow(o) {
     else { done = 5; cur = 6; next = [_t('✓ Bezahlt'), `_savePayment('order',${id},'paid_at','${_todayIso()}')`]; }
   }
   if (noProd && done >= 4) { skip.add(2); skip.add(3); }
+  // Alles aus dem Lager: nie in Produktion gewesen, aber hergestellt
+  if (lose.length && lose.every(d => d.from_stock) && done >= 3) skip.add(2);
   return { done, cur, next, note, skip };
 }
 function _orderFlowHtml(o) {
@@ -1247,7 +1250,8 @@ async function loadOrderProduction(orderId, losId) {
       <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(d.number)}</span>
       ${_stSel('delivery', d.id, d.status)}
       ${d.delivery_date ? `<span style="font-size:13px;color:var(--t3)">${_t('Liefertermin {date}', { date: fmtD(d.delivery_date) })}</span>` : ''}
-      ${d.material_consumed ? '<span class="chip" style="color:var(--green);border-color:var(--green-line)">' + _t('Material abgebucht') + '</span>' : ''}
+      ${d.from_stock ? '<span class="chip" title="' + _t('Aus dem Lager abgebucht, ohne Produktion') + '">' + _t('📦 Aus Lager') + '</span>'
+        : d.material_consumed ? '<span class="chip" style="color:var(--green);border-color:var(--green-line)">' + _t('Material abgebucht') + '</span>' : ''}
       <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" onclick="generateDeliveryDoc(${d.id})">${_t('&#128196; Lieferschein')}</button>
         <button class="btn btn-ghost btn-sm" onclick="openDeliveryModal(${d.id})">${_t('✏️ Kopfdaten')}</button>

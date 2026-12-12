@@ -275,7 +275,7 @@ const _HISTORY_ACTIONS = [
   _k('Fertigungshinweis entfernt'), _k('Fertigungshinweis gesetzt'), _k('Gelöscht'), _k('Genehmigt'),
   _k('Gewicht geändert'), _k('Geändert'), _k('Importiert'), _k('In Umsetzung'), _k('Item erhalten'),
   _k('Item gelöscht'), _k('Klassifizierung entfernt'), _k('Klassifizierung umbenannt'),
-  _k('Konstruktion erledigt'), _k('Konstruktion wieder offen'), _k('Konstruktion: Ist übernommen'), _k('Konstruktion zurück auf Soll'),
+  _k('Konstruktion erledigt'), _k('Konstruktion wieder offen'), _k('Konstruktion: Ist übernommen'), _k('Konstruktion zurück auf Soll'), _k('Aus Lager, ohne Produktion'),
   _k('Konstruktionshinweis entfernt'), _k('Konstruktionshinweis gesetzt'), _k('Kundenhinweis entfernt'),
   _k('Kundenhinweis gesetzt'), _k('Material abgebucht'), _k('Neue Revision'), _k('Person angelegt'),
   _k('Person geändert'), _k('Position entfernt'), _k('Position geändert'), _k('Position hinzugefügt'),

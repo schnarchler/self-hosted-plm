@@ -966,7 +966,7 @@ ansteht und bis wann das reicht, z. B. um bei einer Offerte einen Termin zu nenn
 | **📄 Rechnung PDF** | Rechnung drucken; danach bietet PLM **Als fakturiert markieren** an |
 | **🖶 Bon** | Quittung auf dem Thermodrucker: alle Positionen mit Preis und Rabatt, Zwischentotal, Auftragsrabatt, Arbeitszeit, MwSt. und Total — dieselben Beträge wie auf der Rechnung |
 | **🔧 Produktionsauftrag anlegen** | Produktionsauftrag zum Auftrag anlegen; bearbeitet wird er im Tab **Produktion** (mehrere für Teillieferungen möglich) |
-| **📦** an einer Position | Bestand im Lager abbuchen (nur wenn genügend Bestand) |
+| **📦** an einer Position | Bestand im Lager abbuchen (nur wenn genügend Bestand). Mit **Produktion überspringen** (vorgewählt bei der vollen Menge) kommt die Position in einen Produktionsauftrag, der gleich auf **Hergestellt** steht und **📦 Aus Lager** heisst — Lieferschein und **🚚 Liefern** wie sonst, Rohmaterial wird nicht nochmals abgebucht. Weitere Positionen aus dem Lager kommen in denselben; **🔧 Produktionsauftrag anlegen** übernimmt sie nicht mehr. Nur solange die Position in keinem Produktionsauftrag steht |
 | **⧉ Duplizieren** | Kopie des Auftrags mit allen Positionen anlegen |
 | **🗑 Löschen** | nur im Status Entwurf; andere nur über **Einstellungen → Datensätze löschen**. Produktionsaufträge dazu bleiben erhalten (ohne Auftrag) — sie halten fest, was an wen geliefert wurde |
 

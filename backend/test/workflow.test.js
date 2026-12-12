@@ -1477,3 +1477,42 @@ test('Dokument: PDF lässt sich im Browser anzeigen, andere Dateien nicht', asyn
   assert.strictEqual((await fetch(`${BASE}/api/datasets/${html.id}/view`)).status, 400, 'nur PDF inline — sonst liefe HTML im Browser');
   assert.strictEqual((await fetch(`${BASE}/api/datasets/999999/view`)).status, 404);
 });
+
+test('Aus dem Lager: Produktion überspringen, Position gleich hergestellt', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Lagerware' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Halter', item_type: 'prt' });
+  const o = await api('/api/orders', 'POST', { title: 'Ab Lager' });
+  const a = await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Halter', item_id: teil.id, quantity: 4, unit: 'Stk', unit_price: 5 });
+  const b = await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Sonderteil', quantity: 1, unit: 'Stk', unit_price: 50 });
+  const posId = async desc => (await api(`/api/orders/${o.id}`)).items.find(i => i.description === desc).id;
+  const aId = a.id || await posId('Halter'), bId = b.id || await posId('Sonderteil');
+
+  const d = await api(`/api/orders/${o.id}/from-stock`, 'POST', { order_item_id: aId });
+  assert.strictEqual(d.status, 'READY', 'gleich hergestellt');
+  assert.strictEqual(d.from_stock, 1);
+  assert.strictEqual(d.material_consumed, 1, 'kein Rohmaterial abbuchen — das ging schon beim Einlagern weg');
+  const det = await api(`/api/orders/${o.id}`);
+  assert.strictEqual(det.status, 'CONFIRMED', 'Entwurf gilt damit als bestätigt');
+  assert.deepStrictEqual(det.missing_in_production.map(m => m.id), [bId], 'nur das Sonderteil fehlt noch in der Produktion');
+  assert.strictEqual((await apiFails(`/api/orders/${o.id}/from-stock`, 'POST', { order_item_id: aId })).status, 400, 'nicht zweimal');
+
+  // Produktionsauftrag für den Rest: ohne die Lagerware
+  const prod = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  const prodItems = (await api(`/api/deliveries/${prod.id}`)).items;
+  assert.deepStrictEqual(prodItems.map(i => i.description), ['Sonderteil']);
+  await api(`/api/deliveries/${prod.id}`, 'DELETE');
+
+  // Alles aus dem Lager: ein Produktionsauftrag, nichts mehr zu produzieren
+  const d2 = await api(`/api/orders/${o.id}/from-stock`, 'POST', { order_item_id: bId });
+  assert.strictEqual(d2.id, d.id, 'kommt zum selben Produktionsauftrag');
+  assert.strictEqual((await api(`/api/deliveries/${d.id}`)).items.length, 2);
+  const none = await apiFails(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  assert.strictEqual(none.status, 400);
+  assert.match(none.text, /aus dem Lager/);
+  assert.ok((await api(`/api/orders/${o.id}`)).changelog.some(e => e.action === 'Aus Lager, ohne Produktion'), 'im Verlauf');
+
+  // Liefern geht wie sonst
+  const r = await api(`/api/orders/${o.id}/status`, 'PUT', { status: 'DELIVERED' });
+  assert.deepStrictEqual(r.deliveries_delivered.map(x => x.id ?? x), [d.id]);
+  assert.strictEqual((await api(`/api/deliveries/${d.id}`)).status, 'DELIVERED');
+});

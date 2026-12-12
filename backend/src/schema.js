@@ -615,6 +615,8 @@ function applySchema() {
   try { datenbank.db.run('ALTER TABLE standard_parts ADD COLUMN weight_g REAL DEFAULT NULL'); } catch {}
   try { datenbank.db.run("ALTER TABLE standard_parts ADD COLUMN manufacturer TEXT DEFAULT ''"); } catch {}
   try { datenbank.db.run('ALTER TABLE deliveries ADD COLUMN material_consumed INTEGER DEFAULT 0'); } catch {}
+  // Aus dem Lager statt produziert: Produktionsauftrag direkt „hergestellt“
+  try { datenbank.db.run('ALTER TABLE deliveries ADD COLUMN from_stock INTEGER DEFAULT 0'); } catch {}
   try { datenbank.db.run('ALTER TABLE projects ADD COLUMN color TEXT DEFAULT NULL'); } catch {}
   // Kunde des Projekts aus der Kundenliste. projects.customer bleibt als
   // Freitext für Kunden, die (noch) nicht in der Liste stehen — wie bei Aufträgen.

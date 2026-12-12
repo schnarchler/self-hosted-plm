@@ -482,6 +482,15 @@ function computeTotals(doc) {
 router.post('/api/orders/:id/to-delivery', (req, res) => {
   const o = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
   if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
+  // order_item_ids: nur diese Positionen (z. B. die in der Produktion fehlenden)
+  const only = Array.isArray(req.body?.order_item_ids) ? new Set(req.body.order_item_ids.map(Number)) : null;
+  // Was schon aus dem Lager kam, wird nicht produziert
+  const fromStock = new Set(all(`SELECT di.order_item_id AS id FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id
+    WHERE d.order_id=? AND COALESCE(d.from_stock,0)=1 AND di.order_item_id IS NOT NULL`, [o.id]).map(r => r.id));
+  // Konstruktionspositionen bleiben im Büro, in die Werkstatt geht nur, was gefertigt wird
+  const oItems = all("SELECT * FROM order_items WHERE order_id=? AND COALESCE(kind,'')<>'design' ORDER BY COALESCE(position,id), id", [o.id])
+    .filter(oi => (!only || only.has(oi.id)) && !fromStock.has(oi.id));
+  if (!oItems.length && fromStock.size) return res.status(400).json({ error: 'Alle Positionen kommen aus dem Lager — es gibt nichts zu produzieren' });
   const delivId = tx(() => {
     const number = nextDeliveryNumber();
     const id = runGetId(
@@ -490,11 +499,6 @@ router.post('/api/orders/:id/to-delivery', (req, res) => {
       [number, o.title, o.id, o.customer_id||null, o.customer_name_free||null,
        'DRAFT', o.delivery_date||null, o.notes||'', o.discount_pct||0]
     );
-    // order_item_ids: nur diese Positionen (z. B. die in der Produktion fehlenden)
-    const only = Array.isArray(req.body?.order_item_ids) ? new Set(req.body.order_item_ids.map(Number)) : null;
-    // Konstruktionspositionen bleiben im Büro, in die Werkstatt geht nur, was gefertigt wird
-    const oItems = all("SELECT * FROM order_items WHERE order_id=? AND COALESCE(kind,'')<>'design' ORDER BY COALESCE(position,id), id", [o.id])
-      .filter(oi => !only || only.has(oi.id));
     oItems.forEach((oi, idx) => {
       run(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,notes,position,order_item_id,discount_pct,raw_material_id)
            VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
@@ -521,6 +525,44 @@ router.post('/api/orders/:id/to-delivery', (req, res) => {
       });
     }
     return id;
+  });
+  res.json(get('SELECT * FROM deliveries WHERE id=?', [delivId]));
+});
+
+// Aus dem Lager statt produziert: Die Position kommt in einen Produktionsauftrag,
+// der schon „hergestellt“ ist (einer pro Auftrag, weitere Positionen kommen dazu).
+// Lieferschein, Liefern und Rückverfolgung laufen wie sonst; Material gilt als
+// abgebucht — verbraucht wurde es, als die Teile ins Lager kamen.
+router.post('/api/orders/:id/from-stock', (req, res) => {
+  const o = get('SELECT * FROM orders WHERE id=?', [req.params.id]);
+  if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
+  const oi = get("SELECT * FROM order_items WHERE id=? AND order_id=? AND COALESCE(kind,'')<>'design'", [+req.body?.order_item_id || 0, o.id]);
+  if (!oi) return res.status(400).json({ error: 'Position nicht gefunden' });
+  if (get(`SELECT 1 AS y FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id WHERE d.order_id=? AND di.order_item_id=?`, [o.id, oi.id]))
+    return res.status(400).json({ error: 'Die Position steht schon in einem Produktionsauftrag' });
+  const inv = req.body?.inventory_id ? get('SELECT * FROM inventory_items WHERE id=?', [+req.body.inventory_id]) : null;
+  const delivId = tx(() => {
+    let d = get("SELECT * FROM deliveries WHERE order_id=? AND COALESCE(from_stock,0)=1 AND status='READY' ORDER BY id LIMIT 1", [o.id]);
+    if (!d) {
+      const number = nextDeliveryNumber();
+      const id = runGetId(
+        `INSERT INTO deliveries (number,title,order_id,customer_id,customer_name_free,status,delivery_date,manufacture_date,notes,discount_pct,from_stock,material_consumed)
+         VALUES (?,?,?,?,?,'READY',?,date('now','localtime'),?,?,1,1)`,
+        [number, o.title, o.id, o.customer_id||null, o.customer_name_free||null, o.delivery_date||null, 'Aus Lager', o.discount_pct||0]);
+      log('delivery', id, 'Erstellt', `${number} – ${o.title} · aus Lager, ohne Produktion (Auftrag ${o.number})`);
+      d = get('SELECT * FROM deliveries WHERE id=?', [id]);
+    }
+    const pos = (get('SELECT MAX(position) AS m FROM delivery_items WHERE delivery_id=?', [d.id])?.m || 0) + 1;
+    run(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,notes,position,order_item_id,discount_pct,raw_material_id,lot_number)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [d.id, oi.item_id||null, oi.description, oi.quantity, normUnit(oi.unit), oi.unit_price||null, oi.notes||'', pos, oi.id,
+       oi.discount_pct||0, inv?.raw_material_id || oi.raw_material_id || null, inv?.lot_number || null]);
+    log('order', o.id, 'Aus Lager, ohne Produktion', `${oi.description} → ${d.number}`);
+    if (o.status === 'DRAFT') {
+      run("UPDATE orders SET status='CONFIRMED',updated_at=datetime('now') WHERE id=?", [o.id]);
+      log('order', o.id, 'Bestätigt', 'automatisch beim Abbuchen aus dem Lager');
+    }
+    return d.id;
   });
   res.json(get('SELECT * FROM deliveries WHERE id=?', [delivId]));
 });

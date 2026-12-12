@@ -369,10 +369,17 @@ async function delInventoryItem(id) {
   renderInventory();
 }
 
+// Aus dem Auftrag: Liegen die Teile fertig im Lager, kann die Position die
+// Produktion überspringen — sie steht dann gleich auf „hergestellt“ (volle Menge)
+let _dedCtx = null;
 async function openInventoryDeductModal(orderItemId, plmItemId, qty, orderId) {
   const invItems = await api(`/api/inventory?item_id=${plmItemId}`);
   if (!invItems.length) { toast(_t('Kein Lagerartikel für dieses Teil verknüpft'), 'err'); return; }
   const order = await api('/api/orders/' + orderId).catch(() => null);
+  // Schon in einem Produktionsauftrag: dort läuft sie weiter
+  const inProd = !!order?.deliveries?.length && !(order.missing_in_production || []).some(m => m.id === orderItemId);
+  const canSkip = !!order && !inProd && ['DRAFT', 'CONFIRMED'].includes(order.status);
+  _dedCtx = { orderId: order ? order.id : null, orderItemId, qty, canSkip };
   const refDefault = order?.number || ('AUF-' + orderId);
   const refList = await _orderRefDatalist('ded-ref-orders');
 
@@ -394,6 +401,11 @@ async function openInventoryDeductModal(orderItemId, plmItemId, qty, orderId) {
         <input id="ded-qty" type="number" min="0.01" step="0.01" class="fi" value="${qty}" oninput="_dedCheckQty(this)"></div>
       <div class="fg"><label class="fl">${_t('Referenz')}</label>
         <input id="ded-ref" class="fi" list="ded-ref-orders" value="${esc(refDefault)}" placeholder="${_t('Freitext oder Auftrag wählen')}">${refList}</div>
+      ${canSkip ? `<label id="ded-skip-row" style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r)">
+        <input type="checkbox" id="ded-skip-prod" checked style="width:15px;height:15px;margin-top:1px;accent-color:var(--blue);flex-shrink:0">
+        <div><div style="font-size:13px;font-weight:500;color:var(--t1)">${_t('Produktion überspringen')}</div>
+          <div id="ded-skip-hint" style="font-size:12px;color:var(--t3);margin-top:2px">${_t('Die Teile liegen fertig im Lager: Die Position steht gleich auf „Hergestellt“ und kann geliefert werden.')}</div></div>
+      </label>` : ''}
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -421,6 +433,18 @@ function _dedCheckQty(input) {
   const inv = { stock_qty: stock, planned_qty: planned, unit };
   document.getElementById('ded-stock-info').innerHTML = _dedStockHtmlInline(inv, qty);
   _dedUpdateSaveBtn(inv, qty);
+  _dedSyncSkip(qty);
+}
+// Überspringen nur mit der vollen Menge — sonst fehlt der Rest in der Produktion
+function _dedSyncSkip(qty) {
+  const cb = document.getElementById('ded-skip-prod');
+  if (!cb || !_dedCtx) return;
+  const full = qty >= _dedCtx.qty;
+  cb.disabled = !full;
+  if (!full) cb.checked = false;
+  document.getElementById('ded-skip-hint').textContent = full
+    ? _t('Die Teile liegen fertig im Lager: Die Position steht gleich auf „Hergestellt“ und kann geliefert werden.')
+    : _t('Nur mit der vollen Menge ({qty}) — der Rest muss sonst produziert werden.', { qty: fmtN(_dedCtx.qty, 2) });
 }
 
 function _dedStockHtmlInline(inv, reqQty) {
@@ -457,10 +481,15 @@ async function deductFromInventory() {
     toast(_t('Nicht genug Bestand — verfügbar: {stock}', { stock: `${fmtN(fresh.stock_qty,2)} ${_unit(fresh.unit)}` }), 'err');
     return;
   }
+  const skip = !!document.getElementById('ded-skip-prod')?.checked && qty >= (_dedCtx?.qty || Infinity);
+  const ctx = _dedCtx;
   await api(`/api/inventory/${invId}/movement`, 'POST', { type: 'out', qty, reference, notes: _t('Auftragsabgang') });
   _hideDynModal();
-  toast(_t('Abgebucht'), 'ok');
-  renderInventory();
+  let d = null;
+  if (skip) d = await api(`/api/orders/${ctx.orderId}/from-stock`, 'POST', { order_item_id: ctx.orderItemId, inventory_id: +invId }).catch(() => null);
+  toast(d ? _t('Abgebucht — {number} steht auf „Hergestellt“', { number: d.number }) : _t('Abgebucht'), 'ok');
+  if (state.view === 'inventory') renderInventory();
+  else if (ctx?.orderId && typeof openOrderDetail === 'function') openOrderDetail(ctx.orderId);
 }
 
 // ── RAW MATERIALS ─────────────────────────────────────────────
