@@ -1459,3 +1459,21 @@ test('Virtuelle Baugruppe: kein Kurzcode, nicht in Aufträgen, Teile werden durc
     await api('/api/settings', 'PUT', { release_checks: '' });
   }
 });
+
+test('Dokument: PDF lässt sich im Browser anzeigen, andere Dateien nicht', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'PDF-Vorschau' });
+  const doc = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Anleitung', item_type: 'doc' });
+  const revId = await firstRev(doc.id);
+  await uploadText(revId, 'anleitung.pdf', '%PDF-1.4\n%%EOF\n');
+  await uploadText(revId, 'notiz.html', '<script>alert(1)</script>');
+  const ds = (await api(`/api/items/${doc.id}`)).revisions.find(r => r.id === revId).datasets;
+  const pdf = ds.find(d => d.original_name.endsWith('.pdf')), html = ds.find(d => d.original_name.endsWith('.html'));
+
+  const r = await fetch(`${BASE}/api/datasets/${pdf.id}/view`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.headers.get('content-type'), 'application/pdf');
+  assert.strictEqual(r.headers.get('content-disposition'), `inline; filename="${pdf.original_name}"`, 'im Browser, nicht als Download');
+  assert.match(await r.text(), /^%PDF/);
+  assert.strictEqual((await fetch(`${BASE}/api/datasets/${html.id}/view`)).status, 400, 'nur PDF inline — sonst liefe HTML im Browser');
+  assert.strictEqual((await fetch(`${BASE}/api/datasets/999999/view`)).status, 404);
+});

@@ -450,7 +450,6 @@ body {
   background: var(--bg2); border: 1px solid var(--line); color: var(--t1); font: 500 12px var(--sans); cursor: pointer; }
 .tb-user:hover { background: var(--bg3); border-color: var(--line3); }
 .tb-user-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tb-user-role { font: 500 10px var(--mono); color: var(--t3); }
 .who-overlay { position: fixed; inset: 0; z-index: 500; display: grid; place-items: center; padding: 24px 16px;
   background: rgba(10,12,16,.72); backdrop-filter: blur(3px); }
 .who-card { width: 100%; max-width: 560px; max-height: calc(100vh - 48px); overflow-y: auto; padding: 26px 24px 20px;
@@ -1276,3 +1275,6 @@ a { color: inherit; text-decoration: none; }
 .trm-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg1); font-size: 13px; }
 .trm-targets { font-size: 12px; color: var(--t3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trm-targets svg { width: 12px; height: 12px; vertical-align: -1px; }
+
+/* PDF-Vorschau bei Dokumenten (Datenblatt) */
+.pdf-preview { display: block; width: 100%; height: min(70vh, 640px); border: 1px solid var(--line); border-radius: var(--r); background: #fff; margin-bottom: 10px; }

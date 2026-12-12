@@ -46,7 +46,6 @@ function _renderUserChip() {
   el.style.borderColor = u?.color || '';
   el.innerHTML = u
     ? `${_avatar(u.name, 22, u.color)}<span class="tb-user-name">${esc(u.name)}</span>`
-      + (s.mode === 'team' ? `<span class="tb-user-role">${esc(ROLE_LABEL[u.role] || u.role)}</span>` : '')
     : '<span class="tb-user-name">' + _t('Wer ist dran?') + '</span>';
   el.title = (u?.job_title ? u.job_title + ' — ' : '') + (s.mode === 'team' ? _t('Person wechseln') : _t('Personen verwalten'));
 }

@@ -239,6 +239,7 @@ Implement (creates the revision to work in for each part) → Done.
   the data folder
 - **3D preview for STL and STEP**: STEP is meshed once with OpenCascade
   (`occt-import-js`, offline) and also stored under `thumbs/`
+- **PDF preview for documents** right in the data sheet, several PDFs selectable
 - **Data sheet tab**: description, source, key figures, print parameters, BOM summary,
   stock, free notes, QR code of the item number and last change at a glance
 - **Mind map**: dependencies as a graph: on the left the assemblies that use the item,

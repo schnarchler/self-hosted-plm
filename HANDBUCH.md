@@ -435,6 +435,8 @@ Für zugekaufte Kleinteile ohne eigene Konstruktion gibt es die **Normteile** (s
 
 **3D-Vorschau:** Im Datenblatt und in der Revision lassen sich STL- und STEP-Dateien (`.stp`, `.step`) drehen und zoomen. Eine STEP wandelt PLM beim ersten Öffnen einmal in ein Dreiecksnetz um — bei grossen Baugruppen dauert das ein paar Sekunden, danach geht es sofort. Für eine Baugruppe genügt der STEP-Export aus Solid Edge, eine zusätzliche STL ist nicht nötig.
 
+**PDF-Vorschau bei Dokumenten:** Liegt bei einem Dokument eine PDF in der gewählten Revision, zeigt das Datenblatt sie oben eingebettet an (blättern, zoomen und drucken mit den Knöpfen des Browsers). Bei mehreren PDFs wählt man oben rechts die Datei; **↗ Gross öffnen** zeigt sie in einem neuen Tab. Bei Parts und Baugruppen erscheint keine PDF-Vorschau, dort bleibt die 3D-Vorschau.
+
 ### 6.6 Datenblatt
 
 Der Tab **Datenblatt** zeigt Beschreibung, Quelle, Kennzahlen (Gewicht, Preis), Druckparameter,
@@ -703,6 +705,7 @@ Navigation → **Normteile** — Katalog für genormte Bauteile (DIN, ISO, EN, A
 | Hersteller | Bossard (bereits erfasste Hersteller werden vorgeschlagen) |
 
 **⧉ Duplizieren** legt eine Kopie an — praktisch für dieselbe Schraube in anderer Länge.
+**🗑** löscht das Normteil (auch aus allen Stücklisten) — nur Admins; anlegen und ändern dürfen alle.
 **↓ Export** exportiert den Katalog.
 
 ### Dateien
@@ -1411,14 +1414,14 @@ Sprache der Oberfläche, Schriftgrösse (Klein bis Sehr gross) und Farbdesign (*
 Wer was gemacht hat — für die Nachvollziehbarkeit, nicht als Schutz. Ohne Passwort.
 
 - **Allein:** Namen eintragen („Dein Name“). PLM fragt nie, wer dran ist; der Name steht in der Historie und bei Freigaben.
-- **Team (ab zwei Personen):** Beim Öffnen erscheint **Wer ist dran?** — ein Klick auf die eigene Kachel. Der Name steht oben rechts, ein Klick darauf wechselt die Person. Nach einer Pause (einstellbar, Standard 30 Minuten, 0 = nie) fragt PLM bei der nächsten Änderung einmal **Weiter als …?**; danach wird die Änderung ausgeführt.
+- **Team (ab zwei Personen):** Beim Öffnen erscheint **Wer ist dran?** — ein Klick auf die eigene Kachel. Der Name steht oben rechts (ohne Rolle), ein Klick darauf wechselt die Person. Nach einer Pause (einstellbar, Standard 30 Minuten, 0 = nie) fragt PLM bei der nächsten Änderung einmal **Weiter als …?**; danach wird die Änderung ausgeführt.
 - **Rollen:**
 
   | Rolle | Darf |
   |---|---|
   | **User** | ändern, aber nicht freigeben |
   | **Superuser** | zusätzlich freigeben (REL), als veraltet markieren (OBS), Änderungsanträge genehmigen |
-  | **Admin** | alles: Einstellungen, Personen, Stammdaten löschen, Sicherungen zurückspielen, ERP-Verlauf |
+  | **Admin** | alles: Einstellungen, Personen, Stammdaten und Normteile löschen, Sicherungen zurückspielen, ERP-Verlauf |
 
 - **PIN oder Passwort:** Jede Person kann unter Einstellungen eine eigene PIN setzen, ändern oder entfernen (mit der bisherigen PIN). Erlaubt sind 4 bis 64 Zeichen — Ziffern, Buchstaben und Sonderzeichen, also auch ein normales Passwort. Sie wird beim Wechsel zu dieser Person abgefragt, nicht beim Weitermachen nach einer Pause.
   - **Niemand kennt die PIN eines anderen:** PLM speichert nur einen nicht umkehrbaren Hash (scrypt mit eigenem Salt), nie den Text — auch nicht in Sicherungen oder in der Historie. Admins können die PIN einer anderen Person nur **zurücksetzen** (z. B. wenn sie vergessen ist); eine neue setzt die Person danach selbst. Eine E-Mail braucht es dafür nicht.

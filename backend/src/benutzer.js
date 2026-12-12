@@ -133,7 +133,7 @@ const ADMIN_ONLY = [
   /^POST \/api\/backups\/(restore-upload|[^/]+\/restore)$/, /^DELETE \/api\/backups\/[^/]+$/,
   /^POST \/api\/classifications\/rename$/,
   /^(POST|PUT|DELETE) \/api\/(printers|nozzles|material-presets)(\/\d+)?$/,
-  /^DELETE \/api\/(projects|items|customers|suppliers)\/\d+$/,
+  /^DELETE \/api\/(projects|items|customers|suppliers|standard-parts)\/\d+$/,
 ];
 // Lesen nur für Admins: ganze Datenbank, Sicherungen, Dateiablage auf der Platte
 const ADMIN_READ = [/^GET \/api\/(export|export-named|backups|file-index|feedback)$/, /^GET \/api\/backups\/[^/]+\/download$/,

@@ -437,6 +437,17 @@ test('Erinnerung: Tage mit Änderungen, aber ohne erfasste Zeit — je Person', 
   await ok(`/api/users/${dora.id}`, { method: 'PUT', body: { active: false }, cookie: anna });
 });
 
+test('Normteile: alle legen an und ändern, löschen nur Admins', async () => {
+  const sp = (await ok('/api/standard-parts', { method: 'POST', body: { designation: 'DIN 934 M3' }, cookie: ben })).body;
+  await ok(`/api/standard-parts/${sp.id}`, { method: 'PUT', body: { ...sp, unit_price: 0.02 }, cookie: ben });
+  for (const cookie of [ben, cleo]) {
+    const r = await req(`/api/standard-parts/${sp.id}`, { method: 'DELETE', cookie });
+    assert.strictEqual(r.status, 403, 'User und Superuser dürfen nicht löschen');
+    assert.strictEqual(r.body.error, 'Das dürfen nur Admins.');
+  }
+  await ok(`/api/standard-parts/${sp.id}`, { method: 'DELETE', cookie: anna });
+});
+
 test('Rückmeldungen: jeder reicht ein, nur Admins sehen und erledigen sie', async () => {
   const sent = { kind: 'BUG', text: 'Dropdown abgeschnitten\nim Dialog',
     context: { view: 'Projekte', item: '003-prt-003 – Abdeckung', errors: ['GET /api/x → 500 kaputt'], pin_hash: 'nicht übernehmen' } };

@@ -79,6 +79,20 @@ router.get('/api/datasets/:id/download', (req, res) => {
   res.download(fp, ds.original_name);
 });
 
+// PDF im Browser anzeigen (Vorschau bei Dokumenten). Nur PDF: andere Dateien
+// (z. B. HTML) inline auszuliefern, liesse sie im Browser laufen.
+router.get('/api/datasets/:id/view', (req, res) => {
+  const ds = get('SELECT * FROM datasets WHERE id=?', [req.params.id]);
+  if (!ds) return res.status(404).json({ error: 'Nicht gefunden' });
+  if (!/\.pdf$/i.test(ds.original_name || '')) return res.status(400).json({ error: 'Nur PDF-Dateien lassen sich so anzeigen' });
+  const fp = path.join(konfig.FILES_DIR, ds.filename);
+  if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Datei fehlt' });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'inline; filename="' + String(ds.original_name).replace(/["\r\n]/g, '') + '"');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.sendFile(fp);
+});
+
 router.put('/api/datasets/:id', (req, res) => {
   const { notes, original_name } = req.body;
   const ds = get('SELECT * FROM datasets WHERE id=?', [req.params.id]);

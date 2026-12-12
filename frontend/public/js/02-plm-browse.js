@@ -834,6 +834,22 @@ function _stlPreview(key, stls, top = '12px', url = d => `${API}/api/datasets/${
     </div>`;
 }
 
+// PDF-Vorschau bei Dokumenten: eingebettet, mehrere zur Auswahl, gross in neuem Tab
+const _isPdf = d => /\.pdf$/i.test(d?.original_name || '');
+const _pdfViewUrl = d => `${API}/api/datasets/${d.id}/view`;
+function _pdfPreview(key, pdfs, top = '0') {
+  if (!pdfs.length) return '';
+  const sel = pdfs.length > 1
+    ? `<select class="fs" style="width:auto;max-width:60%;font-size:13px;padding:2px 6px" onchange="_pdfSwitch('${key}', this.value)" aria-label="${_t('PDF wählen')}">
+        ${pdfs.map(d => `<option value="${_pdfViewUrl(d)}">${esc(d.original_name)}</option>`).join('')}</select>`
+    : '';
+  return `<div class="sep-label" style="margin-top:${top};display:flex;align-items:center;gap:8px">${_t('Vorschau')}
+      <span style="margin-left:auto;display:inline-flex;gap:6px;align-items:center">${sel}
+        <button class="btn btn-ghost btn-sm" onclick="window.open(document.getElementById('pdf-${key}').src, '_blank')" title="${_t('PDF in einem neuen Tab öffnen')}">${_t('↗ Gross öffnen')}</button></span></div>
+    <iframe id="pdf-${key}" class="pdf-preview" src="${_pdfViewUrl(pdfs[0])}" title="${esc(pdfs[0].original_name)}"></iframe>`;
+}
+function _pdfSwitch(key, url) { const f = document.getElementById('pdf-' + key); if (f) f.src = url; }
+
 // Erst starten, wenn der Tab sichtbar ist — in einem versteckten Tab hat die
 // Zeichenfläche noch keine Breite, das Modell käme verzerrt.
 function _initVisibleStl() {
@@ -1143,7 +1159,10 @@ function renderItemSheet(item, activeRevId) {
   // -- Slicer und 3D-Vorschau der gewählten Revision; ohne Datei nichts davon
   const modelFile = _slicerModelFile(rev);
   const slicerBtn = modelFile ? _slicerButton(modelFile, false) : '';
-  const stlBlock = rev ? _stlPreview('sheet' + rev.id, _stlFiles(rev, item), '0') : '';
+  // Dokumente: PDF-Vorschau statt 3D (bei Teilen und Baugruppen nicht nötig)
+  const stlBlock = !rev ? '' : item.item_type === 'doc'
+    ? _pdfPreview('sheet' + rev.id, (rev.datasets || []).filter(_isPdf))
+    : _stlPreview('sheet' + rev.id, _stlFiles(rev, item), '0');
 
   // -- QR-Code der Teilenummer: klein im Kopf, ein Klick zeigt ihn gross
   const qr = typeof qrSvg === 'function'

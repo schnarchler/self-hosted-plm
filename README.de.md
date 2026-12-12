@@ -217,6 +217,7 @@ ECO-Weg steht dort weiterhin zur Verfügung.
   `thumbs/` im Datenordner zwischengespeichert
 - **3D-Vorschau für STL und STEP** – STEP wird mit OpenCascade (`occt-import-js`, offline)
   einmal vernetzt und ebenfalls unter `thumbs/` abgelegt
+- **PDF-Vorschau bei Dokumenten** direkt im Datenblatt, mehrere PDFs zur Auswahl
 - **Datenblatt-Tab** – Beschreibung, Quelle, Kennzahlen, Druckparameter, Stücklisten-Kurzfassung,
   Lagerbestand, freie Notizen, QR-Code der Item-Nummer und letzte Änderung auf einen Blick
 - **Mindmap** – Abhängigkeiten als Graph: links die Baugruppen, die das Item verwenden,

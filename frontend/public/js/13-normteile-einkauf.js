@@ -69,7 +69,7 @@ async function openNormteilDetail(id) {
         <button class="btn btn-ghost btn-sm" onclick="openNormteilModal(${id})">${_t('✎ Bearbeiten')}</button>
         <button class="btn btn-ghost btn-sm" onclick="cloneNormteil(${id})">${_t('⧉ Duplizieren')}</button>
         <button class="btn btn-ghost btn-sm" onclick="reorderArticles([{kind:'std',id:${id}}])" title="${_t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung')}">${_t('🛒 Nachbestellen')}</button>
-        <button class="btn btn-red btn-sm" onclick="delNormteil(${id})">🗑</button>
+        ${isAdmin() ? `<button class="btn btn-red btn-sm" onclick="delNormteil(${id})" title="${_t('Normteil löschen (nur Admins)')}">🗑</button>` : ''}
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
         ${p.size     ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Grösse')}</div><span style="font-family:var(--mono)">${esc(p.size)}</span></div>` : ''}

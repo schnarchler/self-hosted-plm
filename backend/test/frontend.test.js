@@ -1503,3 +1503,18 @@ test('Erinnerung: Zeilen mit Tag, Änderungen und Vorschlägen, Namen escaped', 
   assert.match(h, /_trmFill\(1\)/);
   assert.match(h, /_trmSkip\(0\)/);
 });
+
+test('Datenblatt: PDF-Vorschau nur bei Dokumenten, mehrere zur Auswahl', () => {
+  const { ctx } = loadFrontend();
+  const vm = require('node:vm');
+  ctx._pdfs = [{ id: 7, original_name: 'a.pdf' }, { id: 8, original_name: 'b "x".PDF' }];
+  const h = vm.runInContext("_pdfPreview('sheet1', _pdfs)", ctx);
+  assert.match(h, /<iframe id="pdf-sheet1" class="pdf-preview" src="\/api\/datasets\/7\/view"/);
+  assert.match(h, /<option value="\/api\/datasets\/8\/view">b &quot;x&quot;\.PDF<\/option>/);
+  assert.strictEqual(vm.runInContext("_pdfPreview('sheet1', [_pdfs[0]])", ctx).includes('<select'), false, 'eine Datei: keine Auswahl');
+  assert.strictEqual(vm.runInContext("_pdfPreview('s', [])", ctx), '');
+  assert.strictEqual(vm.runInContext("['x.pdf','x.PDF','x.step','pdf'].map(n => _isPdf({ original_name: n })).join()", ctx), 'true,true,false,false');
+  // Nur Dokumente: Teile behalten die 3D-Vorschau
+  const src = read('js/02-plm-browse.js');
+  assert.match(src, /item\.item_type === 'doc'\s*\n?\s*\? _pdfPreview\(/);
+});
