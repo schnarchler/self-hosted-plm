@@ -2,6 +2,8 @@
 // Lieferschein.
 
 const express = require('express');
+const path = require('path');
+const fs = require('fs');
 const router = express.Router();
 
 module.exports = { router, attachDeliveredRevision, setDeliveryStatus };
@@ -452,4 +454,93 @@ router.get('/api/deliveries/:id/delivery-data', (req, res) => {
     attachDeliveredRevision(item, d.status === 'DELIVERED');
   });
   res.json(d);
+});
+
+// ── DRUCKDATEIEN IN EINEN ORDNER ──────────────────────────────
+// Alle Teile eines Produktionsauftrags zum Drucken: Kopien der Dateien in
+// <Checkout>/Produktion/<Nummer>/, die Stückzahl vorn im Namen (4x_…), dazu
+// _Inhalt.txt. Baugruppen werden in ihre Teile aufgelöst (Menge × Stückliste);
+// die STEP einer Baugruppe ist das zusammengebaute Modell und bleibt dann weg.
+// Revision: die der Position (fixiert oder aktiv), darunter jeweils die aktive.
+// Eine schon vorhandene, geänderte Datei (z. B. im Slicer gespeichert) bleibt.
+const PRINT_TYPES = { '3mf': ['.3mf'], stl: ['.stl'], step: ['.step', '.stp'], obj: ['.obj'] };
+const _safeName = s => String(s || '').replace(/[^a-zA-Z0-9äöüÄÖÜß _-]/g, '_').replace(/\s+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+const _fmtQty = q => String(Math.round(q * 1000) / 1000);
+function collectPrintParts(deliveryId, expand = true) {
+  const parts = new Map();   // revision_id → { item, rev, qty }
+  const add = (item, rev, qty, asm) => {
+    const k = rev.id;
+    const p = parts.get(k) || { item, rev, qty: 0, asm };
+    p.qty += qty;
+    parts.set(k, p);
+  };
+  const walk = (itemId, rev, qty, seen) => {
+    const item = get('SELECT id, item_number, name, item_type, short_code, COALESCE(phantom,0) AS phantom FROM items WHERE id=?', [itemId]);
+    if (!item || item.item_type === 'doc' || !rev || seen.has(item.id) || seen.size > 30) return;
+    const asm = item.item_type === 'asm';
+    if (!item.phantom) add(item, rev, qty, asm && expand);
+    if (!asm || !expand) return;
+    const next = new Set(seen).add(item.id);
+    for (const b of all('SELECT child_item_id, quantity FROM bom WHERE parent_rev_id=? ORDER BY COALESCE(position,id)', [rev.id]))
+      walk(b.child_item_id, getActiveRevision(b.child_item_id), qty * (parseFloat(b.quantity) || 1), next);
+  };
+  for (const di of all('SELECT * FROM delivery_items WHERE delivery_id=? AND item_id IS NOT NULL ORDER BY COALESCE(position,id)', [deliveryId])) {
+    const rev = di.revision_id ? get('SELECT * FROM revisions WHERE id=?', [di.revision_id]) : getActiveRevision(di.item_id);
+    walk(di.item_id, rev, parseFloat(di.quantity) || 1, new Set());
+  }
+  return [...parts.values()];
+}
+
+router.post('/api/deliveries/:id/print-files', async (req, res) => {
+  const d = get('SELECT * FROM deliveries WHERE id=?', [req.params.id]);
+  if (!d) return res.status(404).json({ error: 'Nicht gefunden' });
+  const types = (Array.isArray(req.body?.types) ? req.body.types : ['3mf', 'stl', 'step']).filter(t => PRINT_TYPES[t]);
+  if (!types.length) return res.status(400).json({ error: 'Bitte mindestens einen Dateityp wählen' });
+  const exts = types.flatMap(t => PRINT_TYPES[t]);
+  const { getCheckoutDir } = require('./checkout');
+  const konfig = require('./konfig');
+  const { printCode } = require('./kurzcode');
+  const dir = path.join(getCheckoutDir(), 'Produktion', _safeName(d.number) || 'Produktion-' + d.id);
+  try { fs.mkdirSync(dir, { recursive: true }); }
+  catch (e) { return res.status(500).json({ error: 'Ordner konnte nicht erstellt werden: ' + e.message }); }
+
+  const files = [], missing = [], lines = [];
+  for (const p of collectPrintParts(d.id, req.body?.expand !== false)) {
+    const ds = all('SELECT * FROM datasets WHERE revision_id=? ORDER BY id', [p.rev.id])
+      .filter(x => exts.includes(path.extname(x.original_name || '').toLowerCase()))
+      // Baugruppe aufgelöst: ihre STEP ist das zusammengebaute Modell
+      .filter(x => !(p.asm && ['.step', '.stp'].includes(path.extname(x.original_name).toLowerCase())));
+    const code = p.item.short_code ? printCode(p.item.short_code, p.rev.rev) : `${p.item.item_number}_rev${p.rev.rev}`;
+    const label = `${_fmtQty(p.qty)} × ${p.item.item_number} rev ${p.rev.rev} ${p.item.name || ''}`.trim();
+    if (!ds.length) { if (!p.asm) { missing.push({ item_number: p.item.item_number, name: p.item.name, rev: p.rev.rev }); lines.push(`${label}\n    — keine Druckdatei`); } continue; }
+    const perExt = {};
+    const names = [];
+    for (const x of ds) {
+      const ext = path.extname(x.original_name).toLowerCase();
+      perExt[ext] = (perExt[ext] || 0) + 1;
+      const name = `${_fmtQty(p.qty)}x_${_safeName(code)}${p.item.name ? '_' + _safeName(p.item.name) : ''}${perExt[ext] > 1 ? '_' + perExt[ext] : ''}${ext}`;
+      const src = path.join(konfig.FILES_DIR, x.filename), dest = path.join(dir, name);
+      let kept = false;
+      try {
+        if (!fs.existsSync(dest)) fs.copyFileSync(src, dest);
+        else kept = !fs.readFileSync(src).equals(fs.readFileSync(dest));
+      } catch { missing.push({ item_number: p.item.item_number, name: p.item.name, rev: p.rev.rev, error: true }); continue; }
+      files.push({ name, item_number: p.item.item_number, qty: p.qty, kept });
+      names.push(name + (kept ? '  (deine geänderte Fassung blieb)' : ''));
+    }
+    lines.push(`${label}\n${names.map(n => '    ' + n).join('\n')}`);
+  }
+  const head = [`Produktionsauftrag ${d.number}${d.title ? ' – ' + d.title : ''}`,
+    `Erstellt ${new Date().toLocaleString('de-CH')} aus dem PLM`, ''];
+  try { fs.writeFileSync(path.join(dir, '_Inhalt.txt'), [...head, ...lines, ''].join('\n')); } catch {}
+  log('delivery', d.id, 'Druckdateien ausgegeben', `${files.length} Dateien → ${dir}`);
+
+  let opened = false;
+  if (req.body?.open && files.length && require('./zugriff')._isLocalRequest(req)) {
+    const { launchProgram } = require('./programme');
+    const opener = process.platform === 'win32' ? 'explorer' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+    launchProgram({ cmd: opener, args: [] }, dir).catch(e => console.error('Ordner öffnen:', e.message));
+    opened = true;
+  }
+  res.json({ dir, files, missing, opened });
 });

@@ -169,6 +169,7 @@ async function openDeliveryDetail(id) {
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" onclick="openDeliveryModal(${id})">${_t('✏️ Bearbeiten')}</button>
         <button class="btn btn-ghost btn-sm" onclick="generateDeliveryDoc(${id})">${_t('&#128196; Lieferschein')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="openPrintFiles(${id})" title="${_t('Dateien aller Teile zum Drucken in einen Ordner kopieren')}">${_t('📂 Druckdateien')}</button>
         ${d.status === 'DRAFT'
           ? `<button class="btn btn-red btn-sm" onclick="delDelivery(${id})">${_t('🗑 Löschen')}</button>`
           : `<span style="font-size:13px;color:var(--t3);font-family:var(--mono)">${_t('🔒 Löschen nur unter Einstellungen → Datensätze löschen')}</span>`}
@@ -829,4 +830,60 @@ async function _doConsumeMaterial(deliveryId) {
     toast(e.message || _t('Abbuchen fehlgeschlagen'), 'err');
   }
   _nextMaterialOffer();
+}
+
+// ── DRUCKDATEIEN IN EINEN ORDNER ──────────────────────────────
+// Alle Teile des Produktionsauftrags (Baugruppen aufgelöst) als Kopien in
+// <Checkout>/Produktion/<Nummer>/ — statt jedes Teil einzeln zu suchen.
+const _PF_TYPES = [['3mf', '3MF'], ['stl', 'STL'], ['step', 'STEP']];
+const _pfSaved = () => { try { return JSON.parse(localStorage.getItem('plm.printTypes') || 'null') || ['3mf', 'stl', 'step']; } catch { return ['3mf', 'stl', 'step']; } };
+function openPrintFiles(deliveryId) {
+  const sel = new Set(_pfSaved());
+  _showDynModal(`<div class="modal" style="max-width:440px">
+    <div class="modal-head"><div class="modal-title">${_t('📂 Druckdateien ausgeben')}</div>
+      <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+      <div style="color:var(--t2)">${_t('Kopiert die Dateien aller Teile in einen Ordner im Checkout-Verzeichnis (Produktion → Nummer). Die Stückzahl steht vorn im Dateinamen, z. B. 4x_….')}</div>
+      <div class="fg"><label class="fl">${_t('Dateitypen')}</label>
+        <div style="display:flex;gap:14px">${_PF_TYPES.map(([k, l]) => `<label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" class="pf-type" value="${k}" ${sel.has(k) ? 'checked' : ''} style="width:15px;height:15px"> ${l}</label>`).join('')}</div></div>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="pf-expand" checked style="width:15px;height:15px">
+        ${_t('Baugruppen in ihre Teile auflösen')}</label>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="pf-open" checked style="width:15px;height:15px">
+        ${_t('Ordner danach öffnen')}</label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
+      <button class="btn btn-primary" onclick="_doPrintFiles(${deliveryId})">${_t('📂 Ausgeben')}</button>
+    </div>
+  </div>`);
+}
+async function _doPrintFiles(deliveryId) {
+  const types = [...document.querySelectorAll('.pf-type:checked')].map(c => c.value);
+  if (!types.length) return toast(_t('Bitte mindestens einen Dateityp wählen'), 'err');
+  try { localStorage.setItem('plm.printTypes', JSON.stringify(types)); } catch {}
+  const body = { types, expand: document.getElementById('pf-expand').checked, open: document.getElementById('pf-open').checked };
+  let r;
+  try { r = await api(`/api/deliveries/${deliveryId}/print-files`, 'POST', body); } catch { return; }
+  _hideDynModal();
+  if (r.files.length && !r.missing.length && !r.files.some(f => f.kept)) {
+    toast(_t('{n} Dateien ausgegeben', { n: r.files.length }) + (r.opened ? '' : ' — ' + r.dir), 'ok');
+    return;
+  }
+  _showDynModal(_printFilesResultHtml(r));
+}
+function _printFilesResultHtml(r) {
+  const kept = r.files.filter(f => f.kept);
+  return `<div class="modal" style="max-width:480px">
+    <div class="modal-head"><div class="modal-title">${_t('📂 Druckdateien')}</div>
+      <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+      <div>${esc(_t(r.files.length === 1 ? '1 Datei ausgegeben' : '{n} Dateien ausgegeben', { n: r.files.length }))}
+        <div style="font-family:var(--mono);font-size:12px;color:var(--t3);word-break:break-all;margin-top:2px">${esc(r.dir)}</div></div>
+      ${r.missing.length ? `<div class="st-notice">${_t('Ohne Druckdatei (in den gewählten Typen):')}
+        <ul style="margin:4px 0 0 18px;padding:0">${r.missing.map(m => `<li><span style="font-family:var(--mono)">${esc(m.item_number)}</span> rev ${esc(m.rev)} ${esc(m.name || '')}</li>`).join('')}</ul></div>` : ''}
+      ${kept.length ? `<div style="color:var(--t3)">${esc(_t('{n} Dateien lagen schon geändert im Ordner (z. B. im Slicer gespeichert) und blieben, wie sie sind.', { n: kept.length }))}</div>` : ''}
+    </div>
+    <div class="modal-foot"><button class="btn btn-primary" onclick="_hideDynModal()">${_t('OK')}</button></div>
+  </div>`;
 }

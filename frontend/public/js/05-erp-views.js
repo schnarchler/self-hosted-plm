@@ -1254,6 +1254,7 @@ async function loadOrderProduction(orderId, losId) {
         : d.material_consumed ? '<span class="chip" style="color:var(--green);border-color:var(--green-line)">' + _t('Material abgebucht') + '</span>' : ''}
       <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" onclick="generateDeliveryDoc(${d.id})">${_t('&#128196; Lieferschein')}</button>
+        <button class="btn btn-ghost btn-sm" onclick="openPrintFiles(${d.id})" title="${_t('Dateien aller Teile zum Drucken in einen Ordner kopieren')}">${_t('📂 Druckdateien')}</button>
         <button class="btn btn-ghost btn-sm" onclick="openDeliveryModal(${d.id})">${_t('✏️ Kopfdaten')}</button>
         ${lose.length === 1 ? `<button class="btn btn-ghost btn-sm" onclick="orderToDelivery(${orderId})" title="${_t('Weiterer Produktionsauftrag (Teillieferung)')}">${_t('＋ Produktionsauftrag')}</button>` : ''}
       </div>

@@ -843,6 +843,8 @@ auf diesem PC von Hand gelöscht wurden, trägt PLM beim nächsten Öffnen der �
 
 **Aufräumen:** Dateien im Hauptordner, die schon in PLM sind (als Item angelegt oder angehängt), bleiben zunächst liegen — falls eine Baugruppe im CAD noch auf sie verweist. Die Checkout-Übersicht listet sie unter „… sind schon in PLM“; **🧹 Aufräumen** löscht sie. Gelöscht wird nur, was inhaltlich gleich in PLM liegt (Prüfsumme). Ebenso räumt es **liegen gebliebene Ordner früherer Check-ins** weg (📁 in der Liste): Ordner mit der Nummer eines Items, aber ohne laufenden Checkout, deren Dateien alle schon in PLM sind oder die leer sind. Geänderte oder unbekannte Dateien, eigene Ordner und die Ordner aktiver Checkouts bleiben.
 
+**Produktionsordner:** «📂 Druckdateien» im Produktionsauftrag legt je Auftrag einen Ordner unter `Produktion` an; **🧹 Aufräumen** löscht die mit unveränderten Druckdateien, die mit eigenen Dateien nur über **Produktionsordner leeren…** (siehe 12).
+
 **Slicer-Ordner:** «Im Slicer öffnen» legt Arbeitskopien in den Ordner `Slicer` im Checkout-Verzeichnis.
 Unveränderte Arbeitskopien und alles, was inhaltlich schon in PLM liegt, löscht **🧹 Aufräumen** mit.
 Was der Slicer dort selbst gespeichert hat (G-Code, Slicer-Projekte mit angeordneten Teilen), ist
@@ -1085,6 +1087,27 @@ sonst aus den Druckparametern des Items, sonst aus dem Teilgewicht.
 - **Abbuchen** bucht vom Lot ab, **Nicht abbuchen** lässt alles unverändert.
 - Positionen ohne Gewicht werden getrennt aufgeführt und nicht gebucht.
 - Pro Produktionsauftrag wird nur einmal abgebucht.
+
+**📂 Druckdateien:** Im Produktionsauftrag (Produktion oder Tab **Produktion** im Auftrag) kopiert
+**📂 Druckdateien** die Dateien aller Teile in einen Ordner: `<Checkout-Verzeichnis>/Produktion/<Nummer>/`.
+- Dateitypen wählen: **3MF**, **STL**, **STEP** (die Wahl bleibt gespeichert).
+- **Baugruppen in ihre Teile auflösen** (vorgewählt): Statt der Baugruppe kommen ihre Teile, die
+  Menge × Stückliste, auch über mehrere Ebenen; dasselbe Teil zählt einmal mit der Gesamtmenge.
+  Die STEP der Baugruppe (das zusammengebaute Modell) bleibt dann weg, eine 3MF oder STL der
+  Baugruppe kommt mit. Dokumente und virtuelle Baugruppen werden übersprungen, Normteile gedruckt
+  nicht.
+- Die Stückzahl steht vorn im Dateinamen, danach Kurzcode und Name: `7x_P12-1_Fuss.stl`.
+  `_Inhalt.txt` listet alle Teile mit Revision und Dateien — und welche keine Druckdatei haben.
+- Revision: die der Position (von Hand gewählt oder beim Liefern fixiert), sonst die aktive; die
+  Teile einer Baugruppe in ihrer aktiven Revision.
+- Liegt eine Datei schon geändert im Ordner (z. B. im Slicer angeordnet und gespeichert), bleibt sie;
+  eine neue Revision hat ohnehin einen neuen Namen.
+- **Aufräumen:** Unter **Checkouts** löscht **🧹 Aufräumen** jeden Produktionsordner, der nur
+  unveränderte Druckdateien enthält (samt `_Inhalt.txt`) — sie lassen sich jederzeit neu ausgeben.
+  Ordner mit eigenen Dateien (im Slicer gespeichertes Projekt, G-Code) bleiben und stehen mit diesen
+  Dateien darunter; **Produktionsordner leeren…** löscht nach Rückfrage alle (nur auf dem PC, auf dem
+  das PLM läuft). Ist danach nichts mehr da, verschwindet auch der Ordner `Produktion`.
+- **Ordner danach öffnen** zeigt ihn im Explorer (nur auf dem PC, auf dem das PLM läuft).
 
 ### 12.5 Thermodrucker (Pipsta)
 

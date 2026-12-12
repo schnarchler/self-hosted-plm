@@ -183,6 +183,27 @@ function _slicerFiles() {
   }
   return r;
 }
+// Produktionsordner: „📂 Druckdateien“ legt je Produktionsauftrag einen Ordner
+// <Checkout>/Produktion/<Nummer>/ an (produktion.js). own: Dateien, die PLM
+// nicht hat (im Slicer gespeicherte Projekte, G-Code) — nur auf Wunsch löschen.
+function productionDir() { return path.join(getCheckoutDir(), 'Produktion'); }
+function _productionFolders() {
+  const root = productionDir(), r = [];
+  if (!_isDir(root)) return r;
+  for (const name of fs.readdirSync(root).sort()) {
+    if (name.startsWith('.')) continue;
+    const p = path.join(root, name);
+    try {
+      if (!fs.lstatSync(p).isDirectory()) continue;
+      const files = _leftoverFiles(p).filter(f => path.basename(f.p).toLowerCase() !== '_inhalt.txt');
+      const own = files.filter(f => f.other || !_contentInPlm(f.p, f.st)).map(f => path.relative(p, f.p));
+      r.push({ name, p, files: files.length, own });
+    } catch {}
+  }
+  return r;
+}
+const _productionScan = () => _productionFolders().map(({ name, files, own }) => ({ name, files, own }));
+
 const _slicerScan = () => {
   const s = _slicerFiles();
   return { in_plm: s.in_plm.map(({ name, size }) => ({ name, size })), other: s.other.map(({ name, size }) => ({ name, size })) };
@@ -280,10 +301,10 @@ router.post('/api/items/:id/checkout', (req, res) => {
 router.get('/api/checkout/scan', (req, res) => {
   try {
     const checkoutDir = getCheckoutDir();
-    if (!fs.existsSync(checkoutDir)) return res.json({ item_files: [], root_files: [], in_plm: [], leftovers: [], slicer: { in_plm: [], other: [] } });
+    if (!fs.existsSync(checkoutDir)) return res.json({ item_files: [], root_files: [], in_plm: [], leftovers: [], slicer: { in_plm: [], other: [] }, production: [] });
 
     const result = { item_files: [], root_files: [], in_plm: [], leftovers: _checkinLeftovers().map(({ name, files }) => ({ name, files })),
-      slicer: _slicerScan() };
+      slicer: _slicerScan(), production: _productionScan() };
     const entries = fs.readdirSync(checkoutDir);
 
     // Root-level files (not directories, not hidden). Was schon im PLM ist —
@@ -421,11 +442,19 @@ router.post('/api/checkout/import', (req, res) => {
 // Was PLM nicht hat, bleibt — ebenso die Ordner aktiver Checkouts. Im
 // Slicer-Ordner ebenso; slicer_all: true löscht dort auch den Rest (G-Code,
 // gespeicherte Slicer-Projekte) — nur auf diesem PC, der Ordner gehört zu ihm.
+// Produktionsordner: nur mit unveränderten Druckdateien weg, production_all: true
+// auch die mit eigenen Dateien (nur auf diesem PC).
 router.post('/api/checkout/cleanup', (req, res) => {
-  const all_ = !!req.body?.slicer_all;
+  const all_ = !!req.body?.slicer_all, prodAll = !!req.body?.production_all;
   if (all_ && !_isLocalRequest(req)) return res.status(403).json({ error: 'Der Slicer-Ordner lässt sich nur auf dem PC leeren, auf dem das PLM läuft.' });
+  if (prodAll && !_isLocalRequest(req)) return res.status(403).json({ error: 'Die Produktionsordner lassen sich nur auf dem PC leeren, auf dem das PLM läuft.' });
   const checkoutDir = getCheckoutDir();
-  const deleted = [], folders = [], failed = [], slicer = [];
+  const deleted = [], folders = [], failed = [], slicer = [], production = [];
+  for (const f of _productionFolders()) {
+    if (f.own.length && !prodAll) continue;
+    try { fs.rmSync(f.p, { recursive: true }); production.push(f.name); } catch { failed.push('Produktion/' + f.name); }
+  }
+  try { if (_isDir(productionDir()) && !fs.readdirSync(productionDir()).length) fs.rmdirSync(productionDir()); } catch {}
   const sl = _slicerFiles();
   for (const f of all_ ? [...sl.in_plm, ...sl.other] : sl.in_plm) {
     try { fs.unlinkSync(f.p); slicer.push(f.name); } catch { failed.push('Slicer/' + f.name); }
@@ -443,7 +472,7 @@ router.post('/api/checkout/cleanup', (req, res) => {
       } catch {}
     }
   }
-  res.json({ deleted, folders, failed, slicer });
+  res.json({ deleted, folders, failed, slicer, production });
 });
 
 router.get('/api/checkout/list', (req, res) => {

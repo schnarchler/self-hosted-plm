@@ -288,6 +288,8 @@ Implement (creates the revision to work in for each part) → Done.
   "Invoiced" is offered
 - **From stock without production**: book a line out of stock and skip production —
   it goes straight to “Made” and can be delivered
+- **Print files into one folder**: all parts of a production order (assemblies split up)
+  as 3MF/STL/STEP with the quantity in the file name, plus a contents list
 - **Material consumption on completion**: consumed raw material is calculated when setting
   "Delivered" and booked out of the lot after confirmation (see below)
 - **Traceability**: per production order line the revision, the material lot used and the

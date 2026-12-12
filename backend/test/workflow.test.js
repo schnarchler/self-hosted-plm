@@ -1516,3 +1516,72 @@ test('Aus dem Lager: Produktion überspringen, Position gleich hergestellt', asy
   assert.deepStrictEqual(r.deliveries_delivered.map(x => x.id ?? x), [d.id]);
   assert.strictEqual((await api(`/api/deliveries/${d.id}`)).status, 'DELIVERED');
 });
+
+test('Produktion: Druckdateien aller Teile in einen Ordner, Baugruppen aufgelöst', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Druckordner' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Fuss', item_type: 'prt' });
+  const ohne = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Ohne Datei', item_type: 'prt' });
+  const bg = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Gestell', item_type: 'asm' });
+  await uploadText(await firstRev(teil.id), 'fuss.stl', 'solid fuss\nendsolid fuss\n');
+  await uploadText(await firstRev(teil.id), 'fuss.step', 'ISO-10303-21; fuss');
+  await uploadText(await firstRev(bg.id), 'gestell.step', 'ISO-10303-21; gestell');
+  const bgRev = await firstRev(bg.id);
+  await api(`/api/revisions/${bgRev}/bom`, 'POST', { child_item_id: teil.id, quantity: 2, unit: 'Stk' });
+  await api(`/api/revisions/${bgRev}/bom`, 'POST', { child_item_id: ohne.id, quantity: 1, unit: 'Stk' });
+  const o = await api('/api/orders', 'POST', { title: 'Druckordner' });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Gestell', item_id: bg.id, quantity: 3, unit: 'Stk', unit_price: 10 });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Ersatzfuss', item_id: teil.id, quantity: 1, unit: 'Stk', unit_price: 2 });
+  const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+
+  const r = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['stl', 'step'] });
+  assert.strictEqual(r.dir, path.join((await api('/api/checkout-dir')).effective, 'Produktion', d.number));
+  const names = fs.readdirSync(r.dir).sort();
+  assert.deepStrictEqual(names.filter(n => !n.startsWith('_')).map(n => n.replace(/^(\d+x)_.*(\.\w+)$/, '$1$2')), ['7x.step', '7x.stl'],
+    'Fuss: 3 Gestelle × 2 + 1 Ersatz = 7; die STEP der Baugruppe bleibt weg');
+  assert.ok(names.includes('_Inhalt.txt'));
+  assert.match(fs.readFileSync(path.join(r.dir, '_Inhalt.txt'), 'utf8'), /Ohne Datei\n\s+— keine Druckdatei/);
+  assert.deepStrictEqual(r.missing.map(m => m.name), ['Ohne Datei']);
+  assert.strictEqual(r.opened, false, 'ohne open: kein Ordner geöffnet');
+
+  // Im Slicer geändert: bleibt beim nächsten Ausgeben stehen
+  const stl = path.join(r.dir, names.find(n => n.endsWith('.stl')));
+  fs.writeFileSync(stl, 'geändert');
+  const r2 = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['stl'] });
+  assert.deepStrictEqual(r2.files.map(f => f.kept), [true]);
+  assert.strictEqual(fs.readFileSync(stl, 'utf8'), 'geändert');
+
+  // Ohne Auflösen: die Baugruppe selbst (mit STEP), der Fuss nur als Ersatzteil
+  fs.rmSync(r.dir, { recursive: true });
+  const r3 = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['step'], expand: false });
+  assert.deepStrictEqual(r3.files.map(f => f.name.replace(/^(\d+x)_.*(\.\w+)$/, '$1$2')).sort(), ['1x.step', '3x.step']);
+  assert.strictEqual((await apiFails(`/api/deliveries/${d.id}/print-files`, 'POST', { types: [] })).status, 400);
+  fs.rmSync(r3.dir, { recursive: true });
+});
+
+test('Aufräumen: Produktionsordner mit unveränderten Druckdateien weg, eigene nur auf Wunsch', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Aufräumen Produktion' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Clip', item_type: 'prt' });
+  await uploadText(await firstRev(teil.id), 'clip.stl', 'solid clip-aufraeumen\nendsolid\n');
+  const o = await api('/api/orders', 'POST', { title: 'Aufräumen' });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Clip', item_id: teil.id, quantity: 2, unit: 'Stk', unit_price: 1 });
+  const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  const prodRoot = path.join((await api('/api/checkout-dir')).effective, 'Produktion');
+  const mine = async () => (await api('/api/checkout/scan')).production.find(p => p.name === d.number);
+
+  const r = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['stl'] });
+  assert.deepStrictEqual(await mine(), { name: d.number, files: 1, own: [] }, '_Inhalt.txt zählt nicht');
+  const c = await api('/api/checkout/cleanup', 'POST', {});
+  assert.ok(c.production.includes(d.number));
+  assert.ok(!fs.existsSync(r.dir), 'Ordner samt _Inhalt.txt gelöscht');
+  assert.ok(!fs.existsSync(prodRoot), 'leerer Produktion-Ordner verschwindet auch');
+
+  // Im Slicer gespeichertes Projekt: bleibt beim Aufräumen, weg erst mit production_all
+  await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['stl'] });
+  fs.writeFileSync(path.join(r.dir, 'platte.gcode'), 'G1 X0');
+  assert.deepStrictEqual((await mine()).own, ['platte.gcode']);
+  await api('/api/checkout/cleanup', 'POST', {});
+  assert.ok(fs.existsSync(path.join(r.dir, 'platte.gcode')), 'eigene Dateien bleiben');
+  const all = await api('/api/checkout/cleanup', 'POST', { production_all: true });
+  assert.ok(all.production.includes(d.number));
+  assert.ok(!fs.existsSync(r.dir));
+});
