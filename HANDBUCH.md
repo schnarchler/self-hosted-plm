@@ -198,7 +198,8 @@ Funktionen. Details stehen jeweils im verlinkten Kapitel.
    einheitlich um, z. B. `0001-prt-001_rev1_001.stl`, und erkennt den Dateityp selbst
    (STL/3MF/STEP → CAD, `.gcode` → GCODE, PDF, Bild …).
 3. Eine hochgeladene **3MF** liefert automatisch die Druckparameter (Schichthöhe, Füllung,
-   Temperaturen …).
+   Temperaturen …). Beim Hochladen füllt sie nur leere Felder; wird eine geänderte 3MF
+   **eingecheckt**, gelten ihre Werte und ersetzen die bisherigen.
 4. **Gewicht** in Gramm eintragen: Tab **Datenblatt** → **Allgemein** → **✏** neben Gewicht. Es wird für die Preiskalkulation gebraucht.
    Gewicht und Preis gelten für die gewählte Revision (siehe 6.9).
 
@@ -997,7 +998,7 @@ Fehlt eine Position des Auftrags in der Produktion, steht darunter ein Hinweis (
 
 **Beträge und Rundung:** Preise, Kosten und Zwischensummen stehen auf den Rappen genau — unter 1 Franken bei Bedarf mit bis zu 4 Stellen (z. B. ein Normteil zu CHF 0.035). Auf 5 Rappen gerundet wird nur der zu bezahlende Betrag: das Total des Auftrags, der Gesamtbetrag der Rechnung und das Total auf dem Bon.
 
-**Preise und Rabatte laufen mit:** Der Produktionsauftrag übernimmt Preis und Rabatt jeder Position und den Rabatt des ganzen Auftrags. Wird im Auftrag später ein Preis oder Rabatt geändert, ändert er sich auch im Produktionsauftrag (Eintrag im Verlauf). In der Produktion steht der Preis nach Rabatt, darunter der Listenpreis durchgestrichen mit den Rabatten; auch die Belege rechnen mit dem Preis nach Rabatt. Ein in der Produktion geänderter Preis geht zurück in den Auftrag, der Rabatt wird nur im Auftrag geändert.
+**Preise und Rabatte laufen mit:** Der Produktionsauftrag übernimmt Preis und Rabatt jeder Position und den Rabatt des ganzen Auftrags. Wird im Auftrag später ein Preis oder Rabatt geändert, ändert er sich auch im Produktionsauftrag (Eintrag im Verlauf). In der Produktion steht der Preis nach Rabatt, darunter der Listenpreis durchgestrichen mit den Rabatten; auch die Belege rechnen mit dem Preis nach Rabatt. Ein in der Produktion geänderter Preis geht zurück in den Auftrag, der Rabatt wird nur im Auftrag geändert. Auch das **Material** folgt dem Auftrag: Wird es dort geändert, wechselt es im Produktionsauftrag mit (eine Lot-Nr. des alten Materials fällt weg) — solange dort noch kein Material abgebucht und nichts geliefert ist. Ein in der Produktion gewähltes Material bleibt, bis das Material im Auftrag wieder geändert wird.
 
 **Zeit erfassen** — Tab **Zeiten** → **+ Eintrag** (wie 6.14, mit Person). Mit **Zeit verrechnen**
 kommt der Eintrag als Position auf die Rechnung, zum **Standard-Stundensatz** (Kundensatz), nicht zum

@@ -26,6 +26,8 @@ const { _contentInPlm, startEco } = require('./revisionen');
 const { assignShortCode } = require('./kurzcode');
 const { _thisPc, _isThisPc, _isDir } = require('./sperre');
 const { launchProgram } = require('./programme');
+const { apply3mfPrintSettings } = require('./datensaetze');
+const { thumbPath, meshPath } = require('./vorschau');
 
 // Der Checkout-Ordner gehört zum PC, nicht zu den Daten: Teilen sich
 // mehrere PCs ein Datenverzeichnis (Netzlaufwerk), hat jeder seinen eigenen.
@@ -607,10 +609,15 @@ function _checkinFile(rev, item, src) {
   const existingDs = get('SELECT * FROM datasets WHERE revision_id=? AND original_name=?', [rev.id, displayName]);
   if (existingDs) {
     trashFile(existingDs.filename);
+    try { fs.unlinkSync(thumbPath(existingDs)); } catch {}
+    try { fs.unlinkSync(meshPath(existingDs)); } catch {}
     run('DELETE FROM datasets WHERE id=?', [existingDs.id]);
   }
   runGetId('INSERT INTO datasets (revision_id,ds_type,filename,original_name,file_size,version,notes) VALUES (?,?,?,?,?,?,?)',
     [rev.id, guessType(src), stored, displayName, stat.size, '1', 'Check-in']);
+  // Geänderte 3MF: Druckparameter wie beim Hochladen auslesen — die neue Datei
+  // gilt, also auch schon gefüllte Werte aktualisieren
+  if (ext === '.3mf') apply3mfPrintSettings(rev.id, path.join(konfig.FILES_DIR, stored), displayName, { overwrite: true });
   return displayName;
 }
 

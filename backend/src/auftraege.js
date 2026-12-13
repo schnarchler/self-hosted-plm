@@ -301,20 +301,29 @@ function linkedDeliveryItemIds(oi) {
   return direct.concat(legacy);
 }
 
-// Preis und Rabatt der Auftragsposition in die Produktionspositionen
-function syncPriceFromOrderItem(orderItemId) {
+// Preis, Rabatt und Material der Auftragsposition in die Produktionspositionen.
+// prevMaterialId: Material der Auftragsposition vor der Änderung — übergibt nur,
+// wer die Auftragsposition ändert (undefined = Material dort nicht angefasst).
+function syncPriceFromOrderItem(orderItemId, prevMaterialId) {
   const oi = get('SELECT * FROM order_items WHERE id=?', [orderItemId]);
   if (!oi) return 0;
   const ids = linkedDeliveryItemIds(oi);
+  const newMat = oi.raw_material_id || null;
+  const matChanged = prevMaterialId !== undefined && (prevMaterialId || null) !== newMat;
   for (const id of ids) {
     const before = get('SELECT * FROM delivery_items WHERE id=?', [id]);
     run('UPDATE delivery_items SET unit_price=?, discount_pct=? WHERE id=?', [oi.unit_price ?? 0, oi.discount_pct || 0, id]);
-    // Material aus dem Auftrag, solange die Produktion keins hat und noch nichts abgebucht ist
-    if (oi.raw_material_id && !before.raw_material_id && !get('SELECT material_consumed AS c FROM deliveries WHERE id=?', [before.delivery_id])?.c)
-      run('UPDATE delivery_items SET raw_material_id=? WHERE id=?', [oi.raw_material_id, id]);
+    // Material folgt dem Auftrag: im Auftrag geändert, oder die Produktion hat noch
+    // keins. Abgebucht oder geliefert steht es fest (Rückverfolgung). Die Lot-Nr.
+    // gehört zum alten Material und fällt beim Wechsel weg.
+    const d = get('SELECT material_consumed, status FROM deliveries WHERE id=?', [before.delivery_id]);
+    const fixed = !d || d.material_consumed || d.status === 'DELIVERED';
+    if (!fixed && (before.raw_material_id || null) !== newMat && (matChanged || (newMat && !before.raw_material_id)))
+      run('UPDATE delivery_items SET raw_material_id=?, lot_number=NULL WHERE id=?', [newMat, id]);
     const after = get('SELECT * FROM delivery_items WHERE id=?', [id]);
-    if ((before.discount_pct || 0) !== (after.discount_pct || 0))
-      logChanges('delivery', before.delivery_id, before, after, [['discount_pct', 'Rabatt', 'pct']], 'Position geändert', _histPos(before) + ' (aus Auftrag): ');
+    logChanges('delivery', before.delivery_id, before, after,
+      [['discount_pct', 'Rabatt', 'pct'], ['raw_material_id', 'Material', 'material'], ['lot_number', 'Lot-Nr.']],
+      'Position geändert', _histPos(before) + ' (aus Auftrag): ');
   }
   return ids.length;
 }
@@ -349,7 +358,7 @@ router.put('/api/order-items/:id', (req, res) => {
   run(`UPDATE order_items SET ${ITEM_COLS.map(c => c + '=?').join(',')} WHERE id=?`, [...ITEM_COLS.map(c => f[c]), req.params.id]);
   // Bis das Ist übernommen ist, sind die Stunden der Position das Soll
   if (f.kind === 'design' && !before.actual_taken_at) run('UPDATE order_items SET planned_hours=quantity WHERE id=?', [req.params.id]);
-  const priceSynced = syncPriceFromOrderItem(req.params.id);
+  const priceSynced = syncPriceFromOrderItem(req.params.id, before.raw_material_id);
   const row = get('SELECT * FROM order_items WHERE id=?', [req.params.id]);
   if (before && row) logChanges('order', row.order_id, before, row, ORDER_ITEM_HIST, 'Position geändert', _histPos(before) + ': ');
   if (row) row.price_synced = priceSynced;

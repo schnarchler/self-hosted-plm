@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const router = express.Router();
 
-module.exports = { router };
+module.exports = { router, apply3mfPrintSettings };
 
 const konfig = require('./konfig');
 const { saveDb, run, get, all, runGetId } = require('./datenbank');
@@ -15,6 +15,30 @@ const { printSettingsFrom3mf, parse3mfSettings } = require('./dateiformate');
 const { rejectIfLocked } = require('./revisionsstand');
 const { log } = require('./historie');
 const { thumbPath, meshPath } = require('./vorschau');
+
+// 3MF enthält die Slicer-Konfiguration — Druckparameter automatisch übernehmen,
+// statt sie noch einmal von Hand einzutippen. Beim Hinzufügen werden nur leere
+// Felder gefüllt; overwrite (eine geänderte 3MF ersetzt die alte, z. B. beim
+// Einchecken) übernimmt alle Werte, die in der Datei stehen.
+function apply3mfPrintSettings(revId, filePath, displayName, { overwrite = false } = {}) {
+  try {
+    const parsed = parse3mfSettings(fs.readFileSync(filePath));
+    if (!parsed.settings) return 0;
+    const vals = printSettingsFrom3mf(parsed.settings);
+    const cur = get('SELECT * FROM print_settings WHERE revision_id=?', [revId]);
+    const empty = k => !cur || cur[k] === null || cur[k] === '';
+    const cols = Object.keys(vals).filter(k => vals[k] !== null && (overwrite ? !cur || String(cur[k]) !== String(vals[k]) : empty(k)));
+    if (!cols.length) return 0;
+    if (!cur) run('INSERT INTO print_settings (revision_id) VALUES (?)', [revId]);
+    run(`UPDATE print_settings SET ${cols.map(c => c + '=?').join(',')} WHERE revision_id=?`,
+      [...cols.map(c => vals[c]), revId]);
+    log('revision', revId, 'Druckparameter', `${cols.length} Werte aus ${displayName} ${overwrite ? 'aktualisiert' : 'übernommen'}`);
+    return cols.length;
+  } catch (e) {
+    console.error('3MF-Auswertung fehlgeschlagen:', e.message);
+    return 0;
+  }
+}
 
 router.post('/api/revisions/:revId/datasets', upload.single('file'), (req, res) => {
   const rev = get('SELECT * FROM revisions WHERE id=?', [req.params.revId]);
@@ -47,25 +71,8 @@ router.post('/api/revisions/:revId/datasets', upload.single('file'), (req, res) 
     [rev.id, dsType, req.file.filename, displayName, req.file.size, version || '1', finalNotes]);
   log('revision', rev.id, 'Datei hinzugefügt', displayName + ' (' + dsType + ')');
 
-  // 3MF enthaelt die Slicer-Konfiguration — Druckparameter automatisch
-  // uebernehmen, statt sie noch einmal von Hand einzutippen. Bereits
-  // gefuellte Felder bleiben unangetastet.
-  if (ext === '.3mf') {
-    try {
-      const parsed = parse3mfSettings(fs.readFileSync(path.join(konfig.FILES_DIR, req.file.filename)));
-      if (parsed.settings) {
-        const vals = printSettingsFrom3mf(parsed.settings);
-        const cur = get('SELECT * FROM print_settings WHERE revision_id=?', [rev.id]);
-        const cols = Object.keys(vals).filter(k => vals[k] !== null && (!cur || cur[k] === null || cur[k] === ''));
-        if (cols.length) {
-          if (!cur) run('INSERT INTO print_settings (revision_id) VALUES (?)', [rev.id]);
-          run(`UPDATE print_settings SET ${cols.map(c => c + '=?').join(',')} WHERE revision_id=?`,
-            [...cols.map(c => vals[c]), rev.id]);
-          log('revision', rev.id, 'Druckparameter', `${cols.length} Werte aus ${displayName} übernommen`);
-        }
-      }
-    } catch (e) { console.error('3MF-Auswertung fehlgeschlagen:', e.message); }
-  }
+  // Bereits gefüllte Druckparameter bleiben beim Hinzufügen unangetastet
+  if (ext === '.3mf') apply3mfPrintSettings(rev.id, path.join(konfig.FILES_DIR, req.file.filename), displayName);
 
   saveDb();
   res.json(get('SELECT * FROM datasets WHERE id=?', [id]));
