@@ -1278,3 +1278,50 @@ a { color: inherit; text-decoration: none; }
 
 /* PDF-Vorschau bei Dokumenten (Datenblatt) */
 .pdf-preview { display: block; width: 100%; height: min(70vh, 640px); border: 1px solid var(--line); border-radius: var(--r); background: #fff; margin-bottom: 10px; }
+
+/* ── HILFE (js/21-hilfe.js, auch allein in hilfe.html) ── */
+.tb-help { color: var(--t3); padding: 5px 9px; font-weight: 700; }
+.tb-help:hover { color: var(--t1); }
+.help-wrap { --help-side-h: calc(100vh - 170px); display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 28px; max-width: 1240px; }
+.help-side { position: sticky; top: 0; align-self: start; max-height: var(--help-side-h); display: flex; flex-direction: column; gap: 10px; }
+.help-toc { overflow-y: auto; min-height: 0; padding-bottom: 8px; }
+.help-toc a { display: block; padding: 4px 8px; border-radius: var(--r-xs); color: var(--t2); font-size: 13px; line-height: 1.4; }
+.help-toc a:hover { background: var(--bg3); color: var(--t1); }
+.help-toc a.help-toc-l3 { padding-left: 20px; color: var(--t3); font-size: 12.5px; }
+.help-hits-n { font-size: 12px; color: var(--t4); padding: 2px 8px 6px; }
+.help-toc a.help-hit-row span { display: block; margin-top: 2px; font-size: 12px; color: var(--t3); }
+.help-toc mark, .help-doc mark.help-hit { background: var(--amber-soft); color: var(--t1); border-radius: 2px; box-shadow: 0 0 0 1px var(--amber-line); }
+.help-doc { max-width: 880px; line-height: 1.65; color: var(--t2); font-size: 15px; }
+.help-doc h1, .help-doc h2, .help-doc h3, .help-doc h4 { color: var(--t1); line-height: 1.3; scroll-margin-top: 12px; border-radius: var(--r-xs); }
+.help-doc h1 { font-size: 24px; margin: 0 0 14px; }
+.help-doc h2 { font-size: 20px; margin: 34px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+.help-doc h3 { font-size: 16.5px; margin: 24px 0 8px; }
+.help-doc h4 { font-size: 15px; margin: 18px 0 6px; }
+.help-doc p { margin: 0 0 12px; }
+.help-doc ul, .help-doc ol { margin: 0 0 12px; padding-left: 24px; }
+.help-doc li { margin: 3px 0; }
+.help-doc li > ul, .help-doc li > ol { margin: 4px 0 6px; }
+.help-doc strong { color: var(--t1); }
+.help-doc a { color: var(--blue); }
+.help-doc a:hover { text-decoration: underline; }
+.help-doc code { font-family: var(--mono); font-size: .88em; background: var(--bg2); border: 1px solid var(--line); padding: 1px 5px; border-radius: var(--r-xs); }
+.help-doc pre { background: var(--bg1); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px 14px; overflow-x: auto; margin: 0 0 14px; line-height: 1.35; }
+.help-doc pre code { background: none; border: 0; padding: 0; font-size: 12.5px; }
+.help-doc blockquote { margin: 0 0 14px; padding: 8px 14px; border-left: 3px solid var(--blue); background: var(--blue-glow); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.help-doc blockquote p:last-child { margin-bottom: 0; }
+.help-doc hr { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
+.help-table { overflow-x: auto; margin: 0 0 14px; }
+.help-doc table { border-collapse: collapse; font-size: 14px; }
+.help-doc th, .help-doc td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.help-doc th { background: var(--bg2); color: var(--t1); }
+.help-flash { animation: helpFlash 1.6s ease-out; }
+@keyframes helpFlash { from { background: var(--blue-glow); box-shadow: 0 0 0 6px var(--blue-glow); } to { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .help-flash { animation: none; } }
+@media (max-width: 800px) {
+  .help-wrap { grid-template-columns: minmax(0, 1fr); }
+  .help-side { position: static; max-height: 40vh; }
+}
+.help-standalone .help-head { display: flex; align-items: center; gap: 12px; padding: 0 18px; height: 48px; flex-shrink: 0; background: var(--bg1); border-bottom: 1px solid var(--line); }
+.help-standalone .help-head .tabs { border-bottom: 0; background: transparent; align-self: stretch; }
+.help-standalone #help-body { flex: 1; overflow-y: auto; padding: 18px 22px 40px; }
+.help-standalone .help-wrap { --help-side-h: calc(100vh - 90px); }

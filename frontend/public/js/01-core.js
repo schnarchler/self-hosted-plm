@@ -492,6 +492,8 @@ document.addEventListener('keydown', e => {
     if (s) { s.focus(); s.select(); }
     return;
   }
+  // F1 → Hilfe zur aktuellen Ansicht
+  if (e.key === 'F1') { e.preventDefault(); openHelp(); return; }
   // Escape → close modal or detail panel
   if (e.key === 'Escape') {
     const dyn = document.getElementById('dynModal');
@@ -630,6 +632,7 @@ async function gotoView(v) {
   else if (v === 'normteile') await renderNormteile();
   else if (v === 'ecr') await renderEcrList();
   else if (v === 'purchasing') await renderPurchasing();
+  else if (v === 'help') await renderHelp();
 }
 
 // Such-Dropdowns (id="…-results", position:absolute) in Dialogen: .modal

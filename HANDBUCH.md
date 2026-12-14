@@ -245,7 +245,7 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  Logo  │  Suchfeld (Ctrl+K)  │ 💬 │ Name │ CAD │ ⬆ │ Beenden │  ← Topbar
+│  Logo  │  Suchfeld (Ctrl+K)  │ ? │ 💬 │ Name │ CAD │ ⬆ │ Beenden │  ← Topbar
 ├────────┼─────────────────────────────────────────────────────────┤
 │        │  Listenbereich                       │ Detail            │
 │  Nav   │  (links)                             │ (rechts)          │
@@ -264,6 +264,7 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 
 | Knopf | Funktion |
 |---|---|
+| **?** | Hilfe: dieses Handbuch, beim Kapitel zur gerade offenen Ansicht (auch mit **F1**) |
 | 💬 | Fehler melden oder Idee einreichen (ab zwei Personen, siehe 20) |
 | Name | Wer gerade arbeitet; Klick wechselt die Person (ab zwei Personen) |
 | **🖥 CAD** | Startet das CAD-Programm (siehe 20, CAD & Checkout) |
@@ -271,6 +272,17 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 | **■ Beenden** | Server beenden |
 
 **Hilfe in der Oberfläche:** Ein **?** neben einem Feld zeigt beim Überfahren eine kurze Erklärung.
+
+**Handbuch im Programm:** **Hilfe** unten in der Navigation, das **?** oben rechts oder **F1** öffnen
+dieses Handbuch — beim Kapitel zur Ansicht, in der man gerade ist (z. B. aus **Aufträge** Kapitel 11).
+- Links das Inhaltsverzeichnis; Tabs oben wechseln zwischen **Handbuch** und **Schnellstart**.
+- **Im Handbuch suchen…** listet die Abschnitte mit dem Begriff und markiert ihn im Text; ein Klick
+  springt zur Fundstelle, **Enter** zur ersten.
+- **↗ Eigenes Fenster** öffnet die Hilfe neben dem Programm, an derselben Stelle — zum Nachlesen
+  während der Arbeit. Auch der Startbildschirm hat einen Link **Handbuch & Schnellstart**.
+- Die Hilfe zeigt die Dateien `HANDBUCH.md` und `SCHNELLSTART.md` aus dem PLM-Ordner; nach einem
+  Update ist sie damit immer auf dem neuen Stand. In der englischen Oberfläche: Quick start und
+  das (deutsche) Handbuch.
 
 ---
 
@@ -1593,6 +1605,7 @@ Nach einem Update, das die Farbpalette betrifft: einmal **Einstellungen → Klas
 
 | Kürzel | Aktion |
 |--------|--------|
+| `F1` | Hilfe zur aktuellen Ansicht |
 | `Ctrl+K` | Suche öffnen |
 | `Enter` im Suchfeld | Kurzcode-Treffer öffnen |
 | `Escape` | Modal / Detail schliessen |

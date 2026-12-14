@@ -80,6 +80,7 @@ app.use(require('./src/lager').router);
 app.use(require('./src/normteile').router);
 app.use(require('./src/rohmaterial').router);
 app.use(require('./src/zeiten').router);
+app.use(require('./src/hilfe').router);
 
 // Alles andere ist die Oberfläche
 app.get('*', (req, res) => res.sendFile(path.join(FRONTEND_DIR, 'index.html')));

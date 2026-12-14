@@ -2691,6 +2691,19 @@ const I18N_EN = {
   'Update auf v{v} installieren': 'Install update to v{v}',
   'Update auf v{v} — Anleitung': 'Update to v{v} — instructions',
 
+  // ── 21-hilfe.js: Hilfe (Handbuch im Programm) ─────────────────
+  'Hilfe zu dieser Ansicht (F1)': 'Help for this view (F1)',
+  'Handbuch und Schnellstart (F1)': 'Manual and quick start (F1)',
+  'Handbuch & Schnellstart': 'Quick start & manual',
+  'Handbuch': 'Manual',
+  'Schnellstart': 'Quick start',
+  'Im Handbuch suchen…': 'Search the help…',
+  'Die Hilfe konnte nicht geladen werden.': 'The help could not be loaded.',
+  '1 Abschnitt': '1 section',
+  '{n} Abschnitte': '{n} sections',
+  'Hilfe in einem eigenen Fenster — zum Nachlesen neben der Arbeit': 'Help in a separate window — to read alongside your work',
+  '↗ Eigenes Fenster': '↗ Separate window',
+
   // ── Historie: Aktionen, die der Server aufzeichnet ────────────
   'Angebot erstellt': 'Quote created',
   'Artikel-Nr. vergeben': 'Item no. assigned',

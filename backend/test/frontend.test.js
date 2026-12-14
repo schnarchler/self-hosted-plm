@@ -1518,3 +1518,43 @@ test('Datenblatt: PDF-Vorschau nur bei Dokumenten, mehrere zur Auswahl', () => {
   const src = read('js/02-plm-browse.js');
   assert.match(src, /item\.item_type === 'doc'\s*\n?\s*\? _pdfPreview\(/);
 });
+
+// ── Hilfe im Programm (21-hilfe.js) ───────────────────────────
+const HELP = evalPart('js/21-hilfe.js', 'function _helpDocs(', '// ── Anzeige', '({ helpMarkdown, _helpSlug, HELP_ANCHOR_OF_VIEW })');
+const ROOT = path.join(__dirname, '..', '..');
+
+test('Hilfe: Markdown — Überschriften mit Anker wie GitHub, Listen, Tabellen, Code', () => {
+  const { html, headings } = HELP.helpMarkdown([
+    '# Titel', '## 6. PLM — Projekte & Items', '## Doppelt', '## Doppelt',
+    'Ein **fett über', 'zwei Zeilen** und `<code>` und <b>kein HTML</b>.', '',
+    '- eins', '  weiter', '  - verschachtelt', '- zwei', '',
+    '3. drei', '', '| A | B |', '|---|---|', '| `x` | [Link](#titel) |', '',
+    '> Zitat', '', '```', '<pre> bleibt', '```', '[Extern](https://example.com) [Readme](README.md#x)',
+  ].join('\n'));
+  assert.deepStrictEqual(headings.map(h => h.id), ['titel', '6-plm--projekte--items', 'doppelt', 'doppelt-1']);
+  assert.match(html, /<strong>fett über zwei Zeilen<\/strong>/);
+  assert.match(html, /<code>&lt;code&gt;<\/code>/);
+  assert.match(html, /&lt;b&gt;kein HTML&lt;\/b&gt;/, 'HTML wird angezeigt, nicht ausgeführt');
+  assert.match(html, /<ul><li>eins weiter\s*<ul><li>verschachtelt<\/li><\/ul><\/li><li>zwei<\/li><\/ul>/);
+  assert.match(html, /<ol start="3"><li>drei<\/li><\/ol>/);
+  assert.match(html, /<th>A<\/th><th>B<\/th>.*<td><code>x<\/code><\/td><td><a href="#titel" data-help-doc="" data-help-anchor="titel">Link<\/a><\/td>/s);
+  assert.match(html, /<blockquote><p>Zitat<\/p><\/blockquote>/);
+  assert.match(html, /<pre><code>&lt;pre&gt; bleibt<\/code><\/pre>/);
+  assert.match(html, /<a href="https:\/\/example\.com" target="_blank" rel="noopener">Extern<\/a>/);
+  assert.ok(!/README/.test(html.replace(/>Readme</, '')), 'Links auf Dateien ausserhalb der Hilfe bleiben Text');
+});
+
+test('Hilfe: alle Links und Kapitel zu den Ansichten zeigen auf eine Überschrift', () => {
+  const docs = {};
+  for (const f of ['HANDBUCH.md', 'SCHNELLSTART.md', 'QUICKSTART.md']) docs[f] = HELP.helpMarkdown(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+  const ids = f => new Set(docs[f].headings.map(h => h.id));
+  const bad = [];
+  for (const [f, d] of Object.entries(docs)) {
+    for (const [, doc, a] of d.html.matchAll(/data-help-doc="([^"]*)" data-help-anchor="([^"]*)"/g))
+      if (a && !ids(doc || f).has(a)) bad.push(`${f} → ${doc || f}#${a}`);
+    const text = d.html.replace(/<pre>[\s\S]*?<\/pre>|<code>[\s\S]*?<\/code>/g, '');
+    if (/\*\*|`/.test(text)) bad.push(`${f}: Markdown-Reste`);
+  }
+  for (const [view, a] of Object.entries(HELP.HELP_ANCHOR_OF_VIEW)) if (!ids('HANDBUCH.md').has(a)) bad.push(`Ansicht ${view} → #${a}`);
+  assert.deepStrictEqual(bad, []);
+});

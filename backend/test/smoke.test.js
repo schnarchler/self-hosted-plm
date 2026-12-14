@@ -61,6 +61,17 @@ test('Kunde und Auftrag anlegen', async () => {
   assert.equal(loaded.items.length, 2);
 });
 
+test('Hilfe: Handbuch und Schnellstart abrufbar, andere Dateien nicht', async () => {
+  const r = await fetch(BASE + '/hilfe/doc/HANDBUCH.md');
+  assert.strictEqual(r.status, 200);
+  assert.match(r.headers.get('content-type'), /text\/markdown/);
+  assert.match(await r.text(), /^# PLM & ERP — Handbuch/);
+  for (const f of ['SCHNELLSTART.md', 'QUICKSTART.md']) assert.strictEqual((await fetch(BASE + '/hilfe/doc/' + f)).status, 200, f);
+  for (const f of ['README.md', 'package.json', '..%2Fbackend%2Fpackage.json', '..%2F..%2Fplm.config'])
+    assert.strictEqual((await fetch(BASE + '/hilfe/doc/' + f)).status, 404, f);
+  assert.strictEqual((await fetch(BASE + '/hilfe.html')).status, 200, 'eigenes Fenster');
+});
+
 test('Positions-Bearbeitung behält die PLM-Verknüpfung (item_id)', async () => {
   const p = await api('/api/projects', 'POST', { name: 'Testprojekt' });
   const item = await api(`/api/projects/${p.id}/items`, 'POST', { name: 'Testteil', item_type: 'part' });
@@ -875,3 +886,4 @@ test('Automatisches Backup wurde beim Start angelegt', async () => {
     proc.kill();
   }
 });
+

@@ -25,6 +25,7 @@
   </div>
   <div class="tb-right">
     <button id="tb-time" class="btn btn-ghost btn-sm tb-time" onclick="onTimeButton()" title="Zeit erfassen oder Stoppuhr starten">⏱</button>
+    <button id="tb-help" class="btn btn-ghost btn-sm tb-help" onclick="openHelp()" title="Hilfe zu dieser Ansicht (F1)">?</button>
     <button id="tb-feedback" class="btn btn-ghost btn-sm tb-feedback" onclick="openFeedbackModal()" title="Fehler melden oder Idee einreichen" style="display:none">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
     </button>
@@ -116,6 +117,10 @@
     <button class="nav-item" id="ni-settings" onclick="gotoView('settings')">
       <svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       Einstellungen
+    </button>
+    <button class="nav-item" id="ni-help" onclick="openHelp()" title="Handbuch und Schnellstart (F1)">
+      <svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+      Hilfe
     </button>
     <div class="nav-ver"><span class="ver-pill" id="nav-ver" onclick="checkUpdateNow()"></span></div>
   </div>
@@ -910,5 +915,6 @@
 <script src="js/18-rueckverfolgung.js"></script>
 <script src="js/19-rueckmeldung.js"></script>
 <script src="js/20-zeiterfassung.js"></script>
+<script src="js/21-hilfe.js"></script>
 </body>
 </html>
