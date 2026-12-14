@@ -741,6 +741,15 @@ async function doBomImport(orderId) {
   openOrderDetail(orderId);
 }
 
+// Marge pro Stück: Preis nach Positionsrabatt minus Herstellkosten; ohne
+// Kosten oder Preis keine
+function _liMargin(price, discPct, costPerPiece) {
+  const p = parseFloat(price);
+  if (!(costPerPiece > 0) || !Number.isFinite(p)) return null;
+  const margin = p * (1 - (parseFloat(discPct) || 0) / 100) - costPerPiece;
+  return { margin, pct: margin / costPerPiece * 100 };
+}
+
 async function _doCalcLiCost() {
   const hint = document.getElementById('li-cost-hint');
   if (!hint) return;
@@ -812,6 +821,10 @@ async function _doCalcLiCost() {
 
   const totalPerPiece = total;
   const totalAll = total * qty;
+  // Marge mit dem Preis, wie er gerade im Feld steht — gleich wie in der
+  // Positionsliste: Preis nach Positionsrabatt minus Herstellkosten
+  const m = _liMargin(V('li-price'), V('li-disc'), total);
+  const marginColor = !m ? '' : m.margin < 0 ? 'var(--red)' : m.pct != null && m.pct < 15 ? 'var(--amber)' : 'var(--green)';
   hint.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:4px">
       ${rows.map(r => r.warn ? `
@@ -825,8 +838,12 @@ async function _doCalcLiCost() {
         <span style="color:var(--t3)">${_t('Kalkuliert / Stk')}${qty>1?` (× ${qty} = ${_t('{price} total', { price: fmtCHF(totalAll) })})`:''}:</span>
         <div style="display:flex;align-items:center;gap:8px">
           <strong style="font-family:var(--mono);color:var(--blue)">${fmtCHF(totalPerPiece)}</strong>
-          <button class="btn btn-primary btn-sm" onclick="set('li-price','${totalPerPiece.toFixed(2)}')">${_t('Als Preis übernehmen')}</button>
+          <button class="btn btn-primary btn-sm" onclick="set('li-price','${totalPerPiece.toFixed(2)}');_calcLiCost()">${_t('Als Preis übernehmen')}</button>
         </div>
+      </div>` : ''}
+      ${m ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <span style="color:var(--t3)">${_t('Marge / Stk')}${qty > 1 ? ` (× ${qty} = ${_t('{price} total', { price: fmtCHF(m.margin * qty) })})` : ''}:</span>
+        <strong style="font-family:var(--mono);color:${marginColor}">${fmtCHF(m.margin)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</strong>
       </div>` : ''}
     </div>`;
   hint.style.display = 'block';
@@ -903,8 +920,8 @@ function openLineItemModal(orderId, itemId) {
           if (mc.material > 0) parts.push(_t('Mat. {price}', { price: fmtCHF(mc.material) }));
           if (mc.machine  > 0) parts.push(_t('Druck {price}', { price: fmtCHF(mc.machine) }));
           if (mc.work     > 0) parts.push(_t('Arbeit {price}', { price: fmtCHF(mc.work) }));
-          const margin = li.unit_price != null ? li.unit_price - mc.total : null;
-          const marginPct = (margin != null && mc.total > 0) ? (margin / mc.total * 100) : null;
+          const lm = li.unit_price != null ? _liMargin(li.unit_price, li.discount_pct, mc.total) : null;
+          const margin = lm ? lm.margin : null, marginPct = lm ? lm.pct : null;
           const marginColor = margin == null ? 'var(--t3)' : margin < 0 ? 'var(--red)' : marginPct != null && marginPct < 15 ? 'var(--amber)' : 'var(--green)';
           hint.innerHTML = `<span style="color:var(--t3)">${_t('Herst./Stk.:')}</span> <strong>${fmtCHF(mc.total)}</strong>`
             + (parts.length ? ` <span style="color:var(--t4)">(${parts.join(' + ')})</span>` : '')

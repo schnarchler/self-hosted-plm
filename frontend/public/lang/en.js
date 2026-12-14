@@ -1622,6 +1622,7 @@ const I18N_EN = {
   'Kalkuliert / Stk': 'Calculated / pc',
   '{price} total': '{price} total',
   'Marge {price}': 'Margin {price}',
+  'Marge / Stk': 'Margin / pc',
   'Preis in 1 Produktionsposition übernommen': 'price taken over into 1 production line',
   'Preis in {n} Produktionspositionen übernommen': 'price taken over into {n} production lines',
   '(BOM)': '(BOM)',

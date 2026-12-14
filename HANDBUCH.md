@@ -1450,7 +1450,7 @@ Sprache der Oberfläche, Schriftgrösse (Klein bis Sehr gross) und Farbdesign (*
 Wer was gemacht hat — für die Nachvollziehbarkeit, nicht als Schutz. Ohne Passwort.
 
 - **Allein:** Namen eintragen („Dein Name“). PLM fragt nie, wer dran ist; der Name steht in der Historie und bei Freigaben.
-- **Team (ab zwei Personen):** Beim Öffnen erscheint **Wer ist dran?** — ein Klick auf die eigene Kachel. Der Name steht oben rechts (ohne Rolle), ein Klick darauf wechselt die Person. Nach einer Pause (einstellbar, Standard 30 Minuten, 0 = nie) fragt PLM bei der nächsten Änderung einmal **Weiter als …?**; danach wird die Änderung ausgeführt.
+- **Team (ab zwei Personen):** Beim Öffnen erscheint **Wer ist dran?** — ein Klick auf die eigene Kachel. Die Kacheln zeigen Name und Funktion, aber nicht, wer welche Rolle hat; **PIN** heisst, dass danach die PIN abgefragt wird. Der Name steht oben rechts (ohne Rolle), ein Klick darauf wechselt die Person. Nach einer Pause (einstellbar, Standard 30 Minuten, 0 = nie) fragt PLM bei der nächsten Änderung einmal **Weiter als …?**; danach wird die Änderung ausgeführt.
 - **Rollen:**
 
   | Rolle | Darf |

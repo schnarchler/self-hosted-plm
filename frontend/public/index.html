@@ -644,11 +644,11 @@
         <div class="fg"><label class="fl">Einheit</label>
           <select class="fs" id="li-unit"><option value="pcs">Stk</option><option>h</option><option>m</option><option>mm</option><option>g</option><option>kg</option><option value="set">Set</option><option value="flat">Pauschal</option></select>
         </div>
-        <div class="fg"><label class="fl">Einzelpreis (CHF)</label><input class="fi" id="li-price" type="number" step="0.01" value="0"></div>
+        <div class="fg"><label class="fl">Einzelpreis (CHF)</label><input class="fi" id="li-price" type="number" step="0.01" value="0" oninput="_calcLiCost()"></div>
       </div>
       <div id="li-cost-hint" style="display:none;margin:-4px 0 8px;padding:10px 12px;background:var(--bg3);border:1px solid var(--line2);border-radius:var(--r);font-size:13px;color:var(--t2)"></div>
       <div class="form-row cols2">
-        <div class="fg"><label class="fl">Rabatt (%)</label><input class="fi" id="li-disc" type="number" step="0.1" value="0" min="0" max="100"></div>
+        <div class="fg"><label class="fl">Rabatt (%)</label><input class="fi" id="li-disc" type="number" step="0.1" value="0" min="0" max="100" oninput="_calcLiCost()"></div>
         <div class="fg"><label class="fl">Notizen</label><input class="fi" id="li-notes" placeholder="optional"></div>
       </div>
       <input type="hidden" id="li-parent-id">

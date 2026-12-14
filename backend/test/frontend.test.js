@@ -766,7 +766,7 @@ test('Lieferanten: Website als Link, nur http(s)', () => {
 
 // ── Benutzer ──────────────────────────────────────────────────
 
-test('Benutzer: Kacheln escapen Namen, stehen immer alphabetisch, die bisherige Person ist markiert', () => {
+test('Benutzer: Kacheln escapen Namen, stehen immer alphabetisch, die bisherige Person ist markiert, ohne Rolle', () => {
   const users = [{ id: 3, name: 'Cleo', role: 'superuser' }, { id: 1, name: 'Anna', role: 'admin', has_pin: true },
     { id: 2, name: 'Ben <b>x</b>', role: 'user' }, { id: 4, name: 'bea', role: 'user' }];
   const h = WHO._whoTiles(users, 3);
@@ -774,8 +774,9 @@ test('Benutzer: Kacheln escapen Namen, stehen immer alphabetisch, die bisherige 
   const order = [...h.matchAll(/data-id="(\d+)"/g)].map(m => +m[1]);
   assert.deepStrictEqual(order, [1, 4, 2, 3], 'alphabetisch, Gross/Klein egal — auch die bisherige Person bleibt an ihrem Platz');
   assert.match(h, /who-tile current" data-id="3"/);
-  assert.match(h, /Admin · PIN/);
-  assert.match(h, /Superuser/);
+  // Beim Anmelden steht nicht, wer welche Rolle hat — nur, ob eine PIN abgefragt wird
+  assert.ok(!/Admin|Superuser|who-role/.test(h.replace(/who-badge[\s\S]*$/, '')), 'keine Rollen');
+  assert.strictEqual((h.match(/class="who-pin">PIN</g) || []).length, 1, 'PIN nur bei Anna');
   assert.ok(!h.includes('who-badge'), 'ohne offene Rückmeldungen keine Markierung');
   const withFb = WHO._whoTiles(users, null, 2);
   assert.strictEqual((withFb.match(/who-badge/g) || []).length, 1, 'nur beim Admin');
@@ -1557,4 +1558,16 @@ test('Hilfe: alle Links und Kapitel zu den Ansichten zeigen auf eine Überschrif
   }
   for (const [view, a] of Object.entries(HELP.HELP_ANCHOR_OF_VIEW)) if (!ids('HANDBUCH.md').has(a)) bad.push(`Ansicht ${view} → #${a}`);
   assert.deepStrictEqual(bad, []);
+});
+
+test('Auftragsposition: Marge folgt Preis und Rabatt im Dialog', () => {
+  const { _liMargin } = evalPart('js/07-erp-crud.js', 'function _liMargin(', 'async function _doCalcLiCost(', '({ _liMargin })');
+  assert.deepStrictEqual(_liMargin('20', '0', 10), { margin: 10, pct: 100 });
+  assert.deepStrictEqual(_liMargin('20', '10', 10), { margin: 8, pct: 80 }, 'nach Positionsrabatt, wie in der Liste');
+  assert.ok(_liMargin('8', '', 10).margin < 0);
+  assert.strictEqual(_liMargin('20', '0', 0), null, 'ohne Herstellkosten keine Marge');
+  assert.strictEqual(_liMargin('', '0', 10), null, 'ohne Preis keine Marge');
+  // Preis und Rabatt rechnen beim Tippen neu
+  const html = read('index.html');
+  for (const id of ['li-price', 'li-disc', 'li-qty']) assert.match(html, new RegExp(`id="${id}"[^>]*oninput="_calcLiCost\\(\\)"`), id);
 });
