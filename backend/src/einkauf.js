@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const router = express.Router();
 
-module.exports = { router, openPoForArticle };
+module.exports = { router, openPoForArticle, purchaseCostLines };
 
 const konfig = require('./konfig');
 const { run, tx, get, all, runGetId } = require('./datenbank');

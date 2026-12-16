@@ -1211,7 +1211,7 @@ test('Teile: alle Projekte in einer Liste, Filter nach Text und Typ', () => {
   } finally { global.document = prev; global.state.checkouts = []; }
 });
 
-test('Menü: Tabs unter einem Menüpunkt, ERP-Verlauf nur für Admins', () => {
+test('Menü: Tabs unter einem Menüpunkt, ERP-Verlauf und Kennzahlen nur für Admins', () => {
   const T = evalPart('js/08-ui-api.js', 'const LEFT_TAB_GROUPS', '// Neuer Inhalt links:', '({ setLeftTabs, NAV_OF_VIEW })');
   const el = { innerHTML: '', hidden: true };
   const prev = global.document, prevAdmin = global.isAdmin;
@@ -1226,7 +1226,13 @@ test('Menü: Tabs unter einem Menüpunkt, ERP-Verlauf nur für Admins', () => {
     assert.strictEqual(el.hidden, true, 'ohne Admin nur PLM — kein einzelner Tab');
     T.setLeftTabs('inventory', 'rawmaterials');
     assert.match(el.innerHTML, /Artikel[\s\S]*class="tab active"[^>]*>Rohmaterial/);
-    assert.deepStrictEqual(T.NAV_OF_VIEW, { erplog: 'changelog', rawmaterials: 'inventory', profit: 'orders', designplan: 'orders' });
+    T.setLeftTabs('dashboard', 'dashboard');
+    assert.strictEqual(el.hidden, true, 'ohne Admin keine Kennzahlen — kein einzelner Tab');
+    global.isAdmin = () => true;
+    T.setLeftTabs('dashboard', 'kpi');
+    assert.match(el.innerHTML, /Übersicht[\s\S]*class="tab active" onclick="gotoView\('kpi'\)">Kennzahlen</);
+    global.isAdmin = () => false;
+    assert.deepStrictEqual(T.NAV_OF_VIEW, { kpi: 'dashboard', erplog: 'changelog', rawmaterials: 'inventory', profit: 'orders', designplan: 'orders' });
     T.setLeftTabs('orders', 'designplan');
     assert.match(el.innerHTML, /Aufträge[\s\S]*class="tab active" onclick="gotoView\('designplan'\)">Konstruktion<[\s\S]*Kalkulation/);
   } finally { global.document = prev; global.isAdmin = prevAdmin; }
@@ -1570,4 +1576,48 @@ test('Auftragsposition: Marge folgt Preis und Rabatt im Dialog', () => {
   // Preis und Rabatt rechnen beim Tippen neu
   const html = read('index.html');
   for (const id of ['li-price', 'li-disc', 'li-qty']) assert.match(html, new RegExp(`id="${id}"[^>]*oninput="_calcLiCost\\(\\)"`), id);
+});
+
+test('Kennzahlen „Auf einen Blick“: rot vor gelb vor blau vor grün, nur was auffällt', () => {
+  const K = evalPart('js/22-kennzahlen.js', 'const _kpiChf', 'async function renderKpi(', '({ _kpiSignals })');
+  const base = () => ({
+    result: { revenue: 10000, purchases: 2000, gross: 8000, gross_pct: 80, labor: 3000, operating: 5000 },
+    previous: { revenue: 8000 },
+    money: { receivable_overdue: 0, receivable_overdue_count: 0, payable_overdue: 0 },
+    sales: { to_invoice: { count: 0, value: 0 }, backlog: 0, backlog_months: null, open_quotes: { expired: 0 } },
+    customers: { active: 4, top_share: 30 },
+    time: { hours: 100, billable_pct: 70 },
+  });
+  // Läuft gut: Umsatz über Vorjahr, guter Rohertrag
+  assert.deepStrictEqual(K._kpiSignals(base()).map(s => s.sev), ['good', 'good']);
+
+  const d = base();
+  d.result.operating = -500;
+  d.previous.revenue = 20000;
+  d.money = { receivable_overdue: 1200, receivable_overdue_count: 3, payable_overdue: 90 };
+  d.customers.top_share = 62;
+  d.sales = { to_invoice: { count: 2, value: 800 }, backlog: 500, backlog_months: 0.6, open_quotes: { expired: 1 } };
+  d.time.billable_pct = 35;
+  const sig = K._kpiSignals(d);
+  assert.deepStrictEqual(sig.map(s => s.sev), ['bad', 'bad', 'warn', 'warn', 'warn', 'warn', 'warn', 'info', 'info']);
+  assert.match(sig[0].text, /Ergebnis nach Arbeitszeit negativ/);
+  assert.match(sig[1].text, /Kundenrechnungen überfällig \(3\)/);
+  assert.ok(sig.some(s => /Klumpenrisiko/.test(s.text) && /62/.test(s.text)));
+  assert.ok(sig.some(s => /-50 % unter Vorjahr/.test(s.text)));
+  assert.ok(!sig.some(s => /Rohertrag/.test(s.text)), 'kein Lob bei negativem Ergebnis');
+
+  // Ein einziger Kunde; ohne Vorjahr kein Vergleich; wenig Stunden: keine Quote
+  const one = base();
+  one.customers = { active: 1, top_share: 100 };
+  one.previous = null;
+  one.time = { hours: 3, billable_pct: 0 };
+  assert.deepStrictEqual(K._kpiSignals(one).map(s => s.text), ['Der ganze Umsatz kommt von einem Kunden', 'Rohertrag 80 % vom Umsatz']);
+});
+
+test('Kennzahlen: Reiter neben dem Dashboard nur für Admins, mit Hilfe-Anker', () => {
+  const ui = read('js/08-ui-api.js');
+  assert.match(ui, /dashboard: \[\['dashboard', _t\('Übersicht'\)\], \['kpi', _t\('Kennzahlen'\)\]\]/);
+  assert.match(ui, /ADMIN_ONLY_VIEWS = new Set\(\['erplog', 'kpi'\]\)/);
+  assert.match(read('js/01-core.js'), /v === 'kpi'\) await renderKpi\(\)/);
+  assert.match(read('index.html'), /<script src="js\/22-kennzahlen.js"><\/script>/);
 });

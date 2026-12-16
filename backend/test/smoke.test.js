@@ -257,6 +257,60 @@ test('Zahlung: Kundenrechnung mit Fälligkeit aus den Zahlungsbedingungen, bezah
   await api(`/api/orders/${o.id}`, 'DELETE');
 });
 
+test('Kennzahlen: Umsatz netto, Einkauf, Arbeitszeit, Kunden, Zahlungsdauer, Angebote', async () => {
+  // Alles im Jahr 2015, damit andere Tests die Zahlen nicht verschieben
+  const today = new Date().toLocaleDateString('sv-SE');
+  const prevRate = (await api('/api/settings')).hourly_rate ?? '';
+  await api('/api/settings', 'PUT', { hourly_rate: '25' });
+  const a = await api('/api/customers', 'POST', { name: 'Kennzahl A' });
+  const o1 = await api('/api/orders', 'POST', { title: 'KZ 1', customer_id: a.id, include_tax: 1, tax_rate: 10, discount_pct: 10 });
+  await api(`/api/orders/${o1.id}/items`, 'POST', { description: 'Teil', quantity: 2, unit_price: 125 });   // 250 − 10 % = 225 netto
+  await api(`/api/orders/${o1.id}/status`, 'PUT', { status: 'CONFIRMED' });
+  await api(`/api/orders/${o1.id}/status`, 'PUT', { status: 'INVOICED' });
+  await api(`/api/orders/${o1.id}/payment`, 'PUT', { invoice_date: '2015-03-10', due_date: '2015-04-09', paid_at: '2015-03-20' });
+  const o2 = await api('/api/orders', 'POST', { title: 'KZ 2', customer_name_free: 'Laufkunde' });
+  await api(`/api/orders/${o2.id}/items`, 'POST', { description: 'Teil', quantity: 1, unit_price: 75 });
+  await api(`/api/orders/${o2.id}/status`, 'PUT', { status: 'INVOICED' });
+  await api(`/api/orders/${o2.id}/payment`, 'PUT', { invoice_date: '2015-05-05', due_date: '2015-06-04' });
+  const po = await api('/api/purchase-orders', 'POST', { supplier_name_free: 'KZ Lieferant', order_date: '2015-03-01' });
+  await api(`/api/purchase-orders/${po.id}/items`, 'POST', { description: 'Filament', quantity: 2, unit_price: 30 });
+  await api(`/api/purchase-orders/${po.id}/status`, 'PUT', { status: 'ORDERED' });
+  const te = await api('/api/time-entries', 'POST', { order_id: o2.id, date: '2015-03-02', hours: 4, billable: 0 });
+  // Angebote: eins angenommen, eins abgelehnt (heute entschieden)
+  const q1 = await api('/api/orders', 'POST', { title: 'KZ Angebot 1', status: 'QUOTE' });
+  const q2 = await api('/api/orders', 'POST', { title: 'KZ Angebot 2', status: 'QUOTE' });
+  await api(`/api/orders/${q1.id}/status`, 'PUT', { status: 'CONFIRMED' });
+  await api(`/api/orders/${q2.id}/status`, 'PUT', { status: 'DECLINED' });
+
+  const k = await api('/api/kpi?from=2015-01-01&to=2015-12-31');
+  assert.deepStrictEqual([k.result.revenue, k.result.invoices, k.result.purchases, k.result.gross, k.result.labor, k.result.operating],
+    [300, 2, 60, 240, 100, 140], 'netto ohne MwSt., nach Rabatt; Einkauf wie Ausgaben; 4 h × 25');
+  assert.strictEqual(k.months.length, 12);
+  assert.deepStrictEqual(k.months[2], { month: '2015-03', revenue: 225, purchases: 60 });
+  assert.deepStrictEqual(k.customers.top.map(c => [c.name, c.revenue]), [['Kennzahl A', 225], ['Laufkunde', 75]]);
+  assert.strictEqual(k.customers.top_share, 75);
+  assert.deepStrictEqual([k.money.pay_days, k.money.paid_count, k.money.paid_late], [10, 1, 0]);
+  assert.ok(k.money.receivable_overdue >= 75, 'KZ 2 ist überfällig');
+  assert.deepStrictEqual([k.time.hours, k.time.billable_pct, k.time.revenue_per_hour], [4, 0, 75]);
+  assert.deepStrictEqual(k.previous, { revenue: 0, purchases: 0, labor: 0, gross: 0, intake: 0 }, 'Vorjahr 2014');
+  assert.strictEqual(k.result.gross_pct, 80);
+
+  // Eingang und Angebote zählen am Tag der Bestätigung bzw. Entscheidung
+  const t = await api(`/api/kpi?from=${today}&to=${today}`);
+  assert.ok(t.sales.intake >= 225 && t.sales.intake_count >= 2, 'KZ 1 und das angenommene Angebot');
+  assert.ok(t.sales.quotes_won >= 1 && t.sales.quotes_lost >= 1);
+  assert.ok(t.sales.in_work.count >= 1, 'angenommenes Angebot ist in Arbeit');
+  // Ohne Zeitraum: kein Vorjahr, ungültige Daten werden ignoriert
+  const all = await api('/api/kpi?from=gestern');
+  assert.strictEqual(all.previous, null);
+  assert.ok(all.result.revenue >= 300);
+
+  await api(`/api/time-entries/${te.id}`, 'DELETE');
+  for (const o of [o1, o2, q1, q2]) await api(`/api/orders/${o.id}`, 'DELETE');
+  await api(`/api/purchase-orders/${po.id}`, 'DELETE');
+  await api('/api/settings', 'PUT', { hourly_rate: prevRate });
+});
+
 test('Bestellung: Lieferantenrechnung bezahlen, Belege anhängen, ansehen und löschen', async () => {
   const lf = await api('/api/suppliers', 'POST', { name: 'Beleg AG' });
   const po = await api('/api/purchase-orders', 'POST', { supplier_id: lf.id, order_date: '2019-06-01' });

@@ -14,7 +14,7 @@ function _helpDocs() {
 
 // Kapitel des Handbuchs zu jeder Ansicht (Anker wie auf GitHub)
 const HELP_ANCHOR_OF_VIEW = {
-  dashboard: '5-dashboard', projects: '6-plm--projekte--items', parts: '6-plm--projekte--items',
+  dashboard: '5-dashboard', kpi: '51-kennzahlen', projects: '6-plm--projekte--items', parts: '6-plm--projekte--items',
   normteile: '7-normteile', ecr: 'änderungsanträge-ecr', orders: '11-aufträge', designplan: '11-aufträge',
   deliveries: '12-produktion', rawmaterials: '13-rohmaterial', customers: '14-kunden', inventory: '15-lager',
   purchasing: '16-einkauf--bestellwesen', profit: '17-kalkulation', search: '18-suche',

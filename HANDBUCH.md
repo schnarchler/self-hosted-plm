@@ -314,6 +314,24 @@ Bis acht Zeilen, darunter „+ … weitere“.
 
 **Datenbank** (ganz unten): PLM (Projekte, Baugruppen, Teile, Dokumente, freigegeben, Normteile, Revisionen), ERP (Kunden, Aufträge, geliefert, erfasste Zeit), Daten (Dateien, Grösse der Datenbank, letzte Sicherung — grün, wenn sie nicht älter als 36 Stunden ist —, PLM-Version) und seit wann PLM im Einsatz ist.
 
+### 5.1 Kennzahlen
+
+Dashboard → Reiter **Kennzahlen** — wie das Geschäft läuft: die Zahlen, die eine Geschäftsleitung wissen will. Nur für Admins; wer allein arbeitet, sieht sie immer.
+
+- **Zeitraum:** **Dieses Jahr**, **Letztes Jahr**, **Letzte 12 Monate**, **Alles** oder eigene Daten (Von – Bis). Mit Zeitraum steht jeweils der Vergleich zum Vorjahr (derselbe Zeitraum ein Jahr früher) dabei.
+- **Auf einen Blick:** was auffällt, das Wichtigste zuerst — rot (**!**) Ergebnis negativ, Kundenrechnungen überfällig; gelb (**▲**) Lieferantenrechnungen überfällig, Umsatz deutlich unter Vorjahr, ein Kunde mit über der Hälfte des Umsatzes (Klumpenrisiko), Auftragsbestand unter einem Monat, weniger als die Hälfte der Zeit verrechenbar; blau (**i**) geliefert, aber nicht fakturiert, wie lange der Auftragsbestand reicht, abgelaufene Angebote; grün (**✓**) Umsatz über Vorjahr, Rohertrag ab 50 %.
+- **Kacheln:** **Umsatz** (fakturiert, netto), **Rohertrag** (Umsatz − Einkauf), **Ergebnis** (Rohertrag − Arbeitszeit) und **Offene Posten** (was Kunden schulden minus was zu bezahlen ist).
+- **Umsatz und Einkauf pro Monat:** Balken je Monat, Umsatz blau, Einkauf grau; Darüberfahren zeigt die Beträge, **Als Tabelle** alle Zahlen.
+- **Vertrieb:** Auftragseingang (im Zeitraum bestätigte Aufträge), gewonnene Angebote (angenommen ÷ entschieden), offene Angebote, Aufträge in Arbeit, geliefert und noch nicht fakturiert, und wie viele Monate der Auftragsbestand beim bisherigen Umsatz reicht.
+- **Geld:** was Kunden schulden und was zu bezahlen ist, Überfälliges rot, und die durchschnittliche Zahlungsdauer der im Zeitraum bezahlten Rechnungen.
+- **Kunden:** die fünf mit dem meisten Umsatz und ihr Anteil, wie viele Kunden Umsatz brachten und wie viele neu erfasst wurden.
+- **Arbeitszeit:** erfasste Stunden, davon verrechenbar, Umsatz pro Stunde und die Kosten (kalkulatorisch), bei mehreren Personen auch je Person.
+- **Lager & Einkauf:** Lagerwert heute (Lagerartikel zum Stückpreis, Rohmaterial zum Preis des letzten Wareneingangs) und der Einkauf im Zeitraum.
+
+Ein Klick auf eine Zeile öffnet die passende Liste — z. B. die offenen Rechnungen, die Aufträge „Geliefert“ oder die Ausgaben im Einkauf.
+
+**So wird gerechnet:** Umsatz sind fakturierte Aufträge am Rechnungsdatum, netto ohne MwSt., mit verrechneter Arbeitszeit — wie auf der Rechnung. Einkauf ist derselbe Betrag wie unter Einkauf → **Ausgaben** (siehe 16.8). Arbeitszeit zählt zum Satz der Person, sonst zum Standard-Stundensatz; Stunden ganz ohne Satz zählen nicht mit. Offene Posten, Angebote, Auftragsbestand und Lager gelten für heute, nicht für den Zeitraum. Das ist eine vereinfachte Sicht für die Führung, keine Buchhaltung: Abschreibungen, Miete oder Steuern kennt PLM nicht.
+
 ---
 
 ## 6. PLM — Projekte & Items

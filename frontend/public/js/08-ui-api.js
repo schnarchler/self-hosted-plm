@@ -140,16 +140,19 @@ function setLeftHeader(title, actionsHtml) {
 // Mehrere Ansichten unter einem Menüpunkt: Tabs unter der Kopfzeile.
 // tabs: [[view, Bezeichnung], …]; ein Klick wechselt über gotoView.
 const LEFT_TAB_GROUPS = {
+  dashboard: [['dashboard', _t('Übersicht')], ['kpi', _t('Kennzahlen')]],
   changelog: [['changelog', 'PLM'], ['erplog', 'ERP']],
   inventory: [['inventory', _t('@tab:Artikel')], ['rawmaterials', _t('Rohmaterial')]],
   orders:    [['orders', _t('Aufträge')], ['designplan', _t('Konstruktion')], ['profit', _t('Kalkulation')]],
 };
 // Welcher Menüpunkt zu einer Ansicht gehört, die als Tab unter einem anderen steht
-const NAV_OF_VIEW = { erplog: 'changelog', rawmaterials: 'inventory', profit: 'orders', designplan: 'orders' };
+const NAV_OF_VIEW = { kpi: 'dashboard', erplog: 'changelog', rawmaterials: 'inventory', profit: 'orders', designplan: 'orders' };
+// ERP-Verlauf und Kennzahlen nur für Admins (allein arbeitend: immer)
+const ADMIN_ONLY_VIEWS = new Set(['erplog', 'kpi']);
 function setLeftTabs(group, current) {
   const el = document.getElementById('left-tabs');
   if (!el) return;
-  const tabs = LEFT_TAB_GROUPS[group].filter(([v]) => v !== 'erplog' || isAdmin());   // ERP-Verlauf nur für Admins
+  const tabs = LEFT_TAB_GROUPS[group].filter(([v]) => !ADMIN_ONLY_VIEWS.has(v) || isAdmin());
   el.innerHTML = tabs.map(([v, label]) =>
     `<button class="tab${v === current ? ' active' : ''}" onclick="gotoView('${v}')">${label}</button>`).join('');
   el.hidden = tabs.length < 2;

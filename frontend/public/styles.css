@@ -1263,6 +1263,25 @@ a { color: inherit; text-decoration: none; }
 .db-tile .db-mono { font-size: 20px; font-weight: 650; }
 .db-tile span:last-child { font-size: 12.5px; color: var(--t3); }
 .db-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+/* Kennzahlen (22-kennzahlen.js): Hinweise mit Zeichen, Monatsbalken, Tabelle */
+/* Einkauf im Monatsverlauf: neutrales Grau, gegen das Blau des Umsatzes
+   geprüft (dataviz-Validator, auch bei Farbschwäche) — je Theme eigene Mischung */
+:root { --kpi-buy: color-mix(in srgb, var(--t4) 75%, var(--bg1)); }
+:root[data-theme="angepasst"] { --kpi-buy: color-mix(in srgb, var(--t4) 60%, var(--bg1)); }
+.kpi .partner-kpis { margin-bottom: 0; }
+.kpi .partner-kpi { padding: 11px 14px; }
+.kpi .partner-kpi-val { font-size: 21px; font-weight: 650; }
+.kpi .partner-kpi-sub { font-size: 12px; }
+.kpi-signal { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 13.5px; }
+.kpi-sig-icon { flex-shrink: 0; width: 18px; height: 18px; border: 1.5px solid; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; }
+.kpi-chart { display: flex; align-items: flex-end; gap: 4px; height: 134px; overflow-x: auto; padding-bottom: 2px; }
+.kpi-month { flex: 1; min-width: 30px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border-radius: 6px; cursor: default; }
+.kpi-month:hover { background: var(--bg2); }
+.kpi-bars { width: 100%; display: flex; justify-content: center; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line); }
+.kpi-month > span { font-size: 10px; color: var(--t4); }
+.kpi-table { margin-top: 10px; font-size: 13px; }
+.kpi-table summary { cursor: pointer; color: var(--t3); font-size: 12.5px; }
+.kpi-table table { margin-top: 6px; }
 .db-inset { background: var(--bg0); border-radius: 10px; padding: 12px 14px; }
 .db-stats3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
 .db-stats3.db-stats2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

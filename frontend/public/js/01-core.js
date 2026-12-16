@@ -632,6 +632,7 @@ async function gotoView(v) {
   else if (v === 'normteile') await renderNormteile();
   else if (v === 'ecr') await renderEcrList();
   else if (v === 'purchasing') await renderPurchasing();
+  else if (v === 'kpi') await renderKpi();
   else if (v === 'help') await renderHelp();
 }
 

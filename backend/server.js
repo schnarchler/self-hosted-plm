@@ -64,6 +64,7 @@ app.use(require('./src/rueckverfolgung').router);
 app.use(require('./src/aenderungen').router);
 app.use(require('./src/rueckmeldung').router);
 app.use(require('./src/dashboard').router);
+app.use(require('./src/kennzahlen').router);       // Kennzahlen (nur Admins)
 app.use(require('./src/suche').router);
 app.use(require('./src/klassifizierung').router);
 app.use(require('./src/historie').router);

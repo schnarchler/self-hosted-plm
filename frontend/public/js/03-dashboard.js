@@ -129,6 +129,7 @@ async function _dashDeliver(id) {
 async function renderDashboard() {
   const today = new Date().toLocaleDateString(LOCALE, { weekday:'long', day:'numeric', month:'long', year:'numeric' });
   setLeftHeader('Dashboard', `<button class="btn btn-ghost btn-sm" onclick="renderDashboard()" title="${_t('Aktualisieren')}">↺</button>`);
+  setLeftTabs('dashboard', 'dashboard');
   closeDetail();
   setLeftBody(`<div class="empty"><div class="empty-icon" style="font-size:20px;opacity:.4">⏳</div><div class="empty-text" style="font-size:13px">${_t('Lade…')}</div></div>`);
   const d = await api('/api/dashboard');
