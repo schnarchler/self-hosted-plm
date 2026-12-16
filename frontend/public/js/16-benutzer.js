@@ -83,7 +83,7 @@ function _whoTiles(users, currentId, openFeedback = 0) {
       ${_avatar(u.name, 44, u.color)}
       <span class="who-name">${esc(u.name)}</span>
       ${u.job_title ? `<span class="who-job">${esc(u.job_title)}</span>` : ''}
-      ${u.has_pin ? '<span class="who-pin">PIN</span>' : ''}
+      ${u.has_pin ? '<span class="who-pin-tag">PIN</span>' : ''}
       ${u.role === 'admin' && openFeedback > 0 ? `<span class="who-badge" title="${esc(_t(openFeedback === 1
         ? '1 offene Rückmeldung — als Admin anmelden, um sie zu bearbeiten'
         : '{n} offene Rückmeldungen — als Admin anmelden, um sie zu bearbeiten', { n: openFeedback }))}">✉ ${openFeedback}</span>` : ''}

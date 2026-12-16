@@ -776,7 +776,10 @@ test('Benutzer: Kacheln escapen Namen, stehen immer alphabetisch, die bisherige 
   assert.match(h, /who-tile current" data-id="3"/);
   // Beim Anmelden steht nicht, wer welche Rolle hat — nur, ob eine PIN abgefragt wird
   assert.ok(!/Admin|Superuser|who-role/.test(h.replace(/who-badge[\s\S]*$/, '')), 'keine Rollen');
-  assert.strictEqual((h.match(/class="who-pin">PIN</g) || []).length, 1, 'PIN nur bei Anna');
+  assert.strictEqual((h.match(/class="who-pin-tag">PIN</g) || []).length, 1, 'PIN nur bei Anna');
+  // .who-pin ist das PIN-Formular im Dialog (querySelector('.who-pin')) — eine
+  // Kachel mit dieser Klasse stünde davor, und die PIN-Abfrage bräche ab
+  assert.ok(!/class="[^"]*\bwho-pin\b(?!-)/.test(h), 'keine Kachel mit der Klasse des PIN-Formulars');
   assert.ok(!h.includes('who-badge'), 'ohne offene Rückmeldungen keine Markierung');
   const withFb = WHO._whoTiles(users, null, 2);
   assert.strictEqual((withFb.match(/who-badge/g) || []).length, 1, 'nur beim Admin');
