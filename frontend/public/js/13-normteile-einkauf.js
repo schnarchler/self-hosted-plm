@@ -105,8 +105,9 @@ async function openNormteilDetail(id) {
 }
 
 async function uploadNtFiles(stdPartId, input) {
-  const files = Array.from(input.files);
-  if (!files.length) return;
+  const files = await prepareImageUploads(input.files);
+  input.value = '';
+  if (!files?.length) return;
   try {
     for (const file of files) {
       const fd = new FormData(); fd.append('file', file);
@@ -770,8 +771,9 @@ function _poFilesHtml(po) {
       <input type="file" style="display:none" multiple accept=".pdf,image/*,.doc,.docx,.xls,.xlsx,.txt,.eml,.msg" onchange="uploadPoFiles(${po.id}, this)"></label>`;
 }
 async function uploadPoFiles(poId, input) {
-  const files = Array.from(input.files);
-  if (!files.length) return;
+  const files = await prepareImageUploads(input.files);
+  input.value = '';
+  if (!files?.length) return;
   try {
     for (const file of files) {
       const fd = new FormData(); fd.append('file', file);
@@ -1126,7 +1128,9 @@ async function confirmPoReceive() {
     return { id: l.id, qty: l.qty, link, lots: _isRmLink(l.link) ? l.lots : [],
       update_price: !!_rcvPriceChange(l) && l.update_price !== false && l.qty > 0 };
   });
-  const files = Array.from(document.getElementById('rcv-files')?.files || []);
+  // Bilder: Original oder komprimiert — abgebrochen bleibt der Dialog offen
+  const files = await prepareImageUploads(document.getElementById('rcv-files')?.files);
+  if (!files) return;
   let po;
   try { po = await api(`/api/purchase-orders/${r.po.id}/receive`, 'POST', { delivery_note: r.ls, complete: r.complete, lines }); }
   catch { return; }   // api() meldet den Fehler, der Dialog bleibt offen

@@ -589,8 +589,8 @@ function renderProjectDocs(p) {
 }
 
 async function uploadDocs(input, projectId) {
-  const files = Array.from(input.files);
-  if (!files.length) return;
+  const files = await prepareImageUploads(input.files);
+  if (!files?.length) { input.value = ''; return; }
   try {
     for (const file of files) {
       const fd = new FormData();

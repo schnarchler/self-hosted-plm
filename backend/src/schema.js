@@ -570,6 +570,8 @@ function applySchema() {
   try { datenbank.db.run('ALTER TABLE items ADD COLUMN phantom INTEGER DEFAULT 0'); } catch {}
   // Eigenschaften je Klassifizierung (Werkstoff, Hersteller …) als JSON { Feld-ID: Wert }
   try { datenbank.db.run('ALTER TABLE items ADD COLUMN attributes TEXT DEFAULT NULL'); } catch {}
+  // Geplanter Absatz (Stück) — Kalkulation: Entwicklungszeit pro Stück, sonst gilt der verkaufte
+  try { datenbank.db.run('ALTER TABLE items ADD COLUMN planned_qty REAL DEFAULT NULL'); } catch {}
   // Jeder je vergebene Kurzcode bleibt hier reserviert — auch nach dem
   // Löschen des Teils, damit ein alter Aufdruck nie auf ein neues Teil zeigt.
   datenbank.db.run(`CREATE TABLE IF NOT EXISTS short_codes (
@@ -671,6 +673,12 @@ function applySchema() {
   // „Geliefert" fixiert, 'migration' = nachträglich aus dem Lieferdatum ermittelt.
   try { datenbank.db.run('ALTER TABLE delivery_items ADD COLUMN revision_id INTEGER DEFAULT NULL'); } catch {}
   try { datenbank.db.run('ALTER TABLE delivery_items ADD COLUMN rev_fixed TEXT DEFAULT NULL'); } catch {}
+  // Effektive Herstellung der Position (Total für alle Stück): Druckzeit, Filament,
+  // Arbeitszeit (Rüsten, Nacharbeit); filaments_json = Gramm pro Filament (Mehrfarbendruck)
+  try { datenbank.db.run('ALTER TABLE delivery_items ADD COLUMN actual_print_h REAL DEFAULT NULL'); } catch {}
+  try { datenbank.db.run('ALTER TABLE delivery_items ADD COLUMN actual_filament_g REAL DEFAULT NULL'); } catch {}
+  try { datenbank.db.run('ALTER TABLE delivery_items ADD COLUMN actual_work_h REAL DEFAULT NULL'); } catch {}
+  try { datenbank.db.run('ALTER TABLE delivery_items ADD COLUMN actual_filaments_json TEXT DEFAULT NULL'); } catch {}
   // Zeiterfassung: Von/Bis-Uhrzeit (HH:MM), wenn die Stunden daraus berechnet
   // wurden. NULL = nur die Dauer wurde eingegeben.
   try { datenbank.db.run('ALTER TABLE time_entries ADD COLUMN start_time TEXT DEFAULT NULL'); } catch {}

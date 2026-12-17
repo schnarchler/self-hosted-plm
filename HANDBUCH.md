@@ -197,6 +197,12 @@ Funktionen. Details stehen jeweils im verlinkten Kapitel.
 2. Dateien ins Feld ziehen oder auswählen (mehrere gleichzeitig möglich). PLM benennt sie
    einheitlich um, z. B. `0001-prt-001_rev1_001.stl`, und erkennt den Dateityp selbst
    (STL/3MF/STEP → CAD, `.gcode` → GCODE, PDF, Bild …).
+   **Bilder** (JPG, PNG, WebP): Beim Hochladen fragt PLM **Originalgrösse** oder **Komprimieren** und
+   zeigt, wie gross die Bilder komprimiert wären. Komprimieren verkleinert auf höchstens 2500 px an
+   der längsten Kante und speichert als JPG (Bilder mit Transparenz als PNG). Ein Handyfoto wird so
+   meist 80–90 % kleiner; Kamera- und Ortsangaben im Foto fallen weg. Die letzte Wahl ist beim
+   nächsten Mal vorgewählt (Enter). Dieselbe Frage kommt bei Projektdokumenten, Normteil-Dateien,
+   Belegen im Einkauf und beim Wareneingang.
 3. Eine hochgeladene **3MF** liefert automatisch die Druckparameter (Schichthöhe, Füllung,
    Temperaturen …). Beim Hochladen füllt sie nur leere Felder; wird eine geänderte 3MF
    **eingecheckt**, gelten ihre Werte und ersetzen die bisherigen.
@@ -1077,8 +1083,33 @@ Tabs: **Positionen**, **Details**, **Rückverfolgung**, **Verlauf**.
 - **Rohmaterial** und **Lot-Nr.** — woraus das Teil gedruckt wird (statt Farbe in die Notiz). Zur Wahl stehen die Lots mit Restbestand, die älteste zuerst; die Lot-Nr. kann auch offen bleiben und erst beim Liefern gewählt werden. Das Rohmaterial füllt die manuellen Druckparameter vor (Material, Farbe, Temperaturen) und bietet den Einkaufspreis an. Kommt die Position aus einem Auftrag, ist das Rohmaterial der Auftragsposition schon eingetragen. Ist das Material abgebucht (12.4), stehen Rohmaterial und Lot-Nr. fest
 - **3MF-Import** oder manuelle Druckparameter (Schichthöhe, Füllung, Stützen, Düse, Temperaturen, Filamentgewicht, Druckdauer)
 - **Drucker** und **Düse** separat wählen
+- **Effektive Herstellung** — was die Position wirklich gebraucht hat, als **Total für alle Stück**:
+  **Druckzeit (h)**, **Filament (g)** und **Arbeitszeit (h)** (Rüsten, Entfernen, Nacharbeit). Darunter steht der
+  Wert pro Stück und der Plan. Leer gilt der Plan (Druckparameter der Position, sonst des Teils). Die Werte lassen
+  sich jederzeit ändern, auch nach der Lieferung; jede Änderung steht im Verlauf.
 
 Fertigungs- und Kundenhinweise des Items (siehe 6.7) stehen an der Position. Rohmaterial und Lot-Nr. stehen als 🧵-Chip in der Zeile, auf dem Lieferschein, auf den Etiketten und auf dem Vollbeleg.
+
+**Geslicte 3MF (Bambu Studio, OrcaSlicer):** Ist die Datei nach dem Slicen gespeichert, liest **3MF Import**
+Druckzeit, Filament pro Farbe und die Anzahl Teile auf der Platte. PLM rechnet auf die Menge der Position um:
+8 Teile auf der Platte, 6 h 30 min, 184 g → bei 40 Stück **32.5 h** und **920 g**. Ändert sich danach die Menge,
+rechnen die Werte aus der 3MF mit; einen von Hand geänderten Wert lässt PLM stehen. Bei Mehrfarbendruck stehen die
+Gramm pro Farbe an der Position (🎨). Abgezogen wird das Total vom Rohmaterial der Position — mehrere Rohmaterialien
+pro Position gibt es noch nicht. Eine 3MF ohne Slicing-Ergebnis liefert nur die Druckparameter; aus PrusaSlicer
+geht es, wenn der G-Code in der Datei steckt. Lädst du eine geslicte 3MF an der **Revision** hoch, kommen Druckdauer
+und Filamentgewicht **pro Stück** (Platte ÷ Teile) in die Druckparameter des Teils — wie die übrigen Werte nur in
+leere Felder.
+
+**Wo die effektiven Werte gelten:**
+- **Materialabzug** (12.4): das erfasste Filament, vor allen geplanten Werten.
+- **Position:** grüne Zeile **Effektiv** mit Zeit, Filament, Arbeit und **Herstellkosten** (gesamt und pro Stück):
+  Filament × Preis der letzten Lieferung des Rohmaterials, Druckzeit × Druckerkosten pro Stunde, Arbeitszeit ×
+  Standard-Stundensatz. Was nicht erfasst ist, kommt aus dem Plan. Der Drucker kommt aus den Druckparametern der
+  Position — auch wenn sein Name nur im Profil der 3MF steckt („P1S“ in „Bambu Lab P1S 0.4 nozzle“) —, sonst aus der
+  Auftragsposition, sonst der einzige angelegte. Findet PLM keinen, steht **⚠ Druckzeit ohne Druckerkosten** da.
+  Bei mehreren Positionen steht darunter das Total des Produktionsauftrags.
+- **Kalkulation** (17): **Ø Herst.-kosten** rechnet mit den effektiven Kosten, sobald ein Produktionsauftrag des
+  Teils welche hat (**Ist**, Tooltip mit Stückzahl und Plan), sonst mit der Schätzung aus den Aufträgen.
 
 ### 12.2 Drucken
 
@@ -1110,8 +1141,8 @@ Jede Position mit PLM-Item zeigt neben der Item-Nummer ihre Revision:
 ### 12.4 Materialabzug beim Abschliessen
 
 Wird ein Produktionsauftrag auf **Geliefert** gesetzt, rechnet PLM das verbrauchte Rohmaterial vor
-und zeigt eine Aufstellung. Das Gewicht pro Stück kommt aus dem Filamentgewicht der Position,
-sonst aus den Druckparametern des Items, sonst aus dem Teilgewicht.
+und zeigt eine Aufstellung. Das Gewicht kommt aus dem effektiven Filament der Position (12.1),
+sonst aus dem Filamentgewicht der Position, sonst aus den Druckparametern des Items, sonst aus dem Teilgewicht.
 
 - Mengen und Lot sind im Dialog korrigierbar; vorgeschlagen ist die Lot-Nr. der Position, sonst das älteste Lot.
 - Vorgeschlagen wird nur, was Rohmaterial hat; für die Umrechnung in Spulen braucht das Rohmaterial ein **Gewicht** (volle Spule, z. B. 1000 g).
@@ -1388,6 +1419,12 @@ Navigation → **Aufträge** → Tab **Kalkulation** — Übersicht aller Parts 
 | **Stk. verkauft** | Gesamtmenge aus allen Aufträgen |
 | **Umsatz** | Gesamtumsatz dieses Items |
 | **Gewinn total** | Umsatz − (Kosten × verkaufte Stück) |
+| **Entwicklung** | Erfasste Zeit am Teil zum Stundensatz der Person, darunter die Stunden. Bei Baugruppen zählt die Zeit an allen Teilen der Stückliste mit. Stunden ohne Satz stehen orange mit „ohne Stundensatz“ |
+| **Absatz** | Mit wie vielen Stück du rechnest. Leer = die verkauften Stück (stehen grau im Feld). Eintippen und Enter — die Zeile rechnet neu, der Wert bleibt gespeichert |
+| **Kosten/Stk.** | Herstellkosten + Entwicklung pro Stück (Entwicklung ÷ Absatz, darunter „davon … Entw.“). Rot, wenn das über dem Verkaufspreis liegt |
+| **Geht auf ab** | Ab so vielen Stück deckt der Verkaufspreis auch die Entwicklung: Entwicklung ÷ (Verkaufspreis − Herstellkosten), aufgerundet. Grün = der Absatz reicht, orange = noch nicht (Tooltip: wie viele fehlen), **nie** = der Preis deckt nicht einmal die Herstellkosten |
+
+**Ohne Aufträge** rechnen die neuen Spalten mit den Herstellkosten aus den Druckeinstellungen (Filament + Maschine, ohne Arbeit) und dem Verkaufspreis des Artikels — so lässt sich ein Preis schon vor dem ersten Auftrag prüfen. Der Tooltip auf **Kosten/Stk.** sagt, woher die Zahlen kommen.
 
 **CSV-Export** — oben links → **↓ CSV** (z. B. für Excel)
 

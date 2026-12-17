@@ -1253,13 +1253,15 @@ function buildUploadName(originalName, itemNumber, rev, index) {
 
 async function doUpload() {
   if (!upFiles.length) return toast(_t('Keine Datei ausgewählt'),'err');
+  const files = await prepareImageUploads(upFiles);   // Bilder: Original oder komprimiert
+  if (!files) return;
   const revId = V('up-rev-id');
   const itemNumber = state.uploadItemNumber || '';
   const rev = state.uploadRev || '';
   document.getElementById('upBtn').textContent = _t('Hochladen...');
   try {
-    for (let i = 0; i < upFiles.length; i++) {
-      const f = upFiles[i];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
       const newName = itemNumber ? buildUploadName(f.name, itemNumber, rev, i) : f.name;
       // Rename file by creating a new File object with the new name
       const renamedFile = itemNumber ? new File([f], newName, { type: f.type }) : f;
@@ -1274,7 +1276,7 @@ async function doUpload() {
     return;
   }
   document.getElementById('upBtn').textContent = _t('Hochladen');
-  toast(_t(upFiles.length === 1 ? '1 Datei hochgeladen' : '{n} Dateien hochgeladen', { n: upFiles.length }),'ok');
+  toast(_t(files.length === 1 ? '1 Datei hochgeladen' : '{n} Dateien hochgeladen', { n: files.length }),'ok');
   closeModal('uploadModal');
   if (state.item) await switchRev(state.item.id, parseInt(revId));
 }

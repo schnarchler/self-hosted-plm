@@ -807,7 +807,7 @@
         <div class="fg"><label class="fl">Beschreibung *</label><input class="fi" id="dim-desc" placeholder="Bezeichnung des Items"></div>
       </div>
       <div class="form-row cols3">
-        <div class="fg"><label class="fl">Menge</label><input class="fi" id="dim-qty" type="number" value="1" min="1" step="1"></div>
+        <div class="fg"><label class="fl">Menge</label><input class="fi" id="dim-qty" type="number" value="1" min="1" step="1" oninput="_dimQtyChanged()"></div>
         <div class="fg"><label class="fl">Einheit</label>
           <select class="fs" id="dim-unit"><option value="pcs">Stk</option><option value="set">Set</option><option>m</option><option>g</option><option>kg</option></select>
         </div>
@@ -828,6 +828,19 @@
         </div>
       </div>
       <div id="dim-rm-hint" style="font-size:12px;color:var(--t4);margin-top:4px"></div>
+      <!-- Effektive Herstellung: Total für alle Stück der Position -->
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+        <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:6px">
+          <span class="fl" style="margin:0">Effektive Herstellung</span>
+          <span id="dim-act-for" style="font-size:12px;color:var(--t4)"></span>
+        </div>
+        <div class="form-row cols3">
+          <div class="fg"><label class="fl">Druckzeit (h)</label><input class="fi" id="dim-act-print" type="number" min="0" step="0.01" oninput="_dimActEdited('print')"></div>
+          <div class="fg"><label class="fl">Filament (g)</label><input class="fi" id="dim-act-fil" type="number" min="0" step="0.1" oninput="_dimActEdited('fil')"></div>
+          <div class="fg"><label class="fl">Arbeitszeit (h)</label><input class="fi" id="dim-act-work" type="number" min="0" step="0.05" oninput="_dimActEdited('work')" title="Rüsten, Entfernen, Nacharbeit — für alle Stück zusammen"></div>
+        </div>
+        <div id="dim-act-hint" style="font-size:12px;color:var(--t4);line-height:1.5"></div>
+      </div>
       <!-- Print settings: 3MF or Manual -->
       <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
         <div style="display:flex;gap:4px;margin-bottom:10px">
@@ -917,5 +930,6 @@
 <script src="js/20-zeiterfassung.js"></script>
 <script src="js/21-hilfe.js"></script>
 <script src="js/22-kennzahlen.js"></script>
+<script src="js/23-bilder.js"></script>
 </body>
 </html>

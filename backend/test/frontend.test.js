@@ -1581,6 +1581,48 @@ test('Auftragsposition: Marge folgt Preis und Rabatt im Dialog', () => {
   for (const id of ['li-price', 'li-disc', 'li-qty']) assert.match(html, new RegExp(`id="${id}"[^>]*oninput="_calcLiCost\\(\\)"`), id);
 });
 
+test('Produktion: geslicte 3MF auf die Stückzahl umrechnen', () => {
+  const P = evalPart('js/09-production.js', 'let _dimAct =', '// Gramm pro Filament', '({ _dimSliceScale })');
+  const slice = { print_h: 6.5, filament_g: 184, objects: 8, filaments: [{ type: 'PLA', color: 'Weiss', grams: 150 }, { type: 'PLA', color: 'Rot', grams: 34 }] };
+  assert.deepStrictEqual(P._dimSliceScale(slice, 40), { print_h: 32.5, filament_g: 920, filaments: [{ type: 'PLA', color: 'Weiss', grams: 750 }, { type: 'PLA', color: 'Rot', grams: 170 }] });
+  assert.deepStrictEqual(P._dimSliceScale(slice, 4).print_h, 3.25, 'halbe Platte');
+  assert.deepStrictEqual(P._dimSliceScale({ print_h: 2, filament_g: 30, objects: null }, 3), { print_h: 6, filament_g: 90, filaments: [] }, 'ohne Teilezahl: Datei = 1 Stück');
+  // Felder im Dialog, Menge rechnet mit
+  const html = read('index.html');
+  for (const id of ['dim-act-print', 'dim-act-fil', 'dim-act-work']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.match(html, /id="dim-qty"[^>]*oninput="_dimQtyChanged\(\)"/);
+});
+
+test('Bilder beim Hochladen: Zielgrösse, neuer Name, Original behalten, überall gefragt', () => {
+  const B = evalPart('js/23-bilder.js', 'const _IMG_MAX_EDGE', 'async function _imgCompress(',
+    '({ _imgCompressible, _imgTargetSize, _imgNewName, _imgKeepCompressed })');
+  assert.deepStrictEqual(B._imgTargetSize(4000, 3000), { w: 2500, h: 1875 }, 'längste Kante 2500');
+  assert.deepStrictEqual(B._imgTargetSize(3000, 6000), { w: 1250, h: 2500 }, 'hochkant');
+  assert.deepStrictEqual(B._imgTargetSize(800, 600), { w: 800, h: 600 }, 'nie vergrössern');
+  assert.strictEqual(B._imgNewName('Foto.HEIC.png', 'image/jpeg'), 'Foto.HEIC.jpg');
+  assert.strictEqual(B._imgNewName('logo.webp', 'image/png'), 'logo.png');
+  assert.strictEqual(B._imgNewName('ohne', 'image/jpeg'), 'ohne.jpg');
+  assert.ok(B._imgCompressible({ name: 'a.JPG', type: '' }) && B._imgCompressible({ name: 'x', type: 'image/webp' }));
+  assert.ok(!B._imgCompressible({ name: 'a.gif', type: 'image/gif' }) && !B._imgCompressible({ name: 'a.svg', type: 'image/svg+xml' })
+    && !B._imgCompressible({ name: 'a.pdf', type: 'application/pdf' }), 'GIF, SVG, PDF bleiben, wie sie sind');
+  assert.ok(!B._imgKeepCompressed(100, 95, false), 'kaum kleiner: Original');
+  assert.ok(B._imgKeepCompressed(100, 50, false));
+  assert.ok(B._imgKeepCompressed(100, 99, true), 'verkleinert und kleiner: komprimiert');
+  // Geladen und an allen Upload-Stellen gefragt
+  assert.match(read('index.html'), /<script src="js\/23-bilder\.js"><\/script>/);
+  const asks = (file, fn) => {
+    const src = read(file);
+    const a = src.indexOf(fn);
+    assert.ok(a >= 0, fn);
+    assert.match(src.slice(a, a + 400), /prepareImageUploads\(/, `${fn} fragt nach`);
+  };
+  asks('js/06-plm-crud.js', 'async function doUpload(');
+  asks('js/02-plm-browse.js', 'async function uploadDocs(');
+  asks('js/13-normteile-einkauf.js', 'async function uploadNtFiles(');
+  asks('js/13-normteile-einkauf.js', 'async function uploadPoFiles(');
+  assert.match(read('js/13-normteile-einkauf.js'), /prepareImageUploads\(document\.getElementById\('rcv-files'\)/, 'Wareneingang');
+});
+
 test('Kennzahlen „Auf einen Blick“: rot vor gelb vor blau vor grün, nur was auffällt', () => {
   const K = evalPart('js/22-kennzahlen.js', 'const _kpiChf', 'async function renderKpi(', '({ _kpiSignals })');
   const base = () => ({

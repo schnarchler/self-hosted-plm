@@ -266,7 +266,7 @@ function calcLineItemCost(oi) {
 
 router.get('/api/profit-overview', (req, res) => {
   const items = all(`SELECT i.id, i.project_id, i.item_number, i.name, i.item_type, i.default_price,
-    i.weight_g, i.classification,
+    i.weight_g, i.classification, i.planned_qty,
     p.id as project_db_id, p.name as project_name, p.number as project_number
     FROM items i JOIN projects p ON i.project_id=p.id
     WHERE i.item_type IN ('prt','asm')
@@ -302,18 +302,80 @@ router.get('/api/profit-overview', (req, res) => {
     costSumById[oi.item_id].qty         += oi.quantity;
   });
 
+  // Effektive Herstellkosten aus der Produktion: Positionen mit mindestens einem
+  // erfassten Ist-Wert, gewichtet nach Stück. Sie gehen den Schätzungen der
+  // Aufträge vor.
+  const { positionCost } = require('./produktion');
+  const actualById = {};
+  for (const di of all(`SELECT * FROM delivery_items WHERE item_id IS NOT NULL AND quantity > 0
+      AND (actual_print_h IS NOT NULL OR actual_filament_g IS NOT NULL OR actual_work_h IS NOT NULL)`)) {
+    const c = positionCost(di);
+    const a = actualById[di.item_id] || (actualById[di.item_id] = { sum: 0, qty: 0 });
+    a.sum += c.total; a.qty += c.qty;
+  }
+
   items.forEach(i => {
     const rev  = revenueById[i.id];
     i.order_qty     = rev ? (rev.total_qty || 0) : 0;
     i.order_revenue = rev ? (rev.total_revenue || 0) : 0;
     const cs = costSumById[i.id];
-    i.avg_calc_cost  = (cs && cs.qty > 0) ? cs.weightedSum / cs.qty : null;
+    i.plan_calc_cost = (cs && cs.qty > 0) ? cs.weightedSum / cs.qty : null;
+    const act = actualById[i.id];
+    i.actual_qty     = act?.qty || 0;
+    i.avg_calc_cost  = act?.qty > 0 ? act.sum / act.qty : i.plan_calc_cost;
+    i.cost_source    = act?.qty > 0 ? 'actual' : i.plan_calc_cost != null ? 'orders' : null;
     i.avg_unit_price = rev?.avg_unit_price ?? null;
     const cost  = i.avg_calc_cost;
     const price = i.avg_unit_price;
     i.margin     = (cost != null && price != null) ? price - cost : null;
     i.margin_pct = (i.margin != null && cost > 0) ? (i.margin / cost * 100) : null;
     i.theor_gain = (i.margin != null && i.order_qty > 0) ? i.margin * i.order_qty : null;
+    Object.assign(i, unitEconomics(i));
   });
   res.json(items);
+});
+
+// Was ein Stück kostet, wenn die Entwicklungszeit auf den Absatz verteilt wird,
+// und ab wie vielen Stück der Verkaufspreis sie deckt. Entwicklung = erfasste
+// Zeit am Teil samt Stückliste zum Satz der Person (interne Kosten). Absatz =
+// der geplante, sonst der verkaufte. Ohne Aufträge rechnen Herstellkosten aus
+// den Druckeinstellungen und der Verkaufspreis des Artikels.
+function unitEconomics(i) {
+  const dev = calcDevCost(i.id);
+  const out = {
+    dev_hours: calcDevHours(i.id),
+    dev_cost: dev.cost,
+    dev_unpriced_hours: dev.unpriced_hours,
+    unit_cost: i.avg_calc_cost, unit_cost_source: i.cost_source,
+    unit_price: i.avg_unit_price ?? i.default_price ?? null,
+    unit_price_source: i.avg_unit_price != null ? 'orders' : i.default_price != null ? 'item' : null,
+  };
+  if (out.unit_cost == null) {
+    const c = calcItemCost(i.id);
+    if (c) { out.unit_cost = c.total; out.unit_cost_source = 'print'; }
+  }
+  out.sales_qty = i.planned_qty > 0 ? i.planned_qty : (i.order_qty || 0);
+  out.dev_per_unit = out.dev_cost > 0 && out.sales_qty > 0 ? out.dev_cost / out.sales_qty : null;
+  out.full_unit_cost = out.unit_cost != null || out.dev_per_unit != null
+    ? (out.unit_cost || 0) + (out.dev_per_unit || 0) : null;
+  // Deckungsbeitrag pro Stück; null = Preis oder Kosten fehlen
+  const contrib = out.unit_price != null && out.unit_cost != null ? out.unit_price - out.unit_cost : null;
+  out.break_even_qty = !(out.dev_cost > 0) || contrib == null ? null
+    : contrib > 0 ? Math.ceil(out.dev_cost / contrib - 1e-9) : Infinity;
+  if (out.break_even_qty === Infinity) out.break_even_qty = -1;   // JSON: -1 = deckt nie
+  return out;
+}
+
+// Geplanter Absatz eines Teils (leer = verkaufte Stück zählen)
+router.put('/api/items/:id/planned-qty', (req, res) => {
+  const it = get('SELECT id, planned_qty FROM items WHERE id=?', [req.params.id]);
+  if (!it) return res.status(404).json({ error: 'Nicht gefunden' });
+  const v = req.body?.planned_qty;
+  const qty = v == null || v === '' ? null : parseFloat(v);
+  if (qty != null && !(qty > 0)) return res.status(400).json({ error: 'Absatz: eine Stückzahl grösser als 0 eingeben' });
+  run('UPDATE items SET planned_qty=? WHERE id=?', [qty, it.id]);
+  if ((it.planned_qty ?? null) !== qty) {
+    require('./historie').log('item', it.id, 'Geändert', `Geplanter Absatz: ${it.planned_qty ?? '—'} → ${qty ?? '—'}`);
+  }
+  res.json({ planned_qty: qty });
 });

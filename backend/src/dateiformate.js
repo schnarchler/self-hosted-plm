@@ -7,7 +7,7 @@ const multer = require('multer');
 const path = require('path');
 const router = express.Router();
 
-module.exports = { router, printSettingsFrom3mf, parse3mfSettings };
+module.exports = { router, printSettingsFrom3mf, parse3mfSettings, parse3mfSlice, parseDuration };
 
 const { _keepUser } = require('./benutzer');
 
@@ -173,6 +173,101 @@ function parse3mfSettings(buffer) {
 }
 
 // ==============================================================
+// GESLICTE 3MF: DRUCKZEIT, FILAMENT, TEILE AUF DER PLATTE
+// ==============================================================
+// Bambu Studio und OrcaSlicer schreiben beim Slicen Metadata/slice_info.config:
+// pro Platte die geschätzte Zeit (prediction, Sekunden), das Gewicht (weight, g),
+// die Objekte darauf und pro Filament used_g. Fehlt sie, stehen die Werte als
+// Kommentar im G-Code in der Datei (Bambu: Kopf, PrusaSlicer: Ende).
+// Ohne Slicing-Ergebnis: null.
+
+// "1d 2h 3m 4s", "2h 05m", "45m 10s" → Stunden
+function parseDuration(str) {
+  const t = String(str || '').toLowerCase();
+  let h = 0, any = false;
+  for (const [, n, u] of t.matchAll(/(\d+(?:\.\d+)?)\s*([dhms])/g)) {
+    any = true;
+    h += parseFloat(n) * ({ d: 24, h: 1, m: 1 / 60, s: 1 / 3600 })[u];
+  }
+  return any ? h : null;
+}
+const _xmlAttrs = tag => Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g)].map(m => [m[1], m[2]]));
+const _round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
+
+function _sliceFromInfo(xml) {
+  const plates = [...xml.matchAll(/<plate>([\s\S]*?)<\/plate>/g)].map(m => m[1]);
+  if (!plates.length) return null;
+  let seconds = 0, grams = 0, objects = 0, used = 0;
+  const fil = new Map();
+  for (const p of plates) {
+    const meta = {};
+    for (const [tag] of p.matchAll(/<metadata\b[^>]*>/g)) { const a = _xmlAttrs(tag); if (a.key) meta[a.key] = a.value; }
+    const fils = [...p.matchAll(/<filament\b[^>]*>/g)].map(m => _xmlAttrs(m[0]));
+    const objs = [...p.matchAll(/<object\b[^>]*>/g)].map(m => _xmlAttrs(m[0])).filter(o => o.skipped !== 'true');
+    const sec = parseFloat(meta.prediction), g = parseFloat(meta.weight);
+    if (!(sec > 0) && !(g > 0) && !fils.length) continue;   // Platte nicht geslict
+    used++;
+    if (sec > 0) seconds += sec;
+    const fg = fils.reduce((s, f) => s + (parseFloat(f.used_g) || 0), 0);
+    grams += g > 0 ? g : fg;
+    objects += objs.length;
+    for (const f of fils) {
+      const key = [f.id, f.type, f.color].join('|');
+      const cur = fil.get(key) || { type: f.type || null, color: f.color || null, grams: 0 };
+      cur.grams += parseFloat(f.used_g) || 0;
+      fil.set(key, cur);
+    }
+  }
+  if (!used || (!(seconds > 0) && !(grams > 0))) return null;
+  return {
+    print_h: seconds > 0 ? _round(seconds / 3600, 3) : null,
+    filament_g: grams > 0 ? _round(grams, 2) : null,
+    plates: used, objects: objects || null,
+    filaments: [...fil.values()].filter(f => f.grams > 0).map(f => ({ ...f, grams: _round(f.grams, 2) })),
+    source: 'slice_info',
+  };
+}
+
+function _sliceFromGcode(text) {
+  const num = re => { const m = text.match(re); return m ? m[1] : null; };
+  const time = num(/;\s*total estimated time\s*[:=]\s*([^\n;]+)/i)
+    || num(/;\s*estimated printing time \(normal mode\)\s*=\s*([^\n]+)/i)
+    || num(/;\s*model printing time\s*[:=]\s*([^\n;]+)/i);
+  const gramsRaw = num(/;\s*total filament weight \[g\]\s*[:=]\s*([^\n]+)/i)
+    || num(/;\s*filament used \[g\]\s*=\s*([^\n]+)/i);
+  const parts = gramsRaw ? gramsRaw.split(/[,;]/).map(v => parseFloat(v)).filter(v => v > 0) : [];
+  const print_h = parseDuration(time);
+  const grams = parts.reduce((s, v) => s + v, 0);
+  if (!(print_h > 0) && !(grams > 0)) return null;
+  return {
+    print_h: print_h > 0 ? _round(print_h, 3) : null,
+    filament_g: grams > 0 ? _round(grams, 2) : null,
+    plates: 1, objects: null,
+    filaments: parts.length > 1 ? parts.map(g => ({ type: null, color: null, grams: _round(g, 2) })) : [],
+    source: 'gcode',
+  };
+}
+
+function parse3mfSlice(buffer) {
+  try {
+    const zip = new AdmZip(buffer);
+    const entries = zip.getEntries().filter(e => !e.isDirectory);
+    const info = entries.find(e => /(^|\/)slice_info\.config$/i.test(e.entryName.replace(/\\/g, '/')));
+    const fromInfo = info && _sliceFromInfo(readZipEntry(info) || '');
+    if (fromInfo) return fromInfo;
+    // G-Code: nur Anfang und Ende lesen — die Werte stehen dort, die Datei kann gross sein
+    for (const e of entries.filter(e => /\.gcode$/i.test(e.entryName))) {
+      const buf = e.getData();
+      if (!buf?.length) continue;
+      const text = buf.subarray(0, 64 * 1024).toString('utf8') + '\n' + buf.subarray(Math.max(0, buf.length - 256 * 1024)).toString('utf8');
+      const r = _sliceFromGcode(text);
+      if (r) return r;
+    }
+  } catch {}
+  return null;
+}
+
+// ==============================================================
 // 3MF PARSE
 // ==============================================================
 const uploadMem = _keepUser(multer({ storage: multer.memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 }, defParamCharset: 'utf8' }));
@@ -180,6 +275,8 @@ const uploadMem = _keepUser(multer({ storage: multer.memoryStorage(), limits: { 
 router.post('/api/parse-3mf', uploadMem.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Keine Datei' });
   const result = parse3mfSettings(req.file.buffer);
+  const slice = parse3mfSlice(req.file.buffer);
+  if (!result.settings && slice) return res.json({ settings: {}, slice, source: null });
   if (!result.settings) {
     const msg = result.entries
       ? 'Keine Konfiguration gefunden. ZIP-Inhalt: ' + result.entries.join(', ')
@@ -187,7 +284,7 @@ router.post('/api/parse-3mf', uploadMem.single('file'), (req, res) => {
     return res.status(422).json({ error: msg });
   }
   console.log('3MF parsed from:', result.source, '–', Object.keys(result.settings).length, 'keys');
-  res.json({ settings: result.settings, source: result.source });
+  res.json({ settings: result.settings, slice, source: result.source });
 });
 
 // STEP BOM parser

@@ -29,7 +29,8 @@ function _exportProfitCsv() {
   const csvNum = v => v == null ? '' : String(v).replace('.', ',');
   const csvStr = s => '"' + String(s||'').replace(/"/g, '""') + '"';
   const lines = [
-    [_t('Projekt'),_t('Nummer'),_t('Typ'),'Name',_t('Klassifizierung'),_t('Gewicht (g)'),_t('Ø Herst.-kosten (CHF)'),_t('Ø VP (CHF)'),_t('Marge (%)'),_t('Stk. verkauft'),_t('Umsatz (CHF)'),_t('Theor. Marge (CHF)')].join(';'),
+    [_t('Projekt'),_t('Nummer'),_t('Typ'),'Name',_t('Klassifizierung'),_t('Gewicht (g)'),_t('Ø Herst.-kosten (CHF)'),_t('Ø VP (CHF)'),_t('Marge (%)'),_t('Stk. verkauft'),_t('Umsatz (CHF)'),_t('Theor. Marge (CHF)'),
+     _t('Entwicklung (h)'),_t('Entwicklung (CHF)'),_t('Absatz (Stk.)'),_t('Entwicklung/Stk. (CHF)'),_t('Kosten/Stk. (CHF)'),_t('Geht auf ab (Stk.)')].join(';'),
     ...rows.map(i => [
       csvStr(i.project_number), csvStr(i.item_number),
       csvStr(i.item_type === 'asm' ? _t('Baugruppe') : 'Part'),
@@ -41,6 +42,12 @@ function _exportProfitCsv() {
       csvNum(i.order_qty || 0),
       csvNum(i.order_revenue != null ? i.order_revenue.toFixed(2) : null),
       csvNum(i.theor_gain != null ? i.theor_gain.toFixed(2) : null),
+      csvNum(i.dev_hours ? i.dev_hours.toFixed(2) : null),
+      csvNum(i.dev_cost != null ? i.dev_cost.toFixed(2) : null),
+      csvNum(i.sales_qty || null),
+      csvNum(i.dev_per_unit != null ? i.dev_per_unit.toFixed(2) : null),
+      csvNum(i.full_unit_cost != null ? i.full_unit_cost.toFixed(2) : null),
+      i.break_even_qty === -1 ? csvStr(_t('nie')) : csvNum(i.break_even_qty),
     ].join(';'))
   ];
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -199,7 +206,7 @@ async function renderProfitOverview() {
       ${sub ? `<div style="font-size:11px;color:var(--t4);margin-top:3px">${sub}</div>` : ''}
     </div>`;
 
-  setLeftBody(`<div style="padding:4px 0;max-width:1200px">
+  setLeftBody(`<div style="padding:4px 0">
     <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
       ${kpi(_t('Teile gesamt'), _profitData.length, _t('{n} mit VP', { n: withPrice.length }))}
       ${kpi(_t('Kalkulierbar'), withBoth.length, _t('Ø Herst.-kosten + Ø VP vorhanden'))}
@@ -213,16 +220,16 @@ async function renderProfitOverview() {
       <input class="fi" id="profit-search" placeholder="${_t('Nummer, Name, Projekt …')}"
         oninput="_profitState.text=this.value;_renderProfitRows()"
         style="max-width:240px;font-size:13px">
-      <select class="fs" id="profit-project-filter" onchange="_profitState.project=this.value;_renderProfitRows()" style="font-size:13px">
+      <select class="fs" id="profit-project-filter" onchange="_profitState.project=this.value;_renderProfitRows()" style="font-size:13px;width:auto">
         <option value="">${_t('Alle Projekte')}</option>
         ${projects.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('')}
       </select>
-      <select class="fs" id="profit-type-filter" onchange="_profitState.type=this.value;_renderProfitRows()" style="font-size:13px">
+      <select class="fs" id="profit-type-filter" onchange="_profitState.type=this.value;_renderProfitRows()" style="font-size:13px;width:auto">
         <option value="">${_t('Alle Typen')}</option>
         <option value="prt">Parts</option>
         <option value="asm">${_t('Baugruppen')}</option>
       </select>
-      <select class="fs" id="profit-margin-filter" onchange="_profitState.margin=this.value;_renderProfitRows()" style="font-size:13px">
+      <select class="fs" id="profit-margin-filter" onchange="_profitState.margin=this.value;_renderProfitRows()" style="font-size:13px;width:auto">
         <option value="">${_t('Alle Marge')}</option>
         <option value="pos">${_t('Positiv (≥ 0)')}</option>
         <option value="neg">${_t('Negativ')}</option>
@@ -234,11 +241,14 @@ async function renderProfitOverview() {
       </label>
     </div>
 
-    <div class="tbl-wrap"><table style="width:100%;border-collapse:collapse;font-size:13px">
+    <div class="tbl-wrap" style="overflow:auto;max-height:max(320px, calc(100vh - 330px))"><table style="width:100%;border-collapse:collapse;font-size:13px">
       <thead style="position:sticky;top:0;z-index:2;background:var(--bg1)"><tr style="border-bottom:2px solid var(--line)" id="profit-thead"></tr></thead>
       <tbody id="profit-tbody"></tbody>
       <tfoot id="profit-tfoot"></tfoot>
     </table></div>
+    <div style="font-size:12px;color:var(--t4);line-height:1.6;margin-top:8px">
+      ${_t('Entwicklung = erfasste Zeit am Teil zum Stundensatz der Person, bei Baugruppen samt allen Teilen der Stückliste. Sie wird auf den Absatz verteilt: den geplanten, sonst die verkauften Stück. Kosten/Stk. = Herstellkosten + Entwicklung pro Stück. „Geht auf ab“ = ab so vielen Stück deckt der Verkaufspreis auch die Entwicklung. Ohne Aufträge rechnen die Herstellkosten aus den Druckeinstellungen (ohne Arbeit) und der Verkaufspreis des Artikels.')}
+    </div>
   </div>`);
 
   _renderProfitRows();
@@ -280,6 +290,10 @@ function _renderProfitRows() {
     order_qty:     i.order_qty ?? -Infinity,
     order_revenue: i.order_revenue ?? -Infinity,
     theor_gain:    i.theor_gain ?? -Infinity,
+    dev_cost:      i.dev_cost ?? (i.dev_hours ? 0 : -Infinity),
+    sales_qty:     i.sales_qty || -Infinity,
+    full_unit_cost: i.full_unit_cost ?? -Infinity,
+    break_even_qty: i.break_even_qty === -1 ? Infinity : i.break_even_qty ?? -Infinity,
   })[sort] ?? '';
 
   rows.sort((a, b) => {
@@ -295,12 +309,16 @@ function _renderProfitRows() {
   document.getElementById('profit-thead').innerHTML =
     th(_t('Projekt'),'project') + th(_t('Nummer'),'number') + th(_t('Name / Klassifizierung'),'name') +
     th(_t('Gew.'),'weight','right',_t('Gewicht (g)')) +
-    th(_t('Ø Herst.-kosten'),'avg_price','right',_t('Gewichteter Ø der kalkulierten Kosten aus Aufträgen (Material + Druck + Arbeit)')) +
+    th(_t('Ø Herst.-kosten'),'avg_price','right',_t('Effektiv aus der Produktion, sonst gewichteter Ø der kalkulierten Kosten aus Aufträgen (Material + Druck + Arbeit)')) +
     th(_t('Ø VP'),'price','right',_t('Gewichteter Ø Verkaufspreis aus nicht-stornierten Aufträgen')) +
     th(_t('Marge %'),'margin_pct','right',_t('(VP − Ø Herst.-kosten) / Ø Herst.-kosten')) +
     th(_t('Stk.'),'order_qty','right',_t('Stück verkauft')) +
     th(_t('Umsatz'),'order_revenue','right') +
-    th(_t('Theor. Marge'),'theor_gain','right',_t('Marge × Stk. verkauft'));
+    th(_t('Theor. Marge'),'theor_gain','right',_t('Marge × Stk. verkauft')) +
+    th(_t('Entwicklung'),'dev_cost','right',_t('Erfasste Zeit am Teil (Baugruppe: samt Stückliste) zum Stundensatz der Person')) +
+    th(_t('Absatz'),'sales_qty','right',_t('Geplanter Absatz in Stück — leer: die verkauften Stück zählen')) +
+    th(_t('Kosten/Stk.'),'full_unit_cost','right',_t('Herstellkosten + Entwicklung pro Stück (Entwicklung ÷ Absatz)')) +
+    th(_t('Geht auf ab'),'break_even_qty','right',_t('Ab so vielen Stück deckt der Verkaufspreis auch die Entwicklung'));
 
   // Summary footer
   const sumRev   = rows.reduce((s,i) => s + (i.order_revenue||0), 0);
@@ -314,6 +332,7 @@ function _renderProfitRows() {
       <td style="padding:6px 8px;text-align:right;font-family:var(--mono)">${sumQty > 0 ? fmtN(sumQty,0) : '—'}</td>
       <td style="padding:6px 8px;text-align:right;font-family:var(--mono)">${sumRev > 0 ? fmtCHF(sumRev) : '—'}</td>
       <td style="padding:6px 8px;text-align:right;font-family:var(--mono);color:${mc(sumTheor > 0 ? 20 : sumTheor < 0 ? -1 : null)}">${hasTheor ? fmtCHF(sumTheor) : '—'}</td>
+      <td colspan="4"></td>
     </tr>` : '';
 
   document.getElementById('profit-tbody').innerHTML = rows.length ? rows.map(i => {
@@ -327,14 +346,57 @@ function _renderProfitRows() {
       <td style="padding:5px 8px;font-size:13px;white-space:nowrap">${_itemChip(i.item_type,15)} <span style="font-family:var(--mono)">${esc(i.item_number)}</span></td>
       <td style="padding:5px 8px;max-width:200px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.name)}${classChip}</div></td>
       <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;color:var(--t3)">${i.weight_g != null ? fmtN(i.weight_g,1) : '—'}</td>
-      <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px">${i.avg_calc_cost != null ? fmtCHF(i.avg_calc_cost)+orderCount : '<span style="color:var(--t4)">—</span>'}</td>
+      <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px">${i.avg_calc_cost != null ? fmtCHF(i.avg_calc_cost)+(i.cost_source === 'actual'
+        ? ` <span style="font-size:10px;color:var(--green)" title="${esc(_t('Effektiv aus {n} Stk. in der Produktion', { n: fmtN(i.actual_qty, 0) }) + (i.plan_calc_cost != null ? ' · ' + _t('Plan') + ' ' + fmtCHF(i.plan_calc_cost) : ''))}">${_t('Ist')}</span>`
+        : orderCount) : '<span style="color:var(--t4)">—</span>'}</td>
       <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px">${i.avg_unit_price != null ? fmtCHF(i.avg_unit_price) : '<span style="color:var(--t4)">—</span>'}</td>
       <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;font-weight:600;color:${mc(pct)};min-width:70px">${pct != null ? pct.toFixed(0)+'%' : '—'}${pctBar}</td>
       <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;color:${i.order_qty ? 'var(--t2)' : 'var(--t4)'}">${i.order_qty || '—'}</td>
       <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;color:${i.order_revenue ? 'var(--t2)' : 'var(--t4)'}">${i.order_revenue ? fmtCHF(i.order_revenue) : '—'}</td>
       <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;font-weight:${i.theor_gain != null ? 600 : 400};color:${tgColor}">${i.theor_gain != null ? fmtCHF(i.theor_gain) : '—'}</td>
+      ${_profitUnitCells(i)}
     </tr>`;
-  }).join('') : `<tr><td colspan="10" style="padding:24px;text-align:center;color:var(--t3)">${_t('Keine Einträge')}</td></tr>`;
+  }).join('') : `<tr><td colspan="14" style="padding:24px;text-align:center;color:var(--t3)">${_t('Keine Einträge')}</td></tr>`;
+}
+
+// Spalten „Was ein Stück kostet“: Entwicklung, Absatz (eingebbar), pro Stück,
+// Kosten pro Stück und ab welcher Stückzahl der Verkaufspreis aufgeht
+function _profitUnitCells(i) {
+  const td = (html, extra = '', title = '') =>
+    `<td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap;${extra}"${title ? ` title="${esc(title)}"` : ''}>${html}</td>`;
+  const none = '<span style="color:var(--t4)">—</span>';
+  const sub = t => `<div style="font-size:11px;color:var(--t4)">${t}</div>`;
+  const dev = i.dev_cost != null ? fmtCHF(i.dev_cost) + sub(_fmtDur(i.dev_hours))
+    : i.dev_hours > 0 ? `<span style="color:var(--amber)">${_fmtDur(i.dev_hours)}</span>` + sub(_t('ohne Stundensatz'))
+    : none;
+  const absatz = `<input class="fi" type="number" min="1" step="1" value="${i.planned_qty > 0 ? i.planned_qty : ''}"
+    placeholder="${i.order_qty > 0 ? i.order_qty : ''}" style="width:64px;text-align:right;font-size:13px;padding:2px 6px"
+    onclick="event.stopPropagation()" onchange="_profitSetPlanned(${i.id}, this.value)" aria-label="${_t('Geplanter Absatz')}"
+    title="${i.planned_qty > 0 ? _t('Geplanter Absatz') : _t('Leer: die verkauften Stück zählen ({n})', { n: i.order_qty || 0 })}">`;
+  const price = i.unit_price;
+  const costTitle = [
+    i.unit_cost != null ? `${_t('Herstellkosten')} ${fmtCHF(i.unit_cost)}${i.unit_cost_source === 'print' ? ' (' + _t('aus den Druckeinstellungen') + ')' : ''}` : _t('Herstellkosten unbekannt'),
+    i.dev_per_unit != null ? `${_t('Entwicklung pro Stück')} ${fmtCHF(i.dev_per_unit)}` : '',
+    price != null ? `${_t('Verkaufspreis')} ${fmtCHF(price)}${i.unit_price_source === 'item' ? ' (' + _t('aus dem Artikel') + ')' : ''}` : '',
+  ].filter(Boolean).join(' · ');
+  const over = price != null && i.full_unit_cost != null && i.full_unit_cost > price + 1e-9;
+  const be = i.break_even_qty;
+  const beCell = be == null ? td(none)
+    : be === -1 ? td(_t('nie'), 'color:var(--red);font-weight:600', _t('Der Verkaufspreis deckt nicht einmal die Herstellkosten'))
+    : td(`${fmtN(be, 0)} ${_t('Stk.')}`, `font-weight:600;color:${i.sales_qty >= be ? 'var(--green)' : 'var(--amber)'}`,
+        i.sales_qty >= be ? _t('Geht auf: Absatz {n} Stk.', { n: fmtN(i.sales_qty, 0) })
+          : _t('Noch {n} Stk. bis die Entwicklung gedeckt ist', { n: fmtN(be - i.sales_qty, 0) }));
+  const full = i.full_unit_cost == null ? none
+    : `<span style="${over ? 'color:var(--red);font-weight:600' : ''}">${fmtCHF(i.full_unit_cost)}</span>`
+      + (i.dev_per_unit != null ? sub(_t('davon {x} Entw.', { x: fmtN(i.dev_per_unit) })) : '');
+  return td(dev) + td(absatz, 'padding:3px 8px') + td(full, '', costTitle) + beCell;
+}
+async function _profitSetPlanned(itemId, value) {
+  try {
+    await api(`/api/items/${itemId}/planned-qty`, 'PUT', { planned_qty: value === '' ? null : value });
+  } catch (e) { return; }
+  _profitData = await api('/api/profit-overview');
+  _renderProfitRows();
 }
 
 // ── GESCHÄFTSPARTNER ──────────────────────────────────────────

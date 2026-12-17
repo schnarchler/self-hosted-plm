@@ -311,6 +311,116 @@ test('Kennzahlen: Umsatz netto, Einkauf, Arbeitszeit, Kunden, Zahlungsdauer, Ang
   await api('/api/settings', 'PUT', { hourly_rate: prevRate });
 });
 
+test('Kalkulation: Entwicklung pro Stück, Kosten pro Stück, Absatz und wann der Preis aufgeht', async () => {
+  const prevRate = (await api('/api/settings')).hourly_rate ?? '';
+  await api('/api/settings', 'PUT', { hourly_rate: '30' });
+  const p = await api('/api/projects', 'POST', { name: 'Absatzprojekt' });
+  const it = await api(`/api/projects/${p.id}/items`, 'POST', { name: 'Absatzteil', item_type: 'prt', default_price: 50 });
+  const row = async () => (await api('/api/profit-overview')).find(i => i.id === it.id);
+
+  // Ohne Zeit und Aufträge: Preis aus dem Artikel, nichts zu verteilen
+  let r = await row();
+  assert.deepStrictEqual([r.unit_price, r.unit_price_source, r.dev_hours, r.dev_cost, r.break_even_qty], [50, 'item', 0, null, null]);
+
+  const te = await api('/api/time-entries', 'POST', { item_id: it.id, date: '2016-01-04', hours: 10 });
+  const o = await api('/api/orders', 'POST', { title: 'Absatz' });
+  await api(`/api/orders/${o.id}/items`, 'POST', { item_id: it.id, description: 'Absatzteil', quantity: 4, unit_price: 50, estimated_hours: 0.5 });
+  r = await row();
+  // 10 h × 30 = 300 Entwicklung auf 4 verkaufte Stück; Herstellkosten 0.5 h × 30 = 15
+  assert.deepStrictEqual([r.dev_hours, r.dev_cost, r.sales_qty, r.dev_per_unit, r.unit_cost, r.full_unit_cost],
+    [10, 300, 4, 75, 15, 90]);
+  assert.strictEqual(r.break_even_qty, 9, '300 / (50 − 15) = 8.6 → 9 Stück');
+
+  // Geplanter Absatz ersetzt die verkauften Stück
+  await api(`/api/items/${it.id}/planned-qty`, 'PUT', { planned_qty: 20 });
+  r = await row();
+  assert.deepStrictEqual([r.planned_qty, r.sales_qty, r.dev_per_unit, r.full_unit_cost], [20, 20, 15, 30]);
+  await assert.rejects(api(`/api/items/${it.id}/planned-qty`, 'PUT', { planned_qty: -3 }), /HTTP 400/);
+  await api(`/api/items/${it.id}/planned-qty`, 'PUT', { planned_qty: '' });
+  assert.strictEqual((await row()).sales_qty, 4, 'leer: wieder die verkauften');
+
+  // Preis unter den Herstellkosten: geht nie auf
+  await api(`/api/orders/${o.id}`, 'DELETE');
+  const o2 = await api('/api/orders', 'POST', { title: 'Absatz billig' });
+  await api(`/api/orders/${o2.id}/items`, 'POST', { item_id: it.id, description: 'Absatzteil', quantity: 1, unit_price: 10, estimated_hours: 0.5 });
+  assert.strictEqual((await row()).break_even_qty, -1);
+
+  await api(`/api/orders/${o2.id}`, 'DELETE');
+  await api(`/api/time-entries/${te.id}`, 'DELETE');
+  await api('/api/settings', 'PUT', { hourly_rate: prevRate });
+});
+
+test('Geslicte 3MF: Druckzeit, Filament, Teile pro Platte; effektive Herstellung in Produktion und Kalkulation', async () => {
+  const AdmZip = require('adm-zip');
+  const zipOf = files => { const z = new AdmZip(); for (const [n, c] of Object.entries(files)) z.addFile(n, Buffer.from(c)); return z.toBuffer(); };
+  const objs = Array.from({ length: 8 }, (_, i) => `<object identify_id="${i + 1}" name="Halter" skipped="false" />`).join('\n');
+  const sliced = zipOf({
+    '3D/3dmodel.model': '<model/>',
+    'Metadata/slice_info.config': `<?xml version="1.0" encoding="UTF-8"?><config><plate>
+      <metadata key="index" value="1"/><metadata key="prediction" value="23400"/><metadata key="weight" value="184.00"/>
+      ${objs}
+      <filament id="1" type="PLA" color="#FFFFFF" used_m="50" used_g="150.00" />
+      <filament id="2" type="PLA" color="#FF0000" used_m="11" used_g="34.00" />
+    </plate><plate><metadata key="index" value="2"/><metadata key="prediction" value="0"/></plate></config>`,
+  });
+  const parse = async buf => {
+    const f = new FormData(); f.append('file', new Blob([buf]), 'teil.3mf');
+    const r = await fetch(`${BASE}/api/parse-3mf`, { method: 'POST', body: f });
+    return { status: r.status, body: await r.json() };
+  };
+  let r = await parse(sliced);
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual([r.body.slice.print_h, r.body.slice.filament_g, r.body.slice.plates, r.body.slice.objects], [6.5, 184, 1, 8], 'leere Platte zählt nicht');
+  assert.deepStrictEqual(r.body.slice.filaments.map(f => [f.color, f.grams]), [['#FFFFFF', 150], ['#FF0000', 34]]);
+  // Ohne slice_info: Werte aus dem G-Code (PrusaSlicer-Schreibweise am Ende)
+  r = await parse(zipOf({ 'Metadata/plate_1.gcode': 'G1 X0\n'.repeat(50) + '; filament used [g] = 20.5, 4.5\n; estimated printing time (normal mode) = 1h 30m 0s\n' }));
+  assert.deepStrictEqual([r.body.slice.print_h, r.body.slice.filament_g, r.body.slice.objects, r.body.slice.filaments.length], [1.5, 25, null, 2]);
+  assert.strictEqual((await parse(zipOf({ '3D/3dmodel.model': '<model/>' }))).status, 422, 'nicht geslict, keine Konfiguration');
+
+  // An der Revision: pro Stück (Platte ÷ 8 Teile)
+  const prevRate = (await api('/api/settings')).hourly_rate ?? '';
+  await api('/api/settings', 'PUT', { hourly_rate: '60' });
+  const p = await api('/api/projects', 'POST', { name: 'Slice-Projekt' });
+  const it = await api(`/api/projects/${p.id}/items`, 'POST', { name: 'Slice-Halter', item_type: 'prt' });
+  const rev = (await api(`/api/items/${it.id}`)).revisions[0];
+  const up = new FormData(); up.append('file', new Blob([sliced]), 'halter.3mf');
+  assert.ok((await fetch(`${BASE}/api/revisions/${rev.id}/datasets`, { method: 'POST', body: up })).ok);
+  const ps = (await api(`/api/items/${it.id}`)).revisions[0].print_settings;
+  assert.deepStrictEqual([ps.print_duration, ps.filament_weight_total], [0.813, 23]);
+
+  // Produktion: effektive Werte für 40 Stück
+  const pr = await api('/api/printers', 'POST', { name: 'Slice-P1S', cost_per_hour: 2 });
+  const rm = await api('/api/raw-materials', 'POST', { name: 'PLA Slice', unit: 'pcs', weight_g: 1000 });
+  await api(`/api/raw-materials/${rm.id}/adjust`, 'POST', { qty: 3, type: 'in', unit_price: 22, lot_number: 'S1' });
+  const d = await api('/api/deliveries', 'POST', { title: 'Slice-Produktion' });
+  const body = { item_id: it.id, description: 'Slice-Halter', quantity: 40, unit: 'pcs', raw_material_id: rm.id,
+    print_settings_json: JSON.stringify({ print_settings_id: 'Slice-P1S' }) };
+  const pos = await api(`/api/deliveries/${d.id}/items`, 'POST', { ...body, actual_print_h: '32.5', actual_filament_g: 920, actual_work_h: 2,
+    actual_filaments: [{ type: 'PLA', color: '#FFFFFF', grams: 750 }, { type: 'PLA', color: '#FF0000', grams: 170 }] });
+  let item = (await api(`/api/deliveries/${d.id}`)).items[0];
+  // 920 g × 22/1000 + 32.5 h × 2 + 2 h × 60
+  assert.deepStrictEqual([item.cost.actual, +item.cost.total.toFixed(2), item.actual_filaments.length], [true, 205.24, 2]);
+  const usage = (await api(`/api/deliveries/${d.id}/material-usage`)).rows[0];
+  assert.deepStrictEqual([usage.source, usage.grams_per_piece, usage.total_grams], ['Effektiv', 23, 920]);
+  const k = (await api('/api/profit-overview')).find(i => i.id === it.id);
+  assert.deepStrictEqual([k.cost_source, +k.avg_calc_cost.toFixed(4), k.actual_qty], ['actual', 5.131, 40]);
+
+  // Ohne die Felder bleibt alles; leer löscht einen Wert
+  await api(`/api/delivery-items/${pos.id}`, 'PUT', { ...body, notes: 'nur Notiz' });
+  item = (await api(`/api/deliveries/${d.id}`)).items[0];
+  assert.deepStrictEqual([item.actual_print_h, item.actual_filament_g, item.actual_work_h], [32.5, 920, 2]);
+  await api(`/api/delivery-items/${pos.id}`, 'PUT', { ...body, actual_work_h: '' });
+  item = (await api(`/api/deliveries/${d.id}`)).items[0];
+  assert.strictEqual(item.actual_work_h, null);
+  assert.ok(item.cost.actual, 'Druck und Filament bleiben effektiv');
+  const hist = (await api(`/api/deliveries/${d.id}`)).changelog.map(c => c.action);
+  assert.ok(hist.includes('Effektive Herstellung'), 'in der Historie');
+
+  await api(`/api/deliveries/${d.id}`, 'DELETE');
+  await api(`/api/printers/${pr.id}`, 'DELETE');
+  await api('/api/settings', 'PUT', { hourly_rate: prevRate });
+});
+
 test('Bestellung: Lieferantenrechnung bezahlen, Belege anhängen, ansehen und löschen', async () => {
   const lf = await api('/api/suppliers', 'POST', { name: 'Beleg AG' });
   const po = await api('/api/purchase-orders', 'POST', { supplier_id: lf.id, order_date: '2019-06-01' });

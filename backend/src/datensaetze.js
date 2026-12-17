@@ -11,7 +11,7 @@ module.exports = { router, apply3mfPrintSettings };
 const konfig = require('./konfig');
 const { saveDb, run, get, all, runGetId } = require('./datenbank');
 const { trashFile, guessType, upload } = require('./dateien');
-const { printSettingsFrom3mf, parse3mfSettings } = require('./dateiformate');
+const { printSettingsFrom3mf, parse3mfSettings, parse3mfSlice } = require('./dateiformate');
 const { rejectIfLocked } = require('./revisionsstand');
 const { log } = require('./historie');
 const { thumbPath, meshPath } = require('./vorschau');
@@ -22,9 +22,17 @@ const { thumbPath, meshPath } = require('./vorschau');
 // Einchecken) übernimmt alle Werte, die in der Datei stehen.
 function apply3mfPrintSettings(revId, filePath, displayName, { overwrite = false } = {}) {
   try {
-    const parsed = parse3mfSettings(fs.readFileSync(filePath));
-    if (!parsed.settings) return 0;
-    const vals = printSettingsFrom3mf(parsed.settings);
+    const buf = fs.readFileSync(filePath);
+    const parsed = parse3mfSettings(buf);
+    const vals = parsed.settings ? printSettingsFrom3mf(parsed.settings) : {};
+    // Geslict: Druckzeit und Filament pro Stück (Platte ÷ Teile darauf)
+    const slice = parse3mfSlice(buf);
+    if (slice) {
+      const n = slice.objects || 1;
+      if (slice.print_h > 0) vals.print_duration = Math.round(slice.print_h / n * 1000) / 1000;
+      if (slice.filament_g > 0) vals.filament_weight_total = Math.round(slice.filament_g / n * 100) / 100;
+    }
+    if (!Object.keys(vals).length) return 0;
     const cur = get('SELECT * FROM print_settings WHERE revision_id=?', [revId]);
     const empty = k => !cur || cur[k] === null || cur[k] === '';
     const cols = Object.keys(vals).filter(k => vals[k] !== null && (overwrite ? !cur || String(cur[k]) !== String(vals[k]) : empty(k)));

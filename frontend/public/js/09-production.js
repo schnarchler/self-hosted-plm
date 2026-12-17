@@ -318,9 +318,41 @@ function renderDeliveryItems(items, deliveryId, delivered = false) {
         <button class="btn btn-ghost btn-icon btn-sm" onclick="openDeliveryItemModal(${deliveryId},${item.id})" title="${_t('Bearbeiten')}">✏</button>
         <button class="btn btn-red btn-icon btn-sm" onclick="delDeliveryItem(${item.id},${deliveryId})">✕</button>
       </div>
+      ${_deliveryMakeHtml(item)}
       ${item.print_settings ? `<div style="padding:8px 10px">${renderSettingsPreview(item.print_settings)}</div>` : ''}
     </div>`;
-  }).join('');
+  }).join('') + _deliveryMakeTotal(items);
+}
+
+// Herstellung einer Position: effektiv erfasst (Total), sonst nichts — der Plan
+// steht in den Druckparametern. Mit Herstellkosten pro Stück.
+function _deliveryMakeHtml(item) {
+  const c = item.cost;
+  if (!c?.actual) return '';
+  const qty = parseFloat(item.quantity) || 1;
+  const parts = [
+    item.actual_print_h != null && `⏱ ${_fmtDur(item.actual_print_h)}`,
+    item.actual_filament_g != null && `🧵 ${fmtN(item.actual_filament_g, 1)} g`,
+    item.actual_work_h != null && `🔧 ${_fmtDur(item.actual_work_h)}`,
+  ].filter(Boolean);
+  const fil = (item.actual_filaments || []).length > 1 ? ` <span style="color:var(--t4)">(${_dimFilamentsHtml(item.actual_filaments)})</span>` : '';
+  const cost = (c.total > 0 ? ` · ${_t('Herstellkosten')} ${fmtCHF(c.total)} <span style="color:var(--t4)">(${fmtCHF(c.total / qty)}/${_t('Stk.')})</span>` : '')
+    + (c.no_printer_cost ? ` · <span style="color:var(--amber)" title="${_t('Drucker in den Druckparametern der Position wählen (Manuelle Eingabe) oder unter Einstellungen Kosten pro Stunde eintragen')}">⚠ ${_t('Druckzeit ohne Druckerkosten')}</span>` : '');
+  return `<div style="padding:6px 10px;border-top:1px solid var(--line);font-size:12px;color:var(--t2);display:flex;gap:8px;flex-wrap:wrap;align-items:baseline"
+      title="${_t('Effektive Herstellung — Total für alle {n} Stück', { n: fmtN(qty, 0) })}">
+    <span class="chip" style="color:var(--green)">${_t('Effektiv')}</span>
+    <span style="font-family:var(--mono)">${parts.join(' · ')}</span>${fil}${cost}
+  </div>`;
+}
+function _deliveryMakeTotal(items) {
+  const act = items.filter(i => i.cost?.actual);
+  if (act.length < 2) return '';
+  const sum = k => act.reduce((s, i) => s + (parseFloat(i[k]) || 0), 0);
+  const cost = act.reduce((s, i) => s + (i.cost.total || 0), 0);
+  return `<div style="font-size:12px;color:var(--t3);padding:4px 2px 0">${_t('Effektiv total ({n} Positionen):', { n: act.length })}
+    <span style="font-family:var(--mono);color:var(--t2)">${[sum('actual_print_h') > 0 && '⏱ ' + _fmtDur(sum('actual_print_h')),
+      sum('actual_filament_g') > 0 && '🧵 ' + fmtN(sum('actual_filament_g'), 1) + ' g',
+      sum('actual_work_h') > 0 && '🔧 ' + _fmtDur(sum('actual_work_h'))].filter(Boolean).join(' · ')}</span>${cost > 0 ? ` · ${_t('Herstellkosten')} ${fmtCHF(cost)}` : ''}</div>`;
 }
 
 // ── 3MF SETTINGS RENDERING ────────────────────────────────────
@@ -428,6 +460,78 @@ function renderSettingsPreview(s) {
   return groups + extras || '<div style="font-size:13px;color:var(--t3)">' + _t('Keine Settings geladen') + '</div>';
 }
 
+// ── EFFEKTIVE HERSTELLUNG ─────────────────────────────────────
+// Druckzeit, Filament und Arbeitszeit als Total für alle Stück der Position.
+// Eine geslicte 3MF liefert Zeit und Gramm für die Teile auf ihrer Platte —
+// umgerechnet auf die Stückzahl (8 Teile, 6.5 h → 40 Stück: 32.5 h). Solange
+// ein Wert aus der 3MF stammt, rechnet er mit der Menge mit; von Hand geändert
+// bleibt er stehen.
+let _dimAct = { slice: null, auto: {}, filaments: [] };
+const _dimRound = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
+function _dimSliceScale(slice, qty) {
+  const per = slice?.objects > 0 ? slice.objects : 1;
+  const f = (parseFloat(qty) || 1) / per;
+  return {
+    print_h: slice?.print_h > 0 ? _dimRound(slice.print_h * f, 2) : null,
+    filament_g: slice?.filament_g > 0 ? _dimRound(slice.filament_g * f, 1) : null,
+    filaments: (slice?.filaments || []).map(x => ({ ...x, grams: _dimRound(x.grams * f, 1) })),
+  };
+}
+// Gramm pro Filament, Farbe als Farbfeld statt Farbcode (#FF0000) — sicheres HTML
+function _dimFilamentsHtml(list) {
+  return (list || []).map(f => {
+    const hex = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(f.color || '') ? f.color.slice(0, 7) : null;
+    const sw = hex ? `<span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${hex};border:1px solid var(--line3);margin-right:3px;vertical-align:-1px" title="${hex}"></span>` : '';
+    return sw + esc([f.type, hex ? null : f.color].filter(Boolean).join(' ')) + ` ${fmtN(f.grams, 1)} g`;
+  }).join(' · ');
+}
+function _dimActReset(item = null) {
+  _dimAct = { slice: null, auto: {}, filaments: item?.actual_filaments || [] };
+  set('dim-act-print', item?.actual_print_h ?? '');
+  set('dim-act-fil', item?.actual_filament_g ?? '');
+  set('dim-act-work', item?.actual_work_h ?? '');
+  _dimActHint();
+}
+function _dimActEdited(k) {
+  _dimAct.auto[k] = false;
+  if (k === 'fil') _dimAct.filaments = [];   // Aufteilung nach Farben gilt nicht mehr
+  _dimActHint();
+}
+function _dimQtyChanged() {
+  if (_dimAct.slice) {
+    const sc = _dimSliceScale(_dimAct.slice, V('dim-qty'));
+    if (_dimAct.auto.print && sc.print_h != null) set('dim-act-print', sc.print_h);
+    if (_dimAct.auto.fil && sc.filament_g != null) { set('dim-act-fil', sc.filament_g); _dimAct.filaments = sc.filaments; }
+  }
+  _dimActHint();
+}
+function _dimApplySlice(slice) {
+  _dimAct.slice = slice;
+  const sc = _dimSliceScale(slice, V('dim-qty'));
+  if (sc.print_h != null) { set('dim-act-print', sc.print_h); _dimAct.auto.print = true; }
+  if (sc.filament_g != null) { set('dim-act-fil', sc.filament_g); _dimAct.auto.fil = true; _dimAct.filaments = sc.filaments; }
+  _dimActHint();
+}
+function _dimActHint() {
+  const qty = parseFloat(V('dim-qty')) || 1;
+  const forEl = document.getElementById('dim-act-for');
+  if (forEl) forEl.textContent = _t('Total für alle {n} Stück — leer: der Plan gilt', { n: fmtN(qty, 0) });
+  const el = document.getElementById('dim-act-hint');
+  if (!el) return;
+  const p = parseFloat(V('dim-act-print')), g = parseFloat(V('dim-act-fil')), w = parseFloat(V('dim-act-work'));
+  const per = [p > 0 && _fmtDur(p / qty) + ' ' + _t('Druck'), g > 0 && fmtN(g / qty, 1) + ' g', w > 0 && _fmtDur(w / qty) + ' ' + _t('Arbeit')].filter(Boolean);
+  const planP = parseFloat(V('dim-man-dur')), planG = parseFloat(V('dim-man-fw'));
+  const plan = [planP > 0 && _fmtDur(planP) + ' ' + _t('Druck'), planG > 0 && fmtN(planG, 1) + ' g'].filter(Boolean);
+  const s = _dimAct.slice;
+  el.innerHTML = [
+    per.length ? _t('Pro Stück: {v}', { v: per.join(' · ') }) : '',
+    plan.length ? _t('Plan pro Stück: {v}', { v: plan.join(' · ') }) : '',
+    s ? '📐 ' + _t('3MF: {n} Teile auf {p} Platte(n) · {h} · {g} g', { n: s.objects || '?', p: s.plates || 1, h: _fmtDur(s.print_h || 0), g: fmtN(s.filament_g || 0, 1) })
+      + (s.objects ? '' : ' — ' + _t('Teile auf der Platte unbekannt, als 1 Stück gerechnet')) : '',
+    _dimAct.filaments.length > 1 ? '🎨 ' + _dimFilamentsHtml(_dimAct.filaments) : '',
+  ].filter(Boolean).join('<br>');
+}
+
 // ── 3MF UPLOAD HANDLING ───────────────────────────────────────
 async function handle3mfUpload(file) {
   if (!file) return;
@@ -448,13 +552,14 @@ async function handle3mfUpload(file) {
       status.style.color = 'var(--red)';
       return;
     }
-    const { settings } = await r.json();
-    set('dim-settings-json', JSON.stringify(settings));
-    const keyCount = Object.keys(settings).length;
-    status.textContent = '✓ ' + _t('{n} Parameter geladen', { n: keyCount }) + ` · ${file.name}`;
+    const { settings, slice } = await r.json();
+    const keyCount = Object.keys(settings || {}).length;
+    if (keyCount) set('dim-settings-json', JSON.stringify(settings));
+    if (slice) _dimApplySlice(slice);
+    status.textContent = '✓ ' + [keyCount && _t('{n} Parameter geladen', { n: keyCount }),
+      slice ? _t('Druckzeit und Filament übernommen') : _t('nicht geslict — ohne Druckzeit und Filament')].filter(Boolean).join(' · ') + ` · ${file.name}`;
     status.style.color = 'var(--green)';
-    preview.style.display = 'block';
-    preview.innerHTML = renderSettingsPreview(settings);
+    if (keyCount) { preview.style.display = 'block'; preview.innerHTML = renderSettingsPreview(settings); }
   } catch {
     status.textContent = _t('✕ Verbindungsfehler');
     status.style.color = 'var(--red)';
@@ -529,6 +634,7 @@ async function selectDimLinkedItem(itemId) {
     if (ps.layer_height && !V('dim-man-layer')) set('dim-man-layer', ps.layer_height);
     if (ps.infill && !V('dim-man-infill')) set('dim-man-infill', ps.infill);
   }
+  _dimActHint();
 }
 
 function clearDimLinkedItem() {
@@ -614,12 +720,14 @@ async function openDeliveryItemModal(deliveryId, itemId) {
   set('dim-rawmat-id', '');
   document.getElementById('dim-rm-hint').textContent = '';
   _dimLotOptions('', '');
+  _dimActReset();
 
   if (itemId) {
     const fresh = await api(`/api/deliveries/${deliveryId}`);
     const it = (fresh.items||[]).find(x=>x.id===itemId);
     if (it) {
       set('dim-desc', it.description); set('dim-qty', it.quantity); set('dim-notes', it.notes||'');
+      _dimActReset(it);
       set('dim-price', it.unit_price!=null ? it.unit_price : '');
       document.getElementById('dim-unit').value = it.unit||'pcs';
       if (it.raw_material_id) {
@@ -654,6 +762,7 @@ async function openDeliveryItemModal(deliveryId, itemId) {
   } else {
     ['dim-desc','dim-notes'].forEach(f=>set(f,''));
     set('dim-qty', 1); set('dim-price', '');
+    _dimActHint();
     document.getElementById('dim-unit').value = 'pcs';
   }
   openModal('deliveryItemModal');
@@ -700,6 +809,8 @@ async function saveDeliveryItem() {
     notes: V('dim-notes'),
     raw_material_id: rmVal ? parseInt(rmVal) : null,
     lot_number: rmVal ? (document.getElementById('dim-lot')?.value || null) : null,
+    actual_print_h: V('dim-act-print'), actual_filament_g: V('dim-act-fil'), actual_work_h: V('dim-act-work'),
+    actual_filaments: _dimAct.filaments,
   };
   try {
     if (itemId) {
@@ -735,6 +846,7 @@ async function moveDeliveryItem(itemId, deliveryId, direction) {
 // Woher das Gewicht pro Stück stammt — der Server liefert den deutschen Namen
 const WEIGHT_SOURCE_LABEL = {
   Produktionsposition: _t('Produktionsposition'), Druckparameter: _t('Druckparameter'), Teilegewicht: _t('Teilegewicht'),
+  Effektiv: _t('Effektiv'),
 };
 async function offerMaterialConsumption(deliveryId) {
   let data;

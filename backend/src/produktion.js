@@ -6,9 +6,9 @@ const path = require('path');
 const fs = require('fs');
 const router = express.Router();
 
-module.exports = { router, attachDeliveredRevision, setDeliveryStatus };
+module.exports = { router, attachDeliveredRevision, setDeliveryStatus, positionCost };
 
-const { saveDb, run, tx, get, all, count, runGetId } = require('./datenbank');
+const { saveDb, run, tx, get, all, count, runGetId, getSetting } = require('./datenbank');
 const { rejectPhantom, getEffectiveWeight } = require('./kosten');
 const { normUnit, unitLabel } = require('./einheiten');
 const { nextDeliveryNumber } = require('./nummern');
@@ -114,6 +114,9 @@ router.get('/api/deliveries/:id', (req, res) => {
     // Rabatt aus dem Auftrag: Position und ganzer Auftrag
     item.delivery_discount_pct = d.discount_pct || 0;
     item.net_price = deliveryNetPrice(item.unit_price, item.discount_pct, d.discount_pct);
+    // Herstellung: effektiv, wo erfasst, sonst Plan — für die Anzeige an der Position
+    item.cost = positionCost(item);
+    try { item.actual_filaments = item.actual_filaments_json ? JSON.parse(item.actual_filaments_json) : []; } catch { item.actual_filaments = []; }
   });
   d.changelog = erpLog(req, 'delivery', d.id);
   res.json(d);
@@ -180,6 +183,13 @@ function autoDeliverOrder(deliveryId) {
 // Gramm an. weight_g ist das Gewicht einer vollen Spule — darueber wird
 // umgerechnet. Ohne weight_g ist keine Umrechnung moeglich.
 function _usedGramsPerPiece(di, item) {
+  // 0. Effektiv verbraucht (Total der Position) — gilt vor allen Plänen
+  const qtyAll = parseFloat(di.quantity) || 0;
+  if (di.actual_filament_g > 0 && qtyAll > 0) return { grams: di.actual_filament_g / qtyAll, source: 'Effektiv' };
+  return _plannedGramsPerPiece(di, item);
+}
+// Geplantes Filament pro Stück: Position, Druckparameter, Teilegewicht
+function _plannedGramsPerPiece(di, item) {
   // 1. Am Produktionsposten erfasstes Filamentgewicht
   if (di.print_settings_json) {
     try {
@@ -205,6 +215,88 @@ function _usedGramsPerPiece(di, item) {
   if (Number.isFinite(eff) && eff > 0) return { grams: eff, source: 'Teilegewicht' };
   return null;
 }
+
+// Geplante Druckzeit pro Stück: Position (manuelle Eingabe), sonst Druckparameter des Teils
+function _plannedPrintHoursPerPiece(di) {
+  try {
+    const o = di.print_settings_json ? JSON.parse(di.print_settings_json) : {};
+    const n = parseFloat(String(o._duration ?? '').replace(',', '.'));
+    if (n > 0) return n;
+  } catch {}
+  const rev = di.item_id ? getActiveRevision(di.item_id) : null;
+  const ps = rev ? get('SELECT print_duration FROM print_settings WHERE revision_id=?', [rev.id]) : null;
+  return ps?.print_duration > 0 ? ps.print_duration : null;
+}
+// Drucker der Position: aus den Druckparametern (gleicher Name, oder der Name
+// steckt im Profil der 3MF: „P1S“ in „Bambu Lab P1S 0.4 nozzle“), sonst aus der
+// Auftragsposition, sonst der einzige angelegte Drucker.
+function _positionPrinter(di) {
+  const printers = all('SELECT name, cost_per_hour FROM printers');
+  const byName = n => n && (printers.find(p => p.name === n)
+    || printers.filter(p => p.name && String(n).toLowerCase().includes(p.name.toLowerCase()))
+      .sort((a, b) => b.name.length - a.name.length)[0]);
+  let names = [];
+  try { const o = di.print_settings_json ? JSON.parse(di.print_settings_json) : {}; names = [o.print_settings_id, o.printer_settings_id, o.printer_model]; } catch {}
+  for (const n of names) { const p = byName(n); if (p) return p; }
+  if (di.order_item_id) {
+    const p = byName(get('SELECT printer_name FROM order_items WHERE id=?', [di.order_item_id])?.printer_name);
+    if (p) return p;
+  }
+  return printers.length === 1 ? printers[0] : null;
+}
+// Herstellkosten einer Produktionsposition. Effektive Werte (Total der Position)
+// gehen vor; was nicht erfasst ist, kommt aus dem Plan. actual = mindestens ein
+// effektiver Wert. Material: Gramm × Preis pro Gramm der letzten Lieferung des
+// Rohmaterials; Druck: Stunden × Druckerkosten; Arbeit: Stunden × Standard-Stundensatz.
+function positionCost(di) {
+  const qty = parseFloat(di.quantity) || 0;
+  const actual = di.actual_print_h != null || di.actual_filament_g != null || di.actual_work_h != null;
+  const item = di.item_id ? get('SELECT * FROM items WHERE id=?', [di.item_id]) : null;
+  const grams = di.actual_filament_g ?? ((_plannedGramsPerPiece(di, item)?.grams ?? 0) * qty);
+  const printH = di.actual_print_h ?? ((_plannedPrintHoursPerPiece(di) ?? 0) * qty);
+  let workH = di.actual_work_h;
+  if (workH == null && di.order_item_id) workH = (get('SELECT estimated_hours FROM order_items WHERE id=?', [di.order_item_id])?.estimated_hours || 0) * qty;
+  let material = 0;
+  if (di.raw_material_id && grams > 0) {
+    const rm = get('SELECT weight_g FROM raw_materials WHERE id=?', [di.raw_material_id]);
+    const mov = get(`SELECT unit_price FROM raw_material_movements WHERE raw_material_id=? AND type='in' AND unit_price IS NOT NULL
+      ORDER BY created_at DESC, id DESC LIMIT 1`, [di.raw_material_id]);
+    if (rm?.weight_g > 0 && mov?.unit_price != null) material = mov.unit_price / rm.weight_g * grams;
+  }
+  const printer = _positionPrinter(di);
+  const machine = printer?.cost_per_hour > 0 ? printH * printer.cost_per_hour : 0;
+  const rate = parseFloat(getSetting('hourly_rate', '0')) || 0;
+  const work = rate > 0 ? (workH || 0) * rate : 0;
+  const total = material + machine + work;
+  return { actual, qty, grams, print_h: printH, work_h: workH || 0, material, machine, work, total,
+    printer: printer?.name || null, no_printer_cost: printH > 0 && !(printer?.cost_per_hour > 0),
+    per_piece: qty > 0 ? total / qty : null };
+}
+
+// Effektive Werte aus dem Request: leer = nicht erfasst (null). Nur mitgeschickte
+// Felder zählen; fehlt eins, bleibt der bisherige Wert (before).
+const ACTUAL_COLS = ['actual_print_h', 'actual_filament_g', 'actual_work_h'];
+function _actualValues(body, before = {}) {
+  const out = {};
+  for (const k of ACTUAL_COLS) {
+    if (!(k in (body || {}))) { out[k] = before[k] ?? null; continue; }
+    const v = body[k];
+    const n = v == null || v === '' ? null : parseFloat(String(v).replace(',', '.'));
+    out[k] = Number.isFinite(n) && n >= 0 ? n : null;
+  }
+  if ('actual_filaments' in (body || {})) {
+    const list = Array.isArray(body.actual_filaments) ? body.actual_filaments
+      .map(f => ({ type: f?.type ? String(f.type).slice(0, 40) : null, color: f?.color ? String(f.color).slice(0, 40) : null, grams: parseFloat(f?.grams) }))
+      .filter(f => f.grams > 0) : [];
+    out.actual_filaments_json = list.length > 1 ? JSON.stringify(list) : null;
+  } else out.actual_filaments_json = before.actual_filaments_json ?? null;
+  return out;
+}
+const _actualSummary = a => [
+  a.actual_print_h != null && `Druck ${_histNum(a.actual_print_h)} h`,
+  a.actual_filament_g != null && `Filament ${_histNum(a.actual_filament_g)} g`,
+  a.actual_work_h != null && `Arbeit ${_histNum(a.actual_work_h)} h`,
+].filter(Boolean).join(' · ') || '—';
 
 // Vorschlag berechnen — bucht nichts, zeigt nur was anfallen wuerde.
 router.get('/api/deliveries/:id/material-usage', (req, res) => {
@@ -329,11 +421,14 @@ router.post('/api/deliveries/:id/items', (req, res) => {
   const { item_id, description, quantity, unit, unit_price, print_settings_json, notes, position, raw_material_id, lot_number } = req.body;
   if (!description) return res.status(400).json({ error: 'Beschreibung fehlt' });
   if (rejectPhantom(res, item_id)) return;
-  const id = runGetId(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,print_settings_json,notes,position,raw_material_id,lot_number)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+  const act = _actualValues(req.body);
+  const id = runGetId(`INSERT INTO delivery_items (delivery_id,item_id,description,quantity,unit,unit_price,print_settings_json,notes,position,raw_material_id,lot_number,
+      actual_print_h,actual_filament_g,actual_work_h,actual_filaments_json)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [req.params.id, item_id||null, description, quantity||1, normUnit(unit),
      unit_price!=null ? parseFloat(unit_price) : null,
-     print_settings_json||null, notes||'', position||999, raw_material_id||null, raw_material_id ? (String(lot_number || '').trim() || null) : null]);
+     print_settings_json||null, notes||'', position||999, raw_material_id||null, raw_material_id ? (String(lot_number || '').trim() || null) : null,
+     act.actual_print_h, act.actual_filament_g, act.actual_work_h, act.actual_filaments_json]);
   // Nachträglich in einen gelieferten Auftrag aufgenommen: gleich fixieren
   if (get("SELECT 1 as y FROM deliveries WHERE id=? AND status='DELIVERED'", [req.params.id])) {
     freezeDeliveryItem(get('SELECT * FROM delivery_items WHERE id=?', [id]), 'delivery');
@@ -355,10 +450,16 @@ router.put('/api/delivery-items/:id', (req, res) => {
   // Material schon abgebucht: Rohmaterial und Lot stehen in der Rückverfolgung fest
   if (before.material_consumed && (rmId !== (before.raw_material_id || null) || lot !== (before.lot_number || null)))
     return res.status(409).json({ error: 'Das Material ist schon abgebucht — Rohmaterial und Lot-Nr. bleiben, wie sie sind.' });
-  run(`UPDATE delivery_items SET item_id=?,description=?,quantity=?,unit=?,unit_price=?,print_settings_json=?,notes=?,position=?,raw_material_id=?,lot_number=? WHERE id=?`,
+  const act = _actualValues(req.body, before);
+  run(`UPDATE delivery_items SET item_id=?,description=?,quantity=?,unit=?,unit_price=?,print_settings_json=?,notes=?,position=?,raw_material_id=?,lot_number=?,
+      actual_print_h=?,actual_filament_g=?,actual_work_h=?,actual_filaments_json=? WHERE id=?`,
     [item_id||null, description, quantity||1, normUnit(unit),
      unit_price!=null ? parseFloat(unit_price) : null,
-     print_settings_json??null, notes||'', position||999, rmId, lot, req.params.id]);
+     print_settings_json??null, notes||'', position||999, rmId, lot,
+     act.actual_print_h, act.actual_filament_g, act.actual_work_h, act.actual_filaments_json, req.params.id]);
+  if (ACTUAL_COLS.some(k => (before[k] ?? null) !== act[k])) {
+    log('delivery', before.delivery_id, 'Effektive Herstellung', `„${HIST_FMT.text(description)}": ${_actualSummary(before)} → ${_actualSummary(act)}`);
+  }
   // Anderes Item verknüpft: die Revision des alten gilt nicht mehr
   if ((before.item_id || null) !== (item_id || null)) {
     run('UPDATE delivery_items SET revision_id=NULL, rev_fixed=NULL WHERE id=?', [req.params.id]);
