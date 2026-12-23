@@ -897,7 +897,8 @@ function openLineItemModal(orderId, itemId) {
   set('li-rawmat', '');
 
   if (itemId) {
-    const parent = (state.orders||[]).find(x=>x.id===orderId);
+    // Positionen aus dem geöffneten Auftrag: die Liste hat nur ihre Anzahl
+    const parent = state.orderDetail?.id === orderId ? state.orderDetail : (state.orders||[]).find(x=>x.id===orderId);
     const li = (parent?.items||[]).find(x=>x.id===itemId);
     if (li) {
       set('li-desc',li.description); set('li-qty',li.quantity); set('li-price',li.unit_price);

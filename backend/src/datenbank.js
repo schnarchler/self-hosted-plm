@@ -126,26 +126,56 @@ function tx(fn) {
   }
 }
 
-function get(sql, params = []) {
-  const stmt = db.prepare(sql);
-  stmt.bind(params);
-  if (stmt.step()) {
-    const row = stmt.getAsObject();
-    stmt.free();
-    return row;
+// ── ABFRAGEN-CACHE (getestet in test/abfragen.test.js)
+// Vorbereitete Abfragen wiederverwenden: prepare (SQL parsen, planen) kostet
+// in sql.js mehr als die Abfrage selbst. Der Cache gehört zum Datenbankobjekt
+// (beim Übernehmen oder Zurückspielen kommt ein neues, der alte Cache fällt
+// weg). export() gibt in sql.js alle Statements frei — deshalb leert sich der
+// Cache dabei selbst, egal wer exportiert (Speichern, Sicherung, Export).
+const STMT_CACHE_MAX = 400;
+const _stmtCaches = new WeakMap();
+function _cacheFor(d) {
+  let c = _stmtCaches.get(d);
+  if (!c) {
+    c = new Map();
+    _stmtCaches.set(d, c);
+    const origExport = d.export;
+    d.export = function (...args) { c.clear(); return origExport.apply(this, args); };
   }
-  stmt.free();
-  return undefined;
+  return c;
+}
+function _stmt(sql) {
+  const c = _cacheFor(db);
+  let stmt = c.get(sql);
+  if (stmt) { c.delete(sql); c.set(sql, stmt); return stmt; }   // zuletzt benutzt ans Ende
+  stmt = db.prepare(sql);
+  c.set(sql, stmt);
+  if (c.size > STMT_CACHE_MAX) {   // SQL mit eingesetzten Werten: den ältesten verwerfen
+    const [oldSql, old] = c.entries().next().value;
+    c.delete(oldSql);
+    try { old.free(); } catch {}
+  }
+  return stmt;
+}
+
+function get(sql, params = []) {
+  const stmt = _stmt(sql);
+  try {
+    stmt.bind(params);
+    return stmt.step() ? stmt.getAsObject() : undefined;
+  } finally { stmt.reset(); }   // keine Abfrage offen lassen
 }
 
 function all(sql, params = []) {
-  const stmt = db.prepare(sql);
-  stmt.bind(params);
-  const rows = [];
-  while (stmt.step()) rows.push(stmt.getAsObject());
-  stmt.free();
-  return rows;
+  const stmt = _stmt(sql);
+  try {
+    stmt.bind(params);
+    const rows = [];
+    while (stmt.step()) rows.push(stmt.getAsObject());
+    return rows;
+  } finally { stmt.reset(); }
 }
+// ── ENDE ABFRAGEN-CACHE
 
 function count(sql, params = []) {
   return (get(sql, params) || {c: 0}).c;

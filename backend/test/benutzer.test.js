@@ -65,8 +65,14 @@ before(async () => {
   await fetch(BASE + '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ release_checks: '' }) });
 });
-after(() => {
-  serverProc?.kill();
+after(async () => {
+  // Erst warten, bis der Server beendet ist: beim Beenden schreibt er die
+  // Datenbank noch weg und legte den Ordner sonst nach dem Löschen neu an
+  if (serverProc && serverProc.exitCode === null && serverProc.signalCode === null) {
+    const exited = new Promise(r => serverProc.once('exit', r));
+    serverProc.kill();
+    await exited;
+  }
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
 });
 

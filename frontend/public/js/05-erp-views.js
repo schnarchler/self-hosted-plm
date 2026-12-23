@@ -926,7 +926,7 @@ function _orderRowHtml(o, today) {
     <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${o.number}</td>
     <td style="font-weight:500">${esc(o.title)}${o.project_number ? `<div style="font-size:12px;font-weight:400;color:var(--t3);margin-top:2px">📁 ${esc(o.project_number)} ${esc(o.project_name)}</div>` : ''}</td>
     <td style="color:var(--t2)">${esc(o.customer_name)||'—'}</td>
-    <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${(o.items||[]).length}</td>
+    <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${o.items ? o.items.length : o.item_count || 0}</td>
     <td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${_stSel('order',o.id,o.status)}${o.status === 'INVOICED' ? _payBadge(o) : ''}</div></td>
     <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(o.order_date)}</td>
     <td style="font-family:var(--mono);font-size:13px;white-space:nowrap">${_orderDeadlineHtml(o, today)}</td>
@@ -1138,6 +1138,7 @@ async function refreshOrderPositionen(orderId) {
     api(`/api/time-entries?order_id=${orderId}`)
   ]);
   const rec = (state.orders||[]).find(x=>x.id===o.id); if (rec) Object.assign(rec, o);
+  state.orderDetail = o;
   posDiv.innerHTML = _orderPosHtml(o, timeEntries);
 }
 
@@ -1148,6 +1149,7 @@ async function openOrderDetail(id) {
   ]);
   const rec = (state.orders||[]).find(x=>x.id===id); if (rec) Object.assign(rec, o);
   state.orderDetailId = o.id;
+  state.orderDetail = o;   // vollständig, mit Positionen — für den Positionsdialog
   _trackRecent('order', o.id, o.title, o.number);
   _pushHistory({ view: 'orders', detailType: 'order', detailId: o.id });
   document.getElementById('dp-title').innerHTML = `<strong>${o.number}</strong>&nbsp;${esc(o.title)}`
@@ -1439,8 +1441,8 @@ function _postCalcHtml(c) {
       !d.billable && _t('nicht verrechnet')].filter(Boolean).join(' · ');
     rows.push(`<tr><td>📐 ${esc(d.description)}<div class="pc-sub">${sub}</div></td>
       <td>${d.billable ? fmtCHF(d.revenue) : '<span style="color:var(--t4)">—</span>'}</td><td>${_pcMoney(d.plan)}</td>
-      <td>${d.actual_h != null ? _pcMoney(d.actual) : '<span style="color:var(--t4)">—</span>'}<div>${src(d.actual_h != null ? 'actual' : 'plan')}</div></td>
-      <td>${d.billable ? _pcMarginHtml(d.revenue, d.actual_h != null ? d.actual : d.plan) : ''}</td></tr>`);
+      <td>${_pcMoney(d.actual)}<div>${src(d.source)}</div></td>
+      <td>${d.billable ? _pcMarginHtml(d.revenue, d.actual) : ''}</td></tr>`);
   }
   const t = c.time;
   if (t.plan_h > 0 || t.actual_h > 0 || c.revenue_work > 0) {

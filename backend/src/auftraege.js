@@ -94,12 +94,15 @@ const PROJECT_COLS = `p.number AS project_number, p.name AS project_name, p.colo
 router.get('/api/orders', (req, res) => {
   const orders = all(`SELECT o.*,COALESCE(c.name,o.customer_name_free) as customer_name, ${PROJECT_COLS}
     FROM orders o LEFT JOIN customers c ON o.customer_id=c.id ${PROJECT_JOIN} ORDER BY o.number DESC`);
-  const itemsByOrder = {};
-  all('SELECT * FROM order_items ORDER BY COALESCE(position,id),id').forEach(i => (itemsByOrder[i.order_id] ??= []).push(i));
+  // Die Liste braucht nur Anzahl und Summe der Positionen — die Positionen
+  // selbst liefert GET /api/orders/:id (sonst wächst die Liste mit jeder Position)
+  const sums = {};
+  for (const r of all(`SELECT order_id, COUNT(*) AS n,
+      SUM(quantity * COALESCE(unit_price,0) * (1 - COALESCE(discount_pct,0) / 100.0)) AS sub
+      FROM order_items GROUP BY order_id`)) sums[r.order_id] = r;
   orders.forEach(o => {
-    o.items = itemsByOrder[o.id] || [];
-    const sub = o.items.reduce((s,i) => s + i.quantity*i.unit_price*(1-(i.discount_pct||0)/100), 0);
-    o.computed_total = orderTotal(o, sub);
+    o.item_count = sums[o.id]?.n || 0;
+    o.computed_total = orderTotal(o, sums[o.id]?.sub || 0);
   });
   res.json(orders);
 });
@@ -572,11 +575,13 @@ function orderPostCalc(orderId) {
         actualCost = rows.reduce((s, r) => s + (r.cost || 0), 0);
         unpriced = rows.reduce((s, r) => s + (r.unpriced_hours || 0), 0);
       }
+      // Ohne verknüpfte Zeit zählt wie überall der Plan
+      const plan = stdRate > 0 ? planH * stdRate : null;
       design.push({ id: oi.id, description: oi.description, billable: !!oi.billable,
         revenue: _r2(oi.billable ? lineNet(oi) : 0),
-        plan_h: _r2(planH), plan: stdRate > 0 ? _r2(planH * stdRate) : null,
-        actual_h: _r2(actualH), actual: _r2(actualCost), unpriced_h: _r2(unpriced),
-        source: actualH != null ? 'actual' : 'plan' });
+        plan_h: _r2(planH), plan: _r2(plan),
+        actual_h: _r2(actualH), actual: _r2(actualH != null ? actualCost : plan), unpriced_h: _r2(unpriced),
+        source: actualH != null ? 'actual' : plan != null ? 'plan' : 'none' });
       continue;
     }
     const mc = calcLineItemCost(oi);

@@ -45,8 +45,14 @@ before(async () => {
   throw new Error('Server nicht erreichbar auf Port ' + PORT);
 });
 
-after(() => {
-  serverProc?.kill();
+after(async () => {
+  // Erst warten, bis der Server beendet ist: beim Beenden schreibt er die
+  // Datenbank noch weg und legte den Ordner sonst nach dem Löschen neu an
+  if (serverProc && serverProc.exitCode === null && serverProc.signalCode === null) {
+    const exited = new Promise(r => serverProc.once('exit', r));
+    serverProc.kill();
+    await exited;
+  }
   try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch {}
 });
 
@@ -506,6 +512,9 @@ test('Rüstzeit einmal pro Position, Nachkalkulation: Plan, Produktion, effektiv
   let pc = await api(`/api/orders/${o.id}/post-calc`);
   assert.deepStrictEqual([pc.revenue, pc.lines[0].plan, pc.lines[0].actual, pc.lines[0].source, pc.final], [200, 150, 150, 'plan', false]);
   assert.deepStrictEqual([pc.plan_margin, pc.plan_margin_pct], [50, 25]);
+  // Die Auftragsliste liefert nur Anzahl und Summe der Positionen
+  const inList = (await api('/api/orders')).find(x => x.id === o.id);
+  assert.deepStrictEqual([inList.item_count, inList.computed_total, inList.items], [1, 200, undefined]);
 
   // In der Produktion: Plan dort = 0.1 h × 10 + 2 h Rüsten = 3 h
   const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
@@ -519,6 +528,13 @@ test('Rüstzeit einmal pro Position, Nachkalkulation: Plan, Produktion, effektiv
   pc = await api(`/api/orders/${o.id}/post-calc`);
   assert.deepStrictEqual([pc.lines[0].actual, pc.lines[0].source, pc.time.actual_h, pc.time.actual], [50, 'actual', 1, 50]);
   assert.deepStrictEqual([pc.actual_cost, pc.margin, pc.margin_pct, pc.double_work], [100, 100, 50, true]);
+
+  // Konstruktion ohne verknüpfte Zeit: Plan zählt auch bei den Ist-Kosten
+  await api(`/api/orders/${o.id}/items`, 'POST', { kind: 'design', description: 'Halter anpassen', quantity: 2, unit: 'h', unit_price: 80 });
+  pc = await api(`/api/orders/${o.id}/post-calc`);
+  const dz = pc.design[0];
+  assert.deepStrictEqual([dz.revenue, dz.plan, dz.actual, dz.source], [160, 100, 100, 'plan']);
+  assert.deepStrictEqual([pc.revenue, pc.actual_cost], [360, 200]);
 
   await api(`/api/orders/${o.id}`, 'DELETE');
   await api(`/api/deliveries/${d.id}`, 'DELETE');
@@ -1123,7 +1139,11 @@ test('Datenbank: nicht mehr verwendete Spalte important_note wird beim Start ent
     assert.ok(!cols.includes('important_note'), 'Spalte entfernt');
     assert.ok(cols.includes('hint_customer'), 'neue Spalten da');
   } finally {
-    proc.kill();
+    if (proc.exitCode === null && proc.signalCode === null) {
+      const exited = new Promise(r => proc.once('exit', r));
+      proc.kill();
+      await exited;
+    }
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
   }
 });
