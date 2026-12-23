@@ -297,6 +297,7 @@ function renderLineItems(items, orderId, taxRate, discountPct, includeTax) {
             mc.material > 0 ? _t('Mat. {price}', { price: fmtChf(mc.material) }) : '',
             mc.machine  > 0 ? _t('Druck {price}', { price: fmtChf(mc.machine) }) : '',
             mc.work     > 0 ? _t('Arbeit {price}', { price: fmtChf(mc.work) }) : '',
+            mc.setup    > 0 ? _t('Rüsten {price}', { price: fmtChf(mc.setup) }) : '',
           ].filter(Boolean).join(' + ') : '';
           const costHint = mc ? `<div style="font-size:11px;margin-top:3px;color:var(--t3)">
             ${_t('Herst./Stk.:')} <span style="font-family:var(--mono)">${fmtChf(mc.total)}</span>${breakdown ? ` <span style="color:var(--t4)">(${breakdown})</span>` : ''}
@@ -756,6 +757,7 @@ async function _doCalcLiCost() {
   const item = window._liItem;
   const rmId = document.getElementById('li-rawmat')?.value;
   const hours = parseFloat(document.getElementById('li-hours')?.value) || 0;
+  const setupHours = parseFloat(document.getElementById('li-setup-hours')?.value) || 0;
   const qty   = parseFloat(V('li-qty')) || 1;
   const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
 
@@ -802,6 +804,12 @@ async function _doCalcLiCost() {
     const workCost = hours * hourlyRate;
     rows.push({ label: _t('Arbeitszeit'), val: workCost, detail: `${hours}h × ${fmtCHF(hourlyRate)}/h` });
     total += workCost;
+  }
+  // Rüstzeit: einmal für die Position, auf die Stückzahl verteilt
+  if (setupHours > 0 && hourlyRate > 0) {
+    const setupCost = setupHours * hourlyRate / qty;
+    rows.push({ label: _t('Rüstzeit'), val: setupCost, detail: `${setupHours}h × ${fmtCHF(hourlyRate)}/h` + (qty > 1 ? ` ÷ ${fmtN(qty, 0)} ${_t('Stk')}` : '') });
+    total += setupCost;
   }
 
   // Print cost (printer × estimated print hours)
@@ -862,6 +870,7 @@ function openLineItemModal(orderId, itemId) {
   set('li-item-id', itemId||'');
   set('li-linked-plm-id', '');
   set('li-hours', '');
+  set('li-setup-hours', '');
   set('li-print-hours', '');
   window._liItem = null;
   window._liSelectedLot = null;
@@ -894,6 +903,7 @@ function openLineItemModal(orderId, itemId) {
       set('li-desc',li.description); set('li-qty',li.quantity); set('li-price',li.unit_price);
       set('li-disc',li.discount_pct||0); set('li-notes',li.notes||'');
       set('li-hours', li.estimated_hours||'');
+      set('li-setup-hours', li.setup_hours||'');
       set('li-print-hours', li.estimated_print_hours||'');
       document.getElementById('li-unit').value = li.unit||'pcs';
       if (li.item_id && li.item_number) {
@@ -920,6 +930,7 @@ function openLineItemModal(orderId, itemId) {
           if (mc.material > 0) parts.push(_t('Mat. {price}', { price: fmtCHF(mc.material) }));
           if (mc.machine  > 0) parts.push(_t('Druck {price}', { price: fmtCHF(mc.machine) }));
           if (mc.work     > 0) parts.push(_t('Arbeit {price}', { price: fmtCHF(mc.work) }));
+          if (mc.setup    > 0) parts.push(_t('Rüsten {price}', { price: fmtCHF(mc.setup) }));
           const lm = li.unit_price != null ? _liMargin(li.unit_price, li.discount_pct, mc.total) : null;
           const margin = lm ? lm.margin : null, marginPct = lm ? lm.pct : null;
           const marginColor = margin == null ? 'var(--t3)' : margin < 0 ? 'var(--red)' : marginPct != null && marginPct < 15 ? 'var(--amber)' : 'var(--green)';
@@ -935,7 +946,7 @@ function openLineItemModal(orderId, itemId) {
         setTimeout(() => {
           if (li.raw_material_id) _rmSetValue('li-rawmat', li.raw_material_id);
           if (li.printer_name)    document.getElementById('li-printer').value = li.printer_name;
-          if (li.raw_material_id || li.printer_name || li.estimated_hours || li.estimated_print_hours)
+          if (li.raw_material_id || li.printer_name || li.estimated_hours || li.setup_hours || li.estimated_print_hours)
             _calcLiCost();
         }, 300);
       }
@@ -964,6 +975,7 @@ async function saveLineItem() {
     item_id: linkedPlmId,
     raw_material_id: rmVal ? parseInt(rmVal) : null,
     estimated_hours: parseFloat(V('li-hours'))||null,
+    setup_hours: parseFloat(V('li-setup-hours'))||null,
     printer_name: document.getElementById('li-printer')?.value || null,
     estimated_print_hours: parseFloat(V('li-print-hours'))||null };
   if (itemId) {

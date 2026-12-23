@@ -12,7 +12,8 @@ module.exports = {
 };
 
 const { saveDb, run, tx, get, all, runGetId, getSetting } = require('./datenbank');
-const { keepTimeOfOrder, billableTimeOfOrder, rejectPhantom, flatBom, calcLineItemCost, calcDevHours, projectHours } = require('./kosten');
+const { keepTimeOfOrder, billableTimeOfOrder, rejectPhantom, flatBom, calcLineItemCost, calcDevHours, projectHours,
+  calcDevCost, projectTimeByUser, teRateSql } = require('./kosten');
 const { normUnit, unitLabel, docText } = require('./einheiten');
 const { nextOrderNumber, nextDeliveryNumber } = require('./nummern');
 const { getActiveRevision } = require('./revisionsstand');
@@ -20,7 +21,7 @@ const {
   log, ORDER_ST_LABEL, _histNum, HIST_FMT, logChanges, _histPos, _histDoc, ORDER_HIST,
   ORDER_ITEM_HIST, erpLog
 } = require('./historie');
-const { setDeliveryStatus } = require('./produktion');
+const { setDeliveryStatus, positionCost } = require('./produktion');
 const { _today, _addDays, paymentDays } = require('./zahlungen');
 
 // Auftragstotal wie auf dem Beleg: Positionen, Gesamtrabatt, MwSt. falls ausgewiesen
@@ -50,6 +51,7 @@ function orderItemFields(b, kind) {
     item_id: b.item_id || null, description: b.description, quantity: b.quantity || 1, unit: normUnit(b.unit),
     unit_price: b.unit_price || 0, discount_pct: b.discount_pct || 0, notes: b.notes || '',
     raw_material_id: b.raw_material_id || null, estimated_hours: b.estimated_hours || null,
+    setup_hours: parseFloat(b.setup_hours) > 0 ? parseFloat(b.setup_hours) : null,
     printer_name: b.printer_name || '', estimated_print_hours: b.estimated_print_hours || null,
     kind: null, brief: null, billable: 1, design_item_id: null, design_project_id: null,
   };
@@ -57,13 +59,13 @@ function orderItemFields(b, kind) {
   const billable = !(b.billable === false || b.billable === 0 || b.billable === '0');
   // Wo die Konstruktionszeit gebucht wird: ein Item oder ein Projekt
   const design_item_id = +b.design_item_id || null;
-  return { ...f, item_id: null, raw_material_id: null, estimated_hours: null, printer_name: '', estimated_print_hours: null,
+  return { ...f, item_id: null, raw_material_id: null, estimated_hours: null, setup_hours: null, printer_name: '', estimated_print_hours: null,
     unit: b.unit ? normUnit(b.unit) : 'h', notes: '', kind: 'design', brief: String(b.brief || '').trim() || null,
     billable: billable ? 1 : 0, unit_price: billable ? f.unit_price : 0, discount_pct: billable ? f.discount_pct : 0,
     design_item_id, design_project_id: design_item_id ? null : +b.design_project_id || null };
 }
 const ITEM_COLS = ['item_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_pct', 'notes', 'raw_material_id',
-  'estimated_hours', 'printer_name', 'estimated_print_hours', 'kind', 'brief', 'billable', 'design_item_id', 'design_project_id'];
+  'estimated_hours', 'setup_hours', 'printer_name', 'estimated_print_hours', 'kind', 'brief', 'billable', 'design_item_id', 'design_project_id'];
 function designLinkError(f) {
   if (f.design_item_id && !get('SELECT 1 AS y FROM items WHERE id=?', [f.design_item_id])) return 'Item nicht gefunden';
   if (f.design_project_id && !get('SELECT 1 AS y FROM projects WHERE id=?', [f.design_project_id])) return 'Projekt nicht gefunden';
@@ -536,6 +538,115 @@ function orderInvoiceAmounts(orderId) {
   const workTax = o.include_tax ? workNet * (o.tax_rate || 0) / 100 : 0;
   return { o, work, workTotal, workDiscount, workTax, total: o.total + workNet + workTax };
 }
+
+// -- NACHKALKULATION -------------------------------------------
+// Was der Auftrag gebracht hat: Erlös netto (ohne MwSt., nach Rabatten) gegen
+// die Kosten — geplant (Kalkulation der Positionen) und effektiv (Produktion,
+// Konstruktionszeit, am Auftrag gebuchte Zeit). Wo noch nichts effektiv erfasst
+// ist, zählt der Plan; source sagt, woher eine Zahl stammt.
+const _r2 = v => v == null ? null : Math.round(v * 100) / 100;
+function orderPostCalc(orderId) {
+  const amounts = orderInvoiceAmounts(orderId);
+  if (!amounts) return null;
+  const { o } = amounts;
+  const stdRate = parseFloat(getSetting('hourly_rate', '0')) || 0;
+  const orderDisc = 1 - (o.discount_pct || 0) / 100;
+  const lineNet = oi => oi.quantity * oi.unit_price * (1 - (oi.discount_pct || 0) / 100) * orderDisc;
+  const items = all(`SELECT oi.*, i.item_number FROM order_items oi LEFT JOIN items i ON i.id=oi.item_id
+    WHERE oi.order_id=? ORDER BY COALESCE(oi.position,oi.id), oi.id`, [o.id]);
+
+  const lines = [], design = [];
+  let workInProduction = 0;
+  for (const oi of items) {
+    if (oi.kind === 'design') {
+      // Konstruktion: Soll = offerierte Stunden, Ist = am verknüpften Item/Projekt gebucht
+      const planH = oi.planned_hours ?? oi.quantity ?? 0;
+      let actualH = null, actualCost = null, unpriced = 0;
+      if (oi.design_item_id) {
+        actualH = calcDevHours(oi.design_item_id);
+        const c = calcDevCost(oi.design_item_id);
+        actualCost = c.cost ?? 0; unpriced = c.unpriced_hours;
+      } else if (oi.design_project_id) {
+        const rows = projectTimeByUser(oi.design_project_id);
+        actualH = rows.reduce((s, r) => s + (r.hours || 0), 0);
+        actualCost = rows.reduce((s, r) => s + (r.cost || 0), 0);
+        unpriced = rows.reduce((s, r) => s + (r.unpriced_hours || 0), 0);
+      }
+      design.push({ id: oi.id, description: oi.description, billable: !!oi.billable,
+        revenue: _r2(oi.billable ? lineNet(oi) : 0),
+        plan_h: _r2(planH), plan: stdRate > 0 ? _r2(planH * stdRate) : null,
+        actual_h: _r2(actualH), actual: _r2(actualCost), unpriced_h: _r2(unpriced),
+        source: actualH != null ? 'actual' : 'plan' });
+      continue;
+    }
+    const mc = calcLineItemCost(oi);
+    const plan = mc ? mc.total * oi.quantity : null;
+    const prod = all(`SELECT di.*, d.number AS delivery_number, d.status AS delivery_status
+      FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id WHERE di.order_item_id=? ORDER BY di.id`, [oi.id]);
+    let actual = null, source = plan != null ? 'plan' : 'none', produced = 0;
+    if (prod.length) {
+      const costs = prod.map(di => ({ di, c: positionCost(di) }));
+      actual = costs.reduce((s, x) => s + x.c.total, 0);
+      produced = costs.reduce((s, x) => s + x.c.qty, 0);
+      workInProduction += costs.reduce((s, x) => s + (x.di.actual_work_h || 0), 0);
+      const nActual = costs.filter(x => x.c.actual).length;
+      source = nActual === costs.length ? 'actual' : nActual ? 'partial' : 'production';
+      // Weder Plan noch Produktion kennen Kosten: nichts zu zeigen
+      if (!(actual > 0) && plan == null) { actual = null; source = 'none'; }
+    }
+    lines.push({ id: oi.id, description: oi.description, item_number: oi.item_number || null,
+      quantity: oi.quantity, unit: oi.unit, produced: _r2(produced),
+      revenue: _r2(lineNet(oi)), plan: _r2(plan), actual: _r2(actual ?? plan), source,
+      deliveries: [...new Set(prod.map(di => di.delivery_number))] });
+  }
+
+  // Produktionspositionen des Auftrags ohne eigene Auftragsposition (z. B. eine
+  // zusätzliche Farbe): kosten, bringen aber keinen eigenen Erlös
+  for (const di of all(`SELECT di.*, d.number AS delivery_number FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id
+      WHERE d.order_id=? AND (di.order_item_id IS NULL OR di.order_item_id NOT IN (SELECT id FROM order_items WHERE order_id=?))
+      ORDER BY di.id`, [o.id, o.id])) {
+    const c = positionCost(di);
+    if (!(c.total > 0)) continue;
+    workInProduction += di.actual_work_h || 0;
+    lines.push({ id: null, extra: true, description: di.description, item_number: null, quantity: di.quantity, unit: di.unit,
+      produced: _r2(c.qty), revenue: 0, plan: null, actual: _r2(c.total), source: c.actual ? 'actual' : 'production',
+      deliveries: [di.delivery_number] });
+  }
+
+  // Zeit direkt am Auftrag (alle Einträge, verrechenbar oder nicht) zum Satz der Person
+  const rate = teRateSql();
+  const t = get(`SELECT COALESCE(SUM(te.hours),0) AS hours,
+      SUM(CASE WHEN ${rate} IS NOT NULL THEN te.hours * ${rate} END) AS cost,
+      COALESCE(SUM(CASE WHEN ${rate} IS NULL THEN te.hours ELSE 0 END),0) AS unpriced
+    FROM time_entries te LEFT JOIN users u ON u.id=te.user_id
+    WHERE te.order_id=? AND te.deleted_at IS NULL`, [o.id]);
+  const estH = +o.estimated_hours || 0;
+  const time = { plan_h: _r2(estH), plan: estH > 0 && stdRate > 0 ? _r2(estH * stdRate) : null,
+    actual_h: _r2(t.hours), actual: _r2(t.cost || 0), unpriced_h: _r2(t.unpriced) };
+
+  const sum = (arr, k) => arr.reduce((s, x) => s + (x[k] || 0), 0);
+  const revenue = (o.net || 0) + (amounts.workTotal - amounts.workDiscount);
+  const planCost = sum(lines, 'plan') + sum(design, 'plan') + (time.plan || 0);
+  const actualCost = sum(lines, 'actual') + sum(design, 'actual') + (time.actual || 0);
+  const pct = (m, rev) => rev > 0 ? _r2(m / rev * 100) : null;
+  return {
+    status: o.status,
+    final: o.status === 'DELIVERED' || o.status === 'INVOICED',
+    revenue: _r2(revenue), revenue_work: _r2(amounts.workTotal - amounts.workDiscount),
+    lines, design, time,
+    plan_cost: _r2(planCost), actual_cost: _r2(actualCost),
+    plan_margin: _r2(revenue - planCost), plan_margin_pct: pct(revenue - planCost, revenue),
+    margin: _r2(revenue - actualCost), margin_pct: pct(revenue - actualCost, revenue),
+    // Arbeit in der Produktion erfasst UND Zeit am Auftrag gebucht: Hinweis, nicht doppelt zu erfassen
+    double_work: workInProduction > 0 && t.hours > 0,
+    no_rate: !(stdRate > 0),
+  };
+}
+router.get('/api/orders/:id/post-calc', (req, res) => {
+  const r = orderPostCalc(+req.params.id);
+  if (!r) return res.status(404).json({ error: 'Nicht gefunden' });
+  res.json(r);
+});
 
 // -- SHARED HELPERS --------------------------------------------
 function attachSubItems(positions) {

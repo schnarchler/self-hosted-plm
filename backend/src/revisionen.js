@@ -21,7 +21,7 @@ const { nextRev } = require('./nummern');
 const { classFields, parseAttrs } = require('./klassifizierung');
 const {
   getLatestRevision, syncItemFromActiveRev, deliveriesOfRevision, rejectIfDelivered,
-  rejectIfLocked, copyRevisionContent
+  rejectIfLocked, copyRevisionContent, getActiveRevision
 } = require('./revisionsstand');
 const { log, logChanges, PRINT_HIST } = require('./historie');
 const { userContext, activeUsers, userMode } = require('./benutzer');
@@ -288,6 +288,21 @@ router.put('/api/revisions/:id/status', (req, res) => {
     // Die bisher gültige Revision — freigegeben oder im ECO — ist damit veraltet
     run("UPDATE revisions SET status='OBS',updated_at=datetime('now') WHERE item_id=? AND status IN ('REL','ECO') AND id!=?",
       [rev.item_id, rev.id]);
+    // Virtuelle Baugruppe (z. B. «wo ist was verbaut»): Freigeben hält den Stand
+    // fest — jede Position, die noch automatisch folgt, wird auf die heute
+    // gültige Revision des Teils fixiert. Spätere Revisionen ändern die
+    // Dokumentation dann nicht mehr still mit.
+    if (item?.phantom) {
+      const pins = [];
+      for (const b of all('SELECT b.id, b.child_item_id, i.item_number FROM bom b JOIN items i ON i.id=b.child_item_id WHERE b.parent_rev_id=? AND b.child_rev_id IS NULL', [rev.id])) {
+        const cur = getActiveRevision(b.child_item_id);
+        if (!cur) continue;
+        run('UPDATE bom SET child_rev_id=? WHERE id=?', [cur.id, b.id]);
+        pins.push(`${b.item_number} rev${cur.rev}`);
+      }
+      if (pins.length) log('revision', rev.id, 'BOM: Revision', 'Bei Freigabe fixiert: ' + pins.join(', '));
+      res.locals.pinned = pins.length;
+    }
   } else if (status === 'ECO') {
     startEco(rev, eco_reason);
   } else {
@@ -296,7 +311,7 @@ router.put('/api/revisions/:id/status', (req, res) => {
 
   log('revision', rev.id, 'Status → ' + status, description || eco_reason || '');
   syncItemFromActiveRev(rev.item_id);
-  res.json(get('SELECT * FROM revisions WHERE id=?', [rev.id]));
+  res.json({ ...get('SELECT * FROM revisions WHERE id=?', [rev.id]), pinned: res.locals.pinned || 0 });
 });
 
 // Neue Revision direkt anlegen — der Weg im einfachen Workflow, in dem es

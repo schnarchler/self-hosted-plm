@@ -622,18 +622,21 @@
           </div>
           <input type="hidden" id="li-rawmat">
         </div>
-        <div class="fg"><label class="fl">Arbeitszeit (h) <span style="color:var(--t3)">(optional)</span></label>
+        <div class="fg"><label class="fl">Arbeitszeit pro Stk (h) <span style="color:var(--t3)">(optional)</span></label>
           <input class="fi" type="number" id="li-hours" min="0" step="0.25" placeholder="0" oninput="_calcLiCost()">
         </div>
       </div>
-      <div class="form-row cols2">
+      <div class="form-row cols3">
         <div class="fg"><label class="fl">Drucker <span style="color:var(--t3)">(optional)</span></label>
           <select class="fs" id="li-printer" onchange="_calcLiCost()">
             <option value="">— kein Drucker —</option>
           </select>
         </div>
-        <div class="fg"><label class="fl">Druckzeit (h) <span style="color:var(--t3)">(optional)</span></label>
+        <div class="fg"><label class="fl">Druckzeit pro Stk (h)</label>
           <input class="fi" type="number" id="li-print-hours" min="0" step="0.25" placeholder="0" oninput="_calcLiCost()">
+        </div>
+        <div class="fg"><label class="fl" title="Drucker vorbereiten, Platten einrichten, Slicen — zählt einmal für die ganze Position, nicht pro Stück">Rüstzeit (h) <span style="color:var(--t3)">(einmal)</span></label>
+          <input class="fi" type="number" id="li-setup-hours" min="0" step="0.25" placeholder="0" oninput="_calcLiCost()">
         </div>
       </div>
       <div class="form-row">

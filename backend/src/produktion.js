@@ -255,7 +255,11 @@ function positionCost(di) {
   const grams = di.actual_filament_g ?? ((_plannedGramsPerPiece(di, item)?.grams ?? 0) * qty);
   const printH = di.actual_print_h ?? ((_plannedPrintHoursPerPiece(di) ?? 0) * qty);
   let workH = di.actual_work_h;
-  if (workH == null && di.order_item_id) workH = (get('SELECT estimated_hours FROM order_items WHERE id=?', [di.order_item_id])?.estimated_hours || 0) * qty;
+  // Plan: Arbeitszeit pro Stück × Menge, dazu einmal die Rüstzeit der Auftragsposition
+  if (workH == null && di.order_item_id) {
+    const oi = get('SELECT estimated_hours, setup_hours FROM order_items WHERE id=?', [di.order_item_id]);
+    workH = (oi?.estimated_hours || 0) * qty + (qty > 0 ? oi?.setup_hours || 0 : 0);
+  }
   let material = 0;
   if (di.raw_material_id && grams > 0) {
     const rm = get('SELECT weight_g FROM raw_materials WHERE id=?', [di.raw_material_id]);

@@ -434,7 +434,7 @@ später nicht mehr ändern. Im Baum, in der Stückliste und im Datenblatt steht 
 | **Kurzcode** | keiner, also auch kein Etikett |
 | **Stückliste, Revisionen, Checkout** | wie bei jeder Baugruppe |
 | **Gewicht, Kosten, Entwicklungszeit** | Summe der Teile darin |
-| **Freigabe** | die Pflichtpunkte Datei, CAD-Datei, Zeichnung und Gewicht entfallen |
+| **Freigabe** | die Pflichtpunkte Datei, CAD-Datei, Zeichnung und Gewicht entfallen. Jede Position, die noch automatisch der neusten Revision folgt, wird auf ihre aktuelle Revision **fixiert** (🔒) — der freigegebene Stand bleibt so dokumentiert, auch wenn ein Teil später eine neue Revision bekommt (↑ zeigt dann, dass es eine neuere gibt). Für einen neuen Stand: ECO starten, in der neuen Revision die Positionen umstellen und wieder freigeben |
 | **Aufträge, Produktion, Lager** | nicht als Position wählbar |
 | **Steckt sie in einer Baugruppe** | wird sie durchgereicht: Bei **Aus BOM kalkulieren** und auf den Belegen stehen direkt ihre Teile, die Mengen multipliziert. Im gelieferten Stand erscheint sie als Gruppierung mit **virtuell**, die Teile mit ihrer Revision darunter |
 
@@ -910,14 +910,17 @@ Phasen: `Angebot → Bestätigt → Geliefert → Fakturiert` (oder `Angebot →
 
 1. **PLM-Item verknüpfen** — suche nach Item-Nummer oder Name
 2. **Rohmaterial wählen** — bei mehreren aktiven Lots erscheint ein Picker zur Lot-Auswahl
-3. **Arbeitszeit (h)** — geschätzte Stunden
-4. **Drucker + Druckzeit (h)** — für Druckkosten
-5. System zeigt **Kostenaufstellung** live:
+3. **Arbeitszeit pro Stk (h)** — geschätzte Stunden pro Stück
+4. **Drucker + Druckzeit pro Stk (h)** — für Druckkosten
+5. **Rüstzeit (h)** — Drucker vorbereiten, Platten einrichten, Slicen: zählt **einmal** für die
+   ganze Position, nicht pro Stück. Bei mehreren Platten die Rüstzeit aller Platten zusammen eintragen.
+6. System zeigt **Kostenaufstellung** live (pro Stück):
    - Material: `Bauteilgewicht × (Rohmaterialpreis / Rohmaterialgewicht)`
    - Arbeitszeit: `Stunden × Stundenansatz`
+   - Rüstzeit: `Stunden × Stundenansatz ÷ Menge` — je grösser die Serie, desto weniger pro Stück
    - Druckzeit: `Stunden × Drucker CHF/h`
-6. **Als Preis übernehmen** — kalkulierten Preis als Einzelpreis setzen
-7. Beschreibung, Menge, Einheit, Rabatt (%) prüfen → speichern
+7. **Als Preis übernehmen** — kalkulierten Preis als Einzelpreis setzen
+8. Beschreibung, Menge, Einheit, Rabatt (%) prüfen → speichern
 
 Ohne Kalkulation: nur Beschreibung, Menge und Einzelpreis ausfüllen.
 
@@ -950,7 +953,21 @@ Status: `Angebot → Bestätigt → Geliefert → Fakturiert`, ohne vorheriges A
 - Die Spalte **Termin** zeigt je nach Stand Liefertermin, «gültig bis», Fälligkeit oder das
   Zahlungsdatum; rot mit ⚠, wenn er überschritten ist.
 
-**Tabs im Auftrag:** **Positionen**, **Produktion**, **Zeiten**, **Details**, **Verlauf**.
+**Tabs im Auftrag:** **Positionen**, **Produktion**, **Zeiten**, **Details**, **Nachkalkulation**, **Verlauf**.
+
+**Nachkalkulation** — hat sich der Auftrag gelohnt? Oben **Erlös netto** (ohne MwSt., nach allen
+Rabatten, mit verrechneter Arbeitszeit), **Kosten** und **Marge** (in % vom Erlös), jeweils mit dem
+Plan darunter. Die Tabelle zeigt pro Position Erlös, Kosten Plan, Kosten Ist und Marge:
+- **Kosten Plan** = Kalkulation der Position (Material, Druck, Arbeit, Rüstzeit) × Menge.
+- **Kosten Ist** kommt aus der Produktion: **effektiv**, wo dort effektive Werte erfasst sind
+  (Druckzeit, Filament, Arbeitszeit), sonst **Plan Produktion**; ohne Produktionsauftrag der Plan.
+  Produktionspositionen ohne eigene Auftragsposition (z. B. eine Zusatzfarbe) stehen als eigene Zeile.
+- **Konstruktion:** Soll = offerierte Stunden, Ist = am verknüpften Teil oder Projekt gebuchte Zeit.
+- **Arbeitszeit am Auftrag:** alle im Tab **Zeiten** gebuchten Stunden, verrechenbar oder nicht.
+- Zeit kostet den Satz der Person, sonst den Standard-Stundensatz; Material den letzten Einkaufspreis.
+- Solange der Auftrag nicht geliefert ist, steht **Vorläufig** darüber. Ist Arbeitszeit sowohl in der
+  Produktion als auch am Auftrag erfasst, weist ein Hinweis darauf hin — beides zählt, dieselbe
+  Arbeit also nur an einem Ort erfassen.
 
 **Projekt:** Im Auftrag unter **Projekt** suchen (Nummer, Name oder Kunde) und wählen. Ist noch
 kein Kunde eingetragen, kommt der des Projekts mit. Das Projekt steht oben neben der Nummer

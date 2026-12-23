@@ -1358,3 +1358,27 @@ a { color: inherit; text-decoration: none; }
 .help-standalone .help-head .tabs { border-bottom: 0; background: transparent; align-self: stretch; }
 .help-standalone #help-body { flex: 1; overflow-y: auto; padding: 18px 22px 40px; }
 .help-standalone .help-wrap { --help-side-h: calc(100vh - 90px); }
+
+/* ── NACHKALKULATION (Auftrag) ── */
+.pc-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+.pc-stat { background:var(--bg0); border:1px solid var(--line); border-radius:var(--r); padding:9px 12px; }
+.pc-stat-l { font-size:11px; font-family:var(--mono); color:var(--t3); text-transform:uppercase; letter-spacing:.06em; }
+.pc-stat-v { font-family:var(--mono); font-size:17px; font-weight:600; color:var(--t1); margin-top:3px; }
+.pc-stat-p { font-size:12px; color:var(--t3); margin-top:2px; }
+.pc-hint { font-size:12.5px; color:var(--amber); background:var(--bg0); border:1px solid var(--line); border-left:3px solid var(--amber); border-radius:var(--r-sm); padding:6px 10px; margin-bottom:6px; }
+.pc-tbl { width:100%; border-collapse:collapse; background:var(--bg0); border:1px solid var(--line); border-radius:var(--r); margin-top:4px; font-size:13px; }
+.pc-tbl th { text-align:right; padding:7px 8px; font-family:var(--mono); font-size:11px; font-weight:400; color:var(--t3); border-bottom:1px solid var(--line); white-space:nowrap; }
+.pc-tbl td { text-align:right; padding:7px 8px; border-bottom:1px solid var(--line); font-family:var(--mono); white-space:nowrap; vertical-align:top; }
+.pc-tbl th:first-child, .pc-tbl td:first-child { text-align:left; font-family:inherit; white-space:normal; }
+.pc-tbl tfoot td { font-weight:600; border-bottom:none; border-top:1px solid var(--line2); }
+.pc-sub { font-size:11.5px; color:var(--t3); margin-top:2px; }
+.pc-src { font-size:10.5px; font-family:var(--mono); }
+.pc-src-act { color:var(--green); }
+.pc-src-part { color:var(--amber); }
+.pc-src-plan { color:var(--t3); }
+.pc-src-none { color:var(--amber); }
+.pc-pct { font-size:11px; color:var(--t3); }
+.pc-neg { color:var(--red); }
+.pc-low { color:var(--amber); }
+.pc-ok { color:var(--green); }
+.pc-foot { font-size:11.5px; color:var(--t4); margin-top:8px; }

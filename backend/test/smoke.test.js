@@ -459,6 +459,72 @@ test('Menge im Auftrag geändert: die Produktion zieht nach, Reserve bleibt, gel
   await api(`/api/deliveries/${d.id}`, 'DELETE');   // bleibt sonst als neuster Produktionsauftrag stehen
 });
 
+test('Virtuelle Baugruppe: Freigeben fixiert die Positionen auf die aktuelle Revision', async () => {
+  const prevChecks = (await api('/api/settings')).release_checks ?? '';
+  await api('/api/settings', 'PUT', { release_checks: '' });
+  const p = await api('/api/projects', 'POST', { name: 'Fahrzeuge' });
+  const part = await api(`/api/projects/${p.id}/items`, 'POST', { name: 'Halter', item_type: 'prt' });
+  const rev1 = (await api(`/api/items/${part.id}`)).revisions[0];
+  await api(`/api/revisions/${rev1.id}/status`, 'PUT', { status: 'REL' });
+  const mk = async (name, phantom) => {
+    const a = await api(`/api/projects/${p.id}/items`, 'POST', { name, item_type: 'asm', phantom });
+    const revId = (await api(`/api/items/${a.id}`)).revisions[0].id;
+    await api(`/api/revisions/${revId}/bom`, 'POST', { child_item_id: part.id, quantity: 2 });
+    return { a, revId };
+  };
+  const bomOf = async a => (await api(`/api/items/${a.id}`)).revisions[0].bom[0];
+  const veh = await mk('Fahrzeug A', true);
+  const normal = await mk('Gerät', false);
+
+  const r = await api(`/api/revisions/${veh.revId}/status`, 'PUT', { status: 'REL' });
+  assert.strictEqual(r.pinned, 1);
+  assert.strictEqual((await bomOf(veh.a)).child_rev_id, rev1.id, 'auf rev1 fixiert');
+  assert.ok((await api(`/api/items/${veh.a.id}`)).changelog.some(c => /Bei Freigabe fixiert: .* rev/.test(c.details || '')), 'im Verlauf');
+  // Eine normale Baugruppe folgt weiter automatisch
+  assert.strictEqual((await api(`/api/revisions/${normal.revId}/status`, 'PUT', { status: 'REL' })).pinned, 0);
+  assert.strictEqual((await bomOf(normal.a)).child_rev_id, null);
+
+  // Neue Revision des Teils: das Fahrzeug bleibt dokumentiert auf rev1
+  await api(`/api/revisions/${rev1.id}/status`, 'PUT', { status: 'ECO', eco_reason: 'Verstärkt' });
+  const rev2 = (await api(`/api/items/${part.id}`)).revisions.find(x => x.status === 'DFT');
+  await api(`/api/revisions/${rev2.id}/status`, 'PUT', { status: 'REL' });
+  const b = await bomOf(veh.a);
+  assert.deepStrictEqual([b.child_rev_id, b.rev_outdated], [rev1.id, true]);
+  await api('/api/settings', 'PUT', { release_checks: prevChecks });
+});
+
+test('Rüstzeit einmal pro Position, Nachkalkulation: Plan, Produktion, effektiv', async () => {
+  const prevRate = (await api('/api/settings')).hourly_rate ?? '';
+  await api('/api/settings', 'PUT', { hourly_rate: '50' });
+  const o = await api('/api/orders', 'POST', { title: 'Nachkalkulation' });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Serienteil', quantity: 10, unit: 'pcs', unit_price: 20,
+    estimated_hours: 0.1, setup_hours: 2 });
+  // 0.1 h × 50 = 5 pro Stück, Rüsten 2 h × 50 ÷ 10 Stück = 10 pro Stück
+  const mc = (await api(`/api/orders/${o.id}`)).items[0].manufacturing_cost;
+  assert.deepStrictEqual([mc.work, mc.setup, mc.total], [5, 10, 15]);
+
+  let pc = await api(`/api/orders/${o.id}/post-calc`);
+  assert.deepStrictEqual([pc.revenue, pc.lines[0].plan, pc.lines[0].actual, pc.lines[0].source, pc.final], [200, 150, 150, 'plan', false]);
+  assert.deepStrictEqual([pc.plan_margin, pc.plan_margin_pct], [50, 25]);
+
+  // In der Produktion: Plan dort = 0.1 h × 10 + 2 h Rüsten = 3 h
+  const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  pc = await api(`/api/orders/${o.id}/post-calc`);
+  assert.deepStrictEqual([pc.lines[0].actual, pc.lines[0].source, pc.lines[0].deliveries], [150, 'production', [d.number]]);
+
+  // Effektiv nur 1 h gebraucht, dazu 1 h am Auftrag gebucht
+  const pos = (await api(`/api/deliveries/${d.id}`)).items[0];
+  await api(`/api/delivery-items/${pos.id}`, 'PUT', { description: pos.description, quantity: 10, unit: 'pcs', unit_price: 20, actual_work_h: 1 });
+  await api('/api/time-entries', 'POST', { order_id: o.id, date: '2026-01-05', hours: 1, billable: 0 });
+  pc = await api(`/api/orders/${o.id}/post-calc`);
+  assert.deepStrictEqual([pc.lines[0].actual, pc.lines[0].source, pc.time.actual_h, pc.time.actual], [50, 'actual', 1, 50]);
+  assert.deepStrictEqual([pc.actual_cost, pc.margin, pc.margin_pct, pc.double_work], [100, 100, 50, true]);
+
+  await api(`/api/orders/${o.id}`, 'DELETE');
+  await api(`/api/deliveries/${d.id}`, 'DELETE');
+  await api('/api/settings', 'PUT', { hourly_rate: prevRate });
+});
+
 test('Bestellung: Lieferantenrechnung bezahlen, Belege anhängen, ansehen und löschen', async () => {
   const lf = await api('/api/suppliers', 'POST', { name: 'Beleg AG' });
   const po = await api('/api/purchase-orders', 'POST', { supplier_id: lf.id, order_date: '2019-06-01' });

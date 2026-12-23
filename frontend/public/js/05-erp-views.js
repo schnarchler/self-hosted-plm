@@ -1163,6 +1163,7 @@ async function openOrderDetail(id) {
       (o.deliveries||[]).length ? ` <span class="chip" style="margin-left:5px">${o.deliveries.length}</span>` : ''}</button>
     <button class="tab" onclick="switchTab(this,'od-info')">Details</button>
     <button class="tab" onclick="switchTab(this,'od-time');loadTimeEntries(${id})">${_t('Zeiten')}</button>
+    <button class="tab" onclick="switchTab(this,'od-calc');loadOrderPostCalc(${id})">${_t('Nachkalkulation')}</button>
     ${o.changelog ? `<button class="tab" onclick="switchTab(this,'od-log')">${_t('Verlauf')}</button>` : ''}`;
   const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
   const estHours = o.estimated_hours || 0;
@@ -1212,6 +1213,9 @@ async function openOrderDetail(id) {
     </div>
     <div id="od-time" style="display:none">
       <div id="time-entries-list"><div style="color:var(--t3);font-size:13px">${_t('Wird geladen…')}</div></div>
+    </div>
+    <div id="od-calc" style="display:none">
+      <div id="od-calc-body"><div style="color:var(--t3);font-size:13px">${_t('Wird geladen…')}</div></div>
     </div>`;
   _markActiveRow(o.id);
   showDetail();
@@ -1389,6 +1393,87 @@ async function declineQuotePhase(orderId) {
 // Produktionsliste mehr. Mehrere Produktionsaufträge (Teillieferungen)
 // erscheinen als Unterreiter.
 let _fertLos = {};   // orderId -> gewähltes Los
+
+// ── NACHKALKULATION ─────────────────────────────────────────
+// Erlös netto gegen die Kosten, geplant und effektiv: Produktion (effektive
+// Werte, sonst ihr Plan), Konstruktionszeit, am Auftrag gebuchte Zeit.
+const _PC_SOURCE = {
+  actual:     { label: _k('effektiv'),        cls: 'pc-src-act' },
+  partial:    { label: _k('teils effektiv'),  cls: 'pc-src-part' },
+  production: { label: _k('Plan Produktion'), cls: 'pc-src-plan' },
+  plan:       { label: _k('Plan'),            cls: 'pc-src-plan' },
+  none:       { label: _k('keine Kosten'),    cls: 'pc-src-none' },
+};
+const _pcMoney = v => v == null ? '<span style="color:var(--t4)">—</span>' : fmtCHF(v);
+function _pcMarginHtml(rev, cost) {
+  if (cost == null || !(rev > 0)) return '<span style="color:var(--t4)">—</span>';
+  const m = rev - cost, pct = m / rev * 100;
+  const cls = m < 0 ? 'pc-neg' : pct < 15 ? 'pc-low' : 'pc-ok';
+  return `<span class="${cls}">${fmtCHF(m)}</span> <span class="pc-pct">${fmtN(pct, 0)}%</span>`;
+}
+
+async function loadOrderPostCalc(orderId) {
+  const host = document.getElementById('od-calc-body');
+  if (!host) return;
+  let c;
+  try { c = await api(`/api/orders/${orderId}/post-calc`); }
+  catch { host.innerHTML = '<div style="color:var(--red);font-size:13px">' + _t('Konnte nicht geladen werden.') + '</div>'; return; }
+  host.innerHTML = _postCalcHtml(c);
+}
+
+function _postCalcHtml(c) {
+  const src = k => { const s = _PC_SOURCE[k] || _PC_SOURCE.none; return `<span class="pc-src ${s.cls}">${_t(s.label)}</span>`; };
+  const rows = [];
+  for (const l of c.lines) {
+    const sub = [l.item_number && `<span style="font-family:var(--mono)">${esc(l.item_number)}</span>`,
+      `${fmtN(l.quantity, 0)} ${_unit(l.unit)}`,
+      l.deliveries.length && _t('Produktion {list}', { list: l.deliveries.map(esc).join(', ') }),
+      l.extra && _t('nur in der Produktion')].filter(Boolean).join(' · ');
+    rows.push(`<tr><td>${esc(l.description)}<div class="pc-sub">${sub}</div></td>
+      <td>${l.extra ? '<span style="color:var(--t4)">—</span>' : fmtCHF(l.revenue)}</td><td>${_pcMoney(l.plan)}</td>
+      <td>${_pcMoney(l.actual)}<div>${src(l.source)}</div></td><td>${l.extra ? '' : _pcMarginHtml(l.revenue, l.actual)}</td></tr>`);
+  }
+  for (const d of c.design) {
+    const sub = [_t('Soll {h} h', { h: fmtN(d.plan_h, 2) }),
+      d.actual_h != null ? _t('Ist {h} h', { h: fmtN(d.actual_h, 2) }) : _t('keine Zeit verknüpft'),
+      !d.billable && _t('nicht verrechnet')].filter(Boolean).join(' · ');
+    rows.push(`<tr><td>📐 ${esc(d.description)}<div class="pc-sub">${sub}</div></td>
+      <td>${d.billable ? fmtCHF(d.revenue) : '<span style="color:var(--t4)">—</span>'}</td><td>${_pcMoney(d.plan)}</td>
+      <td>${d.actual_h != null ? _pcMoney(d.actual) : '<span style="color:var(--t4)">—</span>'}<div>${src(d.actual_h != null ? 'actual' : 'plan')}</div></td>
+      <td>${d.billable ? _pcMarginHtml(d.revenue, d.actual_h != null ? d.actual : d.plan) : ''}</td></tr>`);
+  }
+  const t = c.time;
+  if (t.plan_h > 0 || t.actual_h > 0 || c.revenue_work > 0) {
+    const sub = [t.plan_h > 0 && _t('geschätzt {h} h', { h: fmtN(t.plan_h, 2) }), _t('gebucht {h} h', { h: fmtN(t.actual_h, 2) })].filter(Boolean).join(' · ');
+    rows.push(`<tr><td>⏱ ${_t('Arbeitszeit am Auftrag')}<div class="pc-sub">${sub}</div></td>
+      <td>${c.revenue_work > 0 ? fmtCHF(c.revenue_work) : '<span style="color:var(--t4)">—</span>'}</td><td>${_pcMoney(t.plan)}</td>
+      <td>${_pcMoney(t.actual)}<div>${src(t.actual_h > 0 ? 'actual' : 'none')}</div></td><td></td></tr>`);
+  }
+  const hints = [
+    !c.final && _t('Vorläufig: Der Auftrag ist noch nicht geliefert. Wo noch nichts effektiv erfasst ist, zählt der Plan.'),
+    c.no_rate && _t('Kein Standard-Stundensatz (Einstellungen) — Arbeitszeit ist ohne Kosten gerechnet.'),
+    c.double_work && _t('Arbeitszeit ist in der Produktion und als Zeit am Auftrag erfasst. Beides zählt — dieselbe Arbeit nicht doppelt erfassen.'),
+    c.lines.some(l => l.source === 'none') && _t('Positionen ohne Kosten: Material, Drucker oder Zeit in der Position bzw. in der Produktion eintragen.'),
+    (t.unpriced_h > 0 || c.design.some(d => d.unpriced_h > 0)) && _t('Ein Teil der Zeit hat keinen Stundensatz und zählt ohne Kosten.'),
+  ].filter(Boolean);
+  const stat = (label, val, plan, extra = '') => `<div class="pc-stat"><div class="pc-stat-l">${label}</div>
+    <div class="pc-stat-v">${val}</div><div class="pc-stat-p">${plan}${extra}</div></div>`;
+  const mCls = c.margin < 0 ? 'pc-neg' : c.margin_pct != null && c.margin_pct < 15 ? 'pc-low' : 'pc-ok';
+  return `<div class="pc-stats">
+      ${stat(_t('Erlös netto'), fmtCHF(c.revenue), _t('ohne MwSt., nach Rabatt'))}
+      ${stat(_t('Kosten'), fmtCHF(c.actual_cost), _t('Plan {price}', { price: fmtCHF(c.plan_cost) }))}
+      ${stat(_t('Marge'), `<span class="${mCls}">${fmtCHF(c.margin)}</span>${c.margin_pct != null ? ` <span class="pc-pct">${fmtN(c.margin_pct, 0)}%</span>` : ''}`,
+        _t('Plan {price}', { price: fmtCHF(c.plan_margin) }) + (c.plan_margin_pct != null ? ` · ${fmtN(c.plan_margin_pct, 0)}%` : ''))}
+    </div>
+    ${hints.map(h => `<div class="pc-hint">${h}</div>`).join('')}
+    ${rows.length ? `<table class="pc-tbl">
+      <thead><tr><th>${_t('Position')}</th><th>${_t('Erlös')}</th><th>${_t('Kosten Plan')}</th><th>${_t('Kosten Ist')}</th><th>${_t('Marge')}</th></tr></thead>
+      <tbody>${rows.join('')}</tbody>
+      <tfoot><tr><td>${_t('Total')}</td><td>${fmtCHF(c.revenue)}</td><td>${fmtCHF(c.plan_cost)}</td><td>${fmtCHF(c.actual_cost)}</td>
+        <td>${_pcMarginHtml(c.revenue, c.actual_cost)}</td></tr></tfoot>
+    </table>` : `<div style="color:var(--t3);font-size:13px">${_t('Noch keine Positionen')}</div>`}
+    <div class="pc-foot">${_t('Marge in % vom Erlös. Material zum letzten Einkaufspreis, Zeit zum Satz der Person, sonst zum Standard-Stundensatz.')}</div>`;
+}
 
 async function loadOrderProduction(orderId, losId) {
   const host = document.getElementById('od-fert-body');

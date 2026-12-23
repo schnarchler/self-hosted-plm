@@ -105,7 +105,7 @@ const ORDER_HIST = [
 const ORDER_ITEM_HIST = [
   ['description', 'Beschreibung'], ['item_id', 'Item', 'item'], ['quantity', 'Menge', 'num'], ['unit', 'Einheit'],
   ['unit_price', 'Preis', 'money'], ['discount_pct', 'Rabatt', 'pct'], ['raw_material_id', 'Material', 'material'],
-  ['estimated_hours', 'Arbeitszeit (h)', 'num'], ['printer_name', 'Drucker'],
+  ['estimated_hours', 'Arbeitszeit (h)', 'num'], ['setup_hours', 'Rüstzeit (h)', 'num'], ['printer_name', 'Drucker'],
   ['estimated_print_hours', 'Druckzeit (h)', 'num'], ['notes', 'Notizen'],
   ['brief', 'Beschreibung (intern)'], ['billable', 'Verrechnet', 'bool'],
   ['design_item_id', 'Zeit gebucht an Item', 'item'], ['design_project_id', 'Zeit gebucht an Projekt', 'project'],

@@ -1180,7 +1180,9 @@ async function openStatusModal(revId, targetStatus) {
   set('sm-rev-id', revId); set('sm-target-status', targetStatus);
   set('sm-desc',''); set('sm-eco','');
   document.getElementById('sm-title').textContent = `Status → ${targetStatus}`;
-  document.getElementById('sm-hint').textContent = statusHints[targetStatus]||'';
+  document.getElementById('sm-hint').textContent = (statusHints[targetStatus]||'')
+    + (targetStatus === 'REL' && state.item?.phantom
+      ? ' ' + _t('Virtuelle Baugruppe: Positionen ohne feste Revision werden auf ihre aktuelle Revision fixiert.') : '');
   document.getElementById('sm-eco-row').style.display = targetStatus==='ECO' ? 'block':'none';
   openModal('statusModal');
 }
@@ -1189,8 +1191,10 @@ async function doStatusChange() {
   const revId = V('sm-rev-id'); const status = V('sm-target-status');
   // Wer freigibt, setzt der Server aus der gewählten Person
   const body = { status, description: V('sm-desc'), eco_reason: V('sm-eco') };
-  await api(`/api/revisions/${revId}/status`,'PUT',body);
+  const res = await api(`/api/revisions/${revId}/status`,'PUT',body);
   toast(`Status → ${status}`,'ok'); closeModal('statusModal');
+  // Virtuelle Baugruppe: der Server hat die Positionen auf ihre aktuelle Revision fixiert
+  if (res?.pinned) toast(_t('{n} Positionen auf ihre aktuelle Revision fixiert', { n: res.pinned }), 'ok');
   if (state.item) {
     const item = await api(`/api/items/${state.item.id}`);
     state.item = item;

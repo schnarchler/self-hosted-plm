@@ -240,8 +240,11 @@ function bomWeight(revId, visited) {
   };
 }
 
+// Herstellkosten pro Stück einer Auftragsposition. Die Rüstzeit zählt einmal für
+// die ganze Position und wird auf die Stückzahl verteilt: je grösser die Serie,
+// desto weniger Rüsten pro Stück.
 function calcLineItemCost(oi) {
-  let material = 0, machine = 0, work = 0;
+  let material = 0, machine = 0, work = 0, setup = 0;
   if (oi.raw_material_id && oi.item_id) {
     const rm      = get('SELECT weight_g FROM raw_materials WHERE id=?', [oi.raw_material_id]);
     const itemW   = getEffectiveWeight(oi.item_id);
@@ -260,8 +263,13 @@ function calcLineItemCost(oi) {
     const rate = parseFloat(getSetting('hourly_rate', '0')) || 0;
     if (rate > 0) work = oi.estimated_hours * rate;
   }
-  const total = material + machine + work;
-  return total > 0 ? { material, machine, work, total } : null;
+  if (oi.setup_hours > 0) {
+    const rate = parseFloat(getSetting('hourly_rate', '0')) || 0;
+    const qty = parseFloat(oi.quantity) > 0 ? parseFloat(oi.quantity) : 1;
+    if (rate > 0) setup = oi.setup_hours * rate / qty;
+  }
+  const total = material + machine + work + setup;
+  return total > 0 ? { material, machine, work, setup, total } : null;
 }
 
 router.get('/api/profit-overview', (req, res) => {
@@ -287,7 +295,7 @@ router.get('/api/profit-overview', (req, res) => {
 
   // Calculated cost per item: weighted average of calcLineItemCost across all non-cancelled order_items
   const allOrderItems = all(`
-    SELECT oi.item_id, oi.quantity, oi.raw_material_id, oi.estimated_hours,
+    SELECT oi.item_id, oi.quantity, oi.raw_material_id, oi.estimated_hours, oi.setup_hours,
            oi.printer_name, oi.estimated_print_hours
     FROM order_items oi
     JOIN orders o ON oi.order_id = o.id
