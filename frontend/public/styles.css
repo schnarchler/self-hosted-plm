@@ -1281,6 +1281,19 @@ a { color: inherit; text-decoration: none; }
 .kpi-bars { width: 100%; display: flex; justify-content: center; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line); }
 .kpi-month > span { font-size: 10px; color: var(--t4); }
 .kpi-table { margin-top: 10px; font-size: 13px; }
+
+/* ── AUFTRÄGE NACH STAND ── */
+.orders-tbl tr.ord-group td {
+  background: var(--bg2); padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--t1);
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer; user-select: none;
+}
+.orders-tbl tr.ord-group:first-child td { border-top: none; }
+.orders-tbl tr.ord-group:hover td { background: var(--bg3); }
+.ord-group-arrow { display: inline-block; width: 12px; color: var(--t3); }
+.ord-group-n { font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: var(--t3); background: var(--bg1);
+  border: 1px solid var(--line2); border-radius: 9px; padding: 0 7px; margin-left: 4px; }
+.ord-group-late { font-size: 12px; font-weight: 500; color: var(--red); margin-left: 8px; }
+.orders-tbl tr.ord-group td.ord-group-sum { text-align: right; font-family: var(--mono); font-size: 12.5px; font-weight: 500; color: var(--t3); white-space: nowrap; }
 .kpi-table summary { cursor: pointer; color: var(--t3); font-size: 12.5px; }
 .kpi-table table { margin-top: 6px; }
 .db-inset { background: var(--bg0); border-radius: 10px; padding: 12px 14px; }

@@ -824,18 +824,118 @@ function _filterBar(filterObj, stOpts, clearFn, idPrefix, withPay = false) {
 }
 let _orderFilter = { text:'', status:'', dateFrom:'', dateTo:'', pay:'' };
 function _clearOrderFilter(){_orderFilter={text:'',status:'',dateFrom:'',dateTo:'',pay:''};renderOrders();}
+
+// Ansicht der Aufträge (pro Person gemerkt):
+// „Nach Stand“ gliedert nach dem, was als Nächstes zu tun ist, jede Gruppe nach
+// Dringlichkeit sortiert; Erledigtes ist eingeklappt. „Liste“ zeigt alles in
+// einer Tabelle, sortierbar über die Spaltenköpfe.
+const _ORDER_GROUPS = [
+  { key: 'work',    label: _k('In Arbeit'),                       hint: _k('Entwurf und bestätigt — nach Liefertermin') },
+  { key: 'bill',    label: _k('Geliefert — zu fakturieren'),       hint: _k('älteste Lieferung zuerst') },
+  { key: 'pay',     label: _k('Fakturiert — Zahlung offen'),       hint: _k('überfällige zuerst, dann nach Fälligkeit') },
+  { key: 'quote',   label: _k('Offene Angebote'),                  hint: _k('nach Gültigkeit, abgelaufene zuletzt') },
+  { key: 'done',    label: _k('Abgeschlossen'),                    hint: _k('fakturiert und bezahlt — neuste zuerst') },
+  { key: 'closed',  label: _k('Abgelehnt / Storniert'),            hint: _k('neuste zuerst') },
+];
+const _ORDER_COLLAPSED_DEFAULT = 'done,closed';
+function _orderGroupOf(o) {
+  switch (o.status) {
+    case 'QUOTE': return 'quote';
+    case 'DRAFT': case 'CONFIRMED': return 'work';
+    case 'DELIVERED': return 'bill';
+    case 'INVOICED': return o.paid_at ? 'done' : 'pay';
+    default: return 'closed';
+  }
+}
+// Der Termin, der für den Stand zählt: Liefertermin, Gültigkeit oder Fälligkeit
+function _orderDeadline(o) {
+  const g = _orderGroupOf(o);
+  if (g === 'work' || g === 'bill') return o.delivery_date ? { date: o.delivery_date, kind: 'delivery' } : null;
+  if (g === 'quote') return o.valid_until ? { date: o.valid_until, kind: 'valid' } : null;
+  if (g === 'pay') return o.due_date ? { date: o.due_date, kind: 'due' } : null;
+  if (g === 'done') return o.paid_at ? { date: o.paid_at, kind: 'paid' } : null;
+  return null;
+}
+// Sortierung innerhalb einer Gruppe — das Dringendste oben
+function _orderGroupSort(group, today = _todayIso()) {
+  const num = (a, b) => String(b.number || '').localeCompare(String(a.number || ''));   // neuste zuerst
+  const asc = (x, y) => (x || '9999') < (y || '9999') ? -1 : (x || '9999') > (y || '9999') ? 1 : 0;
+  return {
+    work:  (a, b) => asc(a.delivery_date, b.delivery_date) || num(a, b),
+    bill:  (a, b) => asc(a.delivery_date, b.delivery_date) || num(a, b),
+    pay:   (a, b) => asc(a.due_date, b.due_date) || num(a, b),
+    quote: (a, b) => {
+      const ea = !!a.valid_until && a.valid_until < today, eb = !!b.valid_until && b.valid_until < today;
+      return (ea - eb) || (ea ? -asc(a.valid_until, b.valid_until) : asc(a.valid_until, b.valid_until)) || num(a, b);
+    },
+    done:   (a, b) => -asc(a.paid_at, b.paid_at) || num(a, b),
+    closed: num,
+  }[group] || num;
+}
+// Spalten der Liste: Schlüssel → Wert zum Sortieren
+const _ORDER_SORT_COLS = {
+  number: o => o.number || '', title: o => (o.title || '').toLowerCase(), customer: o => (o.customer_name || '').toLowerCase(),
+  status: o => _ORDER_GROUPS.findIndex(g => g.key === _orderGroupOf(o)), date: o => o.order_date || '',
+  deadline: o => _orderDeadline(o)?.date || '', total: o => o.computed_total ?? -Infinity,
+};
+function _orderSortState() {
+  const [col, dir] = String(_pref('orders_sort', 'number:desc')).split(':');
+  return { col: _ORDER_SORT_COLS[col] ? col : 'number', dir: dir === 'asc' ? 1 : -1 };
+}
+function _sortOrdersBy(col) {
+  const s = _orderSortState();
+  _setPref('orders_sort', `${col}:${s.col === col && s.dir === -1 ? 'asc' : s.col === col ? 'desc' : (col === 'number' || col === 'date' || col === 'total' ? 'desc' : 'asc')}`);
+  _render_orderRows();
+}
+const _orderView = () => _pref('orders_view', 'groups');
+function _setOrderView(v) { _setPref('orders_view', v); renderOrders(); }
+const _orderCollapsed = () => new Set(String(_pref('orders_collapsed', _ORDER_COLLAPSED_DEFAULT)).split(',').filter(Boolean));
+function _toggleOrderGroup(key) {
+  const c = _orderCollapsed();
+  c.has(key) ? c.delete(key) : c.add(key);
+  _setPref('orders_collapsed', [...c].join(',') || '-');
+  _render_orderRows();
+}
+
 async function renderOrders() {
-  setLeftHeader(_t('Aufträge'), `<button class="btn btn-primary btn-sm" onclick="openOrderModal()">${_t('+ Auftrag')}</button>`);
+  const seg = (v, label, title) => `<button class="${_orderView() === v ? 'active' : ''}" onclick="_setOrderView('${v}')" title="${title}">${label}</button>`;
+  setLeftHeader(_t('Aufträge'), `<div style="display:flex;gap:8px;align-items:center">
+    <div class="partner-seg">${seg('groups', _t('▤ Nach Stand'), _t('Gegliedert nach dem, was als Nächstes zu tun ist'))}${seg('list', _t('☰ Liste'), _t('Alle in einer Tabelle, sortierbar'))}</div>
+    <button class="btn btn-primary btn-sm" onclick="openOrderModal()">${_t('+ Auftrag')}</button></div>`);
   setLeftTabs('orders', 'orders');
   const orders = await api('/api/orders');
   state.orders = orders;
   if (!orders.length) { setLeftBody(`<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">${_t('Noch keine Aufträge')}</div></div>`); return; }
-  setLeftBody(_filterBar(_orderFilter,[['DRAFT',_t('Entwurf')],['CONFIRMED',_t('Bestätigt')],['DELIVERED',_t('Geliefert')],['INVOICED',_t('Fakturiert')],['CANCELLED',_t('Storniert')]],'_clearOrderFilter','_order',true)+
-    `<div class="tbl-wrap"><table>
-      <thead><tr><th>${_t('Nummer')}</th><th>${_t('Bezeichnung')}</th><th>${_t('Kunde')}</th><th>${_t('Pos.')}</th><th>Status</th><th>${_t('Datum')}</th><th style="text-align:right">Total</th><th></th></tr></thead>
+  setLeftBody(_filterBar(_orderFilter,[['QUOTE',_t('Angebot')],['DRAFT',_t('Entwurf')],['CONFIRMED',_t('Bestätigt')],['DELIVERED',_t('Geliefert')],['INVOICED',_t('Fakturiert')],['DECLINED',_t('Abgelehnt')],['CANCELLED',_t('Storniert')]],'_clearOrderFilter','_order',true)+
+    `<div class="tbl-wrap"><table class="orders-tbl">
+      <thead id="_order-thead"></thead>
       <tbody id="_order-tbody"></tbody>
     </table></div>`);
   _render_orderRows();
+}
+function _orderDeadlineHtml(o, today) {
+  const d = _orderDeadline(o);
+  if (!d) return '<span style="color:var(--t4)">—</span>';
+  const late = d.kind !== 'paid' && d.date < today;
+  const label = { delivery: _t('Liefertermin'), valid: _t('gültig bis'), due: _t('fällig'), paid: _t('bezahlt') }[d.kind];
+  const color = late ? 'var(--red)' : d.kind === 'paid' ? 'var(--green)' : 'var(--t2)';
+  return `<span style="color:${color}" title="${esc(label)}">${late ? '⚠ ' : ''}${fmtD(d.date)}</span><div style="font-size:11px;color:var(--t4)">${esc(late ? (d.kind === 'valid' ? _t('abgelaufen') : _t('überfällig')) : label)}</div>`;
+}
+function _orderRowHtml(o, today) {
+  return `<tr data-id="${o.id}" onclick="openOrderDetail(${o.id})">
+    <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${o.number}</td>
+    <td style="font-weight:500">${esc(o.title)}${o.project_number ? `<div style="font-size:12px;font-weight:400;color:var(--t3);margin-top:2px">📁 ${esc(o.project_number)} ${esc(o.project_name)}</div>` : ''}</td>
+    <td style="color:var(--t2)">${esc(o.customer_name)||'—'}</td>
+    <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${(o.items||[]).length}</td>
+    <td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${_stSel('order',o.id,o.status)}${o.status === 'INVOICED' ? _payBadge(o) : ''}</div></td>
+    <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(o.order_date)}</td>
+    <td style="font-family:var(--mono);font-size:13px;white-space:nowrap">${_orderDeadlineHtml(o, today)}</td>
+    <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--green)">${o.computed_total != null ? fmtPay(o.computed_total) : '—'}</td>
+    <td style="display:flex;gap:4px">
+      <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();generateDoc(${o.id},'invoice')" title="${_t('Rechnung PDF')}">&#128196;</button>
+      ${o.status==='DRAFT' ? `<button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delOrder(${o.id})">&#x2715;</button>` : ''}
+    </td>
+  </tr>`;
 }
 function _render_orderRows() {
   const t = _orderFilter.text.toLowerCase(); const s = _orderFilter.status;
@@ -849,19 +949,40 @@ function _render_orderRows() {
   );
   const el = document.getElementById('_order-tbody');
   if (!el) return;
-  el.innerHTML = rows.map(o=>`<tr data-id="${o.id}" onclick="openOrderDetail(${o.id})">
-    <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${o.number}</td>
-    <td style="font-weight:500">${esc(o.title)}${o.project_number ? `<div style="font-size:12px;font-weight:400;color:var(--t3);margin-top:2px">📁 ${esc(o.project_number)} ${esc(o.project_name)}</div>` : ''}</td>
-    <td style="color:var(--t2)">${esc(o.customer_name)||'—'}</td>
-    <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${(o.items||[]).length}</td>
-    <td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${_stSel('order',o.id,o.status)}${o.status === 'INVOICED' ? _payBadge(o) : ''}</div></td>
-    <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(o.order_date)}</td>
-    <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--green)">${o.computed_total != null ? fmtPay(o.computed_total) : '—'}</td>
-    <td style="display:flex;gap:4px">
-      <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();generateDoc(${o.id},'invoice')" title="${_t('Rechnung PDF')}">&#128196;</button>
-      ${o.status==='DRAFT' ? `<button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delOrder(${o.id})">&#x2715;</button>` : ''}
-    </td>
-  </tr>`).join('') || '<tr><td colspan="8" style="padding:20px;text-align:center;color:var(--t3)">' + _t('Keine Treffer') + '</td></tr>';
+  const today = _todayIso();
+  const grouped = _orderView() !== 'list';
+  const sort = _orderSortState();
+  const th = (label, col, align = 'left') => grouped || !col ? `<th style="text-align:${align}">${label}</th>`
+    : `<th style="text-align:${align};cursor:pointer;user-select:none;white-space:nowrap;${sort.col === col ? 'color:var(--t1)' : ''}" onclick="_sortOrdersBy('${col}')">${label}${sort.col === col ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</th>`;
+  document.getElementById('_order-thead').innerHTML = `<tr>${th(_t('Nummer'), 'number')}${th(_t('Bezeichnung'), 'title')}${th(_t('Kunde'), 'customer')}${th(_t('Pos.'))}${th('Status', 'status')}${th(_t('Datum'), 'date')}${th(_t('Termin'), 'deadline')}${th('Total', 'total', 'right')}<th></th></tr>`;
+  if (!rows.length) { el.innerHTML = '<tr><td colspan="9" style="padding:20px;text-align:center;color:var(--t3)">' + _t('Keine Treffer') + '</td></tr>'; return; }
+
+  if (!grouped) {
+    const val = _ORDER_SORT_COLS[sort.col];
+    el.innerHTML = rows.slice().sort((a, b) => {
+      const x = val(a), y = val(b);
+      // Leere Werte (kein Termin, kein Kunde …) immer zuletzt, in beiden Richtungen
+      const ex = x === '' || x === -Infinity, ey = y === '' || y === -Infinity;
+      if (ex !== ey) return ex ? 1 : -1;
+      return sort.dir * (typeof x === 'string' ? x.localeCompare(y) : x - y) || String(b.number).localeCompare(String(a.number));
+    }).map(o => _orderRowHtml(o, today)).join('');
+    return;
+  }
+  // Nach Stand: Gruppen mit Anzahl und Summe; ein Filter klappt nichts zu
+  const collapsed = _orderCollapsed();
+  const filtering = !!(t || s || df || dt || _orderFilter.pay);
+  el.innerHTML = _ORDER_GROUPS.map(g => {
+    const list = rows.filter(o => _orderGroupOf(o) === g.key).sort(_orderGroupSort(g.key, today));
+    if (!list.length) return '';
+    const shut = collapsed.has(g.key) && !filtering;
+    const sum = list.reduce((a, o) => a + (o.computed_total || 0), 0);
+    const late = list.filter(o => { const d = _orderDeadline(o); return d && d.kind !== 'paid' && d.date < today; }).length;
+    return `<tr class="ord-group" onclick="_toggleOrderGroup('${g.key}')" title="${_t(g.hint)}">
+      <td colspan="7"><span class="ord-group-arrow">${shut ? '▸' : '▾'}</span> ${_t(g.label)} <span class="ord-group-n">${list.length}</span>
+        ${late ? `<span class="ord-group-late">⚠ ${g.key === 'quote' ? _t('{n} abgelaufen', { n: late }) : _t('{n} überfällig', { n: late })}</span>` : ''}</td>
+      <td class="ord-group-sum">${sum ? fmtPay(sum) : ''}</td><td></td>
+    </tr>${shut ? '' : list.map(o => _orderRowHtml(o, today)).join('')}`;
+  }).join('');
 }
 
 // ── ZAHLUNG ───────────────────────────────────────────────────

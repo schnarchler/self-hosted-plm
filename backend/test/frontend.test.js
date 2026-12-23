@@ -1581,6 +1581,35 @@ test('Auftragsposition: Marge folgt Preis und Rabatt im Dialog', () => {
   for (const id of ['li-price', 'li-disc', 'li-qty']) assert.match(html, new RegExp(`id="${id}"[^>]*oninput="_calcLiCost\\(\\)"`), id);
 });
 
+test('Aufträge nach Stand: Gruppen und das Dringendste oben', () => {
+  const A = evalPart('js/05-erp-views.js', 'const _ORDER_GROUPS', 'const _ORDER_SORT_COLS',
+    '({ _ORDER_GROUPS, _orderGroupOf, _orderDeadline, _orderGroupSort })');
+  const today = '2026-06-15';
+  assert.deepStrictEqual(['QUOTE', 'DRAFT', 'CONFIRMED', 'DELIVERED', 'DECLINED', 'CANCELLED'].map(status => A._orderGroupOf({ status })),
+    ['quote', 'work', 'work', 'bill', 'closed', 'closed']);
+  assert.strictEqual(A._orderGroupOf({ status: 'INVOICED' }), 'pay');
+  assert.strictEqual(A._orderGroupOf({ status: 'INVOICED', paid_at: '2026-06-01' }), 'done');
+  assert.deepStrictEqual(A._orderGroupOf && A._ORDER_GROUPS.map(g => g.key), ['work', 'bill', 'pay', 'quote', 'done', 'closed'], 'was zu tun ist zuerst');
+  // Termin je Stand
+  assert.deepStrictEqual(A._orderDeadline({ status: 'CONFIRMED', delivery_date: '2026-07-01' }), { date: '2026-07-01', kind: 'delivery' });
+  assert.deepStrictEqual(A._orderDeadline({ status: 'QUOTE', valid_until: '2026-06-30' }), { date: '2026-06-30', kind: 'valid' });
+  assert.deepStrictEqual(A._orderDeadline({ status: 'INVOICED', due_date: '2026-06-20' }), { date: '2026-06-20', kind: 'due' });
+  assert.strictEqual(A._orderDeadline({ status: 'CANCELLED' }), null);
+  const order = (g, list) => list.slice().sort(A._orderGroupSort(g, today)).map(o => o.number);
+  // In Arbeit: nach Liefertermin, ohne Termin zuletzt, sonst neuste Nummer zuerst
+  assert.deepStrictEqual(order('work', [
+    { number: 'A-1' }, { number: 'A-2', delivery_date: '2026-08-01' }, { number: 'A-3', delivery_date: '2026-06-01' }, { number: 'A-4' }]),
+    ['A-3', 'A-2', 'A-4', 'A-1']);
+  // Angebote: gültige nach Ablauf, abgelaufene zuletzt (zuletzt abgelaufene zuerst)
+  assert.deepStrictEqual(order('quote', [
+    { number: 'Q-1', valid_until: '2026-05-01' }, { number: 'Q-2', valid_until: '2026-07-01' },
+    { number: 'Q-3', valid_until: '2026-06-20' }, { number: 'Q-4', valid_until: '2026-06-10' }]),
+    ['Q-3', 'Q-2', 'Q-4', 'Q-1']);
+  // Zahlung offen: nach Fälligkeit (überfällige stehen so automatisch oben)
+  assert.deepStrictEqual(order('pay', [{ number: 'R-1', due_date: '2026-07-01' }, { number: 'R-2', due_date: '2026-06-01' }]), ['R-2', 'R-1']);
+  assert.deepStrictEqual(order('done', [{ number: 'D-1', paid_at: '2026-01-01' }, { number: 'D-2', paid_at: '2026-03-01' }]), ['D-2', 'D-1']);
+});
+
 test('Produktion: geslicte 3MF auf die Stückzahl umrechnen', () => {
   const P = evalPart('js/09-production.js', 'let _dimAct =', '// Gramm pro Filament', '({ _dimSliceScale })');
   const slice = { print_h: 6.5, filament_g: 184, objects: 8, filaments: [{ type: 'PLA', color: 'Weiss', grams: 150 }, { type: 'PLA', color: 'Rot', grams: 34 }] };

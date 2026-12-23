@@ -935,6 +935,21 @@ Navigation → Aufträge → **+ Auftrag**
 
 Status: `Angebot → Bestätigt → Geliefert → Fakturiert`, ohne vorheriges Angebot ab `Entwurf`; dazu `Abgelehnt` und `Storniert`
 
+**Auftragsliste** — oben rechts umschalten zwischen **▤ Nach Stand** und **☰ Liste**
+(die Wahl bleibt pro Person gespeichert):
+- **Nach Stand** gruppiert nach dem, was als Nächstes zu tun ist, in dieser Reihenfolge:
+  **In Arbeit** (Entwurf, Bestätigt) · **Geliefert — zu fakturieren** · **Fakturiert — Zahlung offen** ·
+  **Offene Angebote** · **Abgeschlossen** (bezahlt) · **Abgelehnt / Storniert**.
+  Jede Gruppe zeigt Anzahl, Summe und wie viele Termine überschritten sind (⚠). Innerhalb der Gruppe
+  steht das Dringendste oben: In Arbeit und Geliefert nach Liefertermin, Zahlung offen nach
+  Fälligkeit, Angebote nach «gültig bis» (abgelaufene danach), Abgeschlossen neueste Zahlung zuerst.
+  Klick auf die Gruppenzeile klappt sie zu oder auf; Abgeschlossen und Abgelehnt/Storniert sind
+  anfangs zugeklappt. Beim Suchen oder Filtern sind alle Gruppen offen.
+- **Liste** zeigt alle Aufträge ohne Gruppen; Klick auf einen Spaltenkopf sortiert danach
+  (nochmals Klick: umgekehrt). Leere Werte stehen immer unten.
+- Die Spalte **Termin** zeigt je nach Stand Liefertermin, «gültig bis», Fälligkeit oder das
+  Zahlungsdatum; rot mit ⚠, wenn er überschritten ist.
+
 **Tabs im Auftrag:** **Positionen**, **Produktion**, **Zeiten**, **Details**, **Verlauf**.
 
 **Projekt:** Im Auftrag unter **Projekt** suchen (Nummer, Name oder Kunde) und wählen. Ist noch

@@ -124,7 +124,7 @@ const NO_CHANGE = [/^(POST|DELETE) \/api\/session$/, /^POST \/api\/shutdown$/, /
   /^POST \/api\/datasets\/\d+\/open-in-slicer$/];
 // Einstellungen, die jede Person für sich ändern darf
 const PERSONAL_SETTINGS = ['font_scale', 'theme', 'ui_lang', 'sort_projects', 'sort_items', 'sort_parts', 'project_view',
-  'customer_view', 'supplier_view', 'purchasing_tab', 'production_view'];
+  'customer_view', 'supplier_view', 'purchasing_tab', 'production_view', 'orders_view', 'orders_sort', 'orders_collapsed'];
 const ADMIN_ONLY = [
   /^PUT \/api\/settings$/,
   /^(PUT|DELETE) \/api\/feedback\/\d+$/,
