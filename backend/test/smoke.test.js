@@ -421,6 +421,44 @@ test('Geslicte 3MF: Druckzeit, Filament, Teile pro Platte; effektive Herstellung
   await api('/api/settings', 'PUT', { hourly_rate: prevRate });
 });
 
+test('Menge im Auftrag geändert: die Produktion zieht nach, Reserve bleibt, geliefert bleibt', async () => {
+  const o = await api('/api/orders', 'POST', { title: 'Mengen' });
+  const li = await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Mengenteil', quantity: 10, unit: 'pcs', unit_price: 5 });
+  const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  const pos = async () => (await api(`/api/deliveries/${d.id}`)).items[0];
+  const put = qty => api(`/api/order-items/${li.id}`, 'PUT', { description: 'Mengenteil', quantity: qty, unit: 'pcs', unit_price: 5 });
+  assert.strictEqual((await pos()).quantity, 10);
+
+  let r = await put(15);
+  assert.deepStrictEqual(r.qty_synced.map(q => [q.number, q.from, q.to]), [[d.number, 10, 15]]);
+  assert.strictEqual((await pos()).quantity, 15);
+  assert.ok((await api(`/api/deliveries/${d.id}`)).changelog.some(c => /Menge 15|Menge 10 → 15/.test(c.details)), 'im Verlauf');
+
+  // Reserve in der Produktion (17 statt 15): die Differenz kommt dazu, die Reserve bleibt
+  const p = await pos();
+  await api(`/api/delivery-items/${p.id}`, 'PUT', { description: p.description, quantity: 17, unit: 'pcs', unit_price: 5 });
+  await put(20);
+  assert.strictEqual((await pos()).quantity, 22);
+  let ord = await api(`/api/orders/${o.id}`);
+  assert.deepStrictEqual(ord.quantity_mismatch.map(m => [m.quantity, m.in_production, m.can_sync, m.target]), [[20, 22, true, d.number]]);
+  // „Menge übernehmen“ gleicht an
+  r = await api(`/api/orders/${o.id}/sync-quantities`, 'POST', { order_item_ids: [li.id] });
+  assert.deepStrictEqual(r.synced.map(q => q.to), [20]);
+  assert.deepStrictEqual((await api(`/api/orders/${o.id}`)).quantity_mismatch, []);
+
+  // Geliefert: die Menge bleibt, der Auftrag meldet es
+  await api(`/api/deliveries/${d.id}/status`, 'PUT', { status: 'DELIVERED' });
+  r = await put(25);
+  assert.deepStrictEqual([r.qty_synced, r.qty_blocked.map(b => b.reason)], [[], ['delivered']]);
+  assert.strictEqual((await pos()).quantity, 20);
+  ord = await api(`/api/orders/${o.id}`);
+  assert.deepStrictEqual(ord.quantity_mismatch.map(m => [m.in_production, m.can_sync, m.blocked]), [[20, false, 'delivered']]);
+  assert.deepStrictEqual((await api(`/api/orders/${o.id}/sync-quantities`, 'POST', {})).synced, []);
+
+  await api(`/api/orders/${o.id}`, 'DELETE');
+  await api(`/api/deliveries/${d.id}`, 'DELETE');   // bleibt sonst als neuster Produktionsauftrag stehen
+});
+
 test('Bestellung: Lieferantenrechnung bezahlen, Belege anhängen, ansehen und löschen', async () => {
   const lf = await api('/api/suppliers', 'POST', { name: 'Beleg AG' });
   const po = await api('/api/purchase-orders', 'POST', { supplier_id: lf.id, order_date: '2019-06-01' });

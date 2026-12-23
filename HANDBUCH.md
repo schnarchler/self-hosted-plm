@@ -1075,6 +1075,14 @@ Tabs: **Positionen**, **Details**, **Rückverfolgung**, **Verlauf**.
 - **Positionen, die später in den Auftrag kommen**, fehlen in der Produktion. Der Reiter **Produktion** im Auftrag meldet sie: **⬇ In … übernehmen** (in den gewählten Produktionsauftrag, solange er nicht geliefert ist), **＋ Als eigener Produktionsauftrag** (nur mit diesen Positionen) oder **Nicht in die Produktion** (z. B. Versand, Montage — danach erscheint der Hinweis für sie nicht mehr).
 - **Liefertermin:** Ändert er sich im Auftrag, ziehen die Produktionsaufträge nach, die noch den alten (oder keinen) Termin haben und nicht geliefert sind. Ein eigens gesetzter Termin bleibt.
 - Preis, Rabatt und Material laufen wie bisher mit (siehe 11).
+- **Menge:** Ändert sich die Menge einer Auftragsposition, kommt die Differenz in die verknüpfte Produktionsposition
+  (bei mehreren in die neuste offene). Eine bewusst andere Menge in der Produktion, z. B. Reserve, bleibt so erhalten:
+  Produktion 17 statt 15, Auftrag 15 → 20 ergibt 22. Nicht angepasst wird eine Position, die schon geliefert ist, deren
+  Material abgebucht ist oder die aus dem Lager kam — eine Meldung sagt das beim Speichern.
+- **Mengen weichen ab:** Stimmt die Menge im Auftrag nicht mit der Summe in der Produktion überein, meldet das der
+  Ablauf oben im Auftrag und der Reiter **Produktion** mit beiden Zahlen. **Menge übernehmen** bringt die Produktion auf
+  die Menge des Auftrags. Steht der Grund daneben (z. B. „schon geliefert“), geht das nicht — dann bei Bedarf
+  **＋ Produktionsauftrag** für den Rest anlegen.
 
 ### 12.1 Position hinzufügen
 

@@ -1197,6 +1197,7 @@ function _orderFlowHtml(o) {
       ${esc(label)}${isCur && f.note ? ` <span style="font-weight:400;color:var(--t3)">(${esc(f.note)})</span>` : ''}</span>`;
   };
   const missing = o.missing_in_production || [];
+  const qtyOff = o.quantity_mismatch || [];
   return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:12px">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0">
         ${_FLOW_STEPS.map((l, i) => step(l, i)).join('<span style="color:var(--t4);font-size:11px">›</span>')}
@@ -1205,6 +1206,8 @@ function _orderFlowHtml(o) {
         : f.done >= 6 ? `<span style="font-size:13px;color:var(--green);font-weight:600">${_t('✓ Abgeschlossen')}</span>` : ''}
     </div>
     ${missing.length ? `<div style="font-size:12.5px;color:var(--amber);margin:-6px 0 12px 2px">⚠ ${_t(missing.length === 1 ? '1 Position fehlt in der Produktion' : '{n} Positionen fehlen in der Produktion', { n: missing.length })} —
+      <a href="#" style="color:var(--blue)" onclick="event.preventDefault();document.querySelector('#dp-tabs button[onclick*=&quot;od-fert&quot;]')?.click()">${_t('ansehen')}</a></div>` : ''}
+    ${qtyOff.length ? `<div style="font-size:12.5px;color:var(--amber);margin:-6px 0 12px 2px">⚠ ${_t(qtyOff.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: qtyOff.length })} —
       <a href="#" style="color:var(--blue)" onclick="event.preventDefault();document.querySelector('#dp-tabs button[onclick*=&quot;od-fert&quot;]')?.click()">${_t('ansehen')}</a></div>` : ''}`;
 }
 function _renderOrderFlow(o) {
@@ -1308,6 +1311,7 @@ async function loadOrderProduction(orderId, losId) {
   host.innerHTML = `
     ${losTabs}
     ${_missingInProductionHtml(o, d)}
+    ${_qtyMismatchHtml(o)}
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:12px">
       <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(d.number)}</span>
       ${_stSel('delivery', d.id, d.status)}
@@ -1345,6 +1349,35 @@ function _missingInProductionHtml(o, d) {
       <button class="btn btn-ghost btn-sm" onclick='_skipMissing(${o.id},${ids})' title="${_t('Z. B. Versand oder Montage — der Hinweis erscheint für diese Positionen nicht mehr')}">${_t('Nicht in die Produktion')}</button>
     </div>
   </div>`;
+}
+// Menge im Auftrag ≠ Menge in der Produktion (z. B. vor dem automatischen
+// Mitnehmen geändert, oder die Produktion war schon geliefert)
+const _QTY_BLOCKED = {
+  delivered: _k('der Produktionsauftrag ist schon geliefert'),
+  consumed: _k('das Material ist schon abgebucht'),
+  from_stock: _k('die Position kam aus dem Lager'),
+  too_small: _k('die offene Produktionsposition ist dafür zu klein'),
+  none: _k('keine verknüpfte Produktionsposition'),
+};
+function _qtyBlockedText(reason) { return _t(_QTY_BLOCKED[reason] || _QTY_BLOCKED.none); }
+function _qtyMismatchHtml(o) {
+  const m = o.quantity_mismatch || [];
+  if (!m.length) return '';
+  const ids = JSON.stringify(m.filter(x => x.can_sync).map(x => x.id));
+  const num = v => fmtN(v, 2).replace(/\.00$/, '');
+  return `<div style="padding:10px 12px;background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:var(--r-sm);margin-bottom:12px;font-size:13px">
+    <div style="font-weight:600;color:var(--amber);margin-bottom:4px">⚠ ${_t(m.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: m.length })}</div>
+    <div style="color:var(--t2);margin-bottom:8px;line-height:1.6">${m.map(x => `${esc(x.description)} <span style="color:var(--t3)">· ${_t('Auftrag')} ${num(x.quantity)} · ${_t('Produktion')} ${num(x.in_production)} ${esc(_unit(x.unit))}</span>${
+      x.can_sync ? '' : ` <span style="color:var(--t4)">— ${esc(_qtyBlockedText(x.blocked))}</span>`}`).join('<br>')}</div>
+    ${m.some(x => x.can_sync) ? `<button class="btn btn-primary btn-sm" onclick='_syncQuantities(${o.id},${ids})'>${_t('Menge übernehmen')}</button>` : ''}
+  </div>`;
+}
+async function _syncQuantities(orderId, ids) {
+  let r;
+  try { r = await api(`/api/orders/${orderId}/sync-quantities`, 'POST', { order_item_ids: ids }); } catch { return; }
+  for (const q of r.synced) toast(_t('Menge in {number}: {from} → {to}', { number: q.number, from: fmtN(q.from, 0), to: fmtN(q.to, 0) }), 'ok');
+  for (const b of r.blocked) toast(_t('Menge nicht in {number} übernommen: {why}', { number: b.number, why: _qtyBlockedText(b.reason) }), 'err');
+  loadOrderProduction(orderId);
 }
 async function _takeMissing(orderId, deliveryId, ids) {
   try { await api(`/api/deliveries/${deliveryId}/take-order-items`, 'POST', { order_item_ids: ids }); } catch { return; }

@@ -150,6 +150,7 @@ router.get('/api/orders/:id', (req, res) => {
     FROM deliveries d WHERE d.order_id=? ORDER BY d.id`, [o.id]);
   o.invoice_total = orderInvoiceAmounts(o.id)?.total ?? null;   // Betrag wie auf der Rechnung, für die Zahlung
   o.missing_in_production = o.deliveries.length ? orderItemsMissingInProduction(o.id) : [];
+  o.quantity_mismatch = o.deliveries.length ? orderQuantityMismatch(o.id) : [];
   o.changelog = erpLog(req, 'order', o.id);
   res.json(o);
 });
@@ -327,6 +328,73 @@ function syncPriceFromOrderItem(orderItemId, prevMaterialId) {
   }
   return ids.length;
 }
+// ── Mengen-Sync Auftrag → Produktion ──────────────────────────
+// Die verknüpften Produktionspositionen einer Auftragsposition mit dem, was
+// ihre Menge festhält: geliefert, Material abgebucht oder aus dem Lager — dann
+// bleibt sie, wie sie ist (Rückverfolgung, Lagerbuchung).
+function _linkedPositions(oi) {
+  const ids = linkedDeliveryItemIds(oi);
+  if (!ids.length) return [];
+  return all(`SELECT di.id, di.quantity, di.description, di.delivery_id, d.number, d.status,
+      COALESCE(d.material_consumed,0) AS consumed, COALESCE(d.from_stock,0) AS from_stock
+    FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id
+    WHERE di.id IN (${ids.map(() => '?').join(',')}) ORDER BY di.id`, ids)
+    .map(p => ({ ...p, blocked: p.from_stock ? 'from_stock' : p.status === 'DELIVERED' ? 'delivered' : p.consumed ? 'consumed' : null }));
+}
+// diff Stück in die Produktion: auf die neuste offene Position. Gibt zurück,
+// was geändert wurde bzw. warum nicht.
+function _applyQtyDiff(oi, diff) {
+  if (!diff) return { synced: [], blocked: [] };
+  const pos = _linkedPositions(oi);
+  const open = pos.filter(p => !p.blocked);
+  const target = open[open.length - 1];
+  const to = target ? Math.round(((parseFloat(target.quantity) || 0) + diff) * 1e6) / 1e6 : null;
+  if (!target || !(to > 0)) {
+    const reason = target ? 'too_small' : (pos[pos.length - 1]?.blocked || 'none');
+    return { synced: [], blocked: pos.length ? [{ number: (target || pos[pos.length - 1]).number, reason }] : [] };
+  }
+  run('UPDATE delivery_items SET quantity=? WHERE id=?', [to, target.id]);
+  log('delivery', target.delivery_id, 'Position geändert', `${_histPos(target)} (aus Auftrag): Menge ${_histNum(target.quantity)} → ${_histNum(to)}`);
+  return { synced: [{ number: target.number, from: target.quantity, to }], blocked: [] };
+}
+// Menge im Auftrag geändert: die Differenz mitnehmen — eine bewusst andere
+// Menge in der Produktion (z. B. Reserve) bleibt so erhalten.
+function syncQuantityFromOrderItem(orderItemId, prevQty) {
+  const oi = get('SELECT * FROM order_items WHERE id=?', [orderItemId]);
+  if (!oi || oi.kind === 'design' || prevQty == null) return { synced: [], blocked: [] };
+  return _applyQtyDiff(oi, (parseFloat(oi.quantity) || 0) - (parseFloat(prevQty) || 0));
+}
+// Auftragspositionen, deren Menge in der Produktion (Summe der verknüpften
+// Positionen) nicht der im Auftrag entspricht. Fehlende Positionen zählen nicht
+// — die meldet orderItemsMissingInProduction.
+function orderQuantityMismatch(orderId) {
+  const out = [];
+  for (const oi of all(`SELECT * FROM order_items WHERE order_id=? AND COALESCE(skip_production,0)=0 AND COALESCE(kind,'')<>'design'
+      ORDER BY COALESCE(position,id), id`, [orderId])) {
+    const pos = _linkedPositions(oi);
+    if (!pos.length) continue;
+    const inProd = Math.round(pos.reduce((s, p) => s + (parseFloat(p.quantity) || 0), 0) * 1e6) / 1e6;
+    if (Math.abs(inProd - (parseFloat(oi.quantity) || 0)) < 1e-9) continue;
+    const open = pos.filter(p => !p.blocked);
+    const last = open[open.length - 1];
+    const canSync = !!last && (parseFloat(last.quantity) || 0) + (oi.quantity - inProd) > 0;
+    out.push({ id: oi.id, description: oi.description, unit: oi.unit, quantity: oi.quantity, in_production: inProd,
+      can_sync: canSync, target: canSync ? last.number : null, blocked: canSync ? null : (last ? 'too_small' : pos[pos.length - 1].blocked) });
+  }
+  return out;
+}
+// „Menge übernehmen“: die Produktion auf die Menge des Auftrags bringen
+router.post('/api/orders/:id/sync-quantities', (req, res) => {
+  const ids = (Array.isArray(req.body?.order_item_ids) ? req.body.order_item_ids : []).map(Number).filter(Boolean);
+  const result = { synced: [], blocked: [] };
+  for (const m of orderQuantityMismatch(req.params.id).filter(m => !ids.length || ids.includes(m.id))) {
+    const oi = get('SELECT * FROM order_items WHERE id=?', [m.id]);
+    const r = _applyQtyDiff(oi, (parseFloat(oi.quantity) || 0) - m.in_production);
+    result.synced.push(...r.synced); result.blocked.push(...r.blocked);
+  }
+  res.json(result);
+});
+
 // Rabatt des ganzen Auftrags in seine Produktionsaufträge
 function syncDiscountFromOrder(orderId) {
   const o = get('SELECT discount_pct FROM orders WHERE id=?', [orderId]);
@@ -359,9 +427,10 @@ router.put('/api/order-items/:id', (req, res) => {
   // Bis das Ist übernommen ist, sind die Stunden der Position das Soll
   if (f.kind === 'design' && !before.actual_taken_at) run('UPDATE order_items SET planned_hours=quantity WHERE id=?', [req.params.id]);
   const priceSynced = syncPriceFromOrderItem(req.params.id, before.raw_material_id);
+  const qtySync = syncQuantityFromOrderItem(req.params.id, before.quantity);
   const row = get('SELECT * FROM order_items WHERE id=?', [req.params.id]);
   if (before && row) logChanges('order', row.order_id, before, row, ORDER_ITEM_HIST, 'Position geändert', _histPos(before) + ': ');
-  if (row) row.price_synced = priceSynced;
+  if (row) { row.price_synced = priceSynced; row.qty_synced = qtySync.synced; row.qty_blocked = qtySync.blocked; }
   res.json(row);
 });
 

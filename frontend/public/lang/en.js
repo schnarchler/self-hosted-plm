@@ -2735,6 +2735,17 @@ const I18N_EN = {
   'Hilfe in einem eigenen Fenster — zum Nachlesen neben der Arbeit': 'Help in a separate window — to read alongside your work',
   '↗ Eigenes Fenster': '↗ Separate window',
 
+  // ── 05/07: Menge Auftrag → Produktion ─────────────────────────
+  'Menge in {number}: {from} → {to}': 'Quantity in {number}: {from} → {to}',
+  'Menge nicht in {number} übernommen: {why}': 'Quantity not taken over into {number}: {why}',
+  'der Produktionsauftrag ist schon geliefert': 'the production order has already been delivered',
+  'das Material ist schon abgebucht': 'the material has already been deducted',
+  'die Position kam aus dem Lager': 'the position came from stock',
+  'die offene Produktionsposition ist dafür zu klein': 'the open production position is too small for that',
+  'keine verknüpfte Produktionsposition': 'no linked production position',
+  '1 Menge weicht von der Produktion ab': '1 quantity differs from production',
+  '{n} Mengen weichen von der Produktion ab': '{n} quantities differ from production',
+  'Menge übernehmen': 'Take over quantity',
   // ── 09-production.js: Effektive Herstellung ───────────────────
   'Effektive Herstellung': 'Actual production',
   'Filament (g)': 'Filament (g)',

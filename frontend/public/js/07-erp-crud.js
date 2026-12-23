@@ -969,6 +969,8 @@ async function saveLineItem() {
   if (itemId) {
     const r = await api(`/api/order-items/${itemId}`,'PUT',body);
     toast(r?.price_synced ? _t('Gespeichert') + ' · ' + _t(r.price_synced === 1 ? 'Preis in 1 Produktionsposition übernommen' : 'Preis in {n} Produktionspositionen übernommen', { n: r.price_synced }) : _t('Gespeichert'),'ok');
+    for (const q of r?.qty_synced || []) toast(_t('Menge in {number}: {from} → {to}', { number: q.number, from: fmtN(q.from, 0), to: fmtN(q.to, 0) }), 'ok');
+    for (const b of r?.qty_blocked || []) toast(_t('Menge nicht in {number} übernommen: {why}', { number: b.number, why: _qtyBlockedText(b.reason) }), 'err');
   } else {
     await api(`/api/orders/${orderId}/items`,'POST',body);
     toast(_t('Position hinzugefügt'),'ok');
