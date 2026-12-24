@@ -310,7 +310,8 @@ test('Check-in freigegebene Baugruppe: geändertes Unterteil bekommt seine eigen
 
   const co = await api(`/api/items/${bg.id}/checkout`, 'POST', {});
   const welle = co.files.find(f => f.item_number === teil.item_number);
-  edit(path.join(co.folder, welle.name), 'solid welle v2\nendsolid welle\n');
+  assert.notStrictEqual(welle.folder, co.folder, 'die Welle liegt in ihrem eigenen Ordner');
+  edit(path.join(welle.folder, welle.name), 'solid welle v2\nendsolid welle\n');
   const r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
   assert.deepStrictEqual(r.files, [{ name: welle.name, item_number: teil.item_number, rev: '1', status: 'REL' }], 'nur die Welle ist geändert');
   const done = await api('/api/checkout/checkin', 'POST', { folder: co.folder, rel_changes: 'new_revision' });
@@ -377,11 +378,136 @@ test('Check-in Baugruppe im Entwurf: Dateien eines Unterteils landen in dessen R
   await api(`/api/revisions/${await firstRev(bg.id)}/bom`, 'POST', { child_item_id: teil.id, quantity: 1, unit: 'Stk' });
   const co = await api(`/api/items/${bg.id}/checkout`, 'POST', {});
   const bolzen = co.files.find(f => f.item_number === teil.item_number);
-  edit(path.join(co.folder, bolzen.name), 'solid bolzen v2\nendsolid bolzen\n');
+  edit(path.join(bolzen.folder, bolzen.name), 'solid bolzen v2\nendsolid bolzen\n');
   const r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
   assert.deepStrictEqual(r.revisions, [{ item_number: teil.item_number, rev: '1', was: 'DFT' }]);
   const bgDs = (await api(`/api/items/${bg.id}`)).revisions[0].datasets;
   assert.deepStrictEqual(bgDs.map(d => d.original_name.split('.').pop()), ['step'], 'nichts vom Bolzen in der Baugruppe');
+});
+
+// ── Baugruppe auschecken: jedes Teil in seinem eigenen Ordner ──
+async function bgMitTeilen(name) {
+  const proj = await api('/api/projects', 'POST', { name });
+  const mk = async (n, type, file, extra = {}) => {
+    const it = await api(`/api/projects/${proj.id}/items`, 'POST', { name: n, item_type: type, ...extra });
+    if (file) await uploadText(await firstRev(it.id), file, `solid ${n}\nendsolid ${n}\n`);
+    return it;
+  };
+  const a = await mk('Arm', 'prt', 'arm.stl'), b = await mk('Bolzen', 'prt', 'bolzen.stl'), c = await mk('Clip', 'prt', 'clip.stl');
+  const sub = await mk('Halterung', 'asm', null, { phantom: true });   // Unterbaugruppe ohne eigene Dateien
+  const bg = await mk('Greifer', 'asm', 'greifer.step');
+  const bom = async (parent, child) => api(`/api/revisions/${await firstRev(parent.id)}/bom`, 'POST', { child_item_id: child.id, quantity: 1 });
+  await bom(bg, a); await bom(bg, b); await bom(bg, sub); await bom(sub, c);
+  return { proj, a, b, c, sub, bg };
+}
+const coDir = () => path.join(dataDir, 'checkout');
+const metaOf = number => JSON.parse(fs.readFileSync(path.join(coDir(), number, '.checkout.json'), 'utf8'));
+const fileOf = (co, it) => { const f = co.files.find(x => x.item_number === it.item_number); return path.join(f.folder, f.name); };
+
+test('Checkout Baugruppe: jedes Teil in seinem Ordner daneben, feste Dateinamen ohne Revision', async () => {
+  const { a, b, c, sub, bg } = await bgMitTeilen('Greifer A');
+  const co = await api(`/api/items/${bg.id}/checkout`, 'POST', {});
+  assert.strictEqual(co.folder, path.join(coDir(), bg.item_number));
+  for (const it of [a, b, c, bg]) {
+    const f = co.files.find(x => x.item_number === it.item_number);
+    assert.strictEqual(f.folder, path.join(coDir(), it.item_number), `${it.name} im eigenen Ordner`);
+    assert.doesNotMatch(f.name, /rev/, 'Dateiname ohne Revision');
+    assert.ok(f.name.startsWith(it.item_number + '_'));
+  }
+  assert.ok(!fs.existsSync(path.join(coDir(), sub.item_number)), 'Unterbaugruppe ohne Dateien: kein Ordner');
+  assert.deepStrictEqual(metaOf(bg.item_number).parts.sort(), [a, b, c].map(x => x.item_number).sort());
+  assert.deepStrictEqual([metaOf(a.item_number).with, metaOf(a.item_number).own], [[bg.item_number], undefined]);
+
+  // Liste: nur die Baugruppe steht oben, die Teile gelten trotzdem als ausgecheckt
+  const list = (await api('/api/checkout/list')).filter(e => [a, b, c, bg].some(x => x.id === e.item_id));
+  assert.deepStrictEqual(list.filter(e => e.is_root).map(e => e.item_id), [bg.id]);
+  assert.strictEqual(list.length, 4);
+
+  // Einchecken der Baugruppe nimmt alle Teile-Ordner mit
+  const r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.deepStrictEqual([r.parts_checked_in, r.parts_kept], [3, []]);
+  for (const it of [a, b, c, bg]) assert.ok(!fs.existsSync(path.join(coDir(), it.item_number)), `${it.name} eingecheckt`);
+
+  // Neue Revision des Teils: beim nächsten Auschecken derselbe Dateiname — die Referenz im CAD bleibt
+  const name1 = path.basename(fileOf(co, a));
+  await api(`/api/items/${a.id}/revisions`, 'POST', {});
+  const co2 = await api(`/api/items/${bg.id}/checkout`, 'POST', {});
+  assert.strictEqual(path.basename(fileOf(co2, a)), name1);
+  assert.strictEqual(metaOf(a.item_number).rev, '2', 'die Revision steht im Checkout');
+  await api('/api/checkout/checkin', 'POST', { folder: co2.folder });
+});
+
+test('Checkout Baugruppe: ein schon ausgechecktes Teil bleibt, wie es ist, und auch nach dem Einchecken der Baugruppe', async () => {
+  const { a, b, bg } = await bgMitTeilen('Greifer B');
+  const einzeln = await api(`/api/items/${a.id}/checkout`, 'POST', {});
+  const armFile = path.join(einzeln.folder, einzeln.files[0].name);
+  edit(armFile, 'solid arm in Arbeit\nendsolid arm\n');
+  const co = await api(`/api/items/${bg.id}/checkout`, 'POST', {});
+  assert.ok(co.folders.find(f => f.item_number === a.item_number).reused);
+  assert.match(fs.readFileSync(armFile, 'utf8'), /in Arbeit/, 'Bearbeitung nicht überschrieben');
+  assert.ok(!co.files.some(f => f.item_number === a.item_number));
+
+  const r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.deepStrictEqual([r.parts_checked_in, r.parts_kept], [2, [a.item_number]], 'Bolzen und Clip mit, der Arm bleibt');
+  assert.ok(fs.existsSync(armFile), 'einzeln ausgecheckt: bleibt');
+  assert.ok(!fs.existsSync(path.join(coDir(), b.item_number)));
+  assert.deepStrictEqual(metaOf(a.item_number).with, []);
+  assert.ok((await api('/api/checkout/list')).find(e => e.item_id === a.id).is_root);
+  await api('/api/checkout/checkin', 'POST', { folder: einzeln.folder });
+});
+
+test('Teil hochladen, während die Baugruppe ausgecheckt ist: Ordner bleibt, verworfen kommt der Stand aus PLM zurück', async () => {
+  const { a, bg } = await bgMitTeilen('Greifer C');
+  await release(await firstRev(a.id));
+  const co = await api(`/api/items/${bg.id}/checkout`, 'POST', {});
+  const arm = fileOf(co, a), armDir = path.dirname(arm);
+  edit(arm, 'solid arm v2\nendsolid arm\n');
+  let r = await api('/api/checkout/checkin', 'POST', { folder: armDir });
+  assert.strictEqual(r.ask, 'rel_changed');
+  r = await api('/api/checkout/checkin', 'POST', { folder: armDir, rel_changes: 'new_revision' });
+  assert.deepStrictEqual([r.uploaded.length, r.kept_for, r.revisions[0].rev], [1, [bg.item_number], '2']);
+  assert.ok(fs.existsSync(arm), 'Ordner bleibt — die Baugruppe verweist darauf');
+  r = await api('/api/checkout/checkin', 'POST', { folder: armDir });
+  assert.deepStrictEqual([r.uploaded.length, r.kept_for], [0, [bg.item_number]], 'nichts doppelt');
+
+  // Freigeben, nochmals ändern und verwerfen: die Datei bekommt den Stand aus PLM zurück
+  await release((await api(`/api/items/${a.id}`)).revisions.find(x => x.rev === '2').id);
+  const vorher = fs.readFileSync(arm, 'utf8');
+  edit(arm, 'solid arm Versuch\nendsolid arm\n');
+  r = await api('/api/checkout/checkin', 'POST', { folder: armDir, rel_changes: 'discard' });
+  assert.deepStrictEqual([r.discarded, fs.readFileSync(arm, 'utf8')], [1, vorher]);
+
+  // Mit der Baugruppe eingecheckt ist der Ordner weg
+  r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.ok(!fs.existsSync(armDir));
+});
+
+test('Zwei Baugruppen mit demselben Teil: es bleibt, bis die letzte eingecheckt ist', async () => {
+  const { proj, a, bg } = await bgMitTeilen('Greifer D');
+  const bg2 = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Zange', item_type: 'asm' });
+  await api(`/api/revisions/${await firstRev(bg2.id)}/bom`, 'POST', { child_item_id: a.id, quantity: 2 });
+  const co1 = await api(`/api/items/${bg.id}/checkout`, 'POST', {});
+  const co2 = await api(`/api/items/${bg2.id}/checkout`, 'POST', {});
+  assert.deepStrictEqual(metaOf(a.item_number).with, [bg.item_number, bg2.item_number]);
+  const armDir = path.join(coDir(), a.item_number);
+  let r = await api('/api/checkout/checkin', 'POST', { folder: co1.folder });
+  assert.deepStrictEqual(r.parts_kept, [a.item_number]);
+  assert.ok(fs.existsSync(armDir), 'die Zange braucht den Arm noch');
+  r = await api('/api/checkout/checkin', 'POST', { folder: co2.folder });
+  assert.strictEqual(r.parts_checked_in, 1);
+  assert.ok(!fs.existsSync(armDir));
+});
+
+test('Checkout von früher (alles im Ordner der Baugruppe) checkt weiter richtig ein', async () => {
+  const { a, bg } = await bgMitTeilen('Greifer E');
+  const dir = path.join(coDir(), bg.item_number);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'arm_rev1.stl'), 'solid arm alt geändert\nendsolid arm\n');
+  fs.writeFileSync(path.join(dir, '.checkout.json'), JSON.stringify({ item_id: bg.id, item_number: bg.item_number, item_name: bg.name,
+    item_type: 'asm', checked_out: new Date().toISOString(), files: [{ name: 'arm_rev1.stl', item_number: a.item_number, mtime: 1, size: 1 }] }));
+  const r = await api('/api/checkout/checkin', 'POST', { folder: dir });
+  assert.deepStrictEqual(r.revisions, [{ item_number: a.item_number, rev: '1', was: 'DFT' }]);
+  assert.ok(!fs.existsSync(dir));
 });
 
 test('Check-in: hängt eine Datei, bleibt der Ordner als Checkout; Reste früherer Check-ins räumt „Aufräumen“ weg', async () => {

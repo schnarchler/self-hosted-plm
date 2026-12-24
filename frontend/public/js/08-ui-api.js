@@ -395,8 +395,8 @@ function toast(msg, type='ok') {
 // -- SHUTDOWN --------------------------------------------------
 async function shutdownServer() {
   await loadCheckouts();
-  const checkouts = state.checkouts;
-  const totalFiles = checkouts.reduce((s, c) => s + (c.files?.length || 0), 0);
+  const checkouts = _checkoutRoots();   // eine Baugruppe nimmt ihre Teile mit
+  const totalFiles = state.checkouts.reduce((s, c) => s + (c.files?.length || 0), 0);   // auch die der Teile-Ordner
   const newCount = _scanNewCount();
   const newItemFiles = _scanResult.item_files;
   const newRootFiles = _scanResult.root_files;
@@ -462,7 +462,7 @@ async function shutdownServer() {
 
 async function _doShutdown(checkinFirst) {
   if (checkinFirst) {
-    for (const c of [...state.checkouts]) {
+    for (const c of _checkoutRoots()) {
       try { await _checkin(c.folder); } catch {}
     }
   }

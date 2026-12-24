@@ -710,8 +710,9 @@ function renderItemDetail(item, activeRevId) {
   if (!isDOC) {
     const activeCheckout = state.checkouts.find(c => c.item_id === item.id);
     if (activeCheckout) window._itemDetailCheckoutFolder = activeCheckout.folder;
+    // Teil einer noch ausgecheckten Baugruppe: hochladen, der Ordner bleibt für die Baugruppe
     const coBtn = activeCheckout
-      ? `<button class="btn btn-amber btn-sm" style="font-size:13px;padding:2px 8px;flex-shrink:0;margin-left:4px" onclick="doCheckin(window._itemDetailCheckoutFolder,this)">${_t('⬆ Einchecken')}</button>`
+      ? `<button class="btn btn-amber btn-sm" style="font-size:13px;padding:2px 8px;flex-shrink:0;margin-left:4px" onclick="doCheckin(window._itemDetailCheckoutFolder,this)"${activeCheckout.with_active?.length ? ` title="${_t('Änderungen hochladen — der Ordner bleibt, solange die Baugruppe ausgecheckt ist')}"` : ''}>${activeCheckout.with_active?.length ? _t('⬆ Hochladen') : _t('⬆ Einchecken')}</button>`
       : `<button class="btn btn-teal btn-sm" style="font-size:13px;padding:2px 8px;flex-shrink:0;margin-left:4px" onclick="openCheckoutModal(${item.id},'${esc(item.item_number)}','${item.item_type}',${(item.revisions||[]).some(r=>r.status==='REL')})">${_t('⬇ Auschecken')}</button>`;
     document.getElementById('dp-title').innerHTML += coBtn;
   }

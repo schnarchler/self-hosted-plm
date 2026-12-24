@@ -506,7 +506,7 @@ function openCheckoutModal(itemId, itemNumber, itemType, hasRel) {
     </div>
     <div class="modal-body">
       ${isAsm ? `<div style="background:rgba(157,180,255,.08);border:1px solid rgba(157,180,255,.2);border-radius:var(--r-sm);padding:9px 12px;margin-bottom:14px;font-size:13px;color:var(--t2)">
-        ${_t('Baugruppe: alle Parts aus der BOM werden rekursiv mitgeladen, damit die CAD-Verlinkungen bestehen bleiben.')}
+        ${_t('Baugruppe: jedes Teil aus der Stückliste kommt in seinen eigenen Ordner daneben — wie beim einzelnen Auschecken, mit festen Dateinamen ohne Revision. So findet das CAD die Teile immer am selben Ort, und ein Teil lässt sich zwischendurch einzeln hochladen.')}
       </div>` : ''}
       <div style="font-size:13px;color:var(--t4);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">${_t('Revision')}</div>
       <div style="display:flex;gap:8px;margin-bottom:14px">
@@ -582,6 +582,14 @@ let _coFolders = [];
 function _coOpen(i)      { openCheckoutFolder(_coFolders[i]); }
 function _coIn(i, btn)   { doCheckin(_coFolders[i], btn); }
 
+// Teile einer ausgecheckten Baugruppe, je in ihrem eigenen Ordner daneben
+function _coPartsHtml(c) {
+  const parts = (c.parts || []).map(p => state.checkouts.find(x => x.folder_name === p)).filter(Boolean);
+  if (!parts.length) return '';
+  return `<div style="font-size:12.5px;color:var(--t3);margin-bottom:6px">${_t(parts.length === 1 ? '+ 1 Teil in eigenem Ordner:' : '+ {n} Teile in eigenen Ordnern:', { n: parts.length })}
+    <span style="font-family:var(--mono)">${parts.map(p => esc(p.item_number) + (p.own ? ' (' + _t('auch einzeln') + ')' : '')).join(', ')}</span></div>`;
+}
+
 function _showCheckoutResult(r) {
   _coFolders = [r.folder];
   _showDynModal(`<div class="modal" style="max-width:520px">
@@ -594,6 +602,9 @@ function _showCheckoutResult(r) {
         <div style="font-size:13px;color:var(--t4);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">${_t('Ordner')}</div>
         <div style="font-family:var(--mono);font-size:13px;color:var(--t1);word-break:break-all;user-select:all">${esc(r.folder)}</div>
       </div>
+      ${r.parts ? `<div style="font-size:13px;color:var(--t2);margin-bottom:10px">${_t(r.parts === 1 ? '1 Teil liegt in seinem eigenen Ordner daneben.' : '{n} Teile liegen in ihren eigenen Ordnern daneben.', { n: r.parts })}</div>` : ''}
+      ${(r.folders || []).some(f => f.reused) ? `<div style="font-size:13px;color:var(--t3);margin-bottom:10px">${_t('Schon ausgecheckt, unverändert gelassen:')}
+        <span style="font-family:var(--mono)">${r.folders.filter(f => f.reused && f.folder !== r.folder).map(f => esc(f.item_number)).join(', ') || esc(r.folders[0].item_number)}</span></div>` : ''}
       ${r.files.some(f=>f.readonly) ? `<div style="background:rgba(245,192,97,.08);border:1px solid rgba(245,192,97,.25);border-radius:var(--r-sm);padding:7px 10px;margin-bottom:10px;font-size:13px;color:var(--amber)">
         ${_t('🔒 Freigegebene Dateien (REL) sind schreibgeschützt kopiert worden.')}
       </div>` : ''}
@@ -675,6 +686,10 @@ function _askRelChanged(r) {
 
 function _checkinMessage(r) {
   const count = r.uploaded?.length || 0;
+  // Teil einer noch ausgecheckten Baugruppe: hochgeladen, der Ordner bleibt
+  if (r.kept_for?.length) return (r.discarded ? _t('Änderungen verworfen, Stand aus PLM zurückgeholt') : count
+    ? _t(count === 1 ? '1 geänderte Datei hochgeladen' : '{n} geänderte Dateien hochgeladen', { n: count })
+    : _t('Nichts geändert')) + ' — ' + _t('der Ordner bleibt, {list} ist ausgecheckt', { list: r.kept_for.join(', ') });
   // Noch geöffnet (meist im CAD): Hochgeladenes ist in PLM, der Ordner bleibt als Checkout
   if (r.folder_left) return _t('Eingecheckt, aber der Ordner bleibt — noch geöffnet: {files}. Programm schliessen und nochmals einchecken.',
     { files: r.folder_left.join(', ') });
@@ -682,13 +697,28 @@ function _checkinMessage(r) {
   if (locked.length) return _t('Eingecheckt — Änderungen in {list}', { list: locked.map(x => `${x.item_number} rev${x.rev}`).join(', ') })
     + (r.discarded ? ', ' + _t('{n} verworfen', { n: r.discarded }) : '') + ', ' + _t('Ordner gelöscht');
   if (r.discarded) return _t('Eingecheckt — Änderungen verworfen') + (count ? ', ' + _t('{n} in den Entwurf übernommen', { n: count }) : '') + ', ' + _t('Ordner gelöscht');
-  return count > 0
+  return (count > 0
     ? _t(count === 1 ? 'Eingecheckt — 1 geänderte Datei übernommen, Ordner gelöscht' : 'Eingecheckt — {n} geänderte Dateien übernommen, Ordner gelöscht', { n: count })
-    : _t('Eingecheckt — nichts geändert, Ordner gelöscht');
+    : _t('Eingecheckt — nichts geändert, Ordner gelöscht'))
+    + (r.parts_checked_in ? ' · ' + _t(r.parts_checked_in === 1 ? 'mit 1 Teile-Ordner' : 'mit {n} Teile-Ordnern', { n: r.parts_checked_in }) : '')
+    + (r.parts_kept?.length ? ' · ' + _t('bleiben ausgecheckt: {list}', { list: r.parts_kept.join(', ') }) : '');
+}
+// Checkouts, die oben stehen: eine Baugruppe samt ihren Teilen zählt einmal
+function _checkoutRoots() { return (state.checkouts || []).filter(c => c.is_root !== false); }
+// Rückfrage vor dem Einchecken — ein Teil einer offenen Baugruppe wird nur hochgeladen
+function _checkinConfirmText(folder) {
+  const c = (state.checkouts || []).find(x => x.folder === folder);
+  if (c?.with_active?.length) {
+    const asm = c.with_active.map(f => state.checkouts.find(x => x.folder_name === f)?.item_number || f).join(', ');
+    return _t('Geänderte Dateien in PLM hochladen?') + '\n\n' + _t('Der Ordner bleibt, weil {list} ausgecheckt ist und im CAD darauf verweist.', { list: asm });
+  }
+  const parts = (c?.parts || []).filter(p => state.checkouts.some(x => x.folder_name === p)).length;
+  return _t('Geänderte Dateien in PLM übernehmen und Checkout-Ordner löschen?\n\nUnveränderte Dateien bleiben in PLM, wie sie sind.')
+    + (parts ? '\n\n' + _t(parts === 1 ? 'Der Ordner des Teils wird mit eingecheckt, ausser es ist auch einzeln oder mit einer anderen Baugruppe ausgecheckt.' : 'Die {n} Teile-Ordner werden mit eingecheckt, ausser ein Teil ist auch einzeln oder mit einer anderen Baugruppe ausgecheckt.', { n: parts }) : '');
 }
 
 async function doCheckin(folder, btn) {
-  if (!confirm(_t('Geänderte Dateien in PLM übernehmen und Checkout-Ordner löschen?\n\nUnveränderte Dateien bleiben in PLM, wie sie sind.'))) return;
+  if (!confirm(_checkinConfirmText(folder))) return;
   const orig = btn?.innerHTML;
   if (btn) { btn.innerHTML = '⏳…'; btn.disabled = true; }
   try {
@@ -702,8 +732,8 @@ async function doCheckin(folder, btn) {
     }
     toast(_checkinMessage(r), r.folder_left ? 'err' : 'ok');
     await _refreshOpenViews(null, r.revisions?.length ? null : state.activeRevId);
-    // Noch geöffnet: es wird weitergearbeitet, gefragt wird beim nächsten Check-in
-    if (!r.folder_left) askTimeAfterCheckin(r.checked_out);
+    // Noch geöffnet oder nur hochgeladen: es wird weitergearbeitet, gefragt wird beim nächsten Check-in
+    if (!r.folder_left && !r.kept_for) askTimeAfterCheckin(r.checked_out);
   } catch (e) {
     if (btn) { btn.innerHTML = orig; btn.disabled = false; }
     toast(_t('Fehler beim Einchecken:') + ' ' + (e.message||''), 'err');
@@ -711,10 +741,11 @@ async function doCheckin(folder, btn) {
 }
 
 async function doCheckinAll() {
-  if (!state.checkouts.length) return;
-  if (!confirm(_t('Alle {n} Checkouts einchecken und Ordner löschen?', { n: state.checkouts.length }))) return;
+  const roots = _checkoutRoots();
+  if (!roots.length) return;
+  if (!confirm(_t('Alle {n} Checkouts einchecken und Ordner löschen?', { n: roots.length }))) return;
   let kept = 0;
-  for (const c of [...state.checkouts]) {
+  for (const c of roots) {   // eine Baugruppe nimmt ihre Teile mit
     try { const r = await _checkin(c.folder); if (!r || r.folder_left) kept++; } catch {}
   }
   await loadCheckouts();
@@ -853,10 +884,10 @@ function _cleanupBoxHtml() {
 
 async function showCheckoutList() {
   await loadCheckouts();
-  const list = state.checkouts;
+  const list = _checkoutRoots();
   const elsewhere = state.checkoutsElsewhere || [];
   _coFolders = list.map(c => c.folder);
-  const totalFiles = list.reduce((s, c) => s + (c.files?.length || 0), 0);
+  const totalFiles = state.checkouts.reduce((s, c) => s + (c.files?.length || 0), 0);   // auch die der Teile-Ordner
   const newCount = _scanNewCount();
 
   _showDynModal(`<div class="modal" style="max-width:720px;width:95vw">
@@ -910,6 +941,7 @@ async function showCheckoutList() {
               </div>
               <div style="font-family:var(--mono);font-size:13px;color:var(--t3);margin-bottom:6px;user-select:all;word-break:break-all">${esc(c.folder)}</div>
               <div style="font-size:13px;color:var(--t4);margin-bottom:6px">${_t('{n} Dateien', { n: c.files?.length||0 })}${c.files?.some(f=>f.readonly)?' · <span style="color:var(--amber)">' + _t('🔒 schreibgeschützte') + '</span>':''}</div>
+              ${_coPartsHtml(c)}
               <div style="display:flex;gap:6px">
                 <button class="btn btn-ghost btn-sm" onclick="_coOpen(${i})">${_t('📂 Öffnen')}</button>
                 <button class="btn btn-red btn-sm" onclick="_coIn(${i},this)">${_t('⬆ Einchecken')}</button>

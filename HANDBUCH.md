@@ -846,9 +846,33 @@ bearbeiten kann. Check-in holt die Änderungen zurück ins PLM.
 
 **Auschecken:** Item → **⬇ Auschecken** → Dateitypen wählen → **⬇ Auschecken**. Die Dateien landen in `<checkout-pfad>/<item-nummer>/` (ohne Zeitstempel, Pfad bleibt bei jedem Checkout identisch). **📂 Ordner öffnen** öffnet ihn im Dateimanager.
 
+Die Dateinamen sind fest: `<item-nummer>_<name>.<endung>`, z. B. `0028-prt-004_Bolzen.par` — ohne
+Revision. Eine Baugruppe findet ihre Teile im CAD so auch nach einer neuen Revision unter
+demselben Namen.
+
+**Baugruppe auschecken:** Jedes Teil der Stückliste (alle Ebenen) wird ausgecheckt wie beim
+einzelnen Auschecken — in seinen eigenen Ordner `<checkout-pfad>/<item-nummer>/` neben dem der
+Baugruppe. Ein Teil liegt damit immer am selben Ort, egal ob es allein oder mit einer Baugruppe
+ausgecheckt wurde, und die Verweise im CAD bleiben gültig. Virtuelle Unterbaugruppen ohne eigene
+Dateien bekommen keinen Ordner, ihre Teile schon.
+
+- Ist ein Teil schon ausgecheckt (allein oder mit einer anderen Baugruppe), bleibt sein Ordner
+  unverändert — dort laufende Änderungen gehen nicht verloren. Die Meldung nach dem Auschecken
+  nennt diese Teile.
+- In der Übersicht **⬆ Checkouts** stehen die Teile unter ihrer Baugruppe.
+- **Ein Teil zwischendurch hochladen:** Teil öffnen → **⬆ Hochladen**. Die geänderten Dateien
+  kommen in PLM, der Ordner bleibt, solange die Baugruppe ausgecheckt ist (die Baugruppe verweist
+  im CAD darauf). Es gelten dieselben Regeln wie beim Einchecken (Tabelle unten).
+- **Baugruppe einchecken** checkt die Ordner ihrer Teile mit ein. Ausgenommen sind Teile, die auch
+  allein oder mit einer anderen noch ausgecheckten Baugruppe ausgecheckt sind — sie bleiben, bis
+  auch diese eingecheckt ist.
+
+Checkouts von früher, bei denen alle Teile im Ordner der Baugruppe liegen, checken weiterhin
+richtig ein: die Dateien der Teile landen in deren Revision.
+
 **Arbeiten im CAD:** Dateien bearbeiten oder neue erstellen.
 
-**Einchecken:** **⬆ Einchecken** am Item oder in der Übersicht **⬆ Checkouts** (dort auch **⬆ Alle einchecken**) → übernommen werden nur **geänderte** Dateien, danach wird der Ordner gelöscht (Eintrag in der Historie). Unveränderte Dateien (gleiches Änderungsdatum oder gleicher Inhalt) bleiben in PLM unangetastet — so kann nichts versehentlich überschrieben werden. Dateien eines Unterteils (Checkout einer Baugruppe) landen in der Revision dieses Unterteils. Danach fragt PLM, ob du die Arbeitszeit erfassen willst (siehe 6.14).
+**Einchecken:** **⬆ Einchecken** am Item oder in der Übersicht **⬆ Checkouts** (dort auch **⬆ Alle einchecken**) → übernommen werden nur **geänderte** Dateien, danach wird der Ordner gelöscht (Eintrag in der Historie). Unveränderte Dateien (gleiches Änderungsdatum oder gleicher Inhalt) bleiben in PLM unangetastet — so kann nichts versehentlich überschrieben werden. Danach fragt PLM, ob du die Arbeitszeit erfassen willst (siehe 6.14).
 
 Entscheidend ist der **heutige** Stand in PLM, nicht der beim Auschecken:
 
