@@ -16,7 +16,7 @@ const { itemSep, segAsm, segPrt, segDoc, firstRevLabel, nextItemSeq, nextPrtNumb
 const { canonicalClass, classFields, parseAttrs, cleanAttrs } = require('./klassifizierung');
 const {
   getLatestRevision, getActiveRevision, syncItemFromActiveRev, deliveriesOfRevision,
-  rejectIfLocked, copyRevisionContent
+  rejectIfLocked, copyRevisionContent, deleteRevisionContent
 } = require('./revisionsstand');
 const { log, histDiff, logChanges, ITEM_HIST } = require('./historie');
 const { workflowMode, reviewSubmitter, releaseMissing } = require('./revisionen');
@@ -46,6 +46,9 @@ router.get('/api/items/:id', (req, res) => {
     // Rohmaterial mit Namen — das PDF-Datenblatt zeigt sonst nur die ID
     rev.print_settings = get(`SELECT ps.*, rm.name AS raw_material_name FROM print_settings ps
       LEFT JOIN raw_materials rm ON rm.id=ps.raw_material_id WHERE ps.revision_id=?`, [rev.id]) || null;
+    // Letzte Kalkulation des Verkaufspreises (Preisdialog) — fürs Datenblatt
+    rev.price_calc = get(`SELECT c.created_at, c.per_piece, c.suggested_price, c.price, c.quantity, u.name AS user_name
+      FROM revision_price_calcs c LEFT JOIN users u ON u.id=c.user_id WHERE c.revision_id=? ORDER BY c.id DESC LIMIT 1`, [rev.id]) || null;
     // Gelieferte Revisionen sind fixiert (siehe revisionsstand.js)
     rev.delivered = deliveriesOfRevision(rev.id);
     if (item.item_type === 'asm') {
@@ -592,10 +595,7 @@ router.delete('/api/items/:id', (req, res) => {
   const filesToDelete = [];
   tx(() => {
     revs.forEach(rev => {
-      all('SELECT filename FROM datasets WHERE revision_id=?', [rev.id]).forEach(f => filesToDelete.push(f.filename));
-      run('DELETE FROM datasets WHERE revision_id=?', [rev.id]);
-      run('DELETE FROM bom WHERE parent_rev_id=?', [rev.id]);
-      run('DELETE FROM print_settings WHERE revision_id=?', [rev.id]);
+      filesToDelete.push(...deleteRevisionContent(rev.id));
     });
     keepTimeOfItem(item.id);
     run('UPDATE order_items SET design_item_id=NULL WHERE design_item_id=?', [item.id]);

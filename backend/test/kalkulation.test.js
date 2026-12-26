@@ -167,6 +167,83 @@ test('Teil ohne Auftrag (Stückliste, Teilesuche): gleicher Rechenweg', async ()
   near(found.manufacturing_cost.total, 4.4);
 });
 
+// Preisdialog beim Teil: dieselbe Vorschau ohne Auftrag, für die geöffnete Revision
+test('Rechner beim Teil: ohne Auftrag Satz der angemeldeten Person, Revision wählbar', async () => {
+  const r = (await api('/api/calc/preview', 'POST', { positions: [POS()] })).positions[0];
+  assert.deepStrictEqual([r.sources.labor_rate.source, r.inputs.labor_rate], ['user', 40], 'allein: Anna');
+  // Gleiche Eingaben im Auftrag (Ansprechpartnerin Anna) → gleiche Zahlen
+  const o = (await api('/api/calc/preview', 'POST', { order_id: S.quote.id, positions: [POS()] })).positions[0];
+  assert.deepStrictEqual([r.result, r.suggested_price], [o.result, o.suggested_price], 'gleich wie im Angebot');
+  near(r.result.lines.work, 4, 'Arbeit 0.1 h × 40');
+  assert.strictEqual(r.item_price, 18);
+
+  const p = await api('/api/projects', 'POST', { name: 'Revisionen' });
+  const part = await api(`/api/projects/${p.id}/items`, 'POST', { name: 'Deckel', item_type: 'prt' });
+  const rev1 = (await api(`/api/items/${part.id}`)).revisions[0];
+  await api(`/api/revisions/${rev1.id}/print-settings`, 'PUT', { filament_weight_total: 100, print_duration: 1 });
+  const rev2 = await api(`/api/items/${part.id}/revisions`, 'POST', {});
+  await api(`/api/revisions/${rev2.id}/print-settings`, 'PUT', { filament_weight_total: 20, print_duration: 1 });
+  const grams = async revision_id => (await api('/api/calc/preview', 'POST',
+    { positions: [{ item_id: part.id, revision_id }] })).positions[0].inputs.grams;
+  assert.strictEqual(await grams(rev1.id), 100, 'rev1');
+  assert.strictEqual(await grams(rev2.id), 20, 'rev2');
+  // Revision eines anderen Teils: gilt nicht, es bleibt die aktive des Teils
+  assert.strictEqual(await grams((await api(`/api/items/${S.part.id}`)).revisions[0].id), await grams(null));
+  // Im Auftrag zählt die Revision nicht: dort rechnet die aktive
+  const inOrder = (await api('/api/calc/preview', 'POST', { order_id: S.quote.id,
+    positions: [{ item_id: part.id, revision_id: rev1.id }] })).positions[0].inputs.grams;
+  assert.strictEqual(inOrder, await grams(null));
+  S.deckel = { part, rev1, rev2, project: p };
+});
+
+test('Kalkulation des Verkaufspreises bleibt als Verlauf der Revision', async () => {
+  const rev = (await api(`/api/items/${S.part.id}`)).revisions[0];
+  const form = { quantity: 10, raw_material_id: S.rm.id, estimated_hours: 0.1, setup_hours: 1, calc: { external: 0.2 } };
+  const first = await api(`/api/revisions/${rev.id}/price-calcs`, 'POST', { form, price: 21.5 });
+  assert.ok(first.id);
+  assert.strictEqual(first.calcs.length, 1);
+  const c = first.calcs[0];
+  const live = (await api('/api/calc/preview', 'POST', { positions: [{ ...form, item_id: S.part.id }] })).positions[0];
+  assert.deepStrictEqual([c.per_piece, c.suggested_price, c.price, c.quantity, c.user_name], [live.result.per_piece, live.suggested_price, 21.5, 10, 'Anna']);
+  assert.deepStrictEqual(c.form, { quantity: 10, raw_material_id: S.rm.id, printer_name: '', estimated_print_hours: null,
+    estimated_hours: 0.1, setup_hours: 1, calc: { grams: null, external: 0.2, markup_pct: null } }, 'Eingaben bereinigt zurück');
+  assert.strictEqual(c.result.lines.work, 4);
+  // Nochmals gleich gespeichert: kein zweiter Eintrag; anderer Preis: neuer Eintrag, neuster zuerst
+  assert.strictEqual((await api(`/api/revisions/${rev.id}/price-calcs`, 'POST', { form, price: 21.5 })).calcs.length, 1);
+  const second = await api(`/api/revisions/${rev.id}/price-calcs`, 'POST', { form: { ...form, quantity: 20 }, price: 20 });
+  assert.deepStrictEqual(second.calcs.map(x => x.price), [20, 21.5]);
+  // Im Datenblatt: die letzte Kalkulation an der Revision
+  const shown = (await api(`/api/items/${S.part.id}`)).revisions[0].price_calc;
+  assert.deepStrictEqual([shown.price, shown.quantity, shown.user_name], [20, 20, 'Anna']);
+  // Nichts zu rechnen (Teil ohne Druckparameter): nichts gespeichert
+  const empty = await api(`/api/projects/${S.deckel.project.id}/items`, 'POST', { name: 'Leer', item_type: 'prt' });
+  const emptyRev = (await api(`/api/items/${empty.id}`)).revisions[0];
+  assert.deepStrictEqual(await api(`/api/revisions/${emptyRev.id}/price-calcs`, 'POST', { form: {}, price: 5 }), { id: null, calcs: [] });
+});
+
+test('Löschen räumt den Inhalt der Revision weg: Kalkulationen und Normteile der Stückliste', async () => {
+  const { part, rev2, project } = S.deckel;
+  await api(`/api/revisions/${rev2.id}/price-calcs`, 'POST', { form: {}, price: 3 });
+  assert.strictEqual((await api(`/api/revisions/${rev2.id}/price-calcs`)).length, 1);
+  await api(`/api/revisions/${rev2.id}`, 'DELETE');
+  await assert.rejects(api(`/api/revisions/${rev2.id}/price-calcs`), /404/);
+  // Baugruppe mit Normteil im Projekt: Projekt löschen lässt keine Normteil-Zeile stehen
+  const asm = await api(`/api/projects/${project.id}/items`, 'POST', { name: 'Gehäuse', item_type: 'asm' });
+  const asmRev = (await api(`/api/items/${asm.id}`)).revisions[0];
+  const sp = await api('/api/standard-parts', 'POST', { designation: 'ISO 4762 M3x8', unit_price: 0.2 });
+  await api(`/api/revisions/${asmRev.id}/bom-std`, 'POST', { std_part_id: sp.id, quantity: 2 });
+  await api(`/api/projects/${project.id}`, 'DELETE');
+  // Die Datenbank wird verzögert geschrieben (500 ms): danach die Datei lesen
+  await new Promise(r => setTimeout(r, 1500));
+  const SQL = await require('sql.js')();
+  const db = new SQL.Database(fs.readFileSync(path.join(dataDir, 'plm.db')));
+  const count = sql => db.exec(sql)[0].values[0][0];
+  assert.strictEqual(count('SELECT COUNT(*) FROM bom_std_parts WHERE parent_rev_id NOT IN (SELECT id FROM revisions)'), 0, 'keine verwaisten Normteile');
+  assert.strictEqual(count(`SELECT COUNT(*) FROM revision_price_calcs WHERE revision_id NOT IN (SELECT id FROM revisions)`), 0, 'keine verwaisten Kalkulationen');
+  assert.strictEqual(count(`SELECT COUNT(*) FROM revisions WHERE item_id=${part.id}`), 0);
+  db.close();
+});
+
 // Zuletzt: mit einer zweiten Person gilt der Team-Modus
 test('Den Satz einer Person sieht nur, wer Admin ist', async () => {
   await api('/api/users', 'POST', { name: 'Ben' });

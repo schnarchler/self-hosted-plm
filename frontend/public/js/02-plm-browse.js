@@ -985,6 +985,16 @@ function renderItemSheet(item, activeRevId) {
     ? ` <button class="btn btn-ghost btn-sm" style="padding:0 6px;font-size:12px" onclick="openPriceModal(${item.id},${bomPriceTotal.toFixed(2)})" title="${_t('Summe der Stückliste als Verkaufspreis übernehmen')}">${_t('BOM {price} übernehmen', { price: fmtChf(bomPriceTotal) })}</button>`
     : '';
 
+  // Letzte gespeicherte Kalkulation des Preises: Datum, Tooltip mit den Zahlen, Klick öffnet sie
+  const _priceCalcNote = (it, r) => {
+    const c = r?.price_calc;
+    if (!c) return '';
+    const tip = [_t('Herstellkosten {price}/Stk bei {n} Stk', { price: fmtCHF(c.per_piece), n: fmtN(c.quantity || 1, 0) }),
+      c.suggested_price != null ? _t('Vorschlag {price}', { price: fmtCHF(c.suggested_price) }) : '',
+      c.price != null ? _t('Preis {price}', { price: fmtCHF(c.price) }) : '', c.user_name || ''].filter(Boolean).join(' · ');
+    return ` <button class="btn btn-ghost btn-sm" style="padding:0 6px;font-size:12px;color:var(--t3)" onclick="openPriceModal(${it.id})" title="${esc(tip)}">${
+      _t('kalkuliert {date}', { date: fmtD(String(c.created_at).slice(0, 10)) })}</button>`;
+  };
   // In Blöcken nach Thema. Erstellt nur mit Datum — mit Uhrzeit bräche die Zeile um
   const facts = _sheetGroups([
     [_t('Einordnung'), [
@@ -999,7 +1009,7 @@ function renderItemSheet(item, activeRevId) {
     [_t('Kaufmännisch'), [
       // Preis gehört zur Revision, braucht aber keine neue — ✏ auch bei freigegebenen Teilen
       [_t('Verkaufspreis'), priceVal != null ? fmtChf(priceVal) : null, false,
-        btnEdit('openPriceModal', _t('Verkaufspreis dieser Revision ändern (ohne neue Revision)')) + bomPriceBtn],
+        btnEdit('openPriceModal', _t('Verkaufspreis dieser Revision ändern (ohne neue Revision)')) + bomPriceBtn + _priceCalcNote(item, rev)],
       [_t('Entwicklungszeit'), _fmtHours(item.dev_hours)],
       // Nur mit Stundensatz (Person oder Standard); Stunden ohne Satz als Hinweis
       ...(item.dev_cost != null ? [[_t('Entwicklungskosten'), fmtChf(item.dev_cost), false,

@@ -12,7 +12,7 @@ const { run, tx, get, all, runGetId } = require('./datenbank');
 const { trashFile, mimeType, guessType, upload } = require('./dateien');
 const { keepTimeOfItem, keepTimeOfProject, projectHours } = require('./kosten');
 const { nextProjectNumber } = require('./nummern');
-const { getLatestRevision } = require('./revisionsstand');
+const { getLatestRevision, deleteRevisionContent } = require('./revisionsstand');
 const { log, logChanges, PROJECT_HIST } = require('./historie');
 const { thumbIdSql } = require('./vorschau');
 const { orderTotal } = require('./auftraege');
@@ -148,10 +148,7 @@ router.delete('/api/projects/:id', (req, res) => {
   const filesToDelete = [];
   tx(() => {
     revIds.forEach(r => {
-      all('SELECT filename FROM datasets WHERE revision_id=?', [r.id]).forEach(f => filesToDelete.push(f.filename));
-      run('DELETE FROM datasets WHERE revision_id=?', [r.id]);
-      run('DELETE FROM bom WHERE parent_rev_id=?', [r.id]);
-      run('DELETE FROM print_settings WHERE revision_id=?', [r.id]);
+      filesToDelete.push(...deleteRevisionContent(r.id));
     });
     const itemIds = all('SELECT id FROM items WHERE project_id=?', [p.id]);
     itemIds.forEach(i => {

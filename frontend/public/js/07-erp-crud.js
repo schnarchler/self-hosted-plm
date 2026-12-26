@@ -812,8 +812,10 @@ function _liShowLinked(on) {
 }
 
 // Rechner im Positionsdialog: Herstellkosten aufgeschlüsselt mit Herkunft,
-// Vorschlag mit Aufschlag, Marge des eingetragenen Preises, Artikelpreis
-function _liCalcHtml(c, params, pos, orderDiscPct = 0) {
+// Vorschlag mit Aufschlag, Marge des eingetragenen Preises, Artikelpreis.
+// opt: dasselbe Feld im Preisdialog des Teils (priceId, recalc, ohne Artikelpreis-Zeile)
+function _liCalcHtml(c, params, pos, orderDiscPct = 0, opt = {}) {
+  const priceId = opt.priceId || 'li-price', recalc = opt.recalc || '_calcLiCost()';
   const res = c.result, L = res.lines, I = c.inputs, Src = c.sources;
   const qty = res.qty || 1;
   const src = k => ({ print: _t('aus .3mf'), bom: _t('Stückliste'), weight: _t('Teilgewicht'), manual: _t('von Hand') })[k] || '';
@@ -856,12 +858,12 @@ function _liCalcHtml(c, params, pos, orderDiscPct = 0) {
       <span style="color:var(--t3)">${_t('Vorschlag / Stk')} <span style="font-size:11px;color:var(--t4)">(${_t('Aufschlag {pct} %', { pct: fmtN(I.markup_pct, 0) })}${(pos.discount_pct || orderDiscPct) ? ' · ' + _t('Rabatt eingerechnet') : ''})</span></span>
       <div style="display:flex;align-items:center;gap:8px">
         <strong style="font-family:var(--mono);color:var(--blue)">${fmtCHF(c.suggested_price)}</strong>
-        ${Math.abs(price - c.suggested_price) >= 0.005 || !Number.isFinite(price) ? `<button class="btn btn-primary btn-sm" onclick="set('li-price','${c.suggested_price.toFixed(2)}');_calcLiCost()">${_t('Übernehmen')}</button>` : `<span style="font-size:12px;color:var(--green)">✓</span>`}
+        ${Math.abs(price - c.suggested_price) >= 0.005 || !Number.isFinite(price) ? `<button class="btn btn-primary btn-sm" onclick="set('${priceId}','${c.suggested_price.toFixed(2)}');${recalc}">${_t('Übernehmen')}</button>` : `<span style="font-size:12px;color:var(--green)">✓</span>`}
       </div></div>` : ''}
     ${m ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
       <span style="color:var(--t3)">${_t('Marge / Stk')}${qty > 1 ? ` (× ${fmtN(qty, 0)} = ${_t('{price} total', { price: fmtCHF(m.margin * qty) })})` : ''}</span>
       <strong style="font-family:var(--mono);color:${_marginColor(m)}">${fmtCHF(m.margin)}${m.pct != null ? ` (${m.pct.toFixed(0)} %)` : ''}</strong></div>` : ''}
-    ${pos.item_id ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line2);padding-top:6px;margin-top:2px">
+    ${pos.item_id && opt.itemRow !== false ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line2);padding-top:6px;margin-top:2px">
       <span style="color:var(--t3)">${_t('Artikelpreis')}: <span style="font-family:var(--mono)">${itemPrice != null ? fmtCHF(itemPrice) : '—'}</span></span>
       ${Number.isFinite(price) && price > 0 && (itemPrice == null || Math.abs(itemPrice - price) >= 0.005) ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
         <input type="checkbox" id="li-save-item-price" style="width:14px;height:14px"> ${_t('Preis als Artikelpreis speichern')}</label>` : ''}

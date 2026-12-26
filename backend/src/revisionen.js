@@ -21,7 +21,7 @@ const { nextRev } = require('./nummern');
 const { classFields, parseAttrs } = require('./klassifizierung');
 const {
   getLatestRevision, syncItemFromActiveRev, deliveriesOfRevision, rejectIfDelivered,
-  rejectIfLocked, copyRevisionContent, getActiveRevision
+  rejectIfLocked, copyRevisionContent, getActiveRevision, deleteRevisionContent
 } = require('./revisionsstand');
 const { log, logChanges, PRINT_HIST } = require('./historie');
 const { userContext, activeUsers, userMode } = require('./benutzer');
@@ -349,14 +349,7 @@ router.delete('/api/revisions/:id', (req, res) => {
   const others = all('SELECT id FROM revisions WHERE item_id=? AND id!=?', [rev.item_id, rev.id]);
   if (!others.length)
     return res.status(400).json({ error: 'Letzte Revision kann nicht gelöscht werden — lösche das Item.' });
-  const datasets = all('SELECT filename FROM datasets WHERE revision_id=?', [rev.id]);
-  for (const ds of datasets) {
-    trashFile(ds.filename);
-  }
-  run('DELETE FROM datasets WHERE revision_id=?', [rev.id]);
-  run('DELETE FROM print_settings WHERE revision_id=?', [rev.id]);
-  run('DELETE FROM bom WHERE parent_rev_id=?', [rev.id]);
-  run('DELETE FROM bom_std_parts WHERE parent_rev_id=?', [rev.id]);
+  deleteRevisionContent(rev.id).forEach(trashFile);
   // Positionen, die auf genau diese Revision fixiert waren, fallen auf
   // automatisch zurueck — sonst zeigte die Fixierung ins Leere. Gilt auch für
   // Produktionspositionen, die vor der Lieferung von Hand fixiert wurden.

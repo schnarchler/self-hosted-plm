@@ -18,9 +18,10 @@ const router = express.Router();
 module.exports = {
   router, calculate, suggestPrice, marginOf, calcParams, laborRate, itemInputs, pricePerGram, findPrinter,
   orderItemInputs, orderItemCost, designCost, currentCalc, recordCalc, calcLocked, deleteCalcs, roundMoney,
+  recordPriceCalc, priceCalcs,
 };
 
-const { run, get, all, getSetting } = require('./datenbank');
+const { run, get, all, getSetting, runGetId, saveDb } = require('./datenbank');
 const { getActiveRevision } = require('./revisionsstand');
 const { rateForUser, getEffectiveWeight } = require('./kosten');
 const { isAdminReq } = require('./historie');
@@ -191,7 +192,8 @@ function findPrinter(names) {
 // sources sagt pro Wert, woher er kommt — für die Anzeige.
 function orderItemInputs(oi, o, over = {}) {
   const params = calcParams();
-  const it = oi.item_id ? itemInputs(oi.item_id) : null;
+  // revision_id nur aus dem Rechner beim Teil (Preis einer bestimmten Revision)
+  const it = oi.item_id ? itemInputs(oi.item_id, oi.revision_id || null) : null;
   const ps = it?.ps || null;
   const ppg = pricePerGram(oi.raw_material_id, ps);
   const printer = findPrinter([oi.printer_name, ps?.printer]);
@@ -290,22 +292,27 @@ router.post('/api/calc/preview', (req, res) => {
   const list = Array.isArray(req.body?.positions) ? req.body.positions.slice(0, 500) : [];
   // Den Stundensatz einer Person sehen nur Admins (wie unter Benutzer)
   const showRate = isAdminReq(req);
-  res.json({ params, positions: list.map(p => previewOne(p || {}, o, params, showRate)) });
+  res.json({ params, positions: list.map(p => previewOne(p || {}, o, params, showRate, req.plmUser?.id)) });
 });
-function previewOne(p, o, params, showRate) {
+// Ohne Auftrag (Rechner beim Teil): Stundensatz der angemeldeten Person, sonst Standard
+function previewOne(p, o, params, showRate, userId) {
   const saved = p.order_item_id ? get('SELECT * FROM order_items WHERE id=?', [p.order_item_id]) : null;
   const order = o || (saved && get('SELECT * FROM orders WHERE id=?', [saved.order_id])) || null;
   const cur = saved ? currentCalc(saved.id) : null;
   const locked = !!cur && calcLocked(order);
-  const oi = { item_id: +p.item_id || null, raw_material_id: +p.raw_material_id || null, printer_name: p.printer_name || '',
+  // Eine bestimmte Revision nur ohne Auftrag, und nur eine des Teils
+  const revId = !order && +p.revision_id && +p.item_id
+    && get('SELECT id FROM revisions WHERE id=? AND item_id=?', [+p.revision_id, +p.item_id]) ? +p.revision_id : null;
+  const oi = { item_id: +p.item_id || null, revision_id: revId, raw_material_id: +p.raw_material_id || null, printer_name: p.printer_name || '',
     estimated_print_hours: p.estimated_print_hours, estimated_hours: p.estimated_hours, setup_hours: p.setup_hours };
-  const live = orderItemInputs(oi, order, p.calc || {});
+  const live = orderItemInputs(oi, order || (userId ? { contact_user_id: userId } : null), p.calc || {});
   const { inputs, sources } = locked ? cur : live;
   const qty = num(p.quantity) || 1;
   const r = calculate({ ...inputs, qty });
   const discounts = [p.discount_pct, order?.discount_pct];
   const per = k => roundMoney(r[k] / qty);
-  const rev = oi.item_id ? getActiveRevision(oi.item_id) : null;
+  const rev = revId ? get('SELECT * FROM revisions WHERE id=?', [revId])
+    : oi.item_id ? getActiveRevision(oi.item_id) : null;
   const shown = showRate ? { inputs, sources }
     : { inputs: { ...inputs, labor_rate: null }, sources: { ...sources, labor_rate: { source: sources.labor_rate?.source, hidden: true } } };
   return {
@@ -318,3 +325,58 @@ function previewOne(p, o, params, showRate) {
     item_price: rev ? rev.default_price ?? null : null,
   };
 }
+
+// ── Kalkulation des Verkaufspreises einer Revision ────────────
+// Der Preisdialog beim Teil rechnet wie eine Auftragsposition, nur ohne
+// Auftrag. Beim Speichern des Preises bleibt die Rechnung als Verlauf: was
+// eingetragen war, was es gekostet hat und welcher Preis gesetzt wurde.
+// Der Server rechnet selbst — vom Browser kommen nur die Eingaben.
+function priceCalcForm(f = {}) {
+  const opt = v => given(v) ? num(v) : null;
+  const c = f.calc && typeof f.calc === 'object' ? f.calc : {};
+  return { quantity: num(f.quantity) > 0 ? num(f.quantity) : 1, raw_material_id: +f.raw_material_id || null,
+    printer_name: String(f.printer_name || '').slice(0, 200), estimated_print_hours: opt(f.estimated_print_hours),
+    estimated_hours: opt(f.estimated_hours), setup_hours: opt(f.setup_hours),
+    calc: { grams: opt(c.grams), external: opt(c.external), markup_pct: opt(c.markup_pct) } };
+}
+function recordPriceCalc(revId, form, price, userId) {
+  const rev = get('SELECT id, item_id FROM revisions WHERE id=?', [revId]);
+  if (!rev) return null;
+  const f = priceCalcForm(form);
+  const p = given(price) ? roundMoney(num(price)) : null;
+  const c = previewOne({ ...f, item_id: rev.item_id, revision_id: rev.id, unit_price: p }, null, calcParams(), true, userId);
+  if (!(c.result.total > 0)) return null;
+  const formJson = JSON.stringify(f);
+  const calcJson = JSON.stringify({ inputs: c.inputs, sources: c.sources, result: c.result });
+  // Nochmals gespeichert, ohne dass sich etwas geändert hat: kein neuer Eintrag
+  const last = get('SELECT * FROM revision_price_calcs WHERE revision_id=? ORDER BY id DESC LIMIT 1', [rev.id]);
+  if (last && last.form_json === formJson && last.calc_json === calcJson && last.price === p) return last.id;
+  return runGetId(`INSERT INTO revision_price_calcs (revision_id, user_id, quantity, form_json, calc_json, per_piece, suggested_price, price)
+    VALUES (?,?,?,?,?,?,?,?)`, [rev.id, userId || null, f.quantity, formJson, calcJson, c.result.per_piece, c.suggested_price, p]);
+}
+// Verlauf, neuste zuerst. Den Satz einer Person sehen nur Admins.
+function priceCalcs(revId, showRate, limit = 20) {
+  return all(`SELECT c.*, u.name AS user_name FROM revision_price_calcs c LEFT JOIN users u ON u.id=c.user_id
+    WHERE c.revision_id=? ORDER BY c.id DESC LIMIT ?`, [revId, limit]).map(r => {
+    let form = {}, calc = {};
+    try { form = JSON.parse(r.form_json) || {}; } catch {}
+    try { calc = JSON.parse(r.calc_json) || {}; } catch {}
+    if (!showRate && calc.inputs) {
+      calc.inputs.labor_rate = null;
+      calc.sources = { ...calc.sources, labor_rate: { source: calc.sources?.labor_rate?.source, hidden: true } };
+    }
+    return { id: r.id, created_at: r.created_at, user_name: r.user_name || null, quantity: r.quantity, per_piece: r.per_piece,
+      suggested_price: r.suggested_price, price: r.price, form, inputs: calc.inputs || {}, sources: calc.sources || {}, result: calc.result || null };
+  });
+}
+router.get('/api/revisions/:id/price-calcs', (req, res) => {
+  if (!get('SELECT id FROM revisions WHERE id=?', [req.params.id])) return res.status(404).json({ error: 'Nicht gefunden' });
+  res.json(priceCalcs(+req.params.id, isAdminReq(req)));
+});
+router.post('/api/revisions/:id/price-calcs', (req, res) => {
+  const rev = get('SELECT id, item_id FROM revisions WHERE id=?', [req.params.id]);
+  if (!rev) return res.status(404).json({ error: 'Nicht gefunden' });
+  const id = recordPriceCalc(rev.id, req.body?.form, req.body?.price, req.plmUser?.id);
+  if (id) saveDb();
+  res.json({ id: id || null, calcs: priceCalcs(rev.id, isAdminReq(req)) });
+});

@@ -1422,3 +1422,12 @@ a { color: inherit; text-decoration: none; }
   .form-row.li-cols4 { grid-template-columns: 1fr 1fr; }
   .li-calc-grid { grid-template-columns: 1fr; }
 }
+
+/* Preisdialog beim Teil: gespeicherte Kalkulationen der Revision */
+.pm-hist { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); max-height: 210px; overflow-y: auto; }
+.pm-hist-row { display: grid; grid-template-columns: minmax(150px, 1.6fr) 60px 1.1fr 1.2fr 1.1fr 70px; gap: 8px; align-items: center;
+  padding: 4px 6px; border-radius: var(--r); font-size: 12px; color: var(--t3); }
+.pm-hist-row.loaded { background: var(--bg3); }
+.pm-hist-row > :last-child { justify-self: end; }
+.pm-hist-tag { font-size: 11px; color: var(--blue); }
+@media (max-width: 800px) { .pm-hist-row { grid-template-columns: 1fr 1fr; } }

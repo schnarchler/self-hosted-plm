@@ -1657,6 +1657,23 @@ const I18N_EN = {
   '(BOM)': '(BOM)',
 
   // ── 07/05/04: Offertenrechner (Kalkulation im Angebot) ────────
+  // 06: Rechner im Preisdialog des Teils
+  'Losgrösse (Stk)': 'Batch size (pcs)',
+  'Für wie viele Stück gerechnet wird — das Rüsten verteilt sich darauf': 'How many pieces the calculation is for — setup is spread across them',
+  'automatisch': 'automatic',
+  'Kalkulation vom {date} geladen': 'Calculation from {date} loaded',
+  'Gespeicherte Kalkulationen': 'Saved calculations',
+  '{n} Stk': '{n} pcs',
+  'Herst.': 'Mfg.',
+  'Vorschlag': 'Suggested',
+  'geladen': 'loaded',
+  'Laden': 'Load',
+  'Seit {date} geändert: Herstellkosten {old} → {new} pro Stk (Einkaufspreis, Druckparameter oder Sätze)': 'Changed since {date}: manufacturing cost {old} → {new} per pc (purchase price, print settings or rates)',
+  'Kalkulation nicht gespeichert:': 'Calculation not saved:',
+  'Herstellkosten {price}/Stk bei {n} Stk': 'Manufacturing cost {price}/pc for {n} pcs',
+  'Preis {price}': 'Price {price}',
+  'kalkuliert {date}': 'calculated {date}',
+  'Keine Druckparameter und keine Stückliste: links Werte eintragen — dann rechnet PLM die Herstellkosten und schlägt einen Preis vor.': 'No print settings and no BOM: enter values on the left — PLM then calculates the manufacturing cost and suggests a price.',
   'Filament (g/Stk)': 'Filament (g/pc)',
   'Druckzeit (h/Stk)': 'Print time (h/pc)',
   'Arbeit (h/Stk)': 'Labour (h/pc)',

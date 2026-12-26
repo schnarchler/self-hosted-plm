@@ -842,6 +842,22 @@ function applySchema() {
     superseded_at TEXT
   )`);
   datenbank.db.run('CREATE INDEX IF NOT EXISTS idx_order_item_calcs_item ON order_item_calcs(order_item_id)');
+  // Kalkulation des Verkaufspreises einer Revision (Preisdialog beim Teil):
+  // jede gespeicherte Rechnung bleibt als Verlauf. form_json: was eingetragen
+  // war, calc_json: Eingaben mit Herkunft und Ergebnis, price: der gespeicherte Preis.
+  datenbank.db.run(`CREATE TABLE IF NOT EXISTS revision_price_calcs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    revision_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT (datetime('now')),
+    user_id INTEGER,
+    quantity REAL,
+    form_json TEXT NOT NULL,
+    calc_json TEXT NOT NULL,
+    per_piece REAL,
+    suggested_price REAL,
+    price REAL
+  )`);
+  datenbank.db.run('CREATE INDEX IF NOT EXISTS idx_revision_price_calcs_rev ON revision_price_calcs(revision_id)');
   datenbank.db.run(`INSERT OR IGNORE INTO counters VALUES ('rm_lot',0)`);
 
   // Angebote sind keine eigene Sache mehr, sondern die erste Phase eines
@@ -1027,6 +1043,12 @@ function applySchema() {
   migrateOnce('ui-lang-existing-v1', () => {
     if (['projects', 'items', 'customers', 'orders'].some(t => get(`SELECT 1 AS y FROM ${t} LIMIT 1`)))
       datenbank.db.run("INSERT OR IGNORE INTO settings (key,value) VALUES ('ui_lang','de')");
+  });
+
+  // Item und Projekt löschen liessen die Normteile der Stückliste stehen
+  // (jetzt deleteRevisionContent in revisionsstand.js): einmal aufräumen
+  migrateOnce('orphan-bom-std-v1', () => {
+    datenbank.db.run('DELETE FROM bom_std_parts WHERE parent_rev_id NOT IN (SELECT id FROM revisions)');
   });
 
   applyAdminPinReset();

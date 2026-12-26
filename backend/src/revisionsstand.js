@@ -8,7 +8,7 @@ const crypto = require('crypto');
 module.exports = {
   getLatestRevision, getActiveRevision, syncItemFromActiveRev, revisionAt, snapshotStructure,
   freezeDeliveryItem, onDeliveryStatusChange, deliveriesOfRevision, rejectIfDelivered,
-  rejectIfLocked, copyRevisionContent,
+  rejectIfLocked, copyRevisionContent, deleteRevisionContent,
 };
 
 const konfig = require('./konfig');
@@ -204,4 +204,17 @@ function copyRevisionContent(from, toRevId, toRevLabel, opts = {}) {
       [toRevId, b.std_part_id, b.quantity, b.unit, b.position, b.notes]);
   }
   return { files };
+}
+
+// Inhalt einer Revision löschen, bevor sie selbst (oder ihr Item/Projekt)
+// gelöscht wird. Die einzige Stelle dafür — neue Tabellen hier ergänzen.
+// Gibt die Dateinamen zurück: erst nach dem Commit in den Papierkorb.
+function deleteRevisionContent(revId) {
+  const files = all('SELECT filename FROM datasets WHERE revision_id=?', [revId]).map(d => d.filename);
+  run('DELETE FROM datasets WHERE revision_id=?', [revId]);
+  run('DELETE FROM print_settings WHERE revision_id=?', [revId]);
+  run('DELETE FROM bom WHERE parent_rev_id=?', [revId]);
+  run('DELETE FROM bom_std_parts WHERE parent_rev_id=?', [revId]);
+  run('DELETE FROM revision_price_calcs WHERE revision_id=?', [revId]);
+  return files;
 }

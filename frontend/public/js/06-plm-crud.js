@@ -902,25 +902,181 @@ function openPriceModal(itemId, preset) {
   if (!item || item.id !== itemId) return;
   const rev = _selRev(itemId);
   const price = preset != null ? preset : revPrice(item, rev);
-  _showDynModal(`<div class="modal" style="max-width:400px">
+  // Kalkulation wie im Auftrag: Herstellkosten aus .3mf/Stückliste, Vorschlag mit Aufschlag
+  const calc = item.item_type !== 'doc';
+  const num = (id, label, opts = {}) => `<div class="fg"><label class="fl"${opts.title ? ` title="${esc(opts.title)}"` : ''}>${label}</label>
+      <input class="fi" type="number" id="${id}" min="${opts.min ?? 0}" step="${opts.step || 0.25}" placeholder="${opts.ph || '0'}"${opts.value != null ? ` value="${opts.value}"` : ''} oninput="_calcPmCost()"></div>`;
+  const calcBlock = !calc ? '' : `<details class="li-calc" id="pm-calc" open>
+      <summary><span class="li-calc-title">${_t('Kalkulation')}</span><span id="pm-calc-sum" class="li-calc-sum"></span></summary>
+      <div class="li-calc-grid">
+        <div class="li-calc-in">
+          <div class="form-row cols2">
+            ${num('pm-qty', _t('Losgrösse (Stk)'), { min: 1, step: 1, value: 1, ph: '1', title: _t('Für wie viele Stück gerechnet wird — das Rüsten verteilt sich darauf') })}
+            <div class="fg"></div>
+          </div>
+          <div class="li-grp">${_t('Druck')}</div>
+          <div class="form-row cols2">
+            <div class="fg"><label class="fl">${_t('Rohmaterial')}</label>
+              <div style="position:relative">
+                <input class="fi" id="pm-rawmat-search" placeholder="${_t('automatisch')}" autocomplete="off"
+                  oninput="_rmSearch(this.value,'pm-rawmat-results','pm-rawmat')" onfocus="_rmSearch(this.value,'pm-rawmat-results','pm-rawmat')"
+                  onblur="setTimeout(()=>{const r=document.getElementById('pm-rawmat-results');if(r)r.style.display='none'},200)">
+                <div id="pm-rawmat-results" style="display:none;position:absolute;z-index:400;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto"></div>
+              </div>
+              <input type="hidden" id="pm-rawmat">
+            </div>
+            <div class="fg"><label class="fl">${_t('Drucker')}</label>
+              <select class="fs" id="pm-printer" onchange="_calcPmCost()"><option value="">${_t('automatisch')}</option></select></div>
+          </div>
+          <div class="form-row cols2">
+            ${num('pm-grams', _t('Filament (g/Stk)'), { step: 1, ph: 'auto', title: _t('Leer: aus den Druckparametern (.3mf), inkl. Stützen') })}
+            ${num('pm-print-hours', _t('Druckzeit (h/Stk)'), { title: _t('Leer: aus den Druckparametern (.3mf)') })}
+          </div>
+          <div class="li-grp">${_t('Arbeit')}</div>
+          <div class="form-row cols2">
+            ${num('pm-hours', _t('Arbeit (h/Stk)'), { title: _t('Nachbearbeiten, Montieren, Verpacken … pro Stück') })}
+            ${num('pm-setup-hours', _t('Rüsten (h, einmal)'), { title: _t('Drucker vorbereiten, Platten einrichten, Slicen — zählt einmal für die ganze Position, nicht pro Stück') })}
+          </div>
+          <div class="li-grp">${_t('Zuschläge')}</div>
+          <div class="form-row cols2" style="margin-bottom:0">
+            ${num('pm-external', _t('Fremdleistung (CHF/Stk)'), { step: 0.05, title: _t('Lackieren, Gewindeeinsätze, Zukauf … pro Stück') })}
+            ${num('pm-markup', _t('Aufschlag (%)'), { step: 1, ph: 'auto', title: _t('Leer: Vorgabe aus den Einstellungen') })}
+          </div>
+        </div>
+        <div id="pm-cost-hint" class="li-calc-out"></div>
+      </div>
+      <div id="pm-calc-hist"></div>
+    </details>`;
+  _showDynModal(`<div class="modal${calc ? ' li-modal' : ''}" style="max-width:${calc ? 880 : 400}px">
     <div class="modal-head"><div class="modal-title">${_t('Verkaufspreis: {number}', { number: esc(item.item_number) })}${rev ? ' · rev' + esc(rev.rev) : ''}</div><button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">&#x2715;</button></div>
     <div class="modal-body">
-      <div class="form-row">
+      <div class="form-row${calc ? ' cols2' : ''}">
         <div class="fg"><label class="fl">${_t('Verkaufspreis (CHF)')}</label><input class="fi" id="pm-price" type="number" step="0.01" min="0" placeholder="0.00"
-          value="${price != null ? price : ''}" onkeydown="if(event.key==='Enter')savePriceModal(${item.id})"></div>
-      </div>
-      <div class="form-row">
+          value="${price != null ? price : ''}" oninput="_calcPmCost()" onkeydown="if(event.key==='Enter')savePriceModal(${item.id})"></div>
         <div class="fg"><label class="fl">${_t('Grund (optional)')}</label><input class="fi" id="pm-reason" placeholder="${_t('z.B. Zulieferer teurer')}"
           value="${preset != null ? _t('Aus BOM übernommen') : ''}" onkeydown="if(event.key==='Enter')savePriceModal(${item.id})"></div>
       </div>
-      <div style="font-size:13px;color:var(--t3)">${_t('Gilt für {rev} und braucht keine neue Revision. Die Änderung steht im Protokoll; bestehende Angebote und Aufträge behalten ihren Preis.', { rev: rev ? 'rev' + esc(rev.rev) : _t('die aktive Revision') })}</div>
+      ${calcBlock}
+      <div style="font-size:13px;color:var(--t3);margin-top:${calc ? 12 : 0}px">${_t('Gilt für {rev} und braucht keine neue Revision. Die Änderung steht im Protokoll; bestehende Angebote und Aufträge behalten ihren Preis.', { rev: rev ? 'rev' + esc(rev.rev) : _t('die aktive Revision') })}</div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
       <button class="btn btn-primary" onclick="savePriceModal(${item.id})">${_t('Speichern')}</button>
     </div>
   </div>`);
+  window._pmCalc = null;
+  window._pmCalcs = [];
+  window._pmLoaded = null;
   document.getElementById('pm-price')?.select();
+  if (!calc) return;
+  // Rohmaterial und Drucker laden, dann rechnen
+  Promise.all([
+    state.rawMaterials?.length ? null : api('/api/raw-materials').then(m => { state.rawMaterials = m; }).catch(() => {}),
+    state.printers?.length ? null : api('/api/printers').then(p => { state.printers = p; }).catch(() => {}),
+  ]).then(() => {
+    const sel = document.getElementById('pm-printer');
+    if (sel) sel.innerHTML = `<option value="">${_t('automatisch')}</option>` + (state.printers || [])
+      .map(p => `<option value="${esc(p.name)}">${esc(p.name)} (${fmtChf(p.cost_per_hour)}/h)</option>`).join('');
+    return rev ? api(`/api/revisions/${rev.id}/price-calcs`).catch(() => []) : [];
+  }).then(calcs => {
+    // Die zuletzt gespeicherte Rechnung wieder eintragen — so sieht man, was gerechnet wurde
+    window._pmCalcs = calcs || [];
+    if (window._pmCalcs[0]) _pmLoadCalc(window._pmCalcs[0].id, true);
+    else _calcPmCost();
+    _pmRenderHist();
+  });
+}
+
+// Eine gespeicherte Kalkulation in die Felder laden (Verlauf: „Laden“)
+function _pmLoadCalc(id, quiet) {
+  const c = (window._pmCalcs || []).find(x => x.id === id);
+  if (!c) return;
+  const f = c.form || {}, o = f.calc || {};
+  const val = v => v == null ? '' : v;
+  set('pm-qty', f.quantity || 1);
+  _rmSetValue('pm-rawmat', f.raw_material_id || '');
+  const sel = document.getElementById('pm-printer');
+  if (sel) sel.value = [...sel.options].some(op => op.value === f.printer_name) ? f.printer_name : '';
+  set('pm-grams', val(o.grams)); set('pm-print-hours', val(f.estimated_print_hours));
+  set('pm-hours', val(f.estimated_hours)); set('pm-setup-hours', val(f.setup_hours));
+  set('pm-external', val(o.external)); set('pm-markup', val(o.markup_pct));
+  window._pmLoaded = c;
+  if (!quiet) toast(_t('Kalkulation vom {date} geladen', { date: fmtDate(c.created_at) }), 'ok');
+  _pmRenderHist();
+  _calcPmCost();
+}
+
+// Verlauf der gespeicherten Kalkulationen dieser Revision, neuste zuerst
+function _pmHistHtml(calcs, loadedId) {
+  if (!calcs?.length) return '';
+  const cell = (v, strong) => `<span style="font-family:var(--mono)${strong ? ';color:var(--t1)' : ''}">${v}</span>`;
+  return `<div class="pm-hist">
+    <div class="li-grp">${_t('Gespeicherte Kalkulationen')}</div>
+    ${calcs.map(c => `<div class="pm-hist-row${c.id === loadedId ? ' loaded' : ''}">
+      <span>${fmtDate(c.created_at)}${c.user_name ? ' · ' + esc(c.user_name) : ''}</span>
+      <span>${_t('{n} Stk', { n: fmtN(c.quantity || 1, 0) })}</span>
+      <span>${_t('Herst.')} ${cell(fmtCHF(c.per_piece))}</span>
+      <span>${_t('Vorschlag')} ${cell(c.suggested_price != null ? fmtCHF(c.suggested_price) : '—')}</span>
+      <span>${_t('Preis')} ${cell(c.price != null ? fmtCHF(c.price) : '—', true)}</span>
+      ${c.id === loadedId ? `<span class="pm-hist-tag">${_t('geladen')}</span>`
+        : `<button class="btn btn-ghost btn-sm" onclick="_pmLoadCalc(${c.id})">${_t('Laden')}</button>`}
+    </div>`).join('')}
+  </div>`;
+}
+function _pmRenderHist() {
+  const el = document.getElementById('pm-calc-hist');
+  if (el) el.innerHTML = _pmHistHtml(window._pmCalcs, window._pmLoaded?.id);
+}
+
+// Rechner im Preisdialog: dieselbe Rechnung wie im Auftrag, ohne Auftrag.
+// Stundensatz der angemeldeten Person, sonst der Standard; Eingaben werden nicht gespeichert.
+let _pmCalcTimer = null, _pmCalcSeq = 0;
+function _calcPmCost() {
+  clearTimeout(_pmCalcTimer);
+  _pmCalcTimer = setTimeout(_doCalcPmCost, 150);
+}
+function _pmPosition() {
+  const item = state.item;
+  return {
+    item_id: item?.id, revision_id: _selRev(item?.id)?.id || null,
+    quantity: parseFloat(V('pm-qty')) || 1, raw_material_id: +V('pm-rawmat') || null, printer_name: V('pm-printer') || '',
+    estimated_print_hours: _numOrNull(V('pm-print-hours')), estimated_hours: _numOrNull(V('pm-hours')),
+    setup_hours: _numOrNull(V('pm-setup-hours')), discount_pct: 0, unit_price: V('pm-price'),
+    calc: { grams: _numOrNull(V('pm-grams')), external: _numOrNull(V('pm-external')), markup_pct: _numOrNull(V('pm-markup')) },
+  };
+}
+// Gleiche Eingaben wie die geladene Kalkulation, aber andere Kosten: Einkaufspreis,
+// Druckparameter oder Sätze haben sich seither geändert
+function _pmChangedHtml(loaded, pos, c) {
+  const per = c?.result?.per_piece;
+  if (!loaded || !(per > 0) || loaded.per_piece == null || Math.abs(per - loaded.per_piece) < 0.005) return '';
+  const f = loaded.form || {}, o = f.calc || {}, n = v => v == null ? null : +v;
+  const same = (f.quantity || 1) === pos.quantity && (f.raw_material_id || null) === pos.raw_material_id
+    && (f.printer_name || '') === pos.printer_name && n(f.estimated_print_hours) === pos.estimated_print_hours
+    && n(f.estimated_hours) === pos.estimated_hours && n(f.setup_hours) === pos.setup_hours
+    && n(o.grams) === pos.calc.grams && n(o.external) === pos.calc.external && n(o.markup_pct) === pos.calc.markup_pct;
+  if (!same) return '';
+  return `<div style="font-size:12px;color:var(--amber);margin-bottom:8px">⚠ ${_t('Seit {date} geändert: Herstellkosten {old} → {new} pro Stk (Einkaufspreis, Druckparameter oder Sätze)',
+    { date: fmtD(String(loaded.created_at).slice(0, 10)), old: fmtCHF(loaded.per_piece), new: fmtCHF(per) })}</div>`;
+}
+async function _doCalcPmCost() {
+  const hint = document.getElementById('pm-cost-hint');
+  if (!hint || !state.item) return;
+  const pos = _pmPosition();
+  const seq = ++_pmCalcSeq;
+  const r = await api('/api/calc/preview', 'POST', { positions: [pos] }).catch(() => null);
+  if (seq !== _pmCalcSeq || !r || !document.getElementById('pm-cost-hint')) return;
+  const c = r.positions[0];
+  window._pmCalc = c;
+  const ph = (id, v, src) => { const el = document.getElementById(id); if (el) el.placeholder = src !== 'manual' && v > 0 ? fmtN(v, v < 10 ? 2 : 0) : '0'; };
+  ph('pm-grams', c.inputs.grams, c.sources.grams);
+  ph('pm-print-hours', c.inputs.print_h, c.sources.print_h);
+  const mk = document.getElementById('pm-markup'); if (mk) mk.placeholder = fmtN(r.params.markup_pct, 0);
+  hint.innerHTML = _pmChangedHtml(window._pmLoaded, pos, c)
+    + _liCalcHtml(c, r.params, pos, 0, { priceId: 'pm-price', recalc: '_calcPmCost()', itemRow: false })
+    || `<div class="li-calc-empty">${_t('Keine Druckparameter und keine Stückliste: links Werte eintragen — dann rechnet PLM die Herstellkosten und schlägt einen Preis vor.')}</div>`;
+  const sum = document.getElementById('pm-calc-sum');
+  if (sum) sum.textContent = _liCalcSummary(c, pos, 0);
 }
 
 // Hinweise: je Art ein Feld neben den Notizen, als Banner über dem Teil.
@@ -999,7 +1155,15 @@ async function savePriceModal(itemId) {
   if (price != null && (isNaN(price) || price < 0)) return toast(_t('Ungültiger Preis'), 'err');
   try {
     const rev = _selRev(itemId);
-    await _putItemPatch(itemId, { default_price: price, price_reason: V('pm-reason').trim(), ...(rev ? { revision_id: rev.id } : {}) });
+    // Vorschlag übernommen und kein Grund: das steht dann im Protokoll
+    const sugg = window._pmCalc?.suggested_price;
+    const reason = V('pm-reason').trim() || (price != null && sugg != null && Math.abs(price - sugg) < 0.005 ? _t('aus Kalkulation') : '');
+    // Rechner offen: die Rechnung mit dem Preis festhalten (Verlauf der Revision)
+    const withCalc = !!document.getElementById('pm-cost-hint') && rev;
+    const form = withCalc ? _pmPosition() : null;
+    await _putItemPatch(itemId, { default_price: price, price_reason: reason, ...(rev ? { revision_id: rev.id } : {}) });
+    if (withCalc) await api(`/api/revisions/${rev.id}/price-calcs`, 'POST', { form, price })
+      .catch(e => toast(_t('Kalkulation nicht gespeichert:') + ' ' + e, 'err'));
     _hideDynModal();
     toast(_t('Verkaufspreis gespeichert'), 'ok');
     const item = await api('/api/items/' + itemId);
@@ -1652,6 +1816,7 @@ function _rmSelectItem(id, label, resultsId, hiddenId) {
   _rmSetValue(hiddenId, id, label);
   document.getElementById(resultsId).style.display = 'none';
   if (hiddenId === 'li-rawmat') _onRmSelect(id);
+  else if (hiddenId === 'pm-rawmat') _calcPmCost();
 }
 
 function _rmSetValue(hiddenId, id, label) {
