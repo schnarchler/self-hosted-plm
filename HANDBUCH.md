@@ -373,7 +373,7 @@ Dashboard → Reiter **Kennzahlen** — wie das Geschäft läuft: die Zahlen, di
 - **Umsatz und Einkauf pro Monat:** Balken je Monat, Umsatz blau, Einkauf grau; Darüberfahren zeigt die Beträge, **Als Tabelle** alle Zahlen.
 - **Vertrieb:** Auftragseingang (im Zeitraum bestätigte Aufträge), gewonnene Angebote (angenommen ÷ entschieden), offene Angebote, Aufträge in Arbeit, geliefert und noch nicht fakturiert, und wie viele Monate der Auftragsbestand beim bisherigen Umsatz reicht.
 - **Geld:** was Kunden schulden und was zu bezahlen ist, Überfälliges rot, und die durchschnittliche Zahlungsdauer der im Zeitraum bezahlten Rechnungen.
-- **Kunden:** die fünf mit dem meisten Umsatz und ihr Anteil, wie viele Kunden Umsatz brachten und wie viele neu erfasst wurden.
+- **Kunden:** die fünf mit dem meisten Umsatz und ihr Anteil, wie viele Kunden Umsatz brachten und wie viele neu erfasst wurden. Interne Stellen (Häkchen **Intern**, siehe 14) zählen hier nicht als Kunden; ihr Umsatz bleibt aber im Gesamtumsatz.
 - **Arbeitszeit:** erfasste Stunden, davon verrechenbar, Umsatz pro Stunde und die Kosten (kalkulatorisch), bei mehreren Personen auch je Person.
 - **Lager & Einkauf:** Lagerwert heute (Lagerartikel zum Stückpreis, Rohmaterial zum Preis des letzten Wareneingangs) und der Einkauf im Zeitraum.
 
@@ -995,7 +995,15 @@ Phasen: `Angebot → Bestätigt → Geliefert → Fakturiert` (oder `Angebot →
    - Rüstzeit: `Stunden × Stundenansatz ÷ Menge` — je grösser die Serie, desto weniger pro Stück
    - Druckzeit: `Stunden × Drucker CHF/h`
 7. **Als Preis übernehmen** — kalkulierten Preis als Einzelpreis setzen
-8. Beschreibung, Menge, Einheit, Rabatt (%) prüfen → speichern
+8. **Konstruktion verrechnen (h)** — die Konstruktionszeit, die am verknüpften Teil erfasst ist
+   (Tab **Zeiten** am Teil, bei Baugruppen samt Stückliste), steht darunter: *⏱ Am Teil erfasst:
+   3 h*. **Übernehmen** trägt sie ins Feld; die Stunden lassen sich anpassen — verrechnet wird, was
+   im Feld steht, zum Standard-Stundensatz (der Betrag steht daneben). Beim Speichern wird daraus
+   eine eigene **Konstruktionsposition**, verknüpft mit dem Teil (Soll/Ist siehe 11). Gibt es sie im
+   Auftrag schon, zeigt das Feld ihre Stunden, und eine Änderung passt diese Position an statt eine
+   zweite anzulegen; das Feld leeren entfernt sie nach einer Rückfrage. Geht auch beim Bearbeiten
+   einer bestehenden Position.
+9. Beschreibung, Menge, Einheit, Rabatt (%) prüfen → speichern
 
 Ohne Kalkulation: nur Beschreibung, Menge und Einzelpreis ausfüllen.
 
@@ -1388,7 +1396,14 @@ Im Positions-Modal eines Angebots → Rohmaterial wählen → bei mehreren aktiv
 
 Navigation → **Kunden** → **+ Kunde** — jeder Kunde erhält eine automatische Nummer (`KD-0001`).
 
-**Felder:** Name / Firma (Pflicht), Kontaktperson, E-Mail, Telefon, Adresse, Notizen.
+**Felder:** Name / Firma (Pflicht), Kontaktperson, E-Mail, Telefon, Adresse, Notizen und das Häkchen **Intern (eigene Firma)**.
+
+**Interne Stellen:** Für Arbeiten für die eigene Firma — eine Abteilung, die Werkstatt, Eigenbedarf —
+legt man die Stelle als Kunden an und setzt das Häkchen **Intern**. So steht am Auftrag weiterhin,
+für wen er war, und Aufträge, Produktion und Lager laufen wie gewohnt (wer nichts verrechnen will,
+gibt 100 % Rabatt oder lässt die Preise weg). Interne Stellen tragen in der Liste, im Kopf und
+bei der Kundenwahl die Marke **Intern**; der Filter über der Liste zeigt **Nur externe Kunden**
+oder **Nur interne Stellen**. In den Kennzahlen (5.1) zählen sie nicht als Kunden.
 
 **Tabs im Kunden:** **Übersicht**, **Aufträge**, **Projekte**, **Produktion**, **Verlauf** — alles zu diesem Kunden an einem Ort.
 

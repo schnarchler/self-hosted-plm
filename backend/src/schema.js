@@ -526,6 +526,8 @@ function applySchema() {
 
   // Add new columns to existing databases (safe try/catch)
   try { datenbank.db.run('ALTER TABLE users ADD COLUMN color TEXT DEFAULT NULL'); } catch {}
+  // Interne Stellen der eigenen Firma (Abteilung, Werkstatt …): getrennt von den echten Kunden
+  try { datenbank.db.run('ALTER TABLE customers ADD COLUMN internal INTEGER DEFAULT 0'); } catch {}
   // Stundensatz pro Person — leer: es gilt der Standard aus den Einstellungen
   try { datenbank.db.run('ALTER TABLE users ADD COLUMN hourly_rate REAL DEFAULT NULL'); } catch {}
   // Funktion der Person (Konstrukteur, Entwicklungsingenieur …) — Freitext

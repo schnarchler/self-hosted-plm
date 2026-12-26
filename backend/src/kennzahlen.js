@@ -41,7 +41,7 @@ function orderNet(id, cache) {
 
 // Fakturierte Aufträge mit Rechnungsdatum (ältere ohne: Tag der letzten Änderung)
 function invoicedOrders(from, to, cache) {
-  return all(`SELECT o.id, o.number, o.customer_id, COALESCE(c.name, o.customer_name_free) AS customer_name,
+  return all(`SELECT o.id, o.number, o.customer_id, COALESCE(c.name, o.customer_name_free) AS customer_name, COALESCE(c.internal, 0) AS internal,
       COALESCE(o.invoice_date, substr(o.updated_at,1,10)) AS date
     FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.status='INVOICED'`)
     .filter(o => _inRange(o.date, from, to))
@@ -177,18 +177,19 @@ function kpiReport(from, to) {
     paid_count: paid.length, paid_late: paid.filter(o => o.due_date && o.paid_at > o.due_date).length,
   };
 
-  // ── Kunden: wer den Umsatz bringt
+  // ── Kunden: wer den Umsatz bringt — interne Stellen der eigenen Firma zählen nicht als Kunden
   const byCustomer = new Map();
-  for (const o of cur.invoices) {
+  for (const o of cur.invoices.filter(o => !o.internal)) {
     const k = o.customer_id ? 'c' + o.customer_id : 'n:' + (o.customer_name || '');
     if (!byCustomer.has(k)) byCustomer.set(k, { id: o.customer_id || null, name: o.customer_name || null, revenue: 0, invoices: 0 });
     const c = byCustomer.get(k); c.revenue += o.net; c.invoices++;
   }
   const ranked = [...byCustomer.values()].sort((a, b) => b.revenue - a.revenue);
+  const customerRevenue = _sum(ranked, 'revenue');
   const customers = {
     top: ranked.slice(0, 5), active: ranked.length,
-    top_share: cur.revenue > 0 && ranked.length ? ranked[0].revenue / cur.revenue * 100 : null,
-    new_count: all('SELECT substr(created_at,1,10) AS d FROM customers').filter(c => _inRange(c.d, from, to)).length,
+    top_share: customerRevenue > 0 ? ranked[0].revenue / customerRevenue * 100 : null,
+    new_count: all('SELECT substr(created_at,1,10) AS d FROM customers WHERE COALESCE(internal,0)=0').filter(c => _inRange(c.d, from, to)).length,
   };
 
   // ── Arbeitszeit

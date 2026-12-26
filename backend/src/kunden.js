@@ -34,8 +34,8 @@ router.post('/api/customers', (req, res) => {
   const { name, email, phone, street, postal_code, city, country, notes } = req.body;
   if (!name) return res.status(400).json({ error: 'Name fehlt' });
   const number = nextCustomerNumber();
-  const id = runGetId('INSERT INTO customers (number,name,email,phone,street,postal_code,city,country,notes) VALUES (?,?,?,?,?,?,?,?,?)',
-    [number, name, email||'', phone||'', street||'', postal_code||'', city||'', country||'', notes||'']);
+  const id = runGetId('INSERT INTO customers (number,name,email,phone,street,postal_code,city,country,notes,internal) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    [number, name, email||'', phone||'', street||'', postal_code||'', city||'', country||'', notes||'', req.body.internal ? 1 : 0]);
   log('customer', id, 'Erstellt', `${number} – ${name}`);
   res.json(get('SELECT * FROM customers WHERE id=?', [id]));
 });
@@ -77,8 +77,10 @@ router.get('/api/customers/:id', (req, res) => {
 router.put('/api/customers/:id', (req, res) => {
   const { name, email, phone, street, postal_code, city, country, notes } = req.body;
   const before = get('SELECT * FROM customers WHERE id=?', [req.params.id]);
-  run('UPDATE customers SET name=?,email=?,phone=?,street=?,postal_code=?,city=?,country=?,notes=? WHERE id=?',
-    [name, email, phone, street, postal_code, city, country||'', notes, req.params.id]);
+  // Ohne Angabe bleibt „intern“, wie es war
+  const internal = req.body.internal === undefined ? (before?.internal ? 1 : 0) : (req.body.internal ? 1 : 0);
+  run('UPDATE customers SET name=?,email=?,phone=?,street=?,postal_code=?,city=?,country=?,notes=?,internal=? WHERE id=?',
+    [name, email, phone, street, postal_code, city, country||'', notes, internal, req.params.id]);
   const after = get('SELECT * FROM customers WHERE id=?', [req.params.id]);
   if (before) logChanges('customer', before.id, before, after, CUSTOMER_HIST);
   res.json(after);

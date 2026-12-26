@@ -11,10 +11,12 @@ async function openCustomerModal(id) {
     set('cm-street',c.street||''); set('cm-plz',c.postal_code||'');
     set('cm-city',c.city||''); set('cm-country',c.country||_t('Schweiz'));
     set('cm-notes',c.notes||'');
+    document.getElementById('cm-internal').checked = !!c.internal;
     document.getElementById('cm-title').textContent=_t('Kunde bearbeiten');
   } else {
     ['cm-name','cm-email','cm-phone','cm-street','cm-plz','cm-city','cm-notes'].forEach(f=>set(f,''));
     set('cm-country',_t('Schweiz'));
+    document.getElementById('cm-internal').checked = false;
     document.getElementById('cm-title').textContent=_t('Neuer Kunde');
   }
   set('cm-id',id||''); openModal('customerModal');
@@ -24,7 +26,7 @@ async function saveCustomer() {
   const name=V('cm-name'); if(!name) return toast(_t('Name fehlt'),'err');
   const body={name,email:V('cm-email'),phone:V('cm-phone'),
     street:V('cm-street'),postal_code:V('cm-plz'),city:V('cm-city'),country:V('cm-country')||_t('Schweiz'),
-    notes:V('cm-notes')};
+    notes:V('cm-notes'), internal:document.getElementById('cm-internal').checked};
   const c = editingCustomerId
     ? await api(`/api/customers/${editingCustomerId}`,'PUT',body)
     : await api('/api/customers','POST',body);
@@ -79,7 +81,7 @@ function searchCustomerFor(pfx, q) {
     const matches = (state.customers || []).filter(c => c.name.toLowerCase().includes(ql) || (c.number || '').toLowerCase().includes(ql));
     const qArg = esc(JSON.stringify(q));
     res.innerHTML = (matches.length
-      ? matches.map(c => _pickRow(`selectCustomerFor('${pfx}',${c.id})`, `<span class="pick-num">${esc(c.number)}</span><span>${esc(c.name)}</span>`)).join('')
+      ? matches.map(c => _pickRow(`selectCustomerFor('${pfx}',${c.id})`, `<span class="pick-num">${esc(c.number)}</span><span>${esc(c.name)}</span>${_internTag(c)}`)).join('')
       : `<div class="pick-muted">${_t('Keine Treffer')}</div>`)
       + _pickRow(`selectCustomerFreeFor('${pfx}',${qArg})`, `<span class="c-t3">✏ ${_t('"{q}" als Freitext verwenden', { q: esc(q) })}</span>`);
     res.style.display = 'block';
@@ -545,6 +547,7 @@ async function selectLinkedItem(itemId) {
   if (!V('li-desc')) set('li-desc', item.item_number + ' – ' + item.name);
   if (item.default_price != null && !(parseFloat(V('li-price')) > 0)) set('li-price', item.default_price);
   window._liItem = item;
+  _liDesignSetup(item.id, item);
   _calcLiCost();
 }
 
@@ -842,7 +845,41 @@ function clearLinkedItem() {
   window._liItem = null;
   _liShowLinked(false);
   document.getElementById('li-plm-search').value = '';
+  _liDesignSetup(null);
   _calcLiCost();
+}
+
+// Konstruktionszeit am verknüpften Teil: was dort erfasst ist und ob dieser
+// Auftrag sie schon als Konstruktionsposition verrechnet. Das Feld legt die
+// Stunden dieser Position fest — neu angelegt oder angepasst beim Speichern.
+async function _liDesignSetup(plmId, item) {
+  const orderId = parseInt(V('li-parent-id'));
+  const order = state.orderDetail?.id === orderId ? state.orderDetail : null;
+  const dz = plmId ? (order?.items || []).find(x => x.kind === 'design' && x.design_item_id === plmId) || null : null;
+  window._liDesignPos = dz;
+  window._liDev = null;
+  document.getElementById('li-design-row').style.display = plmId || !V('li-item-id') ? '' : 'none';
+  set('li-design-h', dz ? dz.quantity : '');
+  _liDesignInfo();
+  if (!plmId) return;
+  const it = item || await api('/api/items/' + plmId).catch(() => null);
+  if (!it || +V('li-linked-plm-id') !== it.id) return;   // inzwischen ein anderes Teil gewählt
+  window._liDev = { hours: Math.round((it.dev_hours || 0) * 100) / 100, asm: it.item_type === 'asm' };
+  _liDesignInfo();
+}
+function _liDesignInfo() {
+  const el = document.getElementById('li-design-info');
+  if (!el) return;
+  const d = window._liDev, dz = window._liDesignPos;
+  const h = parseFloat(V('li-design-h')) || 0, rate = parseFloat(state.settings?.hourly_rate) || 0;
+  const parts = [];
+  if (d) parts.push(d.hours > 0
+    ? `⏱ ${_t('Am Teil erfasst')}: <strong class="c-t1">${_fmtDur(d.hours)}</strong>${d.asm ? ' (' + _t('samt Stückliste') + ')' : ''}`
+      + (Math.abs(d.hours - h) > 0.001 ? ` <button type="button" class="btn btn-ghost btn-sm" onclick="set('li-design-h','${d.hours}');_liDesignInfo()">${_t('Übernehmen')}</button>` : '')
+    : `⏱ ${_t('Am Teil ist noch keine Zeit erfasst')}`);
+  if (dz) parts.push(_t('steht im Auftrag als «{name}»', { name: esc(dz.description) }));
+  if (h > 0 && rate > 0) parts.push(`${_fmtDur(h)} × ${fmtCHF(rate)}/h = <strong class="c-t1">${fmtCHF(h * rate)}</strong>`);
+  el.innerHTML = parts.join(' · ');
 }
 
 function openLineItemModal(orderId, itemId) {
@@ -853,8 +890,6 @@ function openLineItemModal(orderId, itemId) {
   window._liItem = null;
   window._liSelectedLot = null;
   window._liCalc = null;
-  // Konstruktion als eigene Position: nur beim Hinzufügen
-  document.getElementById('li-design-row').style.display = itemId ? 'none' : '';
   // Positionen aus dem geöffneten Auftrag: die Liste hat nur ihre Anzahl
   const parent = state.orderDetail?.id === orderId ? state.orderDetail : (state.orders||[]).find(x=>x.id===orderId);
   const li = itemId ? (parent?.items||[]).find(x=>x.id===itemId) : null;
@@ -911,6 +946,7 @@ function openLineItemModal(orderId, itemId) {
   document.getElementById('li-calc').open = !!(li && (li.item_id || li.raw_material_id || li.printer_name || li.estimated_hours
     || li.setup_hours || li.estimated_print_hours || li.manufacturing_cost));
   document.getElementById('li-calc-sum').textContent = '';
+  _liDesignSetup(li?.item_id || null);
   openModal('lineItemModal');
 }
 
@@ -933,7 +969,8 @@ async function saveLineItem() {
     estimated_print_hours: pos.estimated_print_hours,
     calc: pos.calc };
   const saveItemPrice = linkedPlmId && document.getElementById('li-save-item-price')?.checked;
-  const designH = itemId ? 0 : parseFloat(V('li-design-h')) || 0;
+  const designH = parseFloat(V('li-design-h')) || 0;
+  const dz = linkedPlmId ? window._liDesignPos : null;
   if (itemId) {
     const r = await api(`/api/order-items/${itemId}`,'PUT',body);
     toast(r?.price_synced ? _t('Gespeichert') + ' · ' + _t(r.price_synced === 1 ? 'Preis in 1 Produktionsposition übernommen' : 'Preis in {n} Produktionspositionen übernommen', { n: r.price_synced }) : _t('Gespeichert'),'ok');
@@ -943,8 +980,18 @@ async function saveLineItem() {
     await api(`/api/orders/${orderId}/items`,'POST',body);
     toast(_t('Position hinzugefügt'),'ok');
   }
-  // Konstruktion als eigene Position: Stunden zum Standard-Stundensatz, Zeit am Teil gebucht
-  if (designH > 0) {
+  // Konstruktion als eigene Position: Stunden zum Standard-Stundensatz, Zeit am Teil gebucht.
+  // Gibt es sie für dieses Teil schon, gelten die Stunden für sie.
+  if (dz) {
+    if (designH > 0 && Math.abs(designH - dz.quantity) > 0.001) {
+      await api(`/api/order-items/${dz.id}`, 'PUT', { kind: 'design', description: dz.description, quantity: designH, unit: dz.unit,
+        unit_price: dz.unit_price, discount_pct: dz.discount_pct, billable: dz.billable, brief: dz.brief, design_item_id: dz.design_item_id });
+      toast(_t('Konstruktion: {time} verrechnet', { time: _fmtDur(designH) }), 'ok');
+    } else if (!designH && confirm(_t('Konstruktionsposition «{name}» entfernen?', { name: dz.description }))) {
+      await api(`/api/order-items/${dz.id}`, 'DELETE');
+      toast(_t('Position entfernt'), 'ok');
+    }
+  } else if (designH > 0) {
     await api(`/api/orders/${orderId}/items`, 'POST', { kind: 'design', description: _t('Konstruktion {name}', { name: desc }),
       quantity: designH, unit: 'h', billable: true, unit_price: parseFloat(state.settings?.hourly_rate) || 0,
       design_item_id: linkedPlmId || null });

@@ -327,6 +327,38 @@ test('Kennzahlen: Umsatz netto, Einkauf, Arbeitszeit, Kunden, Zahlungsdauer, Ang
   await api('/api/settings', 'PUT', { hourly_rate: prevRate });
 });
 
+test('Kunden: interne Stellen bleiben intern und zählen in den Kennzahlen nicht als Kunden', async () => {
+  const today = new Date().toLocaleDateString('sv-SE');
+  const newBefore = (await api(`/api/kpi?from=${today}&to=${today}`)).customers.new_count;
+  const ext = await api('/api/customers', 'POST', { name: 'Extern KZ AG' });
+  const int = await api('/api/customers', 'POST', { name: 'Werkstatt intern', internal: true });
+  assert.deepStrictEqual([ext.internal, int.internal], [0, 1]);
+  // Bearbeiten ohne das Feld lässt es stehen; ausdrücklich false setzt es zurück
+  const body = { name: 'Werkstatt', email: '', phone: '', street: '', postal_code: '', city: 'Bern', country: '', notes: '' };
+  await api(`/api/customers/${int.id}`, 'PUT', body);
+  assert.strictEqual((await api('/api/customers')).find(c => c.id === int.id).internal, 1);
+  assert.strictEqual((await api(`/api/customers/${int.id}`, 'PUT', { ...body, internal: false })).internal, 0);
+  await api(`/api/customers/${int.id}`, 'PUT', { ...body, internal: true });
+  assert.strictEqual((await api(`/api/kpi?from=${today}&to=${today}`)).customers.new_count, newBefore + 1, 'nur der externe ist neu');
+
+  // Ein Jahr für sich, damit andere Tests nicht mitzählen
+  const orders = [];
+  for (const [cust, price, date] of [[ext, 100, '2013-02-01'], [int, 300, '2013-03-01']]) {
+    const o = await api('/api/orders', 'POST', { title: 'Intern-Test', customer_id: cust.id });
+    await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Teil', quantity: 1, unit_price: price });
+    await api(`/api/orders/${o.id}/status`, 'PUT', { status: 'INVOICED' });
+    await api(`/api/orders/${o.id}/payment`, 'PUT', { invoice_date: date, due_date: date });
+    orders.push(o);
+  }
+  const k = await api('/api/kpi?from=2013-01-01&to=2013-12-31');
+  assert.strictEqual(k.result.revenue, 400, 'der Umsatz bleibt vollständig');
+  assert.deepStrictEqual(k.customers.top.map(c => [c.name, c.revenue]), [['Extern KZ AG', 100]]);
+  assert.deepStrictEqual([k.customers.active, k.customers.top_share], [1, 100]);
+
+  for (const o of orders) await api(`/api/orders/${o.id}`, 'DELETE');
+  for (const c of [ext, int]) await api(`/api/customers/${c.id}`, 'DELETE');
+});
+
 test('Kalkulation: Entwicklung pro Stück, Kosten pro Stück, Absatz und wann der Preis aufgeht', async () => {
   const prevRate = (await api('/api/settings')).hourly_rate ?? '';
   await api('/api/settings', 'PUT', { hourly_rate: '30' });

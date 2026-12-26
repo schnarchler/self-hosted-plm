@@ -511,6 +511,14 @@
       <div class="form-row">
         <div class="fg"><label class="fl">Notizen</label><textarea class="ft" id="cm-notes"></textarea></div>
       </div>
+      <!-- Interne Stellen (Abteilung, Werkstatt …) zählen in den Kennzahlen nicht als Kunden -->
+      <div class="form-row">
+        <label class="fs-md flex items-s pointer gap-8">
+          <input type="checkbox" id="cm-internal" class="mt-2 check">
+          <span><span class="c-t1">Intern (eigene Firma)</span>
+            <span class="fs-sm c-t4 block mt-2">Für Abteilungen und Eigenbedarf. Aufträge laufen normal, zählen in den Kennzahlen aber nicht als Kunde; in der Kundenliste lassen sie sich getrennt filtern.</span></span>
+        </label>
+      </div>
       <input type="hidden" id="cm-id">
     </div>
     <div class="modal-foot">
@@ -685,8 +693,9 @@
               </div>
             </div>
             <div class="form-row mb-0" id="li-design-row" style="display:none">
-              <div class="fg"><label class="fl" title="Wird als eigene Konstruktionsposition angelegt, zum Standard-Stundensatz — nicht im Stückpreis">Konstruktion (h) → eigene Position</label>
-                <input class="fi" type="number" id="li-design-h" min="0" step="0.25" placeholder="0">
+              <div class="fg"><label class="fl" title="Wird als eigene Konstruktionsposition angelegt, zum Standard-Stundensatz — nicht im Stückpreis">Konstruktion verrechnen (h) → eigene Position</label>
+                <input class="fi" type="number" id="li-design-h" min="0" step="0.25" placeholder="0" oninput="_liDesignInfo()">
+                <div id="li-design-info" class="fs-sm c-t3 mt-4"></div>
               </div>
             </div>
           </div>

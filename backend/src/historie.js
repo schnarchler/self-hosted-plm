@@ -125,7 +125,7 @@ const ADDRESS_HIST = [
   ['email', 'E-Mail'], ['phone', 'Telefon'], ['street', 'Strasse'], ['postal_code', 'PLZ'],
   ['city', 'Ort'], ['country', 'Land'], ['notes', 'Notizen'],
 ];
-const CUSTOMER_HIST = [['name', 'Name'], ...ADDRESS_HIST];
+const CUSTOMER_HIST = [['name', 'Name'], ...ADDRESS_HIST, ['internal', 'Intern', 'bool']];
 const SUPPLIER_HIST = [['name', 'Name'], ['contact_person', 'Kontaktperson'], ['website', 'Website'], ...ADDRESS_HIST];
 const PO_HIST = [
   ['status', 'Status', 'text', PO_ST_LABEL], ['supplier_id', 'Lieferant', 'supplier'],

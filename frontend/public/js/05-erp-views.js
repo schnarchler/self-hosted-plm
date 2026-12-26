@@ -523,7 +523,9 @@ function _renderPartnerRows(kind) {
   if (!document.getElementById('detail-panel')?.classList.contains('hidden')) _markActiveRow(cfg.detailId());
 }
 
-const _partnerSub = p => `<span class="partner-num">${esc(p.number || '')}</span>${_cityLine(p) ? ' · ' + esc(_cityLine(p)) : ''}`;
+// Interne Stellen (eigene Firma) tragen überall eine kleine Marke, damit sie nicht wie Kunden aussehen
+const _internTag = p => p.internal ? ` <span class="chip" title="${esc(_t('Interne Stelle der eigenen Firma'))}">${_t('Intern')}</span>` : '';
+const _partnerSub = p => `<span class="partner-num">${esc(p.number || '')}</span>${_internTag(p)}${_cityLine(p) ? ' · ' + esc(_cityLine(p)) : ''}`;
 
 function _partnerCard(kind, p) {
   const { cfg } = _partner[kind];
@@ -572,7 +574,7 @@ function _partnerTable(kind, rows) {
 // ── Detail-Bausteine ──
 // Kopf wie bei Auftrag und Teil: Nummer oben, Name gross, eine Hauptaktion, der Rest im ⋯-Menü
 const _partnerHead = (p, actions, menu) => _detailHead({
-  meta: `${_avatar(p.name, 22)}<span class="code fs-md fw-normal c-t3 shrink-0">${esc(p.number || '')}</span>`,
+  meta: `${_avatar(p.name, 22)}<span class="code fs-md fw-normal c-t3 shrink-0">${esc(p.number || '')}</span>${_internTag(p)}`,
   title: p.name, actions, menu,
 });
 const _partnerTabCount = n => ` <span class="chip" style="margin-left:5px">${n}</span>`;
@@ -641,8 +643,10 @@ _registerPartnerKind('customer', {
   header: () => setLeftHeader(_t('Kunden'), _customerHeaderActions()),
   searchHint: _t('Suchen nach Name, Ort, E-Mail, Telefon…'),
   searchFields: c => [c.name, c.number, c.email, c.phone, c.street, c.postal_code, c.city, c.country, c.notes],
-  filters: [['', _t('Alle Kunden')], ['open', _t('Mit offenen Vorgängen')], ['none', _t('Ohne Aufträge')]],
-  show: { open: c => (c.open_order_count + c.open_quote_count) > 0, none: c => !c.order_count },
+  filters: [['', _t('Alle Kunden')], ['extern', _t('Nur externe Kunden')], ['intern', _t('Nur interne Stellen')],
+    ['open', _t('Mit offenen Vorgängen')], ['none', _t('Ohne Aufträge')]],
+  show: { extern: c => !c.internal, intern: c => !!c.internal,
+    open: c => (c.open_order_count + c.open_quote_count) > 0, none: c => !c.order_count },
   sorts: [['name', _t('Name A–Z')], ['recent', _t('Zuletzt aktiv')], ['value', _t('Umsatz')], ['number', _t('Nummer')]],
   value: c => c.revenue,
   valueLabel: _t('Umsatz'),

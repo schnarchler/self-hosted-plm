@@ -649,7 +649,7 @@ async function openDeliveryModal(id) {
   const orders = await api('/api/orders');
   const cSel = document.getElementById('dm-customer');
   const oSel = document.getElementById('dm-order');
-  cSel.innerHTML = '<option value="">' + _t('— keiner —') + '</option><option value="__free__">' + _t('✏ Name eingeben...') + '</option>' + customers.map(c=>`<option value="${c.id}">${c.number} ${esc(c.name)}</option>`).join('');
+  cSel.innerHTML = '<option value="">' + _t('— keiner —') + '</option><option value="__free__">' + _t('✏ Name eingeben...') + '</option>' + customers.map(c=>`<option value="${c.id}">${c.number} ${esc(c.name)}${c.internal ? ' · ' + _t('Intern') : ''}</option>`).join('');
   oSel.innerHTML = '<option value="">' + _t('— keiner —') + '</option>' + orders.map(o=>`<option value="${o.id}">${o.number} – ${esc(o.title)}</option>`).join('');
   if (id) {
     const d = await api(`/api/deliveries/${id}`);
