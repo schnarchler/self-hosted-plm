@@ -1531,6 +1531,8 @@ const I18N_EN = {
   'Offene Aufträge': 'Open orders',
   'Letzter Auftrag': 'Last order',
   'Offene Vorgänge': 'Open transactions',
+  'Bisherige Aufträge': 'Past orders',
+  'Alle {n} anzeigen': 'Show all {n}',
   'Nichts offen — alle Aufträge sind abgeschlossen.': 'Nothing open — all orders are completed.',
   'Noch keine Aufträge für diesen Kunden.': 'No orders for this customer yet.',
   'Keine Produktionsaufträge': 'No production orders',

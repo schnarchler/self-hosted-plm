@@ -744,6 +744,11 @@ async function openCustomerDetail(id) {
   const nQuotes = openOrders.filter(o => o.status === 'QUOTE').length;
   const nOpen = openOrders.length - nQuotes;
   const lastDate = c.orders.map(o => o.order_date || (o.created_at || '').slice(0, 10)).sort().pop();
+  // Was der Kunde bisher gemacht hat: abgeschlossene Vorgänge, neueste zuerst
+  const _oDate = o => o.order_date || (o.created_at || '').slice(0, 10);
+  const pastOrders = c.orders.filter(o => !_CUST_OPEN_STATUSES.includes(o.status))
+    .sort((a, b) => _oDate(b).localeCompare(_oDate(a)) || b.id - a.id);
+  const PAST_MAX = 8;
 
   _partnerHead(c, `<button class="btn btn-primary btn-sm" onclick="openOrderModal(null,{customerId:${c.id}})">${_t('+ Auftrag')}</button>`, [
     [_t('+ Angebot'), `openOrderModal(null,{customerId:${c.id},status:'QUOTE'})`],
@@ -772,6 +777,9 @@ async function openCustomerDetail(id) {
       <div class="sep-label">${_t('Offene Vorgänge')}</div>
       ${openOrders.length ? _partnerList(openOrders.map(_custOrderRow))
         : _partnerEmpty(c.orders.length ? _t('Nichts offen — alle Aufträge sind abgeschlossen.') : _t('Noch keine Aufträge für diesen Kunden.'))}
+      ${pastOrders.length ? `<div class="sep-label">${_t('Bisherige Aufträge')} · ${pastOrders.length}</div>
+        ${_partnerList(pastOrders.slice(0, PAST_MAX).map(_custOrderRow))}
+        ${pastOrders.length > PAST_MAX ? `<button class="btn btn-ghost btn-sm mt-6" onclick="switchTab(document.querySelector('#dp-tabs .tab:nth-child(2)'),'cd-orders')">${_t('Alle {n} anzeigen', { n: pastOrders.length })}</button>` : ''}` : ''}
     </div>
     <div id="cd-orders" style="display:none">
       ${c.orders.length ? `<div class="partner-sum"><span>${_t('{n} Aufträge und Angebote', { n: c.orders.length })}</span>

@@ -109,7 +109,7 @@ function _renderPartsRows() {
         ${_itemChip(i.item_type, 22)}
         <div class="grow min-w-0">
           <div class="flex jc-between items-b gap-8">
-            <span class="fw-medium ellipsis">${esc(i.name)}${_phantomTag(i)}</span>
+            <span class="cmp-name ellipsis">${esc(i.name)}${_phantomTag(i)}</span>
             <span class="flex items-c gap-4 shrink-0">
               ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
               ${i.status ? `<span class="status st-${i.status}" title="${esc(PLM_ST_LABEL[i.status] || i.status)}">${esc(i.status)}</span>` : ''}
@@ -332,14 +332,14 @@ function renderProjectTree(p) {
   const hiddenCount = rootItems.length - visibleRoots.length;
 
   setLeftBody(`
-    <div class="bd-b flex items-c gap-8 mb-10" style="padding-bottom:10px">
+    <div class="flex items-c gap-8 mb-10">
       <span class="fs-md c-t4">${_t('{n} Items', { n: items.length })}</span>
       <button onclick="toggleBomFilter()" class="fs-md r-xs pointer sans" style="padding:3px 9px;border:1px solid ${filterOn?'var(--blue-line)':'var(--line2)'};background:${filterOn?'var(--blue-glow)':'transparent'};color:${filterOn?'var(--blue)':'var(--t3)'}">
         ${filterOn ? _t('BOM ausgeblendet') : _t('BOM sichtbar')}${filterOn && hiddenCount ? ` (${hiddenCount})` : ''}
       </button>
       <span class="inline-flex ml-auto gap-4">${_sortBtns('sort_items', '_resortProject')}</span>
     </div>
-    <div id="project-tree">${renderTreeNodes(visibleRoots, items)}</div>`);
+    <div id="project-tree"${visibleRoots.length ? ' class="cmp-list tree-list"' : ''}>${renderTreeNodes(visibleRoots, items)}</div>`);
   setLeftFooter(_statusLegend());
 
   _treeRestoreOpen(openIds);
@@ -394,19 +394,20 @@ function _renderTreeNode(item, map, isRoot) {
     return ci ? _renderTreeNode(ci, map, false) : '';
   }).join('');
   return `<div class="tree-node">
-    <div class="tree-row" onclick="openItemDetail(${item.id})" ${isRoot ? `id="tr-${item.id}"` : ''}${_thumbAttr(item.thumb_id)}
-      style="${co ? 'background:var(--amber-soft);box-shadow:inset 2px 0 0 var(--amber);' : ''}">
+    <div class="tree-row" onclick="openItemDetail(${item.id})" ${isRoot ? `id="tr-${item.id}"` : ''}${_thumbAttr(item.thumb_id)}>
       <span class="tree-tog c-t4" id="${tid}" onclick="event.stopPropagation();togN('${nid}','${tid}')" title="${revKids.length && !bomKids.length ? _t('Revisionen') : ''}">${hasKids ? '▶' : ''}</span>
       ${_itemChip(item.item_type, 22)}
-      <span class="tree-body"><span class="tree-line">
-        <span class="tree-num">${esc(item.item_number)}</span>${_phantomTag(item)}
-        ${printCodeOf(item, rev) ? `<span class="tree-revno" title="Kurzcode · rev${esc(rev?.rev ?? '')}">${esc(printCodeOf(item, rev))}</span>`
-          : rev ? `<span class="tree-revno">rev${esc(rev.rev)}</span>` : ''}
-        <span class="tree-right">
-          ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
-          ${rev ? `<span class="status st-${rev.status} tree-rev" title="${esc(PLM_ST_LABEL[rev.status] || '')}">${rev.status}</span>` : ''}
-        </span></span>
-        <span class="tree-name">${esc(item.name)}</span>
+      <span class="tree-body">
+        <span class="tree-line">
+          <span class="tree-name">${esc(item.name)}${_phantomTag(item)}</span>
+          <span class="tree-right">
+            ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
+            ${rev ? `<span class="status st-${rev.status} tree-rev" title="${esc(PLM_ST_LABEL[rev.status] || '')}">${rev.status}</span>` : ''}
+          </span>
+        </span>
+        <span class="tree-meta"><span class="code">${esc(item.item_number)}</span>${printCodeOf(item, rev)
+          ? ` · <span class="code" title="Kurzcode · rev${esc(rev?.rev ?? '')}">${esc(printCodeOf(item, rev))}</span>`
+          : rev ? ` · <span class="code">rev${esc(rev.rev)}</span>` : ''}</span>
       </span>
     </div>
     ${hasKids ? `<div id="${nid}" class="tree-children" data-item-id="${item.id}" style="display:none">${childHtml}</div>` : ''}
@@ -1901,6 +1902,12 @@ function _cleanDsName(name) {
   return name.replace(/(_\d{1,4})(\.[^.]+)$/, '$2');
 }
 
+// Dateiname: Name kräftig, die Endung leiser — so springt der Name ins Auge
+function _fileNameHtml(name) {
+  const s = String(name || ''), i = s.lastIndexOf('.');
+  return i > 0 ? `${esc(s.slice(0, i))}<span class="fname-ext">${esc(s.slice(i))}</span>` : esc(s);
+}
+
 function renderDatasets(datasets, revId, locked) {
   if (!datasets.length) return `<div class="fs-md c-t3">${_t('Noch keine Dateien angehängt.')}</div>`;
   const groups = {};
@@ -1911,7 +1918,7 @@ function renderDatasets(datasets, revId, locked) {
         <div class="ds-row">
           <span class="ds-type ${dtClass(f.original_name, type)}">${fileLabel(f.original_name, type)}</span>
           <div class="ds-info">
-            <div class="ds-name">${esc(_cleanDsName(f.original_name))}</div>
+            <div class="ds-name">${_fileNameHtml(_cleanDsName(f.original_name))}</div>
             <div class="ds-meta">v${f.version} · ${fmtSize(f.file_size)} · ${fmtDate(f.uploaded_at)}${f.notes?' · '+esc(f.notes):''}</div>
           </div>
           ${_isSlicerFile(f) ? _slicerButton(f, true) : ''}

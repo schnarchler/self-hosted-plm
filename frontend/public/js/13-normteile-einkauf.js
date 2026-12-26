@@ -482,7 +482,7 @@ function _renderPoRows() {
     return `<div class="cmp-row" data-id="${po.id}" onclick="openPoDetail(${po.id})">
       <div class="grow min-w-0">
         <div class="flex jc-between items-b gap-8">
-          <span class="fw-medium ellipsis">${esc(po.supplier_name || '—')}</span>
+          <span class="cmp-name ellipsis">${esc(po.supplier_name || '—')}</span>
           <span class="status ${PO_ST_CLS[po.status]||'st-DFT'} shrink-0">${PO_ST[po.status]||po.status}</span>
         </div>
         <div class="flex items-c gap-8 fs-sm c-t3 min-w-0">

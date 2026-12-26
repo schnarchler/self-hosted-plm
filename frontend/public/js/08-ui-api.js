@@ -169,7 +169,7 @@ function _detailHead({ meta = '', title = '', badges = '', actions = '', menu = 
 // solange rechts ein Detail offen ist (styles.css).
 function _cmpCell(title, badge, meta) {
   return `<td class="cmp">
-    <div class="flex jc-between items-b gap-8"><span class="fw-medium ellipsis">${title}</span>${badge || ''}</div>
+    <div class="flex jc-between items-b gap-8"><span class="cmp-name ellipsis">${title}</span>${badge || ''}</div>
     <div class="fs-sm c-t3 ellipsis">${meta}</div>
   </td>`;
 }

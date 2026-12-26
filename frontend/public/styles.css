@@ -786,36 +786,26 @@ tbody tr:last-child { border-bottom: none; }
 .tree-row {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 3px 10px;
+  gap: 10px;
+  padding: 9px 12px 9px 6px;
   line-height: 1.3;
-  border-radius: var(--r-xs);
   cursor: pointer;
   transition: background .12s var(--ease);
   user-select: none;
 }
-.tree-row:hover { background: var(--bg2); }
-.tree-row.selected { background: var(--bg3); box-shadow: inset 2px 0 0 var(--blue); }
-.tree-children { padding-left: 18px; margin-left: 8px; border-left: 1px solid var(--line); }
-/* Projektliste so gross wie das Menü links (15px), die Kennzeichen rechts
-   klein; die Schriftgrösse in den Einstellungen skaliert alles (zoom) */
-.tree-num { font-family: var(--mono); font-size: var(--fs-base); color: var(--t2); flex-shrink: 0; font-weight: 500; }
-.tree-name { font-size: var(--fs-base); color: var(--t1); font-weight: 450; }
-/* Nummer, Kurzcode und Kennzeichen (tree-line) und Name (tree-name): bei
-   breiter Liste in einer Zeile, bei schmaler (Container „left“, unten bei den
-   schmalen Listen) zweizeilig — oben Nummer · Kurzcode mit Status rechts,
-   darunter der Name */
-.tree-body { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; }
-.tree-line { display: contents; }
-.tree-body > .tree-name { order: 1; }
-.tree-line > .tree-right { order: 2; }
-@container left (max-width: 600px) {
-  .tree-body { flex-direction: column; align-items: stretch; gap: 1px; }
-  .tree-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .tree-line > .tree-num, .tree-line > .tree-revno { font-size: var(--fs-sm); }
-  .tree-body > .tree-name { font-weight: 500; }
-  .tree-row:not(.tree-rev-row) { padding-block: 5px; }
-}
+.tree-row:hover { background: var(--bg3); }
+.tree-row.selected { background: var(--blue-tint); box-shadow: inset 0 0 0 1px var(--blue-line); }
+.tree-children { padding-left: 12px; margin-left: 13px; border-left: 1px solid var(--line); }
+.tree-children .tree-row:not(.tree-rev-row) { padding-block: 6px; }
+/* Im Projekt wie die Teileliste: ein Kasten, die obersten Items durch Linien
+   getrennt; oben Name mit Status rechts, darunter Nummer · Kurzcode */
+.tree-list > .tree-node { border-bottom: 1px solid var(--line); }
+.tree-list > .tree-node:last-child { border-bottom: none; }
+.tree-list > .tree-node > .tree-children { padding-bottom: 6px; }
+.tree-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.tree-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.tree-name { font-size: var(--fs-base); font-weight: 600; color: var(--t1); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-meta { font-size: var(--fs-sm); color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tree-rev { font-size: var(--fs-xs); flex-shrink: 0; }
 /* Rechte Spalte: Ausgecheckt (CO) und Status, rechtsbündig */
 .tree-right { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
@@ -983,8 +973,10 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
 .ds-type { background: var(--grey-soft); color: var(--t2); }
 .ds-type.ds-warn { background: var(--red-soft); color: var(--red); }
 .ds-info { flex: 1; min-width: 0; }
-.ds-name { font-size: var(--fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 450; }
+.ds-name { font-size: var(--fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--t1); }
 .ds-meta { font-size: var(--fs-md); color: var(--t3); margin-top: 3px; }
+/* Dateiendung leiser als der Name (_fileNameHtml) */
+.fname-ext { color: var(--t4); font-weight: 400; }
 
 /* ── BOM TABLE ── */
 .bom-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: var(--fs-md); }
@@ -1413,6 +1405,9 @@ a { color: inherit; text-decoration: none; }
 .cmp-row:last-child { border-bottom: none; }
 .cmp-row:hover { background: var(--bg3); }
 .cmp-row.row-active, .cmp-row.selected { background: var(--blue-tint); box-shadow: inset 0 0 0 1px var(--blue-line); }
+/* Name in den Listen der mittleren Spalte: gross und kräftig, die Zeile
+   darunter (Nummer, Kunde, Datum …) bleibt klein und grau */
+.cmp-name { font-size: var(--fs-base); font-weight: 600; color: var(--t1); letter-spacing: -0.005em; }
 .cmp-list > .cmp-empty { padding: 12px; font-size: var(--fs-md); color: var(--t3); }
 
 /* Ablauf des Auftrags: eine schmale Zeile, Punkte statt Kästen */
