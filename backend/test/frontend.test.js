@@ -1196,7 +1196,7 @@ test('Teile: alle Projekte in einer Liste, Filter nach Text und Typ', () => {
   try {
     P.set(items, '', '');
     assert.match(el.innerHTML, /2 Teile/);
-    assert.match(el.innerHTML, /onclick="openItemDetail\(1\)"[\s\S]*MM3-2[\s\S]*>0001<[\s\S]*st-REL[\s\S]*Winkel &lt;links&gt;/);
+    assert.match(el.innerHTML, /onclick="openItemDetail\(1\)"[\s\S]*Winkel &lt;links&gt;[\s\S]*st-REL[\s\S]*0001-prt-001[\s\S]*MM3-2[\s\S]*Alpha/);
     assert.match(el.innerHTML, /tree-co/, 'ausgecheckt markiert');
     P.set(items, 'beta', '');
     assert.match(el.innerHTML, /1 von 2 Teilen/);
@@ -1649,7 +1649,7 @@ test('Offertenrechner im Positionsdialog: Herkunft, Vorschlag, Marge, Artikelpre
   assert.match(html, /0\.10 h × CHF 40\.00\/h \(Anna\)/, 'Satz des Benutzers');
   assert.match(html, /1\.00 h × CHF 40\.00\/h ÷ 10 Stk/, 'Rüsten auf die Menge verteilt');
   assert.match(html, /Vorschlag \/ Stk[\s\S]*CHF 19\.50[\s\S]*✓/, 'Preis = Vorschlag: kein Knopf');
-  assert.match(html, /Marge \/ Stk[\s\S]*color:var\(--green\)">CHF 6\.63 \(34 %\)/);
+  assert.match(html, /Marge \/ Stk[\s\S]*color:var\(--t2\)">CHF 6\.63 \(34 %\)/);
   assert.match(html, /Artikelpreis: <span[^>]*>CHF 18\.00[\s\S]*li-save-item-price/, 'anderer Preis: als Artikelpreis speichern');
   // Anderer Preis: Knopf zum Übernehmen, Marge unter dem Minimum gelb
   const low = _liCalcHtml(c, {}, { ...pos, unit_price: '15' });

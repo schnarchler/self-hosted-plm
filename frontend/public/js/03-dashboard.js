@@ -183,7 +183,7 @@ async function renderDashboard() {
     const list = (d.openDeliveries || []).filter(x => x.status === st);
     return `<div class="db-ws-col"><div class="db-ws-head"><span class="status ${DELIVERY_ST_MAP[st]}">${esc(DELIVERY_ST_LABEL[st])}</span><span class="db-num db-sub">${list.length}</span></div>
       ${list.slice(0, 3).map(x => `<button type="button" class="db-ws-card" onclick="gotoView('deliveries').then(()=>openDeliveryDetail(${x.id}))">
-          <span class="db-ws-top"><span class="code c-blue">${esc(x.number)}</span>${x.delivery_date ? _dashDue(x.delivery_date, 'delivery') : ''}</span>
+          <span class="db-ws-top"><span class="code c-t2">${esc(x.number)}</span>${x.delivery_date ? _dashDue(x.delivery_date, 'delivery') : ''}</span>
           <span class="db-ws-title">${esc(x.title)}</span>
           <span class="db-sub">${[x.customer_name ? esc(x.customer_name) : (x.order_id ? '' : _t('eigenständig')), _t(x.item_count === 1 ? '1 Pos.' : '{n} Pos.', { n: x.item_count || 0 })].filter(Boolean).join(' · ')}</span>
         </button>`).join('') || `<div class="db-ws-empty">${_t('leer')}</div>`}
@@ -205,7 +205,7 @@ async function renderDashboard() {
   const stepLabel = o => typeof _orderFlow === 'function' ? (_FLOW_STEPS[Math.min(_orderFlow({ ...o, deliveries: o.deliveries || [] }).cur, _FLOW_STEPS.length - 1)] || '') : ORDER_ST_LABEL[o.status];
   // Kompakt für eine Kachel: Nummer und Titel, Kunde und Termin; rechts Betrag und Fortschritt
   const auftraege = _dbCard(_t('Aufträge & Angebote'), ords.length ? ords.slice(0, 5).map(o => `<div class="db-row" onclick="gotoView('orders');openOrderDetail(${o.id})">
-      <div class="db-row-text"><div><span class="code c-blue fs-md">${esc(o.number)}</span> ${esc(o.title)}</div>
+      <div class="db-row-text"><div><span class="code c-t2 fs-md">${esc(o.number)}</span> ${esc(o.title)}</div>
         <div class="db-sub">${esc(o.customer_name || '—')}${o.status === 'QUOTE' && o.valid_until ? ' · ' + _dashDue(o.valid_until, 'quote') : o.delivery_date ? ' · ' + _dashDue(o.delivery_date, 'order') : ''}</div></div>
       <div class="db-row-right"><span class="db-num">${fmtCHF(o.total || 0)}</span>${progress(o)}<span class="db-step">${esc(stepLabel(o))}</span></div>
     </div>`).join('') + (ords.length > 5 ? `<div class="db-more">${_t('+ {n} weitere', { n: ords.length - 5 })}</div>` : '')

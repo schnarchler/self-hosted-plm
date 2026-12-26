@@ -78,7 +78,7 @@ function _kbCard(d, ci) {
   const prev = _KB_COLS[ci - 1], next = _KB_COLS[ci + 1];
   const mv = (st, label, title) => st ? `<button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();_kbMove(${d.id},'${st}')" title="${title}">${label}</button>` : '';
   return `<div class="kb-card" data-id="${d.id}" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${d.id}')" onclick="openDeliveryDetail(${d.id})">
-    <div class="kb-top"><span class="fs-sm code c-blue">${esc(d.number)}</span>
+    <div class="kb-top"><span class="fs-sm code c-t2">${esc(d.number)}</span>
       ${d.status !== 'DELIVERED' && d.delivery_date ? _dashDue(d.delivery_date, 'delivery') : d.delivery_date ? `<span class="fs-sm c-t3">${fmtD(d.delivery_date)}</span>` : ''}</div>
     <div class="kb-title">${esc(d.title)}</div>
     <div class="kb-meta">${[d.customer_name ? esc(d.customer_name) : '',
@@ -119,7 +119,7 @@ function _render_deliveryRows() {
   const el = document.getElementById('_delivery-tbody');
   if (!el) return;
   el.innerHTML = rows.map(d => `<tr data-id="${d.id}" onclick="openDeliveryDetail(${d.id})">
-    <td class="fs-md code c-blue">${d.number}</td>
+    <td class="fs-md code c-t2">${d.number}</td>
     <td class="fw-medium">${esc(d.title)}</td>
     <td class="c-t2">${d.customer_name||'—'}</td>
     <td>${d.order_id
@@ -227,7 +227,7 @@ function _deliveredStructureHtml(rows) {
       ${rows.map(r => `<div onclick="_hideDynModal();gotoPlmItem(${r.item_id})" title="${_t('Item öffnen')}"
           class="flex items-c gap-8 bg-2 bd r-xs pointer" style="padding:5px 9px 5px ${9 + (r.depth - 1) * 18}px">
           ${_itemChip(r.item_type, 14)}
-          <span class="fs-sm code c-blue shrink-0">${esc(r.item_number || '—')}</span>
+          <span class="fs-sm code c-t2 shrink-0">${esc(r.item_number || '—')}</span>
           ${_phantomTag(r)}
           <span class="ellipsis fs-md grow min-w-0">${esc(r.name || '')}</span>
           <span class="fs-sm c-t3 shrink-0">${fmtN(r.quantity, 0)}×</span>
@@ -291,7 +291,7 @@ function _deliveryPriceHtml(item) {
   if (item.unit_price == null) return '';
   const pos = parseFloat(item.discount_pct) || 0, all = parseFloat(item.delivery_discount_pct) || 0;
   const pct = p => String(+p.toFixed(2));   // 10 → "10", 12.5 → "12.5"
-  const price = `<span class="fs-md c-green">${fmtCHF(parseFloat(item.net_price ?? item.unit_price))}</span>`;
+  const price = `<span class="fs-md c-t2">${fmtCHF(parseFloat(item.net_price ?? item.unit_price))}</span>`;
   if (!pos && !all) return price;
   const title = [pos && _t('Positionsrabatt {pct} %', { pct: pct(pos) }), all && _t('Auftragsrabatt {pct} %', { pct: pct(all) })]
     .filter(Boolean).join(' · ') + ' — ' + _t('aus dem Auftrag');
@@ -321,7 +321,7 @@ function renderDeliveryItems(items, deliveryId, delivered = false) {
           <button class="btn btn-icon btn-ghost btn-sm p-0 fs-xs" style="height:13px;opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveDeliveryItem(${item.id},${deliveryId},'up')">▲</button>
           <button class="btn btn-icon btn-ghost btn-sm p-0 fs-xs" style="height:13px;opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveDeliveryItem(${item.id},${deliveryId},'down')">▼</button>
         </div>
-        ${item.item_number?`<span class="fs-md code c-blue">${item.item_number}</span>`:''}
+        ${item.item_number?`<span class="fs-md code c-t2">${item.item_number}</span>`:''}
         ${_deliveryRevBadge(item, deliveryId, delivered)}
         ${item.short_code?`<span class="chip shrink-0" title="${_t('Kurzcode auf dem Teil')}">${esc(item.short_code + (item.effective_rev ? '-' + item.effective_rev.rev : ''))}</span>`:''}
         <span class="fs-md fw-medium grow">${esc(item.description)}</span>

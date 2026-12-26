@@ -412,7 +412,7 @@ function _poLinesHtml(lines, empty) {
     ${lines.map(l => `<div class="partner-row" onclick="_gotoPo(${l.po_id})" title="${_t('Bestellung öffnen')}">
       <span class="status ${PO_ST_CLS[l.status] || 'st-DFT'} fs-xs">${PO_ST[l.status] || l.status}</span>
       <div class="min-w-0">
-        <div class="partner-row-title"><span class="code c-blue">${esc(l.number)}</span> · ${esc(l.supplier_name || _t('Ohne Lieferant'))}</div>
+        <div class="partner-row-title"><span class="code c-t2">${esc(l.number)}</span> · ${esc(l.supplier_name || _t('Ohne Lieferant'))}</div>
         <div class="partner-row-meta">${fmtD(l.date)} · ${esc(l.description || '')}</div>
       </div>
       <div class="ta-r flex col gap-2 items-e">
@@ -496,7 +496,7 @@ function _renderPoRows() {
     </div>`;
   }).join('');
 
-  el.innerHTML = poRows || '<div class="fs-md c-t3">'
+  el.innerHTML = poRows || '<div class="cmp-empty">'
     + ((state._pos || []).length ? _t('Keine Treffer') : _t('Noch keine Bestellungen')) + '</div>';
 }
 
@@ -587,7 +587,7 @@ async function _renderCostsTab() {
   const num = 'font-size:var(--fs-md);text-align:right;white-space:nowrap';
   const lineRows = d.lines.map(l => `<tr${l.po_id ? ` style="cursor:pointer" onclick="openPoDetail(${l.po_id})" title="${_t('Bestellung öffnen')}"` : ''}>
       <td class="fs-md nowrap">${fmtD(l.date)}</td>
-      <td class="nowrap">${l.po_number ? `<span class="fs-md code c-blue">${esc(l.po_number)}</span>${l.status === 'ORDERED' ? ` <span class="status st-REV fs-2xs">${_t('offen')}</span>` : ''} ${_payBadge(l)}` : `<span class="fs-sm c-t3">${_t('Lager')}</span>`}</td>
+      <td class="nowrap">${l.po_number ? `<span class="fs-md code c-t2">${esc(l.po_number)}</span>${l.status === 'ORDERED' ? ` <span class="status st-REV fs-2xs">${_t('offen')}</span>` : ''} ${_payBadge(l)}` : `<span class="fs-sm c-t3">${_t('Lager')}</span>`}</td>
       <td class="fs-md">${esc(l.supplier_name || (l.source === 'stock' ? '—' : _t('Ohne Lieferant')))}</td>
       <td class="fs-md">${esc(l.description || '')}${l.note ? `<div class="fs-sm c-t4">${esc(l.note)}</div>` : ''}</td>
       <td class="fs-sm c-t3">${esc(_costCat(l.category))}</td>

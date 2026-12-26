@@ -27,7 +27,7 @@ async function renderEcrList() {
   setLeftBody(`<div class="tbl-wrap"><table>
     <thead><tr><th>${_t('Nummer')}</th><th>${_t('Titel')}</th><th>${_t('Teile')}</th><th>Status</th><th>${_t('Angelegt')}</th></tr></thead>
     <tbody>${list.map(e => `<tr data-id="${e.id}" onclick="openEcrDetail(${e.id})">
-      <td class="fs-md code c-blue">${esc(e.number)}</td>
+      <td class="fs-md code c-t2">${esc(e.number)}</td>
       <td class="fw-medium">${esc(e.title)}</td>
       <td class="fs-md c-t3">${e.item_count}</td>
       <td>${ecrBadge(e.status)}</td>
@@ -145,7 +145,7 @@ function _renderEcrItems() {
   el.innerHTML = _ecrDraft.items.map((x, i) => `<div class="box">
       <div class="flex items-c gap-8">
         ${_itemChip(x.item_type, 14)}
-        <span class="fs-md code c-blue">${esc(x.item_number)}</span>
+        <span class="fs-md code c-t2">${esc(x.item_number)}</span>
         <span class="ellipsis fs-md grow min-w-0">${esc(x.name)}</span>
         <button class="btn btn-icon btn-ghost btn-sm" title="${_t('Entfernen')}" onclick="_ecrDraft.items.splice(${i},1);_renderEcrItems()">✕</button>
       </div>

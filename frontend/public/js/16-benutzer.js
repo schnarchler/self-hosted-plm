@@ -430,7 +430,7 @@ function _trHtml(d) {
           : i.deleted
           ? `<span class="fs-md c-t3">${esc(i.name || _t('Gelöschtes Teil'))}</span>${gone}`
           : `<span class="inline-flex items-c pointer gap-6" onclick="_hideDynModal();gotoPlmItem(${i.id})" title="${_t('Item öffnen')}">
-          ${_itemChip(i.item_type, 14)}<span class="fs-sm code c-blue">${esc(i.item_number)}</span>
+          ${_itemChip(i.item_type, 14)}<span class="fs-sm code c-t2">${esc(i.item_number)}</span>
           <span class="fs-md">${esc(i.name)}</span></span>`}
           <span class="fs-sm c-t4">· ${_t('zuletzt {date}', { date: fmtD(i.last) })}</span></td>
         <td style="${num}">${_fmtDur(i.hours)}</td><td></td><td style="${num}">${cost(i)}</td></tr>`).join('') : ''}`;
@@ -439,7 +439,7 @@ function _trHtml(d) {
   const orderRows = d.orders.map(o => `<tr${o.deleted ? '' : ` style="cursor:pointer" onclick="_hideDynModal();gotoView('orders');openOrderDetail(${o.id})" title="${_t('Auftrag öffnen')}"`}>
       <td>${o.deleted
         ? `<span class="c-t3">${esc(o.title || _t('Gelöschter Auftrag'))}</span>${gone}`
-        : `<span class="fs-sm code c-blue">${esc(o.number)}</span> ${esc(o.title || '')}`}</td>
+        : `<span class="fs-sm code c-t2">${esc(o.number)}</span> ${esc(o.title || '')}`}</td>
       <td style="${num}">${_fmtDur(o.hours)}${o.billable_hours > 0 ? `<div class="fs-sm c-green">${_t('{time} verrechenbar', { time: _fmtDur(o.billable_hours) })}</div>` : ''}</td>
       <td>${bar(o.hours)}</td><td style="${num}">${cost(o)}</td></tr>`).join('');
 

@@ -296,7 +296,7 @@ function renderLineItems(items, orderId, discountPct, extra = []) {
             <td>${esc(i.description)}${i.notes?`<div class="fs-sm c-t3">${esc(i.notes)}</div>`:''}</td>
             <td class="ta-r nowrap">${i.quantity} ${_unit(i.unit)}</td>
             <td class="ta-r nowrap">${fmtCHF(i.unit_price)}</td>
-            ${showDiscount?`<td class="ta-r c-amber">${i.discount_pct||0}%</td>`:''}
+            ${showDiscount?`<td class="ta-r c-t3">${i.discount_pct||0}%</td>`:''}
             <td class="ta-r nowrap">${fmtCHF(lineTotal)}</td>
             <td class="ta-r nowrap">${mc
               ? `<button class="li-margin" style="color:${_marginColor(m)}" aria-expanded="false" title="${_t('Kosten aufschlüsseln')}"
@@ -380,7 +380,7 @@ function _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal) {
     </td>
     <td class="ta-r nowrap">${i.quantity} ${_unit(i.unit)}</td>
     <td class="ta-r nowrap">${muted(fmtCHF(i.unit_price))}</td>
-    ${showDiscount ? `<td class="ta-r nowrap c-amber">${muted((i.discount_pct||0) + '%')}</td>` : ''}
+    ${showDiscount ? `<td class="ta-r nowrap c-t3">${muted((i.discount_pct||0) + '%')}</td>` : ''}
     <td class="ta-r nowrap">${muted(fmtCHF(lineTotal))}</td>
     <td></td>
     <td class="nowrap ta-r">
@@ -638,7 +638,7 @@ function _bqmRenderParts() {
     <div class="box">
       <div class="flex items-c gap-8 mb-6">
         <span>${_itemChip(b.item_type, 15)}</span>
-        <span class="fs-md code c-blue">${esc(b.item_number)}</span>
+        <span class="fs-md code c-t2">${esc(b.item_number)}</span>
         <span class="fs-md grow">${esc(b.name)}</span>
         <span class="fs-xs c-t4">${fmtN(b.quantity,0)} ${_unit(b.unit)}</span>
         ${b.weight_g!=null ? `<span class="fs-xs c-t4">⚖ ${fmtN(b.weight_g,1)}g</span>` : ''}
@@ -723,7 +723,7 @@ function _liMargin(price, discPct, costPerPiece, orderDiscPct = 0) {
 function _marginColor(m) {
   if (!m) return 'var(--t3)';
   const min = parseFloat(state.settings?.calc_min_margin_pct);
-  return m.margin < 0 ? 'var(--red)' : m.pct == null || m.pct < (Number.isFinite(min) ? min : 15) ? 'var(--amber)' : 'var(--green)';
+  return m.margin < 0 ? 'var(--red)' : m.pct == null || m.pct < (Number.isFinite(min) ? min : 15) ? 'var(--amber)' : 'var(--t2)';
 }
 const _numOrNull = v => v === '' || v == null || !Number.isFinite(parseFloat(v)) ? null : parseFloat(v);
 

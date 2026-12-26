@@ -670,7 +670,7 @@ async function openRawMatDetail(id) {
                   ${depleted?'<span class="fs-xs c-red" style="margin-right:4px">●</span>':'<span class="fs-xs c-green" style="margin-right:4px">●</span>'}${esc(label)}
                 </span>
                 ${artNr
-                  ? `<span id="artnr-${lotKey}" class="fs-xs code c-blue" style="margin-left:8px">${esc(artNr)}</span>`
+                  ? `<span id="artnr-${lotKey}" class="fs-xs code c-t2" style="margin-left:8px">${esc(artNr)}</span>`
                   : `<button id="artnr-${lotKey}" class="btn btn-ghost fs-2xs c-t4 btn-xs ml-6" onclick="assignRmArticleNr('${lotKey}')">${_t('+ Nr.')}</button>`}
               </span>
               <span class="fs-md ta-r" style="${depleted?'color:var(--t4)':'color:var(--t3)'}">${fmtN(rem,0)} ${_unit(item.unit)}</span>

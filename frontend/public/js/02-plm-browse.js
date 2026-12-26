@@ -98,24 +98,27 @@ function _renderPartsRows() {
   const sel = state.item?.id;
   el.innerHTML = `<div class="fs-sm c-t4" style="margin:0 0 4px 2px">${rows.length === _partsAll.length
       ? _t('{n} Teile', { n: rows.length }) : _t('{n} von {total} Teilen', { n: rows.length, total: _partsAll.length })}</div>`
-    + (rows.length ? rows.map(i => {
+    // Kästchen wie in der Auftragsliste: Name und Status, darunter Nummer · Kurzcode · Projekt
+    + (rows.length ? '<div class="cmp-list">' + rows.map(i => {
       const code = printCodeOf(i, i.rev_id ? { rev: i.rev } : null);
       const co = state.checkouts.some(c => c.item_id === i.id);
-      return `<div class="tree-row${i.id === sel ? ' selected' : ''}" id="tr-${i.id}" onclick="openItemDetail(${i.id})"${_thumbAttr(i.thumb_id)}>
+      const meta = [`<span class="code">${esc(i.item_number)}</span>`,
+        code ? `<span class="code" title="${_t('Kurzcode')} · rev${esc(i.rev ?? '')}">${esc(code)}</span>` : i.rev ? `rev${esc(i.rev)}` : '',
+        `<span title="${_t('Projekt')} ${esc(i.project_number)} · ${esc(i.project_name)}">${esc(i.project_name || i.project_number || '')}</span>`].filter(Boolean).join(' · ');
+      return `<div class="cmp-row${i.id === sel ? ' selected' : ''}" id="tr-${i.id}" data-id="${i.id}" onclick="openItemDetail(${i.id})"${_thumbAttr(i.thumb_id)}>
         ${_itemChip(i.item_type, 22)}
-        <span class="tree-body"><span class="tree-line">
-          <span class="tree-num">${esc(i.item_number)}</span>${_phantomTag(i)}
-          ${code ? `<span class="tree-revno" title="Kurzcode · rev${esc(i.rev ?? '')}">${esc(code)}</span>`
-            : i.rev ? `<span class="tree-revno">rev${esc(i.rev)}</span>` : ''}
-          <span class="tree-right">
-            <span class="fs-sm code c-t4" title="Projekt ${esc(i.project_number)} · ${esc(i.project_name)}">${esc(i.project_number)}</span>
-            ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
-            ${i.status ? `<span class="status st-${i.status} tree-rev" title="${esc(PLM_ST_LABEL[i.status] || '')}">${i.status}</span>` : ''}
-          </span></span>
-          <span class="tree-name">${esc(i.name)}</span>
-        </span>
+        <div class="grow min-w-0">
+          <div class="flex jc-between items-b gap-8">
+            <span class="fw-medium ellipsis">${esc(i.name)}${_phantomTag(i)}</span>
+            <span class="flex items-c gap-4 shrink-0">
+              ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
+              ${i.status ? `<span class="status st-${i.status}" title="${esc(PLM_ST_LABEL[i.status] || i.status)}">${esc(i.status)}</span>` : ''}
+            </span>
+          </div>
+          <div class="fs-sm c-t3 ellipsis">${meta}</div>
+        </div>
       </div>`;
-    }).join('') : '<div class="fs-md c-t3" style="padding:8px 2px">' + _t('Kein Teil passt zum Filter.') + '</div>');
+    }).join('') + '</div>' : '<div class="fs-md c-t3" style="padding:8px 2px">' + _t('Kein Teil passt zum Filter.') + '</div>');
 }
 
 // Suche und Filter über den Projekten (nur für diese Sitzung)
@@ -460,7 +463,7 @@ function openProjectDetail(p) {
   const docCount = (p.documents||[]).length;
   const orderCount = (p.orders||[]).length;
   document.getElementById('dp-title').innerHTML =
-    `<span class="fs-md code c-blue shrink-0" style="margin-right:6px">${p.number}</span><strong class="ellipsis min-w-0" title="${esc(p.name)}">${esc(p.name)}</strong>`;
+    `<span class="fs-md code c-t2 shrink-0" style="margin-right:6px">${p.number}</span><strong class="ellipsis min-w-0" title="${esc(p.name)}">${esc(p.name)}</strong>`;
   document.getElementById('dp-tabs').innerHTML = `
     <button class="tab active" onclick="switchTab(this,'pt-info')">Info</button>
     <button class="tab" onclick="switchTab(this,'pt-files')">${_t('Struktur')}</button>
@@ -494,7 +497,7 @@ function openProjectDetail(p) {
       <div class="flex items-c gap-8 r-xs pointer" style="padding:5px ${depth>0?'6px':'4px'};transition:background .1s;${co?'background:var(--teal-tint);box-shadow:inset 2px 0 0 var(--teal);':''}" onclick="openItemDetail(${item.id})"${_thumbAttr(item.thumb_id)} onmouseover="this.style.background='${co?'var(--teal-soft)':'var(--bg3)'}'" onmouseout="this.style.background='${co?'var(--teal-tint)':''}'" >
         ${hasKids ? `<span onclick="event.stopPropagation();const e=document.getElementById('${nid}');const open=e.style.display!=='none';e.style.display=open?'none':'';this.style.transform=open?'':'rotate(90deg)'" class="fs-xs c-t4 shrink-0 pointer" style="transition:transform .15s">▶</span>` : '<span class="shrink-0" style="width:11px"></span>'}
         ${_itemChip(item.item_type, 18)}
-        <span class="fs-md code c-blue shrink-0">${item.item_number}</span>${_phantomTag(item)}
+        <span class="fs-md code c-t2 shrink-0">${item.item_number}</span>${_phantomTag(item)}
         <span class="ellipsis fs-md c-t1 grow">${esc(item.name)}</span>
         ${co ? `<span class="fs-xs c-teal shrink-0 tag" style="background:var(--teal-soft);border:1px solid var(--teal-line)" title="${_t('Ausgecheckt')}">CO</span>` : ''}
         ${rev ? `<span class="status st-${rev.status} fs-xs shrink-0">rev${rev.rev}</span>` : ''}
@@ -541,7 +544,7 @@ function openProjectDetail(p) {
       <div class="grid gap-8 mb-14" style="grid-template-columns:1fr 1fr">
         <div class="box">
           <div class="ps-label">${_t('Nummer')}</div>
-          <div class="fs-md code c-blue mt-4">${p.number}</div>
+          <div class="fs-md code c-t2 mt-4">${p.number}</div>
         </div>
         <div class="box">
           <div class="ps-label">${_t('Kunde')}</div>
@@ -647,7 +650,7 @@ async function delDoc(id, projectId) {
 // ── ITEM DETAIL ───────────────────────────────────────────────
 async function openItemDetail(itemId, revId) {
   // highlight tree row
-  document.querySelectorAll('.tree-row').forEach(r => r.classList.remove('selected'));
+  document.querySelectorAll('.tree-row.selected, .cmp-row.selected').forEach(r => r.classList.remove('selected'));
   const tr = document.getElementById('tr-' + itemId);
   if (tr) tr.classList.add('selected');
 
@@ -702,11 +705,11 @@ function renderItemDetail(item, activeRevId) {
     // Teil einer noch ausgecheckten Baugruppe: hochladen, der Ordner bleibt für die Baugruppe
     coBtn = activeCheckout
       ? `<button class="btn btn-amber btn-sm" onclick="doCheckin(window._itemDetailCheckoutFolder,this)"${activeCheckout.with_active?.length ? ` title="${_t('Änderungen hochladen — der Ordner bleibt, solange die Baugruppe ausgecheckt ist')}"` : ''}>${activeCheckout.with_active?.length ? _t('⬆ Hochladen') : _t('⬆ Einchecken')}</button>`
-      : `<button class="btn btn-teal btn-sm" onclick="openCheckoutModal(${item.id},'${esc(item.item_number)}','${item.item_type}',${(item.revisions||[]).some(r=>r.status==='REL')})">${_t('⬇ Auschecken')}</button>`;
+      : `<button class="btn btn-primary btn-sm" onclick="openCheckoutModal(${item.id},'${esc(item.item_number)}','${item.item_type}',${(item.revisions||[]).some(r=>r.status==='REL')})">${_t('⬇ Auschecken')}</button>`;
   }
   _detailHead({
     meta: `<span class="tag fs-xs fw-bold shrink-0" style="background:${typeBg};color:${typeColor}">${typeLabel}</span>`
-      + `<span class="code fs-md fw-normal shrink-0" style="color:${typeColor}">${item.item_number}</span>`
+      + `<span class="code fs-md fw-normal c-t3 shrink-0">${item.item_number}</span>`
       + (item.project ? `<span class="fs-md fw-normal c-t3 ellipsis">· ${esc(item.project.number)} ${esc(item.project.name)}</span>` : '')
       + _phantomTag(item),
     // Daneben die gewählte Revision und wo es ausgecheckt ist
@@ -1139,7 +1142,7 @@ function renderItemSheet(item, activeRevId) {
         ${inv.map(l => {
           const low = l.min_qty != null && l.stock_qty != null && l.stock_qty <= l.min_qty;
           return `<div class="ds-row" style="padding:6px 10px;margin:0">
-            <span class="ds-type ${low ? 'dt-PDF' : 'dt-GCODE'}">${low ? _t('KNAPP') : _t('LAGER')}</span>
+            <span class="ds-type${low ? ' ds-warn' : ''}">${low ? _t('KNAPP') : _t('LAGER')}</span>
             <div class="ds-info">
               <div class="ds-name">${esc(l.name)}${l.sku ? ` <span class="fs-xs code c-t3">${esc(l.sku)}</span>` : ''}</div>
               <div class="ds-meta">${fmtN(l.stock_qty || 0, 1)} ${esc(_unit(l.unit))}${
@@ -1223,7 +1226,7 @@ function renderItemSheet(item, activeRevId) {
   const ecrBanner = (item.ecrs || []).length ? `<div class="fs-md r-sm flex wrap items-c gap-8 mb-12" style="padding:8px 11px;background:var(--amber-soft);border:1px solid var(--amber-line)">
       <span class="fw-semi c-amber">${_t('🛠 In Änderung')}</span>
       ${item.ecrs.map(e => `<span class="inline-flex items-c pointer gap-6" onclick="gotoView('ecr').then(() => openEcrDetail(${e.id}))">
-        <span class="code c-blue">${esc(e.number)}</span>${esc(e.title)} ${ecrBadge(e.status)}</span>`).join('')}
+        <span class="code c-t2">${esc(e.number)}</span>${esc(e.title)} ${ecrBadge(e.status)}</span>`).join('')}
     </div>` : '';
 
   // Eigenschaften der Klassifizierung (Einstellungen → Klassifizierungen)
@@ -1386,7 +1389,7 @@ function renderVariantsSection(item) {
     `<div class="bg-3 bd-2 r-sm inline-flex items-c pointer gap-5" style="padding:3px 8px"
        onclick="openItemDetail(${v.id})">
       ${_itemChip(v.item_type, 14)}
-      <span class="fs-md code c-blue">${esc(v.item_number)}</span>
+      <span class="fs-md code c-t2">${esc(v.item_number)}</span>
       <span class="fs-md c-t2">${esc(v.name)}</span>
       <button onclick="event.stopPropagation();unlinkVariant(${item.id})" title="${_t('Aus Variantengruppe entfernen')}"
         class="fs-md c-t4 pointer" style="background:none;border:none;padding:0 0 0 4px;line-height:1" hidden>✕</button>

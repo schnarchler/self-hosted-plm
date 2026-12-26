@@ -1040,7 +1040,7 @@ async function renderFileIndex() {
 
   const dsRows = datasets.map(f => `
     <tr>
-      <td class="fs-md code c-blue">${esc(f.project_number)}</td>
+      <td class="fs-md code c-t2">${esc(f.project_number)}</td>
       <td class="fs-md">${esc(f.item_number||'—')}</td>
       <td class="fs-md c-t2">${esc(f.revision||'')}</td>
       <td class="fs-md fw-medium">${esc(f.original_name)}</td>
@@ -1051,7 +1051,7 @@ async function renderFileIndex() {
 
   const docRows = documents.map(f => `
     <tr>
-      <td class="fs-md code c-blue">${esc(f.project_number)}</td>
+      <td class="fs-md code c-t2">${esc(f.project_number)}</td>
       <td class="fs-md c-t3" colspan="2">${_t('Projektdokument')}</td>
       <td class="fs-md fw-medium">${esc(f.original_name)}</td>
       <td class="fs-md code c-t3">${esc(f.filename)}</td>

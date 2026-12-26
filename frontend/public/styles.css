@@ -12,29 +12,30 @@
 /* ── 1. VARIABLEN ── */
 :root {
   /* Surfaces — four-step elevation.
-     Kein Schwarz: der Canvas startet bei #15171c, damit die Stufen
+     Neutrales Grau ohne Blaustich. Kein Schwarz: der Canvas startet bei
+     #151619, damit die Stufen
      unterscheidbar bleiben und Kanten nicht hart abreissen. */
-  --bg0: #15171c;   /* canvas */
-  --bg1: #1b1e24;   /* surface */
-  --bg2: #22262e;   /* raised */
-  --bg3: #2c313b;   /* hover / active */
-  --bg4: #343a46;   /* popovers */
+  --bg0: #151619;   /* canvas */
+  --bg1: #1d1e21;   /* surface */
+  --bg2: #24262a;   /* raised */
+  --bg3: #2d2f34;   /* hover / active */
+  --bg4: #36383e;   /* popovers */
 
   /* Lines */
-  --line:  #323743;
-  --line2: #3f4552;
-  --line3: #515869;
+  --line:  #333539;
+  --line2: #404247;
+  --line3: #525459;
 
-  /* Text — 4 stops. Kontrast auf --bg1: 15.4 / 11.3 / 8.4 / 6.0, auch auf dem
+  /* Text — 4 stops. Kontrast auf --bg1: 15.3 / 11.3 / 8.4 / 6.0, auch auf dem
      hellsten Hintergrund (--bg3) mindestens 4.7:1 — alle Stufen über WCAG AA. */
-  --t1: #f4f6f8;
-  --t2: #cfd5df;
-  --t3: #b0b8c5;
-  --t4: #939cab;
+  --t1: #f4f5f6;
+  --t2: #d3d5d9;
+  --t3: #b5b8be;
+  --t4: #989ca3;
 
   /* Neutral tint — ersetzt die alten rgba(74,79,91,…)-Flaechen.
      Muss heller als die Flaeche sein, sonst reisst sie ein Loch. */
-  --grey-soft: rgba(115,123,138,.26);
+  --grey-soft: rgba(125,128,135,.26);
 
   /* Accent — muted slate-blue */
   --blue:      #9db4ff;
@@ -507,7 +508,7 @@ body {
 .card-num {
   font-family: var(--mono);
   font-size: var(--fs-base);
-  color: var(--blue);
+  color: var(--t2);
   margin-bottom: 6px;
   letter-spacing: .4px;
   font-weight: 500;
@@ -543,7 +544,7 @@ body {
 .partner-avatar { border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0; letter-spacing: .02em; }
 .partner-name { font-size: var(--fs-base); font-weight: 600; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
 .partner-sub { font-size: var(--fs-sm); color: var(--t3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.partner-num { font-family: var(--mono); color: var(--blue); }
+.partner-num { font-family: var(--mono); color: var(--t2); }
 .partner-contact { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-md); min-width: 0; }
 .partner-contact > * { color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .partner-contact a:hover { color: var(--blue); }
@@ -553,7 +554,7 @@ body {
 .partner-pill.amber  { color: var(--amber); border-color: var(--amber-line); background: var(--amber-soft); }
 .partner-pill.blue { color: var(--blue); border-color: var(--blue-line); background: var(--blue-glow); }
 .partner-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
-.partner-value { margin-left: auto; font-size: var(--fs-md); color: var(--green); white-space: nowrap; }
+.partner-value { margin-left: auto; font-size: var(--fs-md); color: var(--t1); white-space: nowrap; }
 .partner-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
 .partner-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
 .partner-kpi { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 9px 11px; min-width: 0; }
@@ -572,7 +573,7 @@ body {
 .pick-row { padding: 9px 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); border-bottom: 1px solid var(--line); }
 .pick-row:last-child { border-bottom: none; }
 .pick-row:hover { background: var(--bg3); }
-.pick-row .pick-num { font-family: var(--mono); color: var(--blue); }
+.pick-row .pick-num { font-family: var(--mono); color: var(--t2); }
 .pick-row .pick-sub { color: var(--t3); margin-left: auto; white-space: nowrap; }
 .pick-muted { padding: 9px 12px; font-size: var(--fs-md); color: var(--t3); }
 .pick-selected { margin-top: 4px; font-size: var(--fs-sm); color: var(--t2); align-items: center; gap: 6px; }
@@ -620,7 +621,7 @@ body {
 .tb-user:hover { background: var(--bg3); border-color: var(--line3); }
 .tb-user-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who-overlay { position: fixed; inset: 0; z-index: 500; display: grid; place-items: center; padding: 24px 16px;
-  background: rgba(10,12,16,.72); backdrop-filter: blur(3px); }
+  background: rgba(10,10,12,.72); backdrop-filter: blur(3px); }
 .who-card { width: 100%; max-width: 560px; max-height: calc(100vh - 48px); overflow-y: auto; padding: 26px 24px 20px;
   background: var(--bg1); border: 1px solid var(--line2); border-radius: 16px; box-shadow: 0 28px 70px rgba(0,0,0,.5); }
 .who-title { font-size: var(--fs-2xl); font-weight: 700; color: var(--t1); }
@@ -798,7 +799,7 @@ tbody tr:last-child { border-bottom: none; }
 .tree-children { padding-left: 18px; margin-left: 8px; border-left: 1px solid var(--line); }
 /* Projektliste so gross wie das Menü links (15px), die Kennzeichen rechts
    klein; die Schriftgrösse in den Einstellungen skaliert alles (zoom) */
-.tree-num { font-family: var(--mono); font-size: var(--fs-base); color: var(--blue); flex-shrink: 0; font-weight: 500; }
+.tree-num { font-family: var(--mono); font-size: var(--fs-base); color: var(--t2); flex-shrink: 0; font-weight: 500; }
 .tree-name { font-size: var(--fs-base); color: var(--t1); font-weight: 450; }
 /* Nummer, Kurzcode und Kennzeichen (tree-line) und Name (tree-name): bei
    breiter Liste in einer Zeile, bei schmaler (Container „left“, unten bei den
@@ -832,7 +833,7 @@ tbody tr:last-child { border-bottom: none; }
 
 /* ── VORSCHAUBILD: beim Überfahren einer Zeile neben der Maus ── */
 .thumb-pop { position: fixed; z-index: 3000; width: 120px; height: 120px; object-fit: contain; pointer-events: none;
-  background: #1c1f24; border: 1px solid var(--line2); border-radius: var(--r-sm); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+  background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r-sm); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
 
 /* ── DETAIL PANEL ── */
 #detail-panel {
@@ -926,15 +927,17 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
 }
 .status::before {
   content: '';
-  width: 5px; height: 5px;
+  width: 6px; height: 6px;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--st, currentColor);
 }
-.st-DFT  { background: var(--blue-glow);      color: var(--blue); }
-.st-REV  { background: var(--amber-soft);     color: var(--amber); }
-.st-REL  { background: var(--green-soft);     color: var(--green); }
-.st-ECO  { background: var(--purple-soft);    color: var(--purple); }
-.st-OBS  { background: var(--grey-soft);      color: var(--t3); }
+/* Ruhig: grauer Grund und normale Schrift, die Farbe trägt nur der Punkt */
+.status { background: var(--grey-soft); color: var(--t2); }
+.st-DFT  { --st: var(--blue); }
+.st-REV  { --st: var(--amber); }
+.st-REL  { --st: var(--green); }
+.st-ECO  { --st: var(--purple); }
+.st-OBS  { --st: var(--t4); }
 /* Legende unter dem Projektbaum: feste Fusszeile der linken Spalte */
 #left-footer { flex-shrink: 0; padding: 8px 18px; border-top: 1px solid var(--line); }
 .status-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-sm); color: var(--t3); }
@@ -952,6 +955,7 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
   outline: none;
   appearance: auto;
 }
+.status-sel { background: var(--grey-soft); color: var(--st, var(--t2)); }
 .status-sel:focus { box-shadow: 0 0 0 2px var(--blue-glow); }
 
 /* ── DATASET ROWS ── */
@@ -975,14 +979,9 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
   flex-shrink: 0;
   letter-spacing: .4px;
 }
-.dt-CAD        { background: var(--blue-glow);      color: var(--blue); }
-.dt-STL        { background: var(--amber-soft);     color: var(--amber); }
-.dt-GCODE      { background: var(--teal-soft);      color: var(--teal); }
-.dt-PDF        { background: var(--red-soft);       color: var(--red); }
-.dt-IMAGE      { background: var(--amber-soft);     color: var(--amber); }
-.dt-DOC        { background: var(--purple-soft);    color: var(--purple); }
-.dt-SPREADSHEET{ background: var(--green-soft);     color: var(--green); }
-.dt-OTHER      { background: var(--grey-soft);      color: var(--t2); }
+/* Dateityp: ein ruhiges Kennzeichen für alle Typen, der Name sagt den Typ */
+.ds-type { background: var(--grey-soft); color: var(--t2); }
+.ds-type.ds-warn { background: var(--red-soft); color: var(--red); }
 .ds-info { flex: 1; min-width: 0; }
 .ds-name { font-size: var(--fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 450; }
 .ds-meta { font-size: var(--fs-md); color: var(--t3); margin-top: 3px; }
@@ -992,7 +991,7 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
 .bom-row:last-child { border-bottom: none; }
 .bom-row:hover { background: var(--bg2); }
 .bom-draggable { cursor: default; user-select: none; transition: opacity .15s; }
-.bom-num { font-family: var(--mono); font-size: var(--fs-md); color: var(--blue); width: 160px; flex-shrink: 0; font-weight: 500; }
+.bom-num { font-family: var(--mono); font-size: var(--fs-md); color: var(--t2); width: 160px; flex-shrink: 0; font-weight: 500; }
 .bom-qty { font-size: var(--fs-md); color: var(--t2); width: 60px; text-align: right; flex-shrink: 0; }
 
 /* ── PRINT SETTINGS ── */
@@ -1407,12 +1406,14 @@ a { color: inherit; text-decoration: none; }
 /* Dort bekommt das offene Detail den Platz, aber höchstens 1100px — auf
    grossen Bildschirmen bleibt der Rest der Liste (am Rand ziehen ändert es) */
 #workspace:has(.cmp-tbl, .cmp-list, .tree-row) #detail-panel:not(.hidden) { width: var(--detail-w, min(1100px, max(620px, calc(100% - 380px)))); }
-/* Liste aus zweizeiligen Zeilen (Bestellungen): passt breit und schmal */
-.cmp-list { display: flex; flex-direction: column; gap: 4px; max-width: 860px; }
-.cmp-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--bg2);
-  border: 1px solid var(--line); cursor: pointer; }
+/* Liste aus zweizeiligen Zeilen in einem Kasten wie die Auftragsliste (Teile, Bestellungen): passt breit und schmal */
+.cmp-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg1); overflow: hidden; }
+.cmp-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); cursor: pointer;
+  transition: background .12s var(--ease); }
+.cmp-row:last-child { border-bottom: none; }
 .cmp-row:hover { background: var(--bg3); }
-.cmp-row.row-active { border-color: var(--blue-line); background: var(--blue-tint); }
+.cmp-row.row-active, .cmp-row.selected { background: var(--blue-tint); box-shadow: inset 0 0 0 1px var(--blue-line); }
+.cmp-list > .cmp-empty { padding: 12px; font-size: var(--fs-md); color: var(--t3); }
 
 /* Ablauf des Auftrags: eine schmale Zeile, Punkte statt Kästen */
 .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 2px 0 14px; font-size: var(--fs-sm); color: var(--t4); }
@@ -1531,7 +1532,7 @@ a { color: inherit; text-decoration: none; }
 .pc-pct { font-size:var(--fs-xs); color:var(--t3); }
 .pc-neg { color:var(--red); }
 .pc-low { color:var(--amber); }
-.pc-ok { color:var(--green); }
+.pc-ok { color:var(--t1); }
 .pc-foot { font-size:var(--fs-sm); color:var(--t4); margin-top:8px; }
 
 /* ── Positionsdialog im Auftrag: oben die Position, darunter die Kalkulation ── */

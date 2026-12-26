@@ -219,7 +219,7 @@ function showUpdateDialog() {
         { upstream: `<span class="code">${esc(u.upstream)}</span>`, n: u.behind })}</div>
       <div class="flex col scroll-y gap-5" style="max-height:240px">
         ${u.commits.map(c => `<div class="flex items-b gap-10">
-          <span class="fs-sm code c-blue shrink-0">${esc(c.commit)}</span>
+          <span class="fs-sm code c-t2 shrink-0">${esc(c.commit)}</span>
           <span class="grow min-w-0">${esc(c.subject)}</span>
           <span class="fs-xs c-t4 shrink-0">${c.date ? new Date(c.date).toLocaleDateString(LOCALE) : ''}</span>
         </div>`).join('')}

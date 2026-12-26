@@ -689,7 +689,7 @@ async function _loadDelTab() {
       itemsEl.innerHTML = relItems.length
         ? relItems.map(i => `<div class="flex items-c gap-8 box">
             ${_itemChip(i.item_type,15)}
-            <span class="fs-md code c-blue">${esc(i.item_number)}</span>
+            <span class="fs-md code c-t2">${esc(i.item_number)}</span>
             <span class="ellipsis fs-md grow">${esc(i.name)}</span>
             ${i.delivered ? '<span class="chip" title="' + _t('Wurde geliefert — der Nachweis in den Produktionsaufträgen verliert den Verweis') + '">' + _t('geliefert') + '</span>' : ''}
             <span class="fs-md c-t3">${esc(i.project_number||'')}</span>
@@ -704,7 +704,7 @@ async function _loadDelTab() {
     const withContent = projects.filter(p => p.item_count > 0);
     pelEl.innerHTML = withContent.length
       ? withContent.map(p => `<div class="flex items-c gap-10 box">
-          <span class="fs-md code c-blue">${esc(p.number)}</span>
+          <span class="fs-md code c-t2">${esc(p.number)}</span>
           <span class="fs-md grow">${esc(p.name)}</span>
           <span class="fs-md c-t3">${_t('{n} Items', { n: p.item_count })}</span>
           <button class="btn btn-red btn-sm" onclick="_forceDeleteProject(${p.id},'${esc(p.name)}')">${_t('Löschen')}</button>
@@ -718,7 +718,7 @@ async function _loadDelTab() {
     ordEl.innerHTML = locked.length
       ? locked.map(o => `<div class="flex items-c gap-10 box">
           <span class="status st-${ORDER_ST_MAP[o.status]?.replace('st-','')} fs-md">${ORDER_ST_LABEL[o.status]||o.status}</span>
-          <span class="fs-md code c-blue">${esc(o.number)}</span>
+          <span class="fs-md code c-t2">${esc(o.number)}</span>
           <span class="fs-md grow">${esc(o.title)}</span>
           <button class="btn btn-red btn-sm" onclick="_forceDelOrder(${o.id},'${esc(o.number)}')">${_t('Löschen')}</button>
         </div>`).join('')
@@ -733,7 +733,7 @@ async function _loadDelTab() {
     delEl.innerHTML = locked.length
       ? locked.map(d => `<div class="flex items-c gap-10 box">
           <span class="status ${DST_CLS[d.status]||'st-DFT'} fs-md">${DST[d.status]||d.status}</span>
-          <span class="fs-md code c-blue">${esc(d.number)}</span>
+          <span class="fs-md code c-t2">${esc(d.number)}</span>
           <span class="fs-md grow">${esc(d.title)}</span>
           <button class="btn btn-red btn-sm" onclick="_forceDelDelivery(${d.id},'${esc(d.number)}')">${_t('Löschen')}</button>
         </div>`).join('')
@@ -1509,7 +1509,7 @@ async function _bomItemSearch(q) {
         class="pointer flex items-c gap-8 bd-b" style="padding:8px 12px;${inBasket?'opacity:.4;pointer-events:none':''}"
         onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
         ${_itemChip(i.item_type, 16)}
-        <span class="fs-md code c-blue">${esc(i.item_number)}</span>
+        <span class="fs-md code c-t2">${esc(i.item_number)}</span>
         <span class="fs-md grow">${esc(i.name)}</span>
         <span class="fs-sm code" style="color:${sameProject?'var(--t4)':'var(--teal)'}">${esc(i.project_number)}</span>
         ${rev ? `<span class="status st-${rev.status} fs-xs">rev${rev.rev}</span>` : ''}
@@ -1561,7 +1561,7 @@ function _renderBomBasket() {
       <div class="flex items-c gap-8" style="padding:6px 10px;${i > 0 ? 'border-top:1px solid var(--line)' : ''}">
         <button class="btn btn-icon btn-ghost btn-sm c-red shrink-0" onclick="_bomRemove(${i})">✕</button>
         ${b.type === 'item'
-          ? `${_itemChip(b.item_type, 14)}<span class="fs-md code c-blue shrink-0">${esc(b.item_number)}</span>`
+          ? `${_itemChip(b.item_type, 14)}<span class="fs-md code c-t2 shrink-0">${esc(b.item_number)}</span>`
           : `<span class="fs-2xs fw-bold c-blue shrink-0 tag" style="background:var(--blue-glow)">N</span>`}
         <span class="ellipsis fs-md c-t2 grow">${esc(b.name)}</span>
         <input type="number" value="${b.quantity}" min="1" step="1"

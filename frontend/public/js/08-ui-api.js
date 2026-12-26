@@ -570,7 +570,7 @@ async function shutdownServer() {
     </div>`);
   } else if (newCount > 0) {
     const allFiles = [
-      ...newItemFiles.flatMap(g => g.new_files.map(f => `<span class="code c-blue">${esc(g.item_number)}/</span>${esc(f.name)}`)),
+      ...newItemFiles.flatMap(g => g.new_files.map(f => `<span class="code c-t2">${esc(g.item_number)}/</span>${esc(f.name)}`)),
       ...newRootFiles.map(f => `<span class="c-t3">root/</span>${esc(f.name)}`)
     ];
     _showDynModal(`<div class="modal modal-sm">

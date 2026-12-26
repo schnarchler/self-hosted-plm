@@ -235,7 +235,7 @@ async function loadWhereUsed(itemId) {
       <div class="bg-2 bd r-sm clip">
         <div onclick="openProjectAndItem(${g.project_id},${g.id})" class="flex items-c pointer gap-8" style="padding:7px 10px;transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
           ${_itemChip(g.item_type, 16)}
-          <span class="fs-md code c-blue">${esc(g.item_number)}</span>
+          <span class="fs-md code c-t2">${esc(g.item_number)}</span>
           <span class="ellipsis fs-md grow">${esc(g.name)}</span>
           ${_classChip(g.classification, 10)}
           <span class="fs-md code c-t4">${esc(g.project_number)}</span>
@@ -301,7 +301,7 @@ async function loadErpUsage(itemId) {
   const summaryHtml = (orders.length > 0) ? `
     <div class="flex wrap items-c gap-12 mb-4 box">
       <span class="caps">${_t('Total Aufträge')}</span>
-      <span class="fs-lg fw-semi c-green">${fmtCHF(totalRev)}</span>
+      <span class="fs-lg fw-semi">${fmtCHF(totalRev)}</span>
       <span class="fs-sm c-t3">${fmtN(totalQty,0)} ${_unit('pcs')} · ${_t(activeOrders.length === 1 ? '1 Auftrag' : '{n} Aufträge', { n: activeOrders.length })}</span>
       ${orders.length !== activeOrders.length ? `<span class="fs-xs c-t4">${_t('(nur bestätigte, gelieferte und fakturierte)')}</span>` : ''}
     </div>` : '';
@@ -903,7 +903,7 @@ async function showCheckoutList() {
           ${_scanResult.item_files.map((g, gi) => `
             <div class="r-sm" style="background:var(--amber-soft);border:1px solid var(--amber-line);padding:10px 12px">
               <div class="fs-md fw-medium mb-4">
-                In <span class="code c-blue">${esc(g.item_number)}</span> – ${esc(g.item_name)}
+                In <span class="code c-t2">${esc(g.item_number)}</span> – ${esc(g.item_name)}
               </div>
               <div class="fs-md c-t3 mb-6">${g.new_files.map(f=>`${esc(f.name)} <span class="c-t4">[${f.ds_type}]</span>`).join(' · ')}</div>
               <button class="btn btn-sm c-amber" style="background:var(--amber-soft);border:1px solid var(--amber-line)"
@@ -935,7 +935,7 @@ async function showCheckoutList() {
             return `<div class="box">
               <div class="flex items-c gap-8 mb-6">
                 ${_itemChip(c.item_type,18)}
-                <span class="fs-md code c-blue">${esc(c.item_number)}</span>
+                <span class="fs-md code c-t2">${esc(c.item_number)}</span>
                 <span class="ellipsis fs-md fw-medium grow">${esc(c.item_name)}</span>
                 <span class="fs-md c-t4 shrink-0">${dt}</span>
               </div>
@@ -957,7 +957,7 @@ async function showCheckoutList() {
           ${elsewhere.map((c, i) => `<div class="box">
               <div class="flex wrap items-c gap-8">
                 ${_itemChip(c.item_type,18)}
-                <span class="fs-md code c-blue">${esc(c.item_number)}</span>
+                <span class="fs-md code c-t2">${esc(c.item_number)}</span>
                 <span class="ellipsis fs-md fw-medium grow" style="min-width:120px">${esc(c.item_name)}</span>
                 <span class="fs-md c-amber shrink-0">auf ${esc(c.host)}</span>
                 <span class="fs-md c-t4 shrink-0">${fmtDate(c.checked_out)}</span>

@@ -83,7 +83,7 @@ function _rawMaterialTraceHtml(rows) {
         <div class="flex col gap-3">
           ${list.map(r => `<div onclick="gotoView('deliveries').then(() => openDeliveryDetail(${r.delivery_id}))" title="${_t('Produktionsauftrag öffnen')}"
               style="display:flex;align-items:center;gap:8px;padding:6px 9px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-xs);cursor:pointer;font-size:var(--fs-md)">
-              <span class="code c-blue shrink-0">${esc(r.delivery_number)}</span>
+              <span class="code c-t2 shrink-0">${esc(r.delivery_number)}</span>
               <span class="ellipsis grow min-w-0">${esc(r.customer_name || '—')} · ${esc(r.description || r.delivery_title || '')}</span>
               ${r.item_number ? `<span class="code c-t3 shrink-0">${esc(r.item_number)}${r.revision ? ' rev' + esc(r.revision.rev) : ''}</span>` : ''}
               <span class="c-t3 shrink-0">${fmtN(r.qty, 2)}</span>

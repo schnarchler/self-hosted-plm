@@ -149,7 +149,7 @@ function _dpTable(rows, isQuote) {
       const late = !isQuote && i.finish && i.delivery_date && i.finish > i.delivery_date;
       const l = i.design_link;
       return `<tr class="pointer" onclick="openOrderDetail(${i.order_id})">
-        <td><span class="fs-md code c-blue">${esc(i.order_number)}</span> ${esc(i.order_title || '')}
+        <td><span class="fs-md code c-t2">${esc(i.order_number)}</span> ${esc(i.order_title || '')}
           <div class="fs-sm c-t3">${[i.customer_name && esc(i.customer_name), i.project_number && '📁 ' + esc(i.project_number + ' ' + i.project_name)].filter(Boolean).join(' · ') || '—'}</div></td>
         <td class="fs-md">📐 ${esc(i.description)}${i.billable ? '' : ` <span class="chip c-t3">${_t('nur intern')}</span>`}
           <div class="fs-sm c-t4">${l ? `⏱ ${l.type === 'project' ? '📁 ' : ''}${esc(l.number)} ${esc(l.name)}` : _t('ohne Verknüpfung — Ist unbekannt')}</div></td>
@@ -330,7 +330,7 @@ function _renderProfitRows() {
     const classChip = i.classification ? `<span class="fs-2xs c-t3 bg-3 bd-2 tag ml-4">${esc(i.classification)}</span>` : '';
     const orderCount = i.order_qty > 0 ? `<span class="fs-2xs c-t4" title="${i.order_qty} Stk. aus Aufträgen (gewichteter Ø)"> n=${fmtN(i.order_qty,0)}</span>` : '';
     return `<tr class="bd-b pointer" style="${mbg(pct)}" onclick="openProjectAndItem(${i.project_db_id},${i.id})" title="${_t('Im PLM öffnen')}">
-      <td class="fs-md code c-blue cell">${esc(i.project_number)}</td>
+      <td class="fs-md code c-t2 cell">${esc(i.project_number)}</td>
       <td class="fs-md nowrap cell">${_itemChip(i.item_type,15)} <span class="code">${esc(i.item_number)}</span></td>
       <td class="cell" style="max-width:200px"><div class="ellipsis">${esc(i.name)}${classChip}</div></td>
       <td class="fs-md ta-r c-t3 cell">${i.weight_g != null ? fmtN(i.weight_g,1) : '—'}</td>
@@ -930,13 +930,13 @@ function _orderDeadlineHtml(o, today) {
 // Kurzform für die schmale Liste neben dem offenen Auftrag
 function _orderCompactHtml(o, today) {
   const n = _orderNext(o, today);
-  const tone = n ? { '': 'c-blue', wait: 'c-t3', warn: 'c-amber', late: 'c-red' }[n.tone] : 'c-t3';
+  const tone = n ? { '': 'c-t2', wait: 'c-t3', warn: 'c-amber', late: 'c-red' }[n.tone] : 'c-t3';
   return _cmpCell(esc(o.title), `<span class="status ${ORDER_ST_MAP[o.status] || ''}">${esc(ORDER_ST_LABEL[o.status] || o.status)}</span>`,
     `<span class="code">${o.number}</span>${o.customer_name ? ' · ' + esc(o.customer_name) : ''}${n ? ` · <span class="${tone}">${esc(n.label)}</span>` : ''}`);
 }
 function _orderRowHtml(o, today) {
   return `<tr data-id="${o.id}" onclick="openOrderDetail(${o.id})">
-    <td class="fs-md code c-blue">${o.number}</td>
+    <td class="fs-md code c-t2">${o.number}</td>
     <td class="fw-medium">${esc(o.title)}${o.project_number ? `<div class="fs-sm fw-normal c-t3 mt-2">📁 ${esc(o.project_number)} ${esc(o.project_name)}</div>` : ''}</td>
     <td class="c-t2">${esc(o.customer_name)||'—'}</td>
     <td class="fs-md c-t3">${o.items ? o.items.length : o.item_count || 0}</td>
@@ -944,7 +944,7 @@ function _orderRowHtml(o, today) {
     <td class="fs-md">${_orderNextHtml(o, today)}</td>
     <td class="fs-md c-t3">${fmtD(o.order_date)}</td>
     <td class="fs-md nowrap">${_orderDeadlineHtml(o, today)}</td>
-    <td class="fs-md ta-r c-green">${o.computed_total != null ? fmtPay(o.computed_total) : '—'}</td>
+    <td class="fs-md ta-r">${o.computed_total != null ? fmtPay(o.computed_total) : '—'}</td>
     <td><div class="flex gap-4">
       <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();generateDoc(${o.id},'invoice')" title="${_t('Rechnung PDF')}">&#128196;</button>
       ${o.status==='DRAFT' ? `<button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delOrder(${o.id})">&#x2715;</button>` : ''}
@@ -1097,10 +1097,10 @@ function _orderTotalsHtml(a) {
     ${est.map(w => row(_t('Arbeitszeit {h} × {rate}/h', { h: fmtN(w.hours, 2) + ' h', rate: fmtCHF(w.rate) }), fmtCHF(w.total))).join('')}
     ${time.length ? row(_t('Erfasste Zeit {time}', { time: _fmtDur(hours(time)) }), fmtCHF(sum(time))) : ''}
     ${a.discount_pct > 0 ? row(_t('Zwischentotal'), fmtCHF(a.subtotal))
-      + row(_t('Rabatt {pct} %', { pct: fmtN(a.discount_pct, a.discount_pct % 1 ? 1 : 0) }), '−' + fmtCHF(a.discount), 'color:var(--amber)') : ''}
+      + row(_t('Rabatt {pct} %', { pct: fmtN(a.discount_pct, a.discount_pct % 1 ? 1 : 0) }), '−' + fmtCHF(a.discount)) : ''}
     ${row(_t('Netto'), fmtCHF(a.net), 'color:var(--t2)')}
     ${a.include_tax ? row(_t('MwSt. {rate} %', { rate: fmtN(a.tax_rate, a.tax_rate % 1 ? 1 : 0) }), fmtCHF(a.tax)) : ''}
-    ${row(_t('Total'), fmtPay(a.total), 'font-weight:600;color:var(--green);margin-top:4px;padding-top:4px;border-top:1px solid var(--line)')}
+    ${row(_t('Total'), fmtPay(a.total), 'font-weight:600;color:var(--t1);margin-top:4px;padding-top:4px;border-top:1px solid var(--line)')}
   </div>`;
 }
 
@@ -1126,7 +1126,7 @@ function _orderPosHtml(o, timeEntries) {
 // Gelb, wenn Positionen unter der Mindestmarge liegen oder keine Kosten kennen.
 function _calcSummaryHtml(c) {
   if (!c || !(c.cost > 0)) return '';
-  const color = c.margin < 0 ? 'var(--red)' : c.margin_pct == null || c.margin_pct < c.min_margin_pct ? 'var(--amber)' : 'var(--green)';
+  const color = c.margin < 0 ? 'var(--red)' : c.margin_pct == null || c.margin_pct < c.min_margin_pct ? 'var(--amber)' : 'var(--t1)';
   const notes = [
     c.below_min > 0 && _t(c.below_min === 1 ? '1 Position unter {pct} % Marge' : '{n} Positionen unter {pct} % Marge', { n: c.below_min, pct: fmtN(c.min_margin_pct, 0) }),
     c.missing > 0 && _t(c.missing === 1 ? '1 Position ohne Kosten' : '{n} Positionen ohne Kosten', { n: c.missing }),
@@ -1352,7 +1352,7 @@ function _orderNext(o, today = _todayIso()) {
 function _orderNextHtml(o, today) {
   const n = _orderNext(o, today);
   if (!n) return '<span class="c-t4">—</span>';
-  const col = { '': 'var(--blue)', wait: 'var(--t3)', warn: 'var(--amber)', late: 'var(--red)' }[n.tone];
+  const col = { '': 'var(--t1)', wait: 'var(--t3)', warn: 'var(--amber)', late: 'var(--red)' }[n.tone];
   return `<span class="nowrap" style="color:${col};font-weight:${n.tone === 'wait' ? 400 : 500}">${esc(n.label)}</span>`
     + (n.note ? `<div class="fs-xs c-t4">${esc(n.note)}</div>` : '')
     + n.extra.map(x => `<div class="fs-xs c-amber">${esc(x)}</div>`).join('');
@@ -1625,7 +1625,7 @@ async function loadOrderProduction(orderId, losId) {
     ${_missingInProductionHtml(o, d)}
     ${_qtyMismatchHtml(o)}
     <div class="flex wrap items-c gap-10 mb-12 box">
-      <span class="fs-md code c-blue">${esc(d.number)}</span>
+      <span class="fs-md code c-t2">${esc(d.number)}</span>
       ${_stSel('delivery', d.id, d.status)}
       ${d.delivery_date ? `<span class="fs-md c-t3">${_t('Liefertermin {date}', { date: fmtD(d.delivery_date) })}</span>` : ''}
       ${d.from_stock ? '<span class="chip" title="' + _t('Aus dem Lager abgebucht, ohne Produktion') + '">' + _t('📦 Aus Lager') + '</span>'
@@ -1783,7 +1783,7 @@ function _renderCodeMatch(m) {
       <div class="grow min-w-0">
         <div class="fw-semi">${esc(it.name)}</div>
         <div class="fs-sm c-t3 mt-2">
-          <span class="code c-blue">${esc(it.item_number)}</span> · ${esc(it.project_name || '')}</div>
+          <span class="code c-t2">${esc(it.item_number)}</span> · ${esc(it.project_name || '')}</div>
         <div class="fs-sm flex wrap items-c gap-8 mt-4">${revBadge(rev || latest)} ${note}</div>
       </div>
       <span class="chip shrink-0" title="${_t('Klick oder Enter öffnet das Teil in dieser Revision')}">${_t('Teil öffnen ↵')}</span>
@@ -1843,7 +1843,7 @@ function _renderSearchResults(r, q) {
   const section = (label, count, total) => `<div class="sep-label mt-16">${label}${count ? ` <span class="fw-normal c-t4">(${total && total > count ? _t('{n} von {total}', { n: count, total }) : count})</span>` : ''}</div>`;
   // Welche Positionen eines Auftrags zur Suche passen — unter dem Titel
   const hits = x => x.hits?.length ? `<div class="fs-sm c-t3 mt-2">${_t('enthält')} ${x.hits.slice(0, 3).map(h =>
-      `${h.item_number ? `<span class="code c-blue">${esc(h.item_number)}</span> ` : ''}${esc(h.label || '')} × ${fmtN(h.quantity, 0)}`).join(' · ')}${
+      `${h.item_number ? `<span class="code c-t2">${esc(h.item_number)}</span> ` : ''}${esc(h.label || '')} × ${fmtN(h.quantity, 0)}`).join(' · ')}${
       x.hits.length > 3 ? ` · +${x.hits.length - 3}` : ''}</div>` : '';
   const filterLabel = _searchClass === '__none__' ? _t('ohne Klassifizierung') : _t('Klassifizierung „{name}"', { name: esc(_searchClass) });
   const noHits = `<div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">${_t('Keine Treffer')}${q ? ' ' + _t('für „{q}"', { q: esc(q) }) : ''}${_searchClass ? ' ' + _t('mit {filter}', { filter: filterLabel }) : ''}</div></div>`;
@@ -1861,7 +1861,7 @@ function _renderSearchResults(r, q) {
     ${items.length ? section('Items', items.length, r.items_total) + `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Nummer')}</th><th>Name</th><th>${_t('Typ')}</th><th>${_t('Klassifizierung')}</th><th>${_t('Projekt')}</th><th>Revision</th><th>Status</th></tr></thead>
       <tbody>${items.map(i=>`<tr class="pointer" onclick="openProjectAndItem(${i.project_id},${i.id})"${_thumbAttr(i.thumb_id)}>
-        <td class="fs-md code c-blue">${esc(i.item_number)}${i.short_code && i.item_type !== 'doc' ? ` <span class="chip" title="${_t('Kurzcode')}">${esc(i.short_code)}</span>` : ''}</td>
+        <td class="fs-md code c-t2">${esc(i.item_number)}${i.short_code && i.item_type !== 'doc' ? ` <span class="chip" title="${_t('Kurzcode')}">${esc(i.short_code)}</span>` : ''}</td>
         <td>${esc(i.name)}</td>
         <td class="fs-xs c-t3">${(i.item_type||'—').toUpperCase()}</td>
         <td>${i.classification ? _classChip(i.classification, 10) : '<span class="c-t4">—</span>'}</td>
@@ -1872,7 +1872,7 @@ function _renderSearchResults(r, q) {
     ${r.orders?.length ? section(_t('Aufträge und Angebote'), r.orders.length) + `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Nr.')}</th><th>${_t('Bezeichnung')}</th><th>${_t('Kunde')}</th><th>Status</th><th>${_t('Datum')}</th></tr></thead>
       <tbody>${r.orders.map(o=>`<tr class="pointer" onclick="gotoView('orders');openOrderDetail(${o.id})">
-        <td class="fs-md code c-blue">${esc(o.number)}</td>
+        <td class="fs-md code c-t2">${esc(o.number)}</td>
         <td>${esc(o.title)}${hits(o)}</td><td class="c-t3">${esc(o.customer_name||'—')}</td>
         <td>${stBadge('order', o.status)}</td>
         <td class="fs-md c-t3" title="${o.status === 'QUOTE' ? _t('gültig bis') : _t('Liefertermin')}">${fmtD(o.status === 'QUOTE' ? o.valid_until : o.delivery_date)}</td>
@@ -1880,7 +1880,7 @@ function _renderSearchResults(r, q) {
     ${r.deliveries?.length ? section(_t('Produktionsaufträge'), r.deliveries.length) + `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Nr.')}</th><th>${_t('Bezeichnung')}</th><th>${_t('Kunde')}</th><th>Status</th><th>${_t('Lieferdatum')}</th></tr></thead>
       <tbody>${r.deliveries.map(d=>`<tr class="pointer" onclick="${d.order_id ? `openOrderFromProduction(${d.order_id})` : `gotoView('deliveries');openDeliveryDetail(${d.id})`}">
-        <td class="fs-md code c-blue">${esc(d.number)}</td>
+        <td class="fs-md code c-t2">${esc(d.number)}</td>
         <td>${esc(d.title)}${hits(d)}</td><td class="c-t3">${esc(d.customer_name||'—')}</td>
         <td>${stBadge('delivery', d.status)}</td>
         <td class="fs-md c-t3">${fmtD(d.delivery_date)}</td>
@@ -1888,14 +1888,14 @@ function _renderSearchResults(r, q) {
     ${r.customers?.length ? section(_t('Kunden'), r.customers.length) + `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Nr.')}</th><th>Name</th><th>E-Mail</th><th>${_t('Ort')}</th></tr></thead>
       <tbody>${r.customers.map(c=>`<tr class="pointer" onclick="gotoView('customers');openCustomerDetail(${c.id})">
-        <td class="fs-md code c-blue">${esc(c.number)}</td>
+        <td class="fs-md code c-t2">${esc(c.number)}</td>
         <td>${esc(c.name)}</td><td class="c-t3">${esc(c.email||'—')}</td>
         <td class="c-t3">${esc(c.city||'—')}</td>
       </tr>`).join('')}</tbody></table></div>` : ''}
     ${r.rawMaterials?.length ? section(_t('Rohmaterial'), r.rawMaterials.length) + `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Artikel-Nr.')}</th><th>Name</th><th>Lot</th><th class="ta-r">${_t('Bestand')}</th></tr></thead>
       <tbody>${r.rawMaterials.map(m=>`<tr class="pointer" onclick="gotoView('rawmaterials');openRawMatDetail(${m.id})">
-        <td class="fs-md code c-blue">${esc(m.article_number||'—')}</td>
+        <td class="fs-md code c-t2">${esc(m.article_number||'—')}</td>
         <td>${esc(m.name)}</td>
         <td class="fs-sm code c-t3">${esc(m.lot_number||'—')}</td>
         <td class="fs-md ta-r">${fmtN(m.stock_qty,0)} ${esc(_unit(m.unit))}</td>
@@ -1907,7 +1907,7 @@ function _renderSearchResults(r, q) {
       <thead><tr><th>${_t('Datei')}</th><th>Item</th><th>${_t('Projekt')}</th><th>${_t('Revision')}</th><th>${_t('Grösse')}</th><th></th></tr></thead>
       <tbody>${r.datasets.map(d=>`<tr class="pointer" onclick="openProjectAndItem(${d.project_id},${d.item_id})">
         <td><span style="margin-right:5px">${dsIcon(d.ds_type)}</span>${esc(d.original_name)}</td>
-        <td class="fs-md code c-blue">${esc(d.item_number)}</td>
+        <td class="fs-md code c-t2">${esc(d.item_number)}</td>
         <td class="c-t3">${esc(d.project_name)}</td>
         <td class="fs-md code">${d.rev ? 'rev' + esc(d.rev) : '—'}</td>
         <td class="fs-md c-t3">${fmtSz(d.file_size)}</td>
