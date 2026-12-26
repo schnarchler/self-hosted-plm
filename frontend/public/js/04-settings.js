@@ -31,14 +31,6 @@ function _stTab(name) {
   document.getElementById('left-body')?.scrollTo?.(0, 0);
 }
 
-function _fmtBytes(b) {
-  if (b == null) return '—';
-  if (b < 1024) return b + ' B';
-  if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
-  if (b < 1024*1024*1024) return (b/1024/1024).toFixed(1) + ' MB';
-  return (b/1024/1024/1024).toFixed(2) + ' GB';
-}
-
 // Bausteine der Seiten
 const _stPage = (id, title, sub, body) => `<section class="st-page" data-page="${id}" hidden>
     <div class="st-page-head"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${body}</section>`;
@@ -101,10 +93,10 @@ async function renderSettings(page) {
 
   const stor = await api('/api/storage').catch(() => null);
   const storHtml = stor ? `<div class="st-stats">
-      <div><span>${_t('Datenbank')}</span><b>${_fmtBytes(stor.db_bytes)}</b></div>
-      <div><span>${_t('Dateien')}</span><b>${_fmtBytes(stor.files_bytes)}</b></div>
-      ${stor.trash_bytes ? `<div title="${_t('Gelöschte Dateien, die eine wiederhergestellte Sicherung noch braucht')}"><span>${_t('Papierkorb')}</span><b>${_fmtBytes(stor.trash_bytes)}</b></div>` : ''}
-      <div><span>${_t('Gesamt')}</span><b style="color:var(--blue)">${_fmtBytes(stor.total_bytes)}</b></div>
+      <div><span>${_t('Datenbank')}</span><b>${fmtSize(stor.db_bytes)}</b></div>
+      <div><span>${_t('Dateien')}</span><b>${fmtSize(stor.files_bytes)}</b></div>
+      ${stor.trash_bytes ? `<div title="${_t('Gelöschte Dateien, die eine wiederhergestellte Sicherung noch braucht')}"><span>${_t('Papierkorb')}</span><b>${fmtSize(stor.trash_bytes)}</b></div>` : ''}
+      <div><span>${_t('Gesamt')}</span><b style="color:var(--blue)">${fmtSize(stor.total_bytes)}</b></div>
     </div>` : '';
 
   const nav = ST_NAV().map(([group, items]) => `<div class="st-nav-group">${group}</div>`
@@ -514,7 +506,7 @@ async function loadBackupList() {
       <span class="chip" style="flex-shrink:0">${esc(BACKUP_KIND_LABEL[b.kind] || b.kind)}</span>
       <div style="flex:1;min-width:200px">
         <div style="font-family:var(--mono);font-size:12.5px;color:var(--t1)">${esc(b.name)}</div>
-        <div style="font-size:12px;color:var(--t3);margin-top:1px">${fmtDate(b.modified_at)} · ${_fmtBytes(b.size)}${facts ? ' · ' + facts : ''}${ok ? '' : ' · <span style="color:var(--red)">' + _t('beschädigt') + '</span>'}</div>
+        <div style="font-size:12px;color:var(--t3);margin-top:1px">${fmtDate(b.modified_at)} · ${fmtSize(b.size)}${facts ? ' · ' + facts : ''}${ok ? '' : ' · <span style="color:var(--red)">' + _t('beschädigt') + '</span>'}</div>
       </div>
       <a class="btn btn-ghost btn-sm" href="/api/backups/${encodeURIComponent(b.name)}/download" download="${esc(b.name)}" title="${_t('Sicherung als Datei herunterladen')}">${_t('⬇ Herunterladen')}</a>
       ${ok ? `<button class="btn btn-ghost btn-sm" onclick="confirmRestoreBackup(${i})">${_t('Wiederherstellen')}</button>` : ''}
@@ -864,7 +856,7 @@ function _pollDataMove() {
 
     const pct = s.total_bytes ? Math.min(100, Math.round(s.copied_bytes / s.total_bytes * 100)) : (s.running ? 0 : 100);
     bar.style.width = pct + '%';
-    det.textContent = `${_MOVE_PHASES[s.phase] || s.phase} ${_fmtBytes(s.copied_bytes)} / ${_fmtBytes(s.total_bytes)} (${_t('{n} Dateien', { n: s.total_files })})`;
+    det.textContent = `${_MOVE_PHASES[s.phase] || s.phase} ${fmtSize(s.copied_bytes)} / ${fmtSize(s.total_bytes)} (${_t('{n} Dateien', { n: s.total_files })})`;
 
     if (s.running) return;
     clearInterval(timer);
@@ -1029,13 +1021,6 @@ async function renderFileIndex() {
   setLeftHeader(_t('Datei-Index'), `<button class="btn btn-ghost btn-sm" onclick="exportFileIndex()">${_t('&#x1F4CB; Als CSV')}</button>`);
   closeDetail();
   const { datasets, documents } = await api('/api/file-index');
-
-  const fmtSize = b => {
-    if (!b) return '—';
-    if (b < 1024) return b + ' B';
-    if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
-    return (b/1048576).toFixed(1) + ' MB';
-  };
 
   const dsRows = datasets.map(f => `
     <tr>

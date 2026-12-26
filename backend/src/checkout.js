@@ -14,7 +14,7 @@ const { PLM_CONFIG_PATH, loadConfig, saveConfig } = require('./konfig');
 const { run, get, all, runGetId, getSetting } = require('./datenbank');
 const { trashFile, guessType } = require('./dateien');
 const {
-  nextRev, itemSep, segAsm, segPrt, segDoc, firstRevLabel, nextItemSeq, nextPrtNumber
+  nextRev, firstRevLabel, nextItemNumber
 } = require('./nummern');
 const {
   getLatestRevision, getActiveRevision, syncItemFromActiveRev, deliveriesOfRevision,
@@ -449,14 +449,7 @@ router.post('/api/checkout/import', (req, res) => {
         return res.status(400).json({ error: 'Keine Datei im Checkout-Verzeichnis' });
       }
 
-      let item_number;
-      if (item_type === 'asm') {
-        item_number = project.number + itemSep() + segAsm() + itemSep() + nextItemSeq(project.id, 'asm');
-      } else if (item_type === 'doc') {
-        item_number = project.number + itemSep() + segDoc() + itemSep() + nextItemSeq(project.id, 'doc');
-      } else {
-        item_number = project.number + itemSep() + segPrt() + itemSep() + nextPrtNumber(project.id, null);
-      }
+      const item_number = nextItemNumber(project, item_type, null);
 
       const itemId = runGetId('INSERT INTO items (project_id,parent_id,item_type,item_number,name,description) VALUES (?,?,?,?,?,?)',
         [project.id, null, item_type, item_number, name, '']);

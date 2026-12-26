@@ -18,12 +18,12 @@ const router = express.Router();
 module.exports = {
   router, calculate, suggestPrice, marginOf, calcParams, laborRate, itemInputs, pricePerGram, findPrinter,
   orderItemInputs, orderItemCost, designCost, currentCalc, recordCalc, calcLocked, deleteCalcs, roundMoney,
-  recordPriceCalc, priceCalcs,
+  recordPriceCalc, priceCalcs, lastRawPurchase,
 };
 
 const { run, get, all, getSetting, runGetId, saveDb } = require('./datenbank');
 const { getActiveRevision } = require('./revisionsstand');
-const { rateForUser, getEffectiveWeight } = require('./kosten');
+const { stdHourlyRate, getEffectiveWeight } = require('./kosten');
 const { isAdminReq } = require('./historie');
 
 const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
@@ -94,7 +94,7 @@ function calcParams() {
 function laborRate(userId) {
   const u = userId ? get('SELECT name, hourly_rate FROM users WHERE id=?', [userId]) : null;
   if (u?.hourly_rate > 0) return { value: u.hourly_rate, source: 'user', label: u.name };
-  const std = rateForUser(null);
+  const std = stdHourlyRate();
   return std ? { value: std, source: 'std' } : { value: 0, source: null };
 }
 
@@ -161,12 +161,17 @@ function addBomChildren(out, sum, revId, mult, trail) {
 
 // Preis pro Gramm: Rohmaterial (letzter Wareneingang ÷ Spulengewicht), sonst das
 // Rohmaterial der Druckparameter, sonst der Filamentpreis aus der .3mf
+// Letzter Wareneingang mit Preis (Preis pro Lagereinheit, meist pro Spule) —
+// die einzige Stelle dafür: Kalkulation, Produktion und Lagerwert lesen hier
+function lastRawPurchase(rawMaterialId) {
+  return get(`SELECT unit_price, created_at FROM raw_material_movements WHERE raw_material_id=? AND type='in' AND unit_price IS NOT NULL
+    ORDER BY created_at DESC, id DESC LIMIT 1`, [rawMaterialId]) || null;
+}
 function pricePerGram(rawMaterialId, ps) {
   for (const id of [rawMaterialId, ps?.raw_material_id]) {
     if (!id) continue;
     const rm = get('SELECT id, name, weight_g FROM raw_materials WHERE id=?', [id]);
-    const mov = rm && get(`SELECT unit_price, created_at FROM raw_material_movements WHERE raw_material_id=? AND type='in' AND unit_price IS NOT NULL
-      ORDER BY created_at DESC, id DESC LIMIT 1`, [id]);
+    const mov = rm && lastRawPurchase(id);
     if (rm?.weight_g > 0 && mov?.unit_price != null) {
       return { value: mov.unit_price / rm.weight_g, source: 'purchase', label: rm.name, date: String(mov.created_at || '').slice(0, 10), raw_material_id: rm.id };
     }

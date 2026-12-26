@@ -238,7 +238,7 @@ function _renderRevisionCompare(c, only) {
 
   const metaRows = c.meta.filter(m => !only || m.changed).map(m => {
     const show = v => m.field === 'weight_g' ? val(v != null ? fmtN(v, 1) + ' g' : null)
-      : m.field === 'default_price' ? val(v != null ? fmtChf(v) : null)
+      : m.field === 'default_price' ? val(v != null ? fmtCHF(v) : null)
       : m.field.endsWith('_at') ? val(v && fmtDate(v)) : m.field === 'status' && v ? `${esc(v)} <span style="color:var(--t3)">${esc(PLM_ST_LABEL[v] || '')}</span>` : val(v);
     return tr(m.changed ? 'changed' : 'same', [esc(COMPARE_META_LABEL[m.field] || m.field), show(m.a), show(m.b), chip(m.changed ? 'changed' : 'same')]);
   });
@@ -286,6 +286,44 @@ function _docLogo(s, nameHtml) {
   if (!s.company_logo_at) return nameHtml;
   return `<img src="${location.origin}/api/settings/logo?v=${escHtml(String(s.company_logo_at))}" alt="${escHtml(s.company_name || '')}" style="display:block;max-height:60px;max-width:220px;margin-bottom:6px">
     ${s.company_name ? `<div style="font-size:13px;font-weight:600;color:#1f2937">${escHtml(s.company_name)}</div>` : ''}`;
+}
+
+// Briefkopf der Belege (Angebot, Auftrag, Rechnung, Lieferschein, Bestellung):
+// links die Firma, rechts Belegart, Nummer und Angaben — überall gleich gesetzt.
+// DOC_CSS sind die gemeinsamen Stile, jeder Beleg ergänzt nur seine eigenen.
+const DOC_COLOR = '#1d4ed8';
+const DOC_CSS = `body{font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#1f2937;margin:0;padding:36px}
+  .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:28px;padding-bottom:16px;border-bottom:2px solid ${DOC_COLOR}}
+  .company-name{font-size:22px;font-weight:700;color:${DOC_COLOR};letter-spacing:-0.5px}
+  .company-detail{font-size:13px;color:#6b7280;margin-top:2px;line-height:1.6}
+  .doc-label{font-size:28px;font-weight:700;color:#111827;margin-bottom:4px}
+  .doc-number{font-family:monospace;font-size:13px;color:${DOC_COLOR};margin-bottom:4px}
+  .meta{color:#6b7280;font-size:13px;line-height:1.7}
+  .addr-block{display:flex;gap:48px;margin:24px 0}
+  .addr-label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#9ca3af;margin-bottom:3px}
+  .badge{display:inline-block;background:#dbeafe;color:${DOC_COLOR};font-size:13px;padding:2px 8px;border-radius:20px;font-weight:600}
+  @media print{body{padding:16px}.header{margin-bottom:20px}}`;
+// Adresse in Zeilen; das eigene Land (Schweiz) steht nicht da
+function _docAddrLines(street, postal, city, country) {
+  return [street, [postal, city].filter(Boolean).join(' '), country && country !== 'Schweiz' ? country : ''].filter(Boolean);
+}
+const _docCompanyLines = s => _docAddrLines(s.company_street, s.company_postal_code, s.company_city, s.company_country);
+// meta: Zeilen rechts unter der Nummer (leere fallen weg), badge: Status darunter
+function _docHeaderHtml(s, label, number, meta, badge = '') {
+  const contact = [s.company_phone, s.company_email].filter(Boolean).map(v => escHtml(v)).join(' · ');
+  const detail = [..._docCompanyLines(s).map(l => escHtml(l)), contact, s.company_uid && escHtml(s.company_uid)].filter(Boolean);
+  return `<div class="header">
+  <div>
+    ${_docLogo(s, `<div class="company-name">${escHtml(s.company_name || '')}</div>`)}
+    <div class="company-detail">${detail.join('<br>')}</div>
+  </div>
+  <div style="text-align:right">
+    <div class="doc-label">${label}</div>
+    <div class="doc-number">${escHtml(number)}</div>
+    <div class="meta">${meta.filter(Boolean).join('<br>')}</div>
+    ${badge ? `<span class="badge">${badge}</span>` : ''}
+  </div>
+</div>`;
 }
 
 // Prüfprotokoll: Vorlage aus den Einstellungen (PLM-Tab), ohne Eintrag
@@ -416,9 +454,9 @@ function generateItemTemplate(type, opts = {}) {
       [_d('Klassifizierung'), item.classification],
       [_d('Gewicht'), revWeightTxt(item, rev)],
       [_d('Aussenmasse'), !dims.length ? null : dimsOne ? dims[0].txt : dims.map(d => d.name + ': ' + d.txt).join(' · '), !dimsOne],
-      [_d('Verkaufspreis'), revPrice(item, rev) != null ? fmtChf(revPrice(item, rev)) : null],
+      [_d('Verkaufspreis'), revPrice(item, rev) != null ? fmtCHF(revPrice(item, rev)) : null],
       [_d('Entwicklungszeit'), _fmtHours(item.dev_hours)],
-      ...(item.dev_cost != null ? [[_d('Entwicklungskosten'), fmtChf(item.dev_cost)]] : []),
+      ...(item.dev_cost != null ? [[_d('Entwicklungskosten'), fmtCHF(item.dev_cost)]] : []),
       [_d('Erstellt'), fmtDocD(item.created_at, null)],
       [_d('Quelle'), item.source_url, true],
     ]);
@@ -474,9 +512,9 @@ function generateItemTemplate(type, opts = {}) {
             <td>${escHtml(_dunit(b.unit))}</td>
           </tr>`;
           }).join('')}</tbody></table>` + kvTable([
-          [_d('Teilesumme'), bomTotal ? fmtChf(bomTotal) : null],
-          [_d('Normteilsumme'), stdTotal ? fmtChf(stdTotal) : null],
-          [_d('Gesamt'), (bomTotal + stdTotal) ? fmtChf(bomTotal + stdTotal) : null],
+          [_d('Teilesumme'), bomTotal ? fmtCHF(bomTotal) : null],
+          [_d('Normteilsumme'), stdTotal ? fmtCHF(stdTotal) : null],
+          [_d('Gesamt'), (bomTotal + stdTotal) ? fmtCHF(bomTotal + stdTotal) : null],
           [_d('Hinweis'), unpriced ? _d('{n} von {total} eigenen Teilen ohne Preis — Summe unvollständig', { n: unpriced, total: bom.length }) : null, true],
         ]);
       }
@@ -485,13 +523,13 @@ function generateItemTemplate(type, opts = {}) {
     const inv = item.inventory || [];
     if (inv.length) {
       body += `<div class="sec">${_d('Lagerbestand')}</div><table>
-        <thead><tr><th>${_d('Lagerartikel')}</th><th>${_d('SKU')}</th><th style="text-align:right">${_d('Bestand')}</th><th style="text-align:right">${_d('Minimum')}</th><th style="text-align:right">${_d('Preis')}</th></tr></thead>
+        <thead><tr><th>${_d('Lagerartikel')}</th><th>${_d('SKU')}</th><th style="text-align:right">${_d('Bestand')}</th><th style="text-align:right">${_d('Minimum')}</th><th style="text-align:right">${_d('Wert')}</th></tr></thead>
         <tbody>${inv.map(l => `<tr>
           <td>${escHtml(l.name)}</td>
           <td style="font-family:monospace;font-size:12px">${escHtml(l.sku||'')}</td>
           <td style="text-align:right;font-family:monospace">${fmtN(l.stock_qty||0, 1)} ${escHtml(_dunit(l.unit))}</td>
           <td style="text-align:right;font-family:monospace">${l.min_qty != null ? fmtN(l.min_qty, 1) : '—'}</td>
-          <td style="text-align:right;font-family:monospace">${l.price_per_unit != null ? fmtChf(l.price_per_unit) + '/' + escHtml(_dunit(l.unit)) : '—'}</td>
+          <td style="text-align:right;font-family:monospace">${l.unit_cost != null ? fmtCHF(l.unit_cost) + '/' + escHtml(_dunit(l.unit)) : '—'}</td>
         </tr>`).join('')}</tbody></table>`;
     }
 
@@ -730,11 +768,12 @@ function escHtml(s) {
   return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\n/g,'<br>');
 }
 
-// type: 'order-quote' (Auftrag in der Angebotsphase) oder 'invoice'.
-// Beide liefern dieselbe Datenform, deshalb reicht ein Renderer.
+// type: 'order-quote' (Angebot), 'order' (Auftrag zum Bestätigen) oder 'invoice'.
+// Alle liefern dieselbe Datenform mit fertigen Beträgen (d.amounts, gerechnet
+// wie überall im Server) — das PDF zeigt sie nur an.
 async function generateDoc(id, type) {
   const endpoint = type === 'order-quote' ? `/api/orders/${id}/order-quote-data`
-    : `/api/orders/${id}/invoice-data`;
+    : `/api/orders/${id}/invoice-data${type === 'order' ? '?doc=order' : ''}`;
   const d = await api(endpoint);
   const s = state.settings;
   const today = new Date().toLocaleDateString(_docLocale());
@@ -744,14 +783,6 @@ async function generateDoc(id, type) {
   const isOrderDoc = type === 'order';
   const docLabel = isQuote ? _d('Angebot') : isOrderDoc ? _d('Auftrag') : _d('Rechnung');
   const recipient = isQuote ? _d('Angebotsempfänger') : isOrderDoc ? _d('Auftraggeber') : _d('Rechnungsempfänger');
-  const color = '#1d4ed8';
-
-  // Company address block from settings
-  const companyLines = [
-    s.company_street,
-    [s.company_postal_code, s.company_city].filter(Boolean).join(' '),
-    s.company_country && s.company_country !== 'Schweiz' ? s.company_country : ''
-  ].filter(Boolean);
 
   const bankInfo = [
     s.bank_name,
@@ -765,28 +796,22 @@ async function generateDoc(id, type) {
     : isOrderDoc ? (s.order_footer || _d('Bitte prüfen Sie den Auftrag und senden Sie ihn bestätigt oder abgelehnt an uns zurück.'))
     : (s.invoice_footer || _d('Bitte begleichen Sie den Betrag gemäss Zahlungsbedingungen.'));
 
-  // Customer address
-  const custAddrLines = [
-    d.customer_street,
-    d.customer_postal_code && d.customer_city ? d.customer_postal_code + ' ' + d.customer_city : (d.customer_city||''),
-    d.customer_country && d.customer_country !== 'Schweiz' ? d.customer_country : ''
-  ].filter(Boolean);
+  const custAddrLines = _docAddrLines(d.customer_street, d.customer_postal_code, d.customer_city, d.customer_country);
 
   // fmtP: Zeilen und Zwischensummen genau; fmtPay nur für den Gesamtbetrag (5 Rappen)
   const fmtP = v => fmtCHF(v);
 
-  const hourlyRate = d.hourly_rate || 0;
+  const a = d.amounts;
   const hasDiscount = (d.discount_pct||0) > 0 || (d.positions||[]).some(p=>(p.discount_pct||0)>0);
   const cols = hasDiscount ? 5 : 4;
   const rows = (d.positions||[]).map(p => {
-    const lineTotal = p.quantity * p.unit_price * (1 - (p.discount_pct||0)/100);
     let html = '<tr style="border-bottom:1px solid #e5e7eb">'
       +'<td style="padding:8px 6px">'+escHtml(p.description)+(p.item_number?' <span style="font-size:13px;color:#6b7280">['+p.item_number+']</span>':'')
       +(p.notes?'<br><span style="font-size:13px;color:#9ca3af">'+escHtml(p.notes)+'</span>':'')+'</td>'
       +'<td style="padding:8px 6px;text-align:right">'+p.quantity+' '+_dunit(p.unit)+'</td>'
       +'<td style="padding:8px 6px;text-align:right">'+fmtP(p.unit_price)+'</td>'
       +(hasDiscount?(p.discount_pct?'<td style="padding:8px 6px;text-align:right;color:#d97706">'+p.discount_pct+'%</td>':'<td style="padding:8px 6px;text-align:right;color:#9ca3af">—</td>'):'')
-      +'<td style="padding:8px 6px;text-align:right;font-weight:600">'+fmtP(lineTotal)+'</td>'
+      +'<td style="padding:8px 6px;text-align:right;font-weight:600">'+fmtP(p.line_total)+'</td>'
       +'</tr>';
     if (p.sub_items && p.sub_items.length) {
       html += p.sub_items.map(s =>
@@ -802,63 +827,28 @@ async function generateDoc(id, type) {
     return html;
   }).join('');
 
-  // Document-level Arbeitszeit row (include_hours=true for both quotes and orders)
-  const quoteWorkHours = d.include_hours && (d.estimated_hours||0) > 0 ? parseFloat(d.estimated_hours) : 0;
-  const quoteWorkCost  = quoteWorkHours > 0 && hourlyRate > 0 ? quoteWorkHours * hourlyRate : 0;
-  const quoteWorkRow   = quoteWorkCost > 0
-    ? '<tr style="border-bottom:1px solid #e5e7eb">'
-      +'<td style="padding:8px 6px">' + _d('Arbeitszeit') + '</td>'
-      +'<td style="padding:8px 6px;text-align:right">'+fmtN(quoteWorkHours,2)+' h</td>'
-      +'<td style="padding:8px 6px;text-align:right">'+fmtP(hourlyRate)+'/h</td>'
-      +(hasDiscount?'<td style="padding:8px 6px;text-align:right;color:#9ca3af">—</td>':'')
-      +'<td style="padding:8px 6px;text-align:right;font-weight:600">'+fmtP(quoteWorkCost)+'</td>'
-      +'</tr>'
-    : '';
-
-  // Billable time entries (only for invoices/orders, not quotes)
-  const billableTime = !isQuote && !isOrderDoc && d.billable_time?.length ? d.billable_time : [];
-  // Satz pro Eintrag vom Server (Standard-Stundensatz)
-  const timeRows = billableTime.map(t => {
-    const hrs = parseFloat(t.hours) || 0;
-    const cost = hrs * (t.rate || 0);
-    return '<tr style="border-bottom:1px solid #e5e7eb">'
-      +'<td style="padding:8px 6px">'+(t.description||_d('Arbeitszeit'))+(t.date?' <span style="font-size:13px;color:#9ca3af">['+t.date+']</span>':'')+'</td>'
-      +'<td style="padding:8px 6px;text-align:right">'+fmtN(hrs,2)+' h</td>'
-      +'<td style="padding:8px 6px;text-align:right">'+fmtP(t.rate || 0)+'/h</td>'
+  // Arbeitszeit: geschätzt (include_hours) und auf der Rechnung die erfasste Zeit
+  const workRows = a.work.map(w => '<tr style="border-bottom:1px solid #e5e7eb">'
+      +'<td style="padding:8px 6px">'+escHtml(w.label)+(w.date?' <span style="font-size:13px;color:#9ca3af">['+w.date+']</span>':'')+'</td>'
+      +'<td style="padding:8px 6px;text-align:right">'+fmtN(w.hours,2)+' h</td>'
+      +'<td style="padding:8px 6px;text-align:right">'+fmtP(w.rate)+'/h</td>'
       +(hasDiscount?'<td style="padding:8px 6px"></td>':'')
-      +'<td style="padding:8px 6px;text-align:right;font-weight:600">'+fmtP(cost)+'</td>'
-      +'</tr>';
-  }).join('');
-  const timeTotal = billableTime.reduce((s, t) => s + (parseFloat(t.hours)||0) * (t.rate || 0), 0);
-  // Gesamtbetrag: Positionen + Arbeitszeit (geschätzt und erfasst), der Rabatt des
-  // Auftrags gilt für alles, darauf die MwSt. (wie orderInvoiceAmounts im Server)
-  const allWorkTotal = quoteWorkCost + timeTotal;
-  const orderPct = d.discount_pct || 0;
-  const workDiscount = allWorkTotal * orderPct / 100;
-  const workNet = allWorkTotal - workDiscount;
-  const workTaxExtra = d.include_tax ? workNet * (d.tax_rate || 0) / 100 : 0;
-  const grandTotal = (d.total || 0) + workNet + workTaxExtra;
-  const workRows = (quoteWorkCost > 0 ? '<div class="total-row"><span>' + _d('Arbeitszeit') + '</span><span>'+fmtP(quoteWorkCost)+'</span></div>' : '')
-    + (billableTime.length ? '<div class="total-row"><span>' + _d('Arbeitszeit (verrechenbar)') + '</span><span>'+fmtP(timeTotal)+'</span></div>' : '');
+      +'<td style="padding:8px 6px;text-align:right;font-weight:600">'+fmtP(w.total)+'</td>'
+      +'</tr>').join('');
+  const totalRow = (label, value, style = '') =>
+    `<div class="total-row"${style ? ` style="${style}"` : ''}><span>${label}</span><span>${value}</span></div>`;
 
   const html = `<!DOCTYPE html>
 <html lang="${_docLang()}">
 <head><meta charset="UTF-8"><title>${docLabel} ${d.number}</title>
 <style>
-  body{font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#1f2937;margin:0;padding:40px}
-  .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:40px}
-  .company-name{font-size:22px;font-weight:700;color:${color};letter-spacing:-0.5px}
-  .company-detail{font-size:13px;color:#6b7280;margin-top:2px;line-height:1.6}
-  .doc-label{font-size:28px;font-weight:700;color:#111827;margin-bottom:4px}
-  .meta{color:#6b7280;font-size:13px;line-height:1.7}
-  .addr-block{margin:30px 0;display:flex;gap:60px}
-  .addr-label{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#9ca3af;margin-bottom:4px}
+  ${DOC_CSS}
   table{width:100%;border-collapse:collapse;margin:20px 0}
   thead{background:#f9fafb}
   thead th{text-align:left;padding:10px 6px;font-size:13px;text-transform:uppercase;letter-spacing:0.5px;color:#6b7280;border-bottom:2px solid #e5e7eb}
   .totals{margin-left:auto;width:300px;margin-top:10px}
   .total-row{display:flex;justify-content:space-between;padding:5px 0;font-size:13px;border-bottom:1px solid #f3f4f6}
-  .total-gross{display:flex;justify-content:space-between;padding:10px 0;font-size:16px;font-weight:700;border-top:2px solid ${color};margin-top:4px;color:${color}}
+  .total-gross{display:flex;justify-content:space-between;padding:10px 0;font-size:16px;font-weight:700;border-top:2px solid ${DOC_COLOR};margin-top:4px;color:${DOC_COLOR}}
   .footer{margin-top:50px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:13px;color:#9ca3af}
   .confirm{margin-top:36px;padding:16px 18px;border:1px solid #d1d5db;border-radius:8px;page-break-inside:avoid}
   .confirm-title{font-weight:700;font-size:14px;margin-bottom:12px}
@@ -867,33 +857,16 @@ async function generateDoc(id, type) {
   .sign{display:flex;gap:40px}
   .sign > div{flex:1;font-size:12px;color:#6b7280}
   .sign-line{border-bottom:1px solid #374151;height:30px;margin-bottom:4px}
-  .badge{display:inline-block;background:#dbeafe;color:${color};font-size:13px;padding:2px 8px;border-radius:20px;font-weight:600}
-  @media print{body{padding:20px}}
 </style>
 </head>
 <body>
-<div class="header">
-  <div>
-    ${_docLogo(s, `<div class="company-name">${escHtml(s.company_name || '')}</div>`)}
-    <div class="company-detail">
-      ${companyLines.map(l => escHtml(l)).join('<br>')}
-      ${s.company_phone ? '<br>'+escHtml(s.company_phone) : ''}
-      ${s.company_email ? ' · '+escHtml(s.company_email) : ''}
-      ${s.company_uid   ? '<br>'+escHtml(s.company_uid)  : ''}
-    </div>
-  </div>
-  <div style="text-align:right">
-    <div class="doc-label">${docLabel}</div>
-    <div style="font-family:monospace;font-size:13px;color:${color}">${d.number}</div>
-    <div class="meta">
-      ${_d('Datum:')} ${today}<br>
-      ${isQuote && d.valid_until ? _d('Gültig bis:') + ' ' +fmtDocD(d.valid_until)+'<br>' : ''}
-      ${!isQuote && d.order_date ? _d('Auftragsdatum:') + ' ' +fmtDocD(d.order_date)+'<br>' : ''}
-      ${!isQuote && d.delivery_date ? _d('Lieferdatum:') + ' ' +fmtDocD(d.delivery_date)+'<br>' : ''}
-      ${d.payment_terms ? _d('Zahlung:') + ' ' +escHtml(d.payment_terms) : ''}
-    </div>
-  </div>
-</div>
+${_docHeaderHtml(s, docLabel, d.number, [
+  _d('Datum:') + ' ' + today,
+  isQuote && d.valid_until && _d('Gültig bis:') + ' ' + fmtDocD(d.valid_until),
+  !isQuote && d.order_date && _d('Auftragsdatum:') + ' ' + fmtDocD(d.order_date),
+  !isQuote && d.delivery_date && _d('Lieferdatum:') + ' ' + fmtDocD(d.delivery_date),
+  d.payment_terms && _d('Zahlung:') + ' ' + escHtml(d.payment_terms),
+])}
 
 <div class="addr-block">
   ${d.customer_name ? `<div>
@@ -924,18 +897,18 @@ async function generateDoc(id, type) {
     ${hasDiscount ? '<th style="text-align:right">' + _d('Rabatt') + '</th>' : ''}
     <th style="text-align:right">${_d('Total')}</th>
   </tr></thead>
-  <tbody>${rows || `<tr><td colspan="${cols}" style="padding:20px;text-align:center;color:#9ca3af">${_d('Keine Positionen')}</td></tr>`}${quoteWorkRow}${timeRows}</tbody>
+  <tbody>${rows || `<tr><td colspan="${cols}" style="padding:20px;text-align:center;color:#9ca3af">${_d('Keine Positionen')}</td></tr>`}${workRows}</tbody>
 </table>
 
 <div class="totals">
-  ${orderPct > 0
-    ? (allWorkTotal > 0 ? '<div class="total-row"><span>' + _d('Positionen') + '</span><span>'+fmtP(d.subtotal)+'</span></div>' + workRows : '')
-      + '<div class="total-row"><span>' + _d('Zwischentotal') + '</span><span>'+fmtP(d.subtotal + allWorkTotal)+'</span></div>'
-      + '<div class="total-row" style="color:#d97706"><span>' + _d('Rabatt') + ' '+orderPct+'%</span><span>-'+fmtP(d.discount_amount + workDiscount)+'</span></div>'
-      + '<div class="total-row"><span>' + _d('Netto') + '</span><span>'+fmtP(d.net + workNet)+'</span></div>'
-    : '<div class="total-row"><span>' + _d('Positionen Netto') + '</span><span>'+fmtP(d.net)+'</span></div>' + workRows}
-  ${d.include_tax ? '<div class="total-row"><span>MwSt. '+(d.tax_rate ?? 0)+'%</span><span>'+fmtP(d.tax_amount + workTaxExtra)+'</span></div>' : ''}
-  <div class="total-gross"><span>${_d('Gesamtbetrag')}</span><span>${fmtPay(grandTotal)}</span></div>
+  ${a.work.length ? totalRow(_d('Positionen'), fmtP(a.positions)) + totalRow(_d('Arbeitszeit'), fmtP(a.work_total)) : ''}
+  ${a.discount_pct > 0
+    ? totalRow(_d('Zwischentotal'), fmtP(a.subtotal))
+      + totalRow(_d('Rabatt') + ' ' + a.discount_pct + '%', '-' + fmtP(a.discount), 'color:#d97706')
+    : ''}
+  ${totalRow(_d('Netto'), fmtP(a.net))}
+  ${a.include_tax ? totalRow(_d('MwSt.') + ' ' + a.tax_rate + '%', fmtP(a.tax)) : ''}
+  <div class="total-gross"><span>${_d('Gesamtbetrag')}</span><span>${fmtPay(a.total)}</span></div>
 </div>
 
 ${isOrderDoc ? `<div class="confirm">
@@ -1132,15 +1105,7 @@ async function generateDeliveryDoc(id) {
   const s = state.settings;
   const today = new Date().toLocaleDateString(_docLocale());
 
-  const companyLines = [
-    s.company_street,
-    [s.company_postal_code, s.company_city].filter(Boolean).join(' ')
-  ].filter(Boolean);
-
-  const custAddrLines = [
-    d.customer_street,
-    d.customer_postal_code && d.customer_city ? d.customer_postal_code + ' ' + d.customer_city : (d.customer_city||'')
-  ].filter(Boolean);
+  const custAddrLines = _docAddrLines(d.customer_street, d.customer_postal_code, d.customer_city, d.customer_country);
 
   const itemsHtml = (d.items||[]).map((item, idx) => {
     const hasSettings = !!item.print_settings;
@@ -1164,41 +1129,18 @@ async function generateDeliveryDoc(id) {
 <html lang="${_docLang()}">
 <head><meta charset="UTF-8"><title>${_d('Lieferschein')} ${escHtml(d.number)}</title>
 <style>
-  body{font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#1f2937;margin:0;padding:32px}
-  .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:16px;border-bottom:2px solid #1d4ed8}
-  .company-name{font-size:20px;font-weight:700;color:#1d4ed8}
-  .doc-label{font-size:26px;font-weight:700;color:#111827;margin-bottom:4px}
-  .meta{color:#6b7280;font-size:13px;line-height:1.7}
-  .addr-block{display:flex;gap:48px;margin:20px 0 24px}
-  .addr-label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#9ca3af;margin-bottom:3px}
-  .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:13px;font-weight:600}
+  ${DOC_CSS}
   .sign-row{display:flex;gap:40px;margin-top:32px;padding-top:16px;border-top:1px solid #e5e7eb}
   .sign-box{flex:1;border-bottom:1px solid #9ca3af;padding-bottom:2px;font-size:13px;color:#6b7280;height:40px;display:flex;align-items:flex-end}
-  @media print{body{padding:16px}.header{margin-bottom:20px}}
 </style>
 </head>
 <body>
-<div class="header">
-  <div>
-    ${_docLogo(s, `<div class="company-name">${escHtml(s.company_name||'')}</div>`)}
-    <div style="font-size:13px;color:#6b7280;margin-top:2px;line-height:1.6">
-      ${companyLines.map(l=>escHtml(l)).join('<br>')}
-      ${s.company_phone?' · '+escHtml(s.company_phone):''}
-      ${s.company_email?' · '+escHtml(s.company_email):''}
-    </div>
-  </div>
-  <div style="text-align:right">
-    <div class="doc-label">${_d('Lieferschein')}</div>
-    <div style="font-family:monospace;font-size:13px;color:#1d4ed8;margin-bottom:4px">${escHtml(d.number)}</div>
-    <div class="meta">
-      ${_d('Erstellt:')} ${today}<br>
-      ${d.delivery_date?_d('Lieferdatum:') + ' ' +fmtDocD(d.delivery_date)+'<br>':''}
-      ${d.manufacture_date?_d('Herstellungsdatum:') + ' ' +fmtDocD(d.manufacture_date)+'<br>':''}
-      ${d.order_number?_d('Auftrag:') + ' ' +escHtml(d.order_number):''}
-    </div>
-    <span class="badge" style="background:#dbeafe;color:#1d4ed8;margin-top:4px">${_dSt('delivery', d.status)}</span>
-  </div>
-</div>
+${_docHeaderHtml(s, _d('Lieferschein'), d.number, [
+  _d('Erstellt:') + ' ' + today,
+  d.delivery_date && _d('Lieferdatum:') + ' ' + fmtDocD(d.delivery_date),
+  d.manufacture_date && _d('Herstellungsdatum:') + ' ' + fmtDocD(d.manufacture_date),
+  d.order_number && _d('Auftrag:') + ' ' + escHtml(d.order_number),
+], _dSt('delivery', d.status))}
 
 <div class="addr-block">
   ${d.customer_name?`<div>

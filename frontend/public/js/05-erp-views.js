@@ -5,12 +5,15 @@
 let _profitData = [];
 let _profitState = { sort: 'number', dir: 1, text: '', margin: '' };
 
-function _exportProfitCsv() {
+// Zeilen der Rentabilität wie in der Tabelle gefiltert und sortiert — der
+// CSV-Export nimmt dieselben
+function _profitRows() {
   const { sort, dir, text, margin, type, project, sold } = _profitState;
   const q = text.toLowerCase();
-  let rows = _profitData.filter(i => {
+  const rows = _profitData.filter(i => {
     if (q && !i.item_number.toLowerCase().includes(q) && !i.name.toLowerCase().includes(q)
-           && !i.project_number.toLowerCase().includes(q) && !(i.project_name||'').toLowerCase().includes(q)) return false;
+           && !i.project_number.toLowerCase().includes(q) && !(i.project_name||'').toLowerCase().includes(q)
+           && !(i.classification||'').toLowerCase().includes(q)) return false;
     if (type    && i.item_type !== type) return false;
     if (project && i.project_number !== project) return false;
     if (sold    && !(i.order_qty > 0)) return false;
@@ -19,13 +22,32 @@ function _exportProfitCsv() {
     if (margin === 'missing' && i.margin != null) return false;
     return true;
   });
-  const sortVal = i => ({
-    project: i.project_number, number: i.item_number, name: i.name,
-    cost: i.avg_calc_cost ?? -Infinity,
-    price: i.default_price ?? -Infinity, margin_pct: i.margin_pct ?? -Infinity,
-  })[sort] ?? '';
-  rows.sort((a, b) => { const av = sortVal(a), bv = sortVal(b); return dir * (typeof av === 'string' ? av.localeCompare(bv) : av - bv); });
 
+  const sortVal = i => ({
+    project:       i.project_number,
+    number:        i.item_number,
+    name:          i.name,
+    weight:        i.weight_g ?? -Infinity,
+    avg_price:     i.avg_calc_cost ?? -Infinity,
+    price:         i.avg_unit_price ?? -Infinity,
+    margin_pct:    i.margin_pct ?? -Infinity,
+    order_qty:     i.order_qty ?? -Infinity,
+    order_revenue: i.order_revenue ?? -Infinity,
+    theor_gain:    i.theor_gain ?? -Infinity,
+    dev_cost:      i.dev_cost ?? (i.dev_hours ? 0 : -Infinity),
+    sales_qty:     i.sales_qty || -Infinity,
+    full_unit_cost: i.full_unit_cost ?? -Infinity,
+    break_even_qty: i.break_even_qty === -1 ? Infinity : i.break_even_qty ?? -Infinity,
+  })[sort] ?? '';
+
+  return rows.sort((a, b) => {
+    const av = sortVal(a), bv = sortVal(b);
+    return dir * (typeof av === 'string' ? av.localeCompare(bv) : av - bv);
+  });
+}
+
+function _exportProfitCsv() {
+  const rows = _profitRows();
   const csvNum = v => v == null ? '' : String(v).replace('.', ',');
   const csvStr = s => '"' + String(s||'').replace(/"/g, '""') + '"';
   const lines = [
@@ -261,45 +283,11 @@ function _profitSortBy(col) {
 }
 
 function _renderProfitRows() {
-  const { sort, dir, text, margin, type, project, sold } = _profitState;
-  const q = text.toLowerCase();
+  const { sort, dir } = _profitState;
   const mc  = m => m == null ? 'var(--t3)' : m < 0 ? 'var(--red)' : m < 20 ? 'var(--amber)' : 'var(--green)';
   const mbg = m => m == null ? '' : m < 0 ? 'background:rgba(255,142,142,.06)' : m < 20 ? 'background:rgba(245,192,97,.06)' : '';
 
-  let rows = _profitData.filter(i => {
-    if (q && !i.item_number.toLowerCase().includes(q) && !i.name.toLowerCase().includes(q)
-           && !i.project_number.toLowerCase().includes(q) && !(i.project_name||'').toLowerCase().includes(q)
-           && !(i.classification||'').toLowerCase().includes(q)) return false;
-    if (type    && i.item_type !== type) return false;
-    if (project && i.project_number !== project) return false;
-    if (sold    && !(i.order_qty > 0)) return false;
-    if (margin === 'pos'     && !(i.margin != null && i.margin >= 0)) return false;
-    if (margin === 'neg'     && !(i.margin != null && i.margin < 0))  return false;
-    if (margin === 'missing' && i.margin != null) return false;
-    return true;
-  });
-
-  const sortVal = i => ({
-    project:       i.project_number,
-    number:        i.item_number,
-    name:          i.name,
-    weight:        i.weight_g ?? -Infinity,
-    avg_price:     i.avg_calc_cost ?? -Infinity,
-    price:         i.avg_unit_price ?? -Infinity,
-    margin_pct:    i.margin_pct ?? -Infinity,
-    order_qty:     i.order_qty ?? -Infinity,
-    order_revenue: i.order_revenue ?? -Infinity,
-    theor_gain:    i.theor_gain ?? -Infinity,
-    dev_cost:      i.dev_cost ?? (i.dev_hours ? 0 : -Infinity),
-    sales_qty:     i.sales_qty || -Infinity,
-    full_unit_cost: i.full_unit_cost ?? -Infinity,
-    break_even_qty: i.break_even_qty === -1 ? Infinity : i.break_even_qty ?? -Infinity,
-  })[sort] ?? '';
-
-  rows.sort((a, b) => {
-    const av = sortVal(a), bv = sortVal(b);
-    return dir * (typeof av === 'string' ? av.localeCompare(bv) : av - bv);
-  });
+  const rows = _profitRows();
 
   const arrow = col => sort === col ? (dir === 1 ? ' ▲' : ' ▼') : '';
   const th = (label, col, align='left', title='') =>

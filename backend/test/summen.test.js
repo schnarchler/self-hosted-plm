@@ -63,6 +63,7 @@ test('Ein Auftrag, überall derselbe Betrag', async () => {
   near(quote.amounts.net, 171, 'Angebot netto');
   near(quote.invoice_total, 184.68, 'Angebot total');
   assert.deepStrictEqual(quote.amounts.work.map(w => w.kind), ['estimated']);
+  near((await api(`/api/orders/${o.id}/order-quote-data`)).amounts.total, 184.68, 'Angebot PDF');
 
   // Bestätigt: + 0.5 h × 100 → (90 + 100 + 50) × 0.9 = 216, + 8 % = 233.28
   await api(`/api/orders/${o.id}`, 'PUT', { ...quote, status: 'CONFIRMED' });
@@ -71,6 +72,14 @@ test('Ein Auftrag, überall derselbe Betrag', async () => {
   assert.deepStrictEqual([a.positions, a.work_total, a.subtotal], [90, 150, 240]);
   near(a.discount, 24); near(a.net, 216); near(a.tax, 17.28); near(a.total, 233.28);
   near(d.invoice_total, a.total, 'Zahlung');
+
+  // Belege: Rechnung mit erfasster Zeit, Auftrag zum Bestätigen ohne
+  const inv = await api(`/api/orders/${o.id}/invoice-data`);
+  assert.deepStrictEqual(inv.amounts, a, 'Rechnung PDF');
+  assert.deepStrictEqual(inv.amounts.work.find(w => w.kind === 'time').label, 'Montage');
+  const ord = await api(`/api/orders/${o.id}/invoice-data?doc=order`);
+  assert.deepStrictEqual(ord.amounts.work.map(w => w.kind), ['estimated'], 'Auftrag PDF ohne erfasste Zeit');
+  near(ord.amounts.total, 184.68, 'Auftrag PDF');
 
   const inList = (await api('/api/orders')).find(x => x.id === o.id);
   near(inList.computed_total, a.total, 'Auftragsliste');

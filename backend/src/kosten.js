@@ -6,7 +6,7 @@ const router = express.Router();
 
 module.exports = {
   router, calcDevHours, keepTimeOfItem, keepTimeOfOrder, keepTimeOfProject, rejectPhantom, flatBom, rateForUser,
-  teRateSql, billableTimeOfOrder, billableOrderRate, projectHours, calcDevCost, devTimeByUser, projectTimeByUser, calcItemCost, getEffectiveWeight, revEffectiveWeight,
+  teRateSql, billableTimeOfOrder, stdHourlyRate, projectHours, calcDevCost, devTimeByUser, projectTimeByUser, calcItemCost, getEffectiveWeight, revEffectiveWeight,
   bomWeight,
 };
 
@@ -91,28 +91,28 @@ function flatBom(revId, cols = 'i.item_number, i.name, i.item_type', mult = 1, t
   }
   return [...out.values()];
 }
+// Standard-Stundensatz (Einstellungen) — der Kundensatz auf Belegen und der
+// Rückfall, wo eine Person keinen eigenen hat. null = keiner eingetragen.
+// Die einzige Stelle, die die Einstellung liest.
+function stdHourlyRate() {
+  const std = parseFloat(getSetting('hourly_rate', '0')) || 0;
+  return std > 0 ? std : null;
+}
 // Satz, der für eine neue Zeit dieser Person gilt: ihr eigener, sonst der Standard
 function rateForUser(userId) {
   const own = userId ? get('SELECT hourly_rate FROM users WHERE id=?', [userId])?.hourly_rate : null;
-  if (own > 0) return own;
-  const std = parseFloat(getSetting('hourly_rate', '0')) || 0;
-  return std > 0 ? std : null;
+  return own > 0 ? own : stdHourlyRate();
 }
 // Satz eines Zeiteintrags (te, u = users): der beim Erfassen festgehaltene.
 // Gab es damals keinen, gilt der heutige der Person bzw. der Standard.
 function teRateSql() {
-  const std = parseFloat(getSetting('hourly_rate', '0')) || 0;
-  return `COALESCE(NULLIF(te.hourly_rate, 0), NULLIF(u.hourly_rate, 0), NULLIF(${Number(std) || 0}, 0))`;
+  return `COALESCE(NULLIF(te.hourly_rate, 0), NULLIF(u.hourly_rate, 0), NULLIF(${stdHourlyRate() || 0}, 0))`;
 }
 // Verrechenbare Zeit eines Auftrags, zum Standard-Stundensatz (Kundensatz).
 // Der Satz der Person ist intern (Kosten) und kommt nicht auf die Belege.
 // rate null = kein Standard-Stundensatz, der Eintrag kommt nicht auf die Belege.
-function billableOrderRate() {
-  const std = parseFloat(getSetting('hourly_rate', '0')) || 0;
-  return std > 0 ? std : null;
-}
 function billableTimeOfOrder(orderId) {
-  const rate = billableOrderRate();
+  const rate = stdHourlyRate();
   return all(`SELECT * FROM time_entries WHERE order_id=? AND billable=1 AND deleted_at IS NULL ORDER BY date, id`, [orderId])
     .map(t => ({ ...t, rate }));
 }
@@ -129,35 +129,31 @@ function calcDevCost(itemId) {
   `, [itemId]);
   return { cost: row?.cost ?? null, unpriced_hours: row?.unpriced || 0 };
 }
-// Wer wie lange am Item (samt Stückliste) gearbeitet hat — für die Übersicht unter Zeiten
-function devTimeByUser(itemId) {
+// Zeit nach Person: hours im ganzen Bereich, own_hours direkt am Objekt, Kosten
+// zum Satz der Person. Ein Rechenweg für Teil und Projekt.
+function timeByUser(withSql, scopeSql, ownSql, params) {
   const rate = teRateSql();
-  return all(`${DEV_TREE_SQL}
+  return all(`${withSql}
     SELECT te.user_id, u.name AS user_name, u.color AS user_color, u.job_title AS user_job_title,
       SUM(te.hours) AS hours,
-      SUM(CASE WHEN te.item_id = ? THEN te.hours ELSE 0 END) AS own_hours,
+      SUM(CASE WHEN ${ownSql} THEN te.hours ELSE 0 END) AS own_hours,
       SUM(CASE WHEN ${rate} IS NOT NULL THEN te.hours * ${rate} END) AS cost,
       COALESCE(SUM(CASE WHEN ${rate} IS NULL THEN te.hours ELSE 0 END), 0) AS unpriced_hours
     FROM time_entries te
     LEFT JOIN users u ON u.id = te.user_id
-    WHERE te.item_id IN (SELECT item_id FROM tree)
+    WHERE te.deleted_at IS NULL AND ${scopeSql}
     GROUP BY te.user_id
-    ORDER BY hours DESC`, [itemId, itemId]);
+    ORDER BY hours DESC`, params);
+}
+// Wer wie lange am Item (samt Stückliste) gearbeitet hat — für die Übersicht unter Zeiten
+function devTimeByUser(itemId) {
+  return timeByUser(DEV_TREE_SQL, 'te.item_id IN (SELECT item_id FROM tree)', 'te.item_id = ?', [itemId, itemId]);
 }
 // Zeit am Projekt nach Person: direkt am Projekt (own_hours) und an allen
 // seinen Teilen — wie bei der Baugruppe samt Stückliste
 function projectTimeByUser(projectId) {
-  const rate = teRateSql();
-  return all(`SELECT te.user_id, u.name AS user_name, u.color AS user_color, u.job_title AS user_job_title,
-      SUM(te.hours) AS hours,
-      SUM(CASE WHEN te.project_id = ? THEN te.hours ELSE 0 END) AS own_hours,
-      SUM(CASE WHEN ${rate} IS NOT NULL THEN te.hours * ${rate} END) AS cost,
-      COALESCE(SUM(CASE WHEN ${rate} IS NULL THEN te.hours ELSE 0 END), 0) AS unpriced_hours
-    FROM time_entries te
-    LEFT JOIN users u ON u.id = te.user_id
-    WHERE te.deleted_at IS NULL AND (te.project_id = ? OR te.item_id IN (SELECT id FROM items WHERE project_id = ?))
-    GROUP BY te.user_id
-    ORDER BY hours DESC`, [projectId, projectId, projectId]);
+  return timeByUser('', '(te.project_id = ? OR te.item_id IN (SELECT id FROM items WHERE project_id = ?))',
+    'te.project_id = ?', [projectId, projectId, projectId]);
 }
 // Herstellkosten pro Stück eines Teils, ohne Auftrag: Material und Druck aus
 // den Druckparametern (eine Baugruppe aus ihrer Stückliste), dazu die Normteile.

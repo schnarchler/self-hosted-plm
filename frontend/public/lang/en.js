@@ -1647,6 +1647,11 @@ const I18N_EN = {
   '(BOM)': '(BOM)',
 
   // ── 07/05/04: Offertenrechner (Kalkulation im Angebot) ────────
+  'Wert': 'Value',
+  'Wert / Einheit': 'Value / unit',
+  'Einstandspreis': 'cost price',
+  'Lagerwert zu Kosten: eigene Teile mit Kalkulation zu den Herstellkosten, sonst zu diesem Preis': 'Stock valued at cost: own parts with a calculation at manufacturing cost, otherwise at this price',
+  'Einstandspreis / Einheit': 'Cost price / unit',
   // 06: Rechner im Preisdialog des Teils
   // 05: ein Total für den Auftrag (wie auf der Rechnung)
   'im Angebot noch nicht verrechnet': 'not yet billed in the quote',
@@ -2302,7 +2307,6 @@ const I18N_EN = {
   'Rabatt': 'Discount',
   'Keine Positionen': 'No lines',
   'Zwischentotal': 'Subtotal',
-  'Positionen Netto': 'Lines net',
   'Netto': 'Net',
   'Gesamtbetrag': 'Total amount',
   'Oben': 'Top',

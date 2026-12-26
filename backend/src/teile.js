@@ -12,7 +12,8 @@ const {
   calcDevHours, keepTimeOfItem, calcDevCost, calcItemCost, getEffectiveWeight, revEffectiveWeight,
   bomWeight
 } = require('./kosten');
-const { itemSep, segAsm, segPrt, segDoc, firstRevLabel, nextItemSeq, nextPrtNumber } = require('./nummern');
+const { withUnitCost } = require('./lager');
+const { firstRevLabel, nextItemNumber } = require('./nummern');
 const { canonicalClass, classFields, parseAttrs, cleanAttrs } = require('./klassifizierung');
 const {
   getLatestRevision, getActiveRevision, syncItemFromActiveRev, deliveriesOfRevision,
@@ -100,8 +101,8 @@ router.get('/api/items/:id', (req, res) => {
   // Fuer das Datenblatt: Entwicklungszeit (BOM-Rollup) und verknuepfter Lagerbestand
   item.dev_hours = calcDevHours(item.id);
   { const dc = calcDevCost(item.id); item.dev_cost = dc.cost; item.dev_hours_unpriced = dc.unpriced_hours; }
-  item.inventory = all(`SELECT id, name, sku, unit, stock_qty, min_qty, price_per_unit, notes
-    FROM inventory_items WHERE item_id=? ORDER BY name`, [item.id]);
+  item.inventory = all(`SELECT id, item_id, name, sku, unit, stock_qty, min_qty, price_per_unit, notes
+    FROM inventory_items WHERE item_id=? ORDER BY name`, [item.id]).map(withUnitCost);
   // Offene Änderungsanträge, die dieses Teil betreffen
   item.ecrs = all(`SELECT e.id, e.number, e.title, e.status FROM ecr_items ei JOIN ecrs e ON e.id=ei.ecr_id
     WHERE ei.item_id=? AND e.status IN ('OPEN','APPROVED','IN_WORK') ORDER BY e.id DESC`, [item.id]);
@@ -114,23 +115,7 @@ router.post('/api/projects/:projectId/items', (req, res) => {
   const project = get('SELECT * FROM projects WHERE id=?', [req.params.projectId]);
   if (!project) return res.status(404).json({ error: 'Projekt nicht gefunden' });
 
-  let item_number;
-  if (item_type === 'asm') {
-    item_number = project.number + itemSep() + segAsm() + itemSep() + nextItemSeq(project.id, 'asm');
-  } else if (item_type === 'doc') {
-    item_number = project.number + itemSep() + segDoc() + itemSep() + nextItemSeq(project.id, 'doc');
-  } else {
-    if (parent_id) {
-      const parent = get('SELECT * FROM items WHERE id=?', [parent_id]);
-      const asmMatch = parent ? parent.item_number.match(/-asm-(\d+)/) : null;
-      const asmNum = asmMatch ? asmMatch[1] : null;
-      item_number = asmNum
-        ? project.number + itemSep() + segAsm() + itemSep() + asmNum + itemSep() + segPrt() + itemSep() + nextPrtNumber(project.id, asmNum)
-        : project.number + itemSep() + segPrt() + itemSep() + nextPrtNumber(project.id, null);
-    } else {
-      item_number = project.number + itemSep() + segPrt() + itemSep() + nextPrtNumber(project.id, null);
-    }
-  }
+  const item_number = nextItemNumber(project, item_type, parent_id);
 
   // Klassifizierung ableiten statt abfragen: mit Quelle/Link ist es in aller
   // Regel ein Kaufteil, ohne ein Eigenteil. Leere Einstellung = keine Zuordnung.
@@ -263,16 +248,7 @@ router.post('/api/items/:id/copy', (req, res) => {
   // Nummer wie beim Anlegen; ein Teil einer Baugruppe bleibt im selben Projekt unter ihr
   const sameProject = project.id === src.project_id;
   const parentId = sameProject ? src.parent_id : null;
-  let item_number;
-  if (src.item_type === 'asm') item_number = project.number + itemSep() + segAsm() + itemSep() + nextItemSeq(project.id, 'asm');
-  else if (src.item_type === 'doc') item_number = project.number + itemSep() + segDoc() + itemSep() + nextItemSeq(project.id, 'doc');
-  else {
-    const parent = parentId ? get('SELECT item_number FROM items WHERE id=?', [parentId]) : null;
-    const asmNum = parent?.item_number.match(/-asm-(\d+)/)?.[1] || null;
-    item_number = asmNum
-      ? project.number + itemSep() + segAsm() + itemSep() + asmNum + itemSep() + segPrt() + itemSep() + nextPrtNumber(project.id, asmNum)
-      : project.number + itemSep() + segPrt() + itemSep() + nextPrtNumber(project.id, null);
-  }
+  const item_number = nextItemNumber(project, src.item_type, parentId);
   let newId, files = 0;
   tx(() => {
     newId = runGetId(`INSERT INTO items (project_id,parent_id,item_type,item_number,name,description,source_url,default_price,classification,attributes,phantom,weight_g,notes,${Object.keys(HINT_LABEL).join(',')})
@@ -548,23 +524,7 @@ router.put('/api/items/:id/move', (req, res) => {
   function moveTree(itemId, newParentId) {
     const it = get('SELECT * FROM items WHERE id=?', [itemId]);
     if (!it) return;
-    let newNum;
-    if (it.item_type === 'asm') {
-      newNum = targetProject.number + itemSep() + segAsm() + itemSep() + nextItemSeq(targetProject.id, 'asm');
-    } else if (it.item_type === 'doc') {
-      newNum = targetProject.number + itemSep() + segDoc() + itemSep() + nextItemSeq(targetProject.id, 'doc');
-    } else {
-      if (newParentId) {
-        const np = get('SELECT * FROM items WHERE id=?', [newParentId]);
-        const asmMatch = np ? np.item_number.match(/-asm-(\d+)/) : null;
-        const asmNum = asmMatch ? asmMatch[1] : null;
-        newNum = asmNum
-          ? targetProject.number + itemSep() + segAsm() + itemSep() + asmNum + itemSep() + segPrt() + itemSep() + nextPrtNumber(targetProject.id, asmNum)
-          : targetProject.number + itemSep() + segPrt() + itemSep() + nextPrtNumber(targetProject.id, null);
-      } else {
-        newNum = targetProject.number + itemSep() + segPrt() + itemSep() + nextPrtNumber(targetProject.id, null);
-      }
-    }
+    const newNum = nextItemNumber(targetProject, it.item_type, newParentId);
     run('UPDATE items SET project_id=?,parent_id=?,item_number=? WHERE id=?',
       [targetProject.id, newParentId, newNum, itemId]);
     all('SELECT id FROM items WHERE parent_id=?', [itemId]).forEach(c => moveTree(c.id, itemId));

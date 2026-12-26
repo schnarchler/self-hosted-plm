@@ -16,6 +16,8 @@ module.exports = { router, kpiReport };
 const { get, all } = require('./datenbank');
 const { orderInvoiceAmounts } = require('./auftraege');
 const { teRateSql } = require('./kosten');
+const { withUnitCost } = require('./lager');
+const { lastRawPurchase } = require('./kalkulation');
 const { openPayments, _today, _addDays } = require('./zahlungen');
 const { isAdminReq } = require('./historie');
 const { purchaseCostLines } = require('./einkauf');
@@ -101,17 +103,16 @@ function monthList(from, to, dates) {
   return out.slice(-MAX_MONTHS);
 }
 
-// Lagerwert heute: Lagerartikel zum erfassten Stückpreis, Rohmaterial zum
-// Preis des letzten Wareneingangs. Bestand ohne Preis zählt nicht mit.
+// Lagerwert heute, zu Kosten: Lagerartikel wie im Lager (withUnitCost), Rohmaterial
+// zum Preis des letzten Wareneingangs. Bestand ohne Wert zählt nicht mit.
 function stockValue() {
   let inventory = 0, raw = 0, unpriced = 0;
-  for (const i of all('SELECT stock_qty, price_per_unit FROM inventory_items WHERE stock_qty > 0')) {
-    if (i.price_per_unit > 0) inventory += i.stock_qty * i.price_per_unit; else unpriced++;
+  for (const i of all('SELECT stock_qty, price_per_unit, item_id FROM inventory_items WHERE stock_qty > 0').map(withUnitCost)) {
+    if (i.unit_cost > 0) inventory += i.stock_qty * i.unit_cost; else unpriced++;
   }
-  for (const r of all(`SELECT rm.stock_qty, (SELECT m.unit_price FROM raw_material_movements m
-      WHERE m.raw_material_id=rm.id AND m.type='in' AND m.unit_price IS NOT NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS price
-    FROM raw_materials rm WHERE rm.stock_qty > 0`)) {
-    if (r.price > 0) raw += r.stock_qty * r.price; else unpriced++;
+  for (const r of all('SELECT id, stock_qty FROM raw_materials WHERE stock_qty > 0')) {
+    const price = lastRawPurchase(r.id)?.unit_price;
+    if (price > 0) raw += r.stock_qty * price; else unpriced++;
   }
   return { value: inventory + raw, inventory, raw, unpriced };
 }

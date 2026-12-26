@@ -288,23 +288,23 @@ function renderLineItems(items, orderId, discountPct) {
           const costTotal = mc ? mc.total * i.quantity : null;
           const m = mc ? _liMargin(i.unit_price, i.discount_pct, mc.total, discountPct) : null;
           const breakdown = mc ? [
-            mc.material > 0 ? _t('Mat. {price}', { price: fmtChf(mc.material) }) : '',
-            mc.machine  > 0 ? _t('Druck {price}', { price: fmtChf(mc.machine) }) : '',
-            mc.scrap    > 0 ? _t('Ausschuss {price}', { price: fmtChf(mc.scrap) }) : '',
-            mc.work     > 0 ? _t('Arbeit {price}', { price: fmtChf(mc.work) }) : '',
-            mc.setup    > 0 ? _t('Rüsten {price}', { price: fmtChf(mc.setup) }) : '',
-            mc.std_parts > 0 ? _t('Normteile {price}', { price: fmtChf(mc.std_parts) }) : '',
-            mc.external > 0 ? _t('Fremd {price}', { price: fmtChf(mc.external) }) : '',
+            mc.material > 0 ? _t('Mat. {price}', { price: fmtCHF(mc.material) }) : '',
+            mc.machine  > 0 ? _t('Druck {price}', { price: fmtCHF(mc.machine) }) : '',
+            mc.scrap    > 0 ? _t('Ausschuss {price}', { price: fmtCHF(mc.scrap) }) : '',
+            mc.work     > 0 ? _t('Arbeit {price}', { price: fmtCHF(mc.work) }) : '',
+            mc.setup    > 0 ? _t('Rüsten {price}', { price: fmtCHF(mc.setup) }) : '',
+            mc.std_parts > 0 ? _t('Normteile {price}', { price: fmtCHF(mc.std_parts) }) : '',
+            mc.external > 0 ? _t('Fremd {price}', { price: fmtCHF(mc.external) }) : '',
           ].filter(Boolean).join(' + ') : '';
           // Kommt der Preis aus dem Rechner? Sonst „manuell“ mit dem Vorschlag im Tooltip
           const ci = i.calc_info;
           const priceTag = ci?.suggested_price != null ? (Math.abs((i.unit_price || 0) - ci.suggested_price) < 0.005
             ? `<span class="chip" style="font-size:10px;color:var(--green)" title="${_t('Preis aus dem Rechner')}">${_t('kalkuliert')}</span>`
-            : `<span class="chip" style="font-size:10px;color:var(--t3)" title="${_t('Vorschlag {price}', { price: fmtChf(ci.suggested_price) })}">${_t('manuell')}</span>`) : '';
+            : `<span class="chip" style="font-size:10px;color:var(--t3)" title="${_t('Vorschlag {price}', { price: fmtCHF(ci.suggested_price) })}">${_t('manuell')}</span>`) : '';
           const costHint = mc ? `<div style="font-size:11px;margin-top:3px;color:var(--t3)">
-            ${_t('Herst./Stk.:')} <span style="font-family:var(--mono)">${fmtChf(mc.total)}</span>${breakdown ? ` <span style="color:var(--t4)">(${breakdown})</span>` : ''}
-            ${i.quantity>1 ? ` · ${_t('Total:')} <span style="font-family:var(--mono)">${fmtChf(costTotal)}</span>` : ''}
-            ${m ? ` · ${_t('Marge:')} <span style="font-family:var(--mono);font-weight:600;color:${_marginColor(m)}">${fmtChf(m.margin * i.quantity)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</span>` : ''}
+            ${_t('Herst./Stk.:')} <span style="font-family:var(--mono)">${fmtCHF(mc.total)}</span>${breakdown ? ` <span style="color:var(--t4)">(${breakdown})</span>` : ''}
+            ${i.quantity>1 ? ` · ${_t('Total:')} <span style="font-family:var(--mono)">${fmtCHF(costTotal)}</span>` : ''}
+            ${m ? ` · ${_t('Marge:')} <span style="font-family:var(--mono);font-weight:600;color:${_marginColor(m)}">${fmtCHF(m.margin * i.quantity)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</span>` : ''}
             ${priceTag ? ' ' + priceTag : ''}${ci?.locked ? ` <span title="${_t('Kalkulation steht fest — Plan für die Nachkalkulation')}">🔒</span>` : ''}
           </div>` : '';
           return `<tr style="border-bottom:1px solid var(--line)" onclick="openLineItemModal(${orderId},${i.id})">
@@ -320,9 +320,9 @@ function renderLineItems(items, orderId, discountPct) {
               ${costHint}
             </td>
             <td style="padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap">${i.quantity} ${_unit(i.unit)}</td>
-            <td style="padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap">${fmtChf(i.unit_price)}</td>
+            <td style="padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap">${fmtCHF(i.unit_price)}</td>
             ${showDiscount?`<td style="padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px;color:var(--amber)">${i.discount_pct||0}%</td>`:''}
-            <td style="padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px">${fmtChf(lineTotal)}</td>
+            <td style="padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px">${fmtCHF(lineTotal)}</td>
             <td style="padding:7px 8px;white-space:nowrap">
               ${i.item_id?`<button class="btn btn-ghost btn-sm" style="font-size:13px;padding:2px 6px;margin-right:2px" onclick="event.stopPropagation();openInventoryDeductModal(${i.id},${i.item_id},${i.quantity},'${orderId}')">📦</button>`:''}
               <button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delLineItem(${i.id},${orderId})">✕</button>
@@ -361,9 +361,9 @@ function _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal) {
       ${_designSollIst(i, orderId)}
     </td>
     <td style="${cell}">${i.quantity} ${_unit(i.unit)}</td>
-    <td style="${cell}">${muted(fmtChf(i.unit_price))}</td>
+    <td style="${cell}">${muted(fmtCHF(i.unit_price))}</td>
     ${showDiscount ? `<td style="${cell};color:var(--amber)">${muted((i.discount_pct||0) + '%')}</td>` : ''}
-    <td style="${cell}">${muted(fmtChf(lineTotal))}</td>
+    <td style="${cell}">${muted(fmtCHF(lineTotal))}</td>
     <td style="padding:7px 8px;white-space:nowrap">
       <button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delLineItem(${i.id},${orderId})">✕</button>
     </td>
@@ -848,7 +848,7 @@ function openLineItemModal(orderId, itemId) {
   Promise.all(_liLoadPromises).then(() => {
     const prSel = document.getElementById('li-printer');
     if (prSel) prSel.innerHTML = '<option value="">' + _t('— kein Drucker —') + '</option>' +
-      (state.printers||[]).map(p => `<option value="${esc(p.name)}" data-cost="${p.cost_per_hour}">${esc(p.name)} (${fmtChf(p.cost_per_hour)}/h)</option>`).join('');
+      (state.printers||[]).map(p => `<option value="${esc(p.name)}" data-cost="${p.cost_per_hour}">${esc(p.name)} (${fmtCHF(p.cost_per_hour)}/h)</option>`).join('');
     if (li?.raw_material_id) _rmSetValue('li-rawmat', li.raw_material_id);
     if (li?.printer_name && prSel) prSel.value = li.printer_name;
     _calcLiCost();

@@ -148,7 +148,8 @@ async function openInventoryDetail(id) {
         ${item.rm_name?`<div><div class="ps-label">${_t('Rohmaterial')}</div><span style="color:var(--blue);cursor:pointer" onclick="gotoView('rawmaterials').then(()=>openRawMatDetail(${item.raw_material_id}))" title="${_t('Rohmaterial öffnen')}">🧵 ${esc(item.rm_name)}</span>${item.lot_number ? ` <span style="font-family:var(--mono);font-size:12px;color:var(--t3)">· ${_t('Lot')} ${esc(item.lot_number)}</span>` : ''}</div>`:''}
         <div><div class="ps-label">${_t('Bestand')}</div><span style="font-family:var(--mono);font-weight:600;color:${stockColor}">${fmtN(item.stock_qty,2)} ${_unit(item.unit)}${stockIcon}</span></div>
         <div><div class="ps-label">${_t('Mindestbestand')}</div>${item.min_qty>0?fmtN(item.min_qty,2)+' '+_unit(item.unit):'—'}</div>
-        ${item.price_per_unit!=null?`<div><div class="ps-label">${_t('Preis / Einheit')}</div><span style="font-family:var(--mono)">${fmtCHF(item.price_per_unit)}</span></div>`:''}
+        ${item.unit_cost!=null?`<div><div class="ps-label">${_t('Wert / Einheit')}</div><span style="font-family:var(--mono)">${fmtCHF(item.unit_cost)}</span>
+          <span style="font-size:12px;color:var(--t3)">${item.cost_source === 'calc' ? _t('Herstellkosten') : _t('Einstandspreis')}</span></div>`:''}
         ${item.linked_item_number?`<div style="grid-column:span 2"><div class="ps-label">${_t('PLM-Teil')}</div>
           <span style="font-family:var(--mono);font-size:13px;color:var(--blue);cursor:pointer" onclick="gotoPlmItem(${item.item_id})">${esc(item.linked_item_number)} – ${esc(item.linked_item_name||'')}</span>
         </div>`:''}
@@ -216,7 +217,7 @@ async function openInventoryModal(id) {
         <div class="fg"><label class="fl">${_t('Einheit')}</label><input id="inv-unit" class="fi" value="${esc(_unit(item?.unit))}"></div>
         <div class="fg"><label class="fl">${_t('Mindestbestand')}</label><input id="inv-min" type="number" min="0" step="0.01" class="fi" value="${item?.min_qty||0}"></div>
       </div>
-      <div class="fg"><label class="fl">${_t('Preis / Einheit')}</label><input id="inv-price" type="number" min="0" step="0.01" class="fi" placeholder="—" value="${item?.price_per_unit!=null?item.price_per_unit:''}"></div>
+      <div class="fg"><label class="fl" title="${_t('Lagerwert zu Kosten: eigene Teile mit Kalkulation zu den Herstellkosten, sonst zu diesem Preis')}">${_t('Einstandspreis / Einheit')}</label><input id="inv-price" type="number" min="0" step="0.01" class="fi" placeholder="—" value="${item?.price_per_unit!=null?item.price_per_unit:''}"></div>
       ${!id ? `<div class="fg"><label class="fl">${_t('Anfangsbestand')}</label><input id="inv-stock" type="number" min="0" step="0.01" class="fi" value="0"></div>` : ''}
       <div class="fg"><label class="fl">${_t('Notizen')}</label><textarea id="inv-notes" class="fs" rows="2" style="resize:vertical">${esc(item?.notes||'')}</textarea></div>
     </div>
@@ -249,7 +250,7 @@ function _invRawMatChanged(rmId) {
 }
 
 function searchInvPlmItem(q) {
-  itemSearch(q, 'inv-plm-results', i => selectInvPlmItem(i.id), { excludePhantom: true, price: true });
+  itemSearch(q, 'inv-plm-results', i => selectInvPlmItem(i.id), { excludePhantom: true, cost: true });
 }
 
 async function selectInvPlmItem(itemId) {
@@ -260,11 +261,6 @@ async function selectInvPlmItem(itemId) {
   document.getElementById('inv-plm-search').value = item.item_number + ' – ' + item.name;
   const nameEl = document.getElementById('inv-name');
   if (nameEl && !nameEl.value.trim()) nameEl.value = item.item_number + ' – ' + item.name;
-  const priceEl = document.getElementById('inv-price');
-  if (priceEl && !priceEl.value) {
-    const price = item.default_price ?? null;
-    if (price != null) priceEl.value = price;
-  }
 }
 
 async function saveInventoryItem(id) {
@@ -673,7 +669,7 @@ async function openRawMatDetail(id) {
                   : `<button id="artnr-${lotKey}" class="btn btn-ghost btn-sm" style="font-size:10px;padding:1px 5px;margin-left:6px;color:var(--t4)" onclick="assignRmArticleNr('${lotKey}')">${_t('+ Nr.')}</button>`}
               </span>
               <span style="font-family:var(--mono);font-size:13px;${depleted?'color:var(--t4)':'color:var(--t3)'};text-align:right">${fmtN(rem,0)} ${_unit(item.unit)}</span>
-              <span style="font-family:var(--mono);font-size:13px;${depleted?'color:var(--t4)':'color:var(--teal)'};text-align:right">${l.unit_price!=null?fmtChf(l.unit_price)+'/'+item.unit:'—'}</span>
+              <span style="font-family:var(--mono);font-size:13px;${depleted?'color:var(--t4)':'color:var(--teal)'};text-align:right">${l.unit_price!=null?fmtCHF(l.unit_price)+'/'+item.unit:'—'}</span>
               <button class="btn btn-ghost btn-sm" style="font-size:11px;padding:2px 6px" onclick="openRmPrintModal('${lotKey}')" title="${_t('Etikett drucken')}">🖶</button>
               ${l.id ? `<button class="btn btn-ghost btn-sm btn-icon" onclick="editLotRow(${l.id},'${esc(l.lot_number||'')}',${l.qty},${l.unit_price??'null'},'${esc(_unit(item.unit))}',${item.id})" title="${_t('Bearbeiten')}">✎</button>` : '<span></span>'}
             </div>`;
@@ -689,7 +685,7 @@ async function openRawMatDetail(id) {
           <td><span style="color:${m.type==='in'?'var(--green)':'var(--amber)'};font-size:13px;white-space:nowrap">${m.type==='in'?_t('↑ Eingang'):_t('↓ Ausgang')}</span></td>
           <td style="font-family:var(--mono);font-size:13px;text-align:right;color:${m.type==='in'?'var(--green)':'var(--amber)'};white-space:nowrap">${m.type==='in'?'+':'−'}${fmtN(m.qty,0)} ${_unit(item.unit)}</td>
           <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--t3);white-space:nowrap">${fmtN(m.balance??0,0)} ${_unit(item.unit)}</td>
-          <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--t3)">${m.unit_price!=null?fmtChf(m.unit_price):'—'}</td>
+          <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--t3)">${m.unit_price!=null?fmtCHF(m.unit_price):'—'}</td>
           <td style="font-family:var(--mono);font-size:11px;color:var(--t4)">${esc(m.lot_number||'—')}</td>
           <td style="font-size:13px;color:var(--t3)">${m.po_id
             ? `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();_gotoPo(${m.po_id})" title="${_t('Bestellung öffnen')}">${esc(m.notes)}</a>`
@@ -975,7 +971,7 @@ async function openRawMatAdjust(id, type) {
               const rem = l.remaining_qty ?? l.qty ?? 0;
               const depleted = rem <= 0;
               return `<option value="${esc(l.lot_number)}" ${depleted?'disabled':''} style="${depleted?'text-decoration:line-through;color:var(--t4)':''}">
-                ${esc(l.lot_number)} — ${_t('{n} verfügbar', { n: fmtN(rem,0) })}${l.unit_price!=null?' · '+fmtChf(l.unit_price):''}
+                ${esc(l.lot_number)} — ${_t('{n} verfügbar', { n: fmtN(rem,0) })}${l.unit_price!=null?' · '+fmtCHF(l.unit_price):''}
               </option>`;
             }).join('')}
           </select>

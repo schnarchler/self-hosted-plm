@@ -35,7 +35,7 @@ async function renderNormteile() {
         <span style="flex:1;font-size:13px">${esc(p.designation)}</span>
         ${p.manufacturer ? `<span style="font-size:11px;color:var(--t4)">${esc(p.manufacturer)}</span>` : ''}
         ${p.material ? `<span style="font-size:11px;color:var(--t4);font-family:var(--mono)">${esc(p.material)}</span>` : ''}
-        ${p.unit_price ? `<span style="font-size:11px;color:var(--t3);font-family:var(--mono)">${fmtChf(p.unit_price)}</span>` : ''}
+        ${p.unit_price ? `<span style="font-size:11px;color:var(--t3);font-family:var(--mono)">${fmtCHF(p.unit_price)}</span>` : ''}
       </div>`).join('')}`).join('');
   setLeftBody(html);
 }
@@ -50,7 +50,6 @@ async function openNormteilDetail(id) {
   const p = parts.find(x => x.id === id);
   if (!p) return;
 
-  const fmtSize = b => b < 1024 ? b+'B' : b < 1048576 ? (b/1024).toFixed(0)+'KB' : (b/1048576).toFixed(1)+'MB';
   const dsIcon = t => ({CAD:'📐',GCODE:'⚙',PDF:'📕',IMG:'🖼',DOC:'📄'}[t]||'📎');
 
   document.getElementById('dp-title').innerHTML =
@@ -75,7 +74,7 @@ async function openNormteilDetail(id) {
         ${p.size     ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Grösse')}</div><span style="font-family:var(--mono)">${esc(p.size)}</span></div>` : ''}
         ${p.material ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Material')}</div>${esc(p.material)}</div>` : ''}
         ${p.manufacturer ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Hersteller')}</div>${esc(p.manufacturer)}</div>` : ''}
-        ${p.unit_price!=null ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Stückpreis')}</div><span style="font-family:var(--mono)">${fmtChf(p.unit_price)}</span></div>` : ''}
+        ${p.unit_price!=null ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Stückpreis')}</div><span style="font-family:var(--mono)">${fmtCHF(p.unit_price)}</span></div>` : ''}
         ${p.weight_g!=null ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Gewicht')}</div><span style="font-family:var(--mono)">${fmtN(p.weight_g, 2)} g</span></div>` : ''}
       </div>
       ${p.name  ? `<div style="font-size:13px;color:var(--t3);margin-bottom:6px">${esc(p.name)}</div>` : ''}
@@ -310,7 +309,7 @@ async function generatePoDoc(id) {
   const today = new Date().toLocaleDateString(_docLocale());
   const total = (po.items||[]).reduce((sum, i) => sum + (i.unit_price != null ? i.quantity * i.unit_price : 0), 0);
 
-  const companyLines = [s.company_street, [s.company_postal_code, s.company_city].filter(Boolean).join(' ')].filter(Boolean);
+  const companyLines = _docCompanyLines(s);
 
   const supAddrLines = po.supplier_address ? po.supplier_address.split(/\r?\n/).filter(Boolean) : [];
 
@@ -325,36 +324,16 @@ async function generatePoDoc(id) {
   const html = `<!DOCTYPE html><html lang="${_docLang()}"><head><meta charset="UTF-8">
   <title>${_d('Bestellung')} ${escHtml(po.number)}</title>
   <style>
-    body{font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#1f2937;margin:0;padding:32px}
-    .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;padding-bottom:16px;border-bottom:2px solid #1d4ed8}
-    .company-name{font-size:20px;font-weight:700;color:#1d4ed8}
-    .doc-label{font-size:26px;font-weight:700;color:#111827;margin-bottom:4px}
-    .meta{color:#6b7280;font-size:13px;line-height:1.7}
-    .addr-label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#9ca3af;margin-bottom:3px}
+    ${DOC_CSS}
     table{width:100%;border-collapse:collapse}
     th{background:#f3f4f6;padding:7px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280;text-align:left;border-bottom:2px solid #e5e7eb}
     th.r{text-align:right}
-    @media print{body{padding:16px}}
   </style></head><body>
 
-  <div class="header">
-    <div>
-      ${_docLogo(s, `<div class="company-name">${escHtml(s.company_name||'')}</div>`)}
-      <div style="font-size:13px;color:#6b7280;margin-top:2px;line-height:1.6">
-        ${companyLines.map(l=>escHtml(l)).join('<br>')}
-        ${s.company_phone?'<br>'+escHtml(s.company_phone):''}
-        ${s.company_email?'<br>'+escHtml(s.company_email):''}
-      </div>
-    </div>
-    <div style="text-align:right">
-      <div class="doc-label">${_d('Bestellung')}</div>
-      <div style="font-family:monospace;font-size:14px;color:#1d4ed8;margin-bottom:4px">${escHtml(po.number)}</div>
-      <div class="meta">
-        ${_d('Datum:')} ${today}<br>
-        ${po.expected_date ? _d('Lieferdatum bis:') + ' <strong>' + fmtDocD(po.expected_date) + '</strong><br>' : ''}
-      </div>
-    </div>
-  </div>
+  ${_docHeaderHtml(s, _d('Bestellung'), po.number, [
+    _d('Datum:') + ' ' + today,
+    po.expected_date && _d('Lieferdatum bis:') + ' <strong>' + fmtDocD(po.expected_date) + '</strong>',
+  ])}
 
   <div style="display:flex;gap:48px;margin-bottom:28px">
     <div>

@@ -976,7 +976,7 @@ function openPriceModal(itemId) {
   ]).then(() => {
     const sel = document.getElementById('pm-printer');
     if (sel) sel.innerHTML = `<option value="">${_t('automatisch')}</option>` + (state.printers || [])
-      .map(p => `<option value="${esc(p.name)}">${esc(p.name)} (${fmtChf(p.cost_per_hour)}/h)</option>`).join('');
+      .map(p => `<option value="${esc(p.name)}">${esc(p.name)} (${fmtCHF(p.cost_per_hour)}/h)</option>`).join('');
     return rev ? api(`/api/revisions/${rev.id}/price-calcs`).catch(() => []) : [];
   }).then(calcs => {
     // Die zuletzt gespeicherte Rechnung wieder eintragen — so sieht man, was gerechnet wurde
@@ -1777,7 +1777,7 @@ async function applyDimRawMat(val) {
         ${prices.map(p => `
           <button class="btn btn-ghost" style="text-align:left;justify-content:space-between"
             onclick="set('dim-price','${p.unit_price}');_hideDynModal()">
-            <span style="font-family:var(--mono)">${fmtChf(p.unit_price)} / ${esc(unit)}</span>
+            <span style="font-family:var(--mono)">${fmtCHF(p.unit_price)} / ${esc(unit)}</span>
             <span style="font-size:11px;color:var(--t4)">${fmtD(p.created_at,'')}${p.notes?' · '+esc(p.notes):''}</span>
           </button>`).join('')}
         <button class="btn btn-ghost" style="text-align:left;color:var(--t4)"
@@ -1879,7 +1879,7 @@ function _showLotPicker(mat, lots) {
       <div style="display:flex;flex-direction:column;gap:6px">
         ${lots.map(l => {
           const rem = fmtN(l.remaining_qty ?? l.qty ?? 0, 0);
-          const price = l.unit_price != null ? fmtChf(l.unit_price)+'/'+mat.unit : '—';
+          const price = l.unit_price != null ? fmtCHF(l.unit_price)+'/'+mat.unit : '—';
           return `<button class="btn btn-ghost" style="text-align:left;justify-content:space-between;display:flex;gap:12px"
             onclick="_selectLot(${JSON.stringify(l).replace(/"/g,'&quot;')})">
             <span style="font-family:var(--mono)">${esc(l.lot_number)}</span>

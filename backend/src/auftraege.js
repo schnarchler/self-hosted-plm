@@ -13,7 +13,7 @@ module.exports = {
 
 const { saveDb, run, tx, get, all, runGetId, getSetting } = require('./datenbank');
 const { keepTimeOfOrder, billableTimeOfOrder, rejectPhantom, flatBom, calcDevHours, projectHours,
-  calcDevCost, projectTimeByUser, teRateSql } = require('./kosten');
+  calcDevCost, projectTimeByUser, teRateSql, stdHourlyRate } = require('./kosten');
 const { orderItemCost, designCost, recordCalc, currentCalc, calcLocked, deleteCalcs, calcParams, laborRate,
   roundMoney } = require('./kalkulation');
 const { normUnit, unitLabel, docText } = require('./einheiten');
@@ -577,21 +577,25 @@ router.put('/api/order-items/:id/move', (req, res) => {
 // Arbeitszeit (geschätzt und verrechenbar erfasst), MwSt. — total = Gesamtbetrag,
 // net = ohne MwSt. (Umsatz). Die einzige Stelle, die das rechnet: Liste, Detail,
 // Kunde, Projekt, Dashboard, Kennzahlen, Zahlungen und Belege lesen hier.
-function orderInvoiceAmounts(orderId) {
-  const o = get(`SELECT o.*, COALESCE(c.name, o.customer_name_free) AS customer_name
-    FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?`, [orderId]);
+// withTime: erfasste Zeit mitrechnen — sonst erst ab Bestätigung (im Angebot nicht).
+const CUSTOMER_COLS = `COALESCE(c.name, o.customer_name_free) AS customer_name, c.email AS customer_email,
+  c.street AS customer_street, c.postal_code AS customer_postal_code, c.city AS customer_city,
+  c.country AS customer_country, c.number AS customer_number`;
+function orderInvoiceAmounts(orderId, { withTime } = {}) {
+  const o = get(`SELECT o.*, ${CUSTOMER_COLS} FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?`, [orderId]);
   if (!o) return null;
-  o.positions = all(`SELECT oi.*, i.item_number FROM order_items oi LEFT JOIN items i ON i.id=oi.item_id
+  o.positions = all(`SELECT oi.*, i.item_number, i.item_type FROM order_items oi LEFT JOIN items i ON i.id=oi.item_id
     WHERE oi.order_id=? AND ${ON_DOCS} ORDER BY COALESCE(oi.position,oi.id), oi.id`, [o.id]);
   computeTotals(o);
-  const rate = parseFloat(getSetting('hourly_rate', '0')) || 0;
+  const rate = stdHourlyRate() || 0;
   const work = [];
   if (rate > 0 && o.include_hours && o.estimated_hours > 0)
     work.push({ kind: 'estimated', label: docText('Arbeitszeit'), hours: +o.estimated_hours, rate, total: o.estimated_hours * rate });
   // Erfasste Zeit zum Standard-Stundensatz (siehe billableTimeOfOrder)
-  if (o.status !== 'QUOTE') {
+  if (withTime ?? o.status !== 'QUOTE') {
     for (const t of billableTimeOfOrder(o.id)) if (t.rate > 0)
-      work.push({ kind: 'time', label: t.description || docText('Arbeitszeit'), hours: +t.hours || 0, rate: t.rate, total: (+t.hours || 0) * t.rate });
+      work.push({ kind: 'time', label: t.description || docText('Arbeitszeit'), date: t.date || null,
+        hours: +t.hours || 0, rate: t.rate, total: (+t.hours || 0) * t.rate });
   }
   // Der Rabatt des Auftrags gilt für alles, auch für die Arbeitszeit
   const workTotal = work.reduce((s, w) => s + w.total, 0);
@@ -600,17 +604,18 @@ function orderInvoiceAmounts(orderId) {
   const workTax = o.include_tax ? workNet * (o.tax_rate || 0) / 100 : 0;
   return { o, work, workTotal, workDiscount, workTax, net: o.net + workNet, total: o.total + workNet + workTax };
 }
-// Für die Ansicht: dieselben Beträge, zusammengefasst (Rabatt und MwSt. über alles)
-function orderAmounts(orderId) {
-  const a = orderInvoiceAmounts(orderId);
-  if (!a) return null;
+// Für Ansicht und Beleg: dieselben Beträge, zusammengefasst (Rabatt und MwSt. über alles)
+function amountsView(a) {
   const { o } = a;
   return {
-    positions: o.subtotal, work: a.work.map(({ kind, label, hours, rate, total }) => ({ kind, label, hours, rate, total })),
-    work_total: a.workTotal, subtotal: o.subtotal + a.workTotal,
+    positions: o.subtotal, work: a.work, work_total: a.workTotal, subtotal: o.subtotal + a.workTotal,
     discount_pct: o.discount_pct || 0, discount: o.discount_amount + a.workDiscount, net: a.net,
     include_tax: !!o.include_tax, tax_rate: o.tax_rate || 0, tax: o.tax_amount + a.workTax, total: a.total,
   };
+}
+function orderAmounts(orderId) {
+  const a = orderInvoiceAmounts(orderId);
+  return a && amountsView(a);
 }
 
 // -- NACHKALKULATION -------------------------------------------
@@ -623,7 +628,7 @@ function orderPostCalc(orderId) {
   const amounts = orderInvoiceAmounts(orderId);
   if (!amounts) return null;
   const { o } = amounts;
-  const stdRate = parseFloat(getSetting('hourly_rate', '0')) || 0;
+  const stdRate = stdHourlyRate() || 0;
   const orderDisc = 1 - (o.discount_pct || 0) / 100;
   const lineNet = oi => oi.quantity * oi.unit_price * (1 - (oi.discount_pct || 0) / 100) * orderDisc;
   const items = all(`SELECT oi.*, i.item_number FROM order_items oi LEFT JOIN items i ON i.id=oi.item_id
@@ -738,7 +743,8 @@ function attachSubItems(positions) {
 }
 
 function computeTotals(doc) {
-  doc.subtotal = doc.positions.reduce((s, p) => s + (p.quantity * p.unit_price * (1 - (p.discount_pct||0)/100)), 0);
+  for (const p of doc.positions) p.line_total = p.quantity * p.unit_price * (1 - (p.discount_pct||0)/100);
+  doc.subtotal = doc.positions.reduce((s, p) => s + p.line_total, 0);
   doc.discount_amount = doc.subtotal * (doc.discount_pct||0) / 100;
   doc.net = doc.subtotal - doc.discount_amount;
   doc.tax_amount = doc.include_tax ? doc.net * (doc.tax_rate||0) / 100 : 0;
@@ -834,43 +840,31 @@ router.post('/api/orders/:id/from-stock', (req, res) => {
   res.json(get('SELECT * FROM deliveries WHERE id=?', [delivId]));
 });
 
-// -- INVOICE DATA ----------------------------------------------
+// -- BELEGDATEN ------------------------------------------------
+// Angebot, Auftrag (zur Bestätigung) und Rechnung aus einer Quelle: Kopf mit
+// Kunde, Positionen mit Unterteilen und die Beträge wie orderInvoiceAmounts —
+// das PDF rechnet nichts selbst. Der Auftrag zur Bestätigung zeigt keine
+// erfasste Zeit, die kommt erst auf die Rechnung.
+function orderDocData(orderId, req, kind) {
+  const a = orderInvoiceAmounts(orderId, kind === 'invoice' ? {} : { withTime: false });
+  if (!a) return null;
+  const d = a.o;
+  attachSubItems(d.positions);
+  d.amounts = amountsView(a);
+  d.contact = orderContact(d, req);
+  if (kind === 'quote') d.quote_date = d.order_date;
+  return d;
+}
+// /invoice-data für Rechnung und (?doc=order) Auftrag, /order-quote-data fürs Angebot
 router.get('/api/orders/:id/invoice-data', (req, res) => {
-  const o = get(`SELECT o.*,c.name as customer_name,c.email as customer_email,
-    c.street as customer_street,c.postal_code as customer_postal_code,
-    c.city as customer_city,c.country as customer_country,c.number as customer_number
-    FROM orders o LEFT JOIN customers c ON o.customer_id=c.id WHERE o.id=?`, [req.params.id]);
-  if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
-  o.positions = all(`SELECT oi.*,i.item_number,i.item_type FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id
-    WHERE oi.order_id=? AND ${ON_DOCS} ORDER BY COALESCE(oi.position,oi.id),oi.id`, [o.id]);
-  attachSubItems(o.positions);
-  computeTotals(o);
-  // Auf der Rechnung nur Zeit mit Satz, wie im Total (orderInvoiceAmounts)
-  o.billable_time = billableTimeOfOrder(o.id).filter(t => t.rate > 0)
-    .map(t => ({ id: t.id, date: t.date, hours: t.hours, description: t.description, rate: t.rate }));
-  const hrRow = get("SELECT value FROM settings WHERE key='hourly_rate'");
-  o.hourly_rate = hrRow ? parseFloat(hrRow.value) || 0 : 0;
-  o.contact = orderContact(o, req);
-  res.json(o);
+  const d = orderDocData(+req.params.id, req, req.query.doc === 'order' ? 'order' : 'invoice');
+  if (!d) return res.status(404).json({ error: 'Nicht gefunden' });
+  res.json(d);
 });
-
-// Angebotsdaten aus einem Auftrag in der Phase QUOTE. Gleiche Form wie
-// /invoice-data, damit ein PDF-Renderer für beide Belege reicht.
 router.get('/api/orders/:id/order-quote-data', (req, res) => {
-  const o = get(`SELECT o.*,c.name as customer_name,c.email as customer_email,
-    c.street as customer_street,c.postal_code as customer_postal_code,
-    c.city as customer_city,c.country as customer_country,c.number as customer_number
-    FROM orders o LEFT JOIN customers c ON o.customer_id=c.id WHERE o.id=?`, [req.params.id]);
-  if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
-  o.quote_date = o.order_date;
-  o.positions = all(`SELECT oi.*,i.item_number,i.item_type FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id
-    WHERE oi.order_id=? AND ${ON_DOCS} ORDER BY COALESCE(oi.position,oi.id),oi.id`, [o.id]);
-  attachSubItems(o.positions);
-  computeTotals(o);
-  const hrRow = get("SELECT value FROM settings WHERE key='hourly_rate'");
-  o.hourly_rate = hrRow ? parseFloat(hrRow.value) || 0 : 0;
-  o.contact = orderContact(o, req);
-  res.json(o);
+  const d = orderDocData(+req.params.id, req, 'quote');
+  if (!d) return res.status(404).json({ error: 'Nicht gefunden' });
+  res.json(d);
 });
 
 // ==============================================================

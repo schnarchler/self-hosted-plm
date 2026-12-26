@@ -197,7 +197,7 @@ async function loadStats() {
 // Ein Baustein für jedes Feld „Teil suchen“: Treffer als Liste unter dem Feld
 // (resultsId), ein Klick oder Enter nimmt einen Treffer, pick(item) bekommt ihn.
 // opts: url ('/api/items-all' oder '/api/items-for-bom'), excludePhantom, filter(i),
-// limit, rev (Revision zeigen), price (Verkaufspreis, sonst Herstellkosten),
+// limit, rev (Revision zeigen), cost (Herstellkosten pro Stück),
 // sub(i) (Text rechts, sonst das Projekt), empty (Text ohne Treffer)
 const _itemSearchState = {};
 function itemSearch(q, resultsId, pick, opts = {}) {
@@ -231,7 +231,7 @@ function _itemSearchPick(resultsId, n) {
 }
 function _itemSearchRow(i, onclick, opts) {
   const rev = opts.rev && i.latest_revision;
-  const price = opts.price ? (i.default_price ?? i.manufacturing_cost?.total ?? null) : null;
+  const price = opts.cost ? (i.manufacturing_cost?.total ?? null) : null;
   const sub = opts.sub ? opts.sub(i) : i.project_name;
   return `<div class="pick-row" onclick="${onclick}">
     ${_itemChip(i.item_type, 16)}<span class="pick-num">${esc(i.item_number)}</span><span style="flex:1;min-width:0">${esc(i.name)}</span>
@@ -446,8 +446,14 @@ const fmtDT = (d, empty='—') => {
   const time = String(d).replace('T',' ').slice(11,16);
   return fmtD(d) + (time ? ' ' + time : '');
 };
-const fmtSize = b => { if(!b) return '—'; if(b<1024) return b+'B'; if(b<1048576) return (b/1024).toFixed(1)+'KB'; if(b<1073741824) return (b/1048576).toFixed(1)+'MB'; return (b/1073741824).toFixed(2)+'GB'; };
-const fmtChf = v => fmtCHF(parseFloat(v)||0);
+// Dateigrösse für Anzeigen: Dateien, Speicherplatz, Sicherungen
+function fmtSize(b) {
+  if (b == null || b === '') return '—';
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB';
+  return (b / 1073741824).toFixed(2) + ' GB';
+}
 
 async function copyText(text, okMsg = _t('Kopiert')) {
   try { await navigator.clipboard.writeText(text); toast(okMsg, 'ok'); }

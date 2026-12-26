@@ -4,7 +4,7 @@
 module.exports = {
   nextRev, nextCounter, padN, nextProjectNumber, nextCustomerNumber, nextOrderNumber,
   nextDeliveryNumber, nextSupplierNumber, nextPoNumber, itemSep, segAsm, segPrt, segDoc,
-  firstRevLabel, nextItemSeq, nextPrtNumber,
+  firstRevLabel, nextItemSeq, nextPrtNumber, nextItemNumber,
 };
 
 const datenbank = require('./datenbank');
@@ -87,4 +87,16 @@ function nextPrtNumber(projectId, asmNum) {
   const re = new RegExp(esc(sep) + esc(sp) + esc(sep) + '(\\d+)$');
   const nums = rows.map(r => { const m = r.item_number.match(re); return m ? parseInt(m[1]) : 0; });
   return String((nums.length ? Math.max(...nums) : 0) + 1).padStart(itemPad('prt'), '0');
+}
+// Nächste Teilenummer im Projekt: Baugruppe und Dokument fortlaufend, ein Teil
+// unter einer Baugruppe in deren Nummernkreis (z.B. P001-asm-002-prt-001), sonst frei.
+// Für Anlegen, Kopieren, Verschieben und den Checkout-Import.
+function nextItemNumber(project, type, parentId) {
+  const sep = itemSep(), pre = project.number + sep;
+  if (type === 'asm') return pre + segAsm() + sep + nextItemSeq(project.id, 'asm');
+  if (type === 'doc') return pre + segDoc() + sep + nextItemSeq(project.id, 'doc');
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const parent = parentId ? get('SELECT item_number FROM items WHERE id=?', [parentId]) : null;
+  const asmNum = parent?.item_number.match(new RegExp(esc(sep) + esc(segAsm()) + esc(sep) + '(\\d+)'))?.[1] || null;
+  return pre + (asmNum ? segAsm() + sep + asmNum + sep : '') + segPrt() + sep + nextPrtNumber(project.id, asmNum);
 }

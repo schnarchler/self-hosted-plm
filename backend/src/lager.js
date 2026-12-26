@@ -3,10 +3,10 @@
 const express = require('express');
 const router = express.Router();
 
-module.exports = { router };
+module.exports = { router, withUnitCost };
 
 const { run, tx, get, all, runGetId } = require('./datenbank');
-const { rejectPhantom } = require('./kosten');
+const { rejectPhantom, calcItemCost } = require('./kosten');
 const { normUnit, normInvCategory } = require('./einheiten');
 
 // „Geplant" sind nur Aufträge, die noch ans Lager gehen: in Arbeit, nicht
@@ -16,6 +16,17 @@ const STOCK_PLANNED_STATUSES = ['DRAFT', 'CONFIRMED'];
 const STOCK_PLANNED_SQL = STOCK_PLANNED_STATUSES.map(s => `'${s}'`).join(',');
 
 // Stock check for a PLM item: returns linked inventory item + planned qty in open orders
+// Lagerwert zu Kosten: ein eigenes Teil (mit PLM-Item) zu den Herstellkosten aus
+// der Kalkulation; ohne Kalkulation (z. B. Zukaufteil) und ohne PLM-Item zum
+// Einstandspreis. unit_cost null = unbekannt. Die einzige Stelle für den Wert
+// eines Lagerartikels — Lager, Teil und Kennzahlen lesen hier.
+function withUnitCost(inv) {
+  const calc = inv.item_id ? calcItemCost(inv.item_id)?.total : null;
+  inv.unit_cost = calc > 0 ? calc : inv.price_per_unit ?? null;
+  inv.cost_source = calc > 0 ? 'calc' : inv.unit_cost != null ? 'purchase' : null;
+  return inv;
+}
+
 router.get('/api/inventory/stock-check', (req, res) => {
   const { item_id } = req.query;
   if (!item_id) return res.json(null);
@@ -40,11 +51,9 @@ router.get('/api/inventory', (req, res) => {
     FROM inventory_items ii
     LEFT JOIN suppliers s ON ii.supplier_id=s.id
     LEFT JOIN items it ON ii.item_id=it.id`;
-  if (item_id) {
-    res.json(all(base + ' WHERE ii.item_id=? ORDER BY ii.category, ii.name', [parseInt(item_id)]));
-  } else {
-    res.json(all(base + ' ORDER BY ii.category, ii.name'));
-  }
+  const rows = item_id ? all(base + ' WHERE ii.item_id=? ORDER BY ii.category, ii.name', [parseInt(item_id)])
+    : all(base + ' ORDER BY ii.category, ii.name');
+  res.json(rows.map(withUnitCost));
 });
 
 router.post('/api/inventory', (req, res) => {
@@ -68,7 +77,7 @@ router.get('/api/inventory/:id', (req, res) => {
     WHERE ii.id=?`, [req.params.id]);
   if (!item) return res.status(404).json({ error: 'Nicht gefunden' });
   item.movements = all('SELECT * FROM inventory_movements WHERE item_id=? ORDER BY created_at DESC LIMIT 50', [item.id]);
-  res.json(item);
+  res.json(withUnitCost(item));
 });
 
 router.put('/api/inventory/:id', (req, res) => {

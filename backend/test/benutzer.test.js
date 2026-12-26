@@ -347,7 +347,7 @@ test('Stundensatz pro Person: Zeiten tragen die Person, das Datenblatt rechnet d
   await ok('/api/time-entries', { method: 'POST', body: { order_id: auftrag.id, hours: 1, billable: 1, user_id: ids.cleo, date: '2020-03-06' }, cookie: anna });
   await ok('/api/time-entries', { method: 'POST', body: { order_id: auftrag.id, hours: 3, billable: 0, date: '2020-03-07' }, cookie: ben });
   const inv = (await ok(`/api/orders/${auftrag.id}/invoice-data`, { cookie: anna })).body;
-  assert.deepStrictEqual(inv.billable_time.map(t => [t.hours, t.rate]), [[2, 100], [1, 100]]);
+  assert.deepStrictEqual(inv.amounts.work.filter(w => w.kind === 'time').map(w => [w.hours, w.rate]), [[2, 100], [1, 100]]);
   const od = (await ok(`/api/orders/${auftrag.id}`, { cookie: anna })).body;
   assert.ok(Math.abs(od.invoice_total - 300 * (1 + (od.include_tax ? od.tax_rate / 100 : 0))) < 0.001, 'Total wie auf der Rechnung');
   // Den Verrechnungssatz sehen alle — er steht ohnehin auf der Rechnung —, den Satz der Person nur Admins

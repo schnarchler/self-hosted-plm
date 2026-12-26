@@ -408,7 +408,7 @@ function _renderTreeNode(item, map, isRoot) {
 function _renderTreeRev(item, r) {
   const meta = [
     r.weight_g != null ? '⚖ ' + fmtN(r.weight_g, 1) + ' g' : '',
-    r.default_price != null ? fmtChf(r.default_price) : '',
+    r.default_price != null ? fmtCHF(r.default_price) : '',
   ].filter(Boolean).join(' · ');
   const sel = state.item?.id === item.id && state.activeRevId === r.id;
   return `<div class="tree-row tree-rev-row${sel ? ' selected' : ''}" data-rev-row="${r.id}"
@@ -982,7 +982,7 @@ function renderItemSheet(item, activeRevId) {
   // ein Weg zum Preis. Weicht der Preis ab, führt der Hinweis dorthin.
   const bomPriceTotal = item.item_type === 'asm' ? bomPriceSum(rev?.bom) : 0;
   const bomPriceBtn = bomPriceTotal > 0 && Math.abs(bomPriceTotal - (priceVal ?? 0)) > 0.005
-    ? ` <button class="btn btn-ghost btn-sm" style="padding:0 6px;font-size:12px" onclick="openPriceModal(${item.id})" title="${_t('Preis mit der Kalkulation und der Summe der Teilpreise vergleichen')}">${_t('Teile {price}', { price: fmtChf(bomPriceTotal) })}</button>`
+    ? ` <button class="btn btn-ghost btn-sm" style="padding:0 6px;font-size:12px" onclick="openPriceModal(${item.id})" title="${_t('Preis mit der Kalkulation und der Summe der Teilpreise vergleichen')}">${_t('Teile {price}', { price: fmtCHF(bomPriceTotal) })}</button>`
     : '';
 
   // Letzte gespeicherte Kalkulation des Preises: Datum, Tooltip mit den Zahlen, Klick öffnet sie
@@ -1008,11 +1008,11 @@ function renderItemSheet(item, activeRevId) {
     ]],
     [_t('Kaufmännisch'), [
       // Preis gehört zur Revision, braucht aber keine neue — ✏ auch bei freigegebenen Teilen
-      [_t('Verkaufspreis'), priceVal != null ? fmtChf(priceVal) : null, false,
+      [_t('Verkaufspreis'), priceVal != null ? fmtCHF(priceVal) : null, false,
         btnEdit('openPriceModal', _t('Verkaufspreis dieser Revision ändern (ohne neue Revision)')) + bomPriceBtn + _priceCalcNote(item, rev)],
       [_t('Entwicklungszeit'), _fmtHours(item.dev_hours)],
       // Nur mit Stundensatz (Person oder Standard); Stunden ohne Satz als Hinweis
-      ...(item.dev_cost != null ? [[_t('Entwicklungskosten'), fmtChf(item.dev_cost), false,
+      ...(item.dev_cost != null ? [[_t('Entwicklungskosten'), fmtCHF(item.dev_cost), false,
         item.dev_hours_unpriced > 0 ? ` <span style="font-size:12px;color:var(--amber)" title="${_t('Für diese Stunden ist weder bei der Person noch als Standard ein Stundensatz hinterlegt')}">${_t('+ {time} ohne Satz', { time: _fmtHours(item.dev_hours_unpriced) })}</span>` : '']] : []),
     ]],
   ]);
@@ -1067,9 +1067,9 @@ function renderItemSheet(item, activeRevId) {
           ${renderBomList(rev, item, true, { sheet: true })}
         </div>
         <div class="ps-grid">
-          ${_sheetCell(_t('Teilesumme'), bomTotal ? fmtChf(bomTotal) : null, { mono: true })}
-          ${_sheetCell(_t('Normteilsumme'), stdTotal ? fmtChf(stdTotal) : null, { mono: true })}
-          ${_sheetCell(_t('Gesamt'), (bomTotal + stdTotal) ? fmtChf(bomTotal + stdTotal) : null, { mono: true })}
+          ${_sheetCell(_t('Teilesumme'), bomTotal ? fmtCHF(bomTotal) : null, { mono: true })}
+          ${_sheetCell(_t('Normteilsumme'), stdTotal ? fmtCHF(stdTotal) : null, { mono: true })}
+          ${_sheetCell(_t('Gesamt'), (bomTotal + stdTotal) ? fmtCHF(bomTotal + stdTotal) : null, { mono: true })}
           ${_sheetCell(_t('Gewicht'), bw.total_g != null ? fmtN(bw.total_g, 1) + ' g' : null, { mono: true })}
         </div>
         ${(() => {
@@ -1107,7 +1107,7 @@ function renderItemSheet(item, activeRevId) {
               <div class="ds-name">${esc(l.name)}${l.sku ? ` <span style="color:var(--t3);font-family:var(--mono);font-size:11px">${esc(l.sku)}</span>` : ''}</div>
               <div class="ds-meta">${fmtN(l.stock_qty || 0, 1)} ${esc(_unit(l.unit))}${
                 l.min_qty != null ? ` · ${_t('Min')} ${fmtN(l.min_qty, 1)}` : ''}${
-                l.price_per_unit != null ? ` · ${fmtChf(l.price_per_unit)}/${esc(_unit(l.unit))}` : ''}</div>
+                l.unit_cost != null ? ` · ${fmtCHF(l.unit_cost)}/${esc(_unit(l.unit))}` : ''}</div>
             </div>
           </div>`;
         }).join('')}
@@ -1588,6 +1588,18 @@ const _bomWeightTag = b => b.weight_g != null
   ? `<span style="font-size:11px;font-family:var(--mono);color:var(--t4);flex-shrink:0" title="${_t('Gewicht pro Stück')}">⚖ ${fmtN(b.weight_g, 1)} g</span>`
   : `<span style="font-size:11px;color:var(--t4);flex-shrink:0;opacity:.6" title="${_t('Kein Gewicht — zählt nicht ins Baugruppengewicht')}">⚖ —</span>`;
 
+// Menge einer Position: gesperrt als Text, sonst als ganzzahliges Feld
+function _bomQtyHtml(b, locked, onchange) {
+  if (locked) return `<span class="bom-qty">${b.quantity} ${_unit(b.unit)}</span>`;
+  return `<span class="bom-qty" style="display:flex;align-items:center;gap:4px">
+      <input type="number" value="${Math.round(b.quantity)}" min="1" step="1"
+        style="width:52px;font-size:13px;font-family:var(--mono);text-align:right;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:2px 4px;color:var(--t1)"
+        onkeydown="if(event.key==='.'||event.key===','||event.key==='-')event.preventDefault()"
+        onchange="${onchange}" onclick="event.stopPropagation()">
+      <span style="font-size:13px;color:var(--t3)">${_unit(b.unit)}</span>
+    </span>`;
+}
+
 // sheet: im Datenblatt — nur lesen, ein Klick öffnet das Teil, ohne Summe der
 // Entwicklungszeit (steht dort unter „Allgemein“)
 function renderBomList(rev, item, locked, { sheet = false } = {}) {
@@ -1613,15 +1625,7 @@ function renderBomList(rev, item, locked, { sheet = false } = {}) {
       ${_bomRevBadge(b, locked, item.id, rev.id)}
       ${(b.dev_hours||0) > 0 ? `<span style="font-size:11px;font-family:var(--mono);color:var(--amber);flex-shrink:0" title="${_t('Entwicklungszeit')}">⏱ ${fmtN(b.dev_hours,2)} h</span>` : ''}
       ${_bomWeightTag(b)}
-      ${locked
-        ? `<span class="bom-qty">${b.quantity} ${_unit(b.unit)}</span>`
-        : `<span class="bom-qty" style="display:flex;align-items:center;gap:4px">
-            <input type="number" value="${Math.round(b.quantity)}" min="1" step="1"
-              style="width:52px;font-size:13px;font-family:var(--mono);text-align:right;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:2px 4px;color:var(--t1)"
-              onkeydown="if(event.key==='.'||event.key===','||event.key==='-')event.preventDefault()"
-              onchange="saveBomQty(${b.id},'${rev.id}',this.value,'${b.unit||'pcs'}',${item.id})" onclick="event.stopPropagation()">
-            <span style="font-size:13px;color:var(--t3)">${_unit(b.unit)}</span>
-           </span>`}
+      ${_bomQtyHtml(b, locked, `saveBomQty(${b.id},'${rev.id}',this.value,'${b.unit||'pcs'}',${item.id})`)}
       ${locked ? '' : `<button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delBom(${b.id},${item.id},${rev.id})">✕</button>`}
     </div>`).join('');
 
@@ -1638,15 +1642,7 @@ function renderBomList(rev, item, locked, { sheet = false } = {}) {
       <span class="bom-num" style="color:var(--t2)">${esc(b.designation)}</span>
       <span style="flex:1;font-size:13px;color:var(--t3)">${b.material ? esc(b.material) : ''}</span>
       ${_bomWeightTag(b)}
-      ${locked
-        ? `<span class="bom-qty">${b.quantity} ${_unit(b.unit)}</span>`
-        : `<span class="bom-qty" style="display:flex;align-items:center;gap:4px">
-            <input type="number" value="${Math.round(b.quantity)}" min="1" step="1"
-              style="width:52px;font-size:13px;font-family:var(--mono);text-align:right;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:2px 4px;color:var(--t1)"
-              onkeydown="if(event.key==='.'||event.key===','||event.key==='-')event.preventDefault()"
-              onchange="saveBomStdQty(${b.id},this.value,'${b.unit||'pcs'}')" onclick="event.stopPropagation()">
-            <span style="font-size:13px;color:var(--t3)">${_unit(b.unit)}</span>
-           </span>`}
+      ${_bomQtyHtml(b, locked, `saveBomStdQty(${b.id},this.value,'${b.unit||'pcs'}')`)}
       ${locked ? '' : `<button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delBomStd(${b.id},${item.id},${rev.id})">✕</button>`}
     </div>`).join('')}
     </div>` : '';

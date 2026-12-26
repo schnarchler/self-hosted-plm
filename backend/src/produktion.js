@@ -10,7 +10,7 @@ module.exports = { router, attachDeliveredRevision, setDeliveryStatus, positionC
 
 const { saveDb, run, tx, get, all, count, runGetId, getSetting } = require('./datenbank');
 const { rejectPhantom, getEffectiveWeight } = require('./kosten');
-const { calculate, findPrinter, laborRate, calcParams } = require('./kalkulation');
+const { calculate, findPrinter, laborRate, calcParams, pricePerGram } = require('./kalkulation');
 const { normUnit, unitLabel } = require('./einheiten');
 const { nextDeliveryNumber } = require('./nummern');
 const {
@@ -90,28 +90,11 @@ router.post('/api/deliveries', (req, res) => {
 });
 
 router.get('/api/deliveries/:id', (req, res) => {
-  const d = get(`SELECT d.*,c.name as customer_name,c.email as customer_email,
-    c.street as customer_street,c.postal_code as customer_postal_code,
-    c.city as customer_city,c.country as customer_country,c.number as customer_number,
-    o.number as order_number,o.title as order_title
-    FROM deliveries d
-    LEFT JOIN customers c ON d.customer_id=c.id
-    LEFT JOIN orders o ON d.order_id=o.id
-    WHERE d.id=?`, [req.params.id]);
-  if (!d) return res.status(404).json({ error: 'Nicht gefunden' });
   // Produktionsauftrag: Fertigungs- und Kundenhinweis — der Konstruktionshinweis
   // betrifft die Fertigung nicht
-  d.items = all(`SELECT di.*,i.item_number,i.item_type,i.name as item_name,i.short_code,
-    i.hint_production,i.hint_customer,
-    rm.name as rm_name, rm.material_type as rm_type, rm.color as rm_color
-    FROM delivery_items di LEFT JOIN items i ON di.item_id=i.id
-    LEFT JOIN raw_materials rm ON di.raw_material_id=rm.id
-    WHERE di.delivery_id=? ORDER BY di.position,di.id`, [d.id]);
+  const d = deliveryWithItems(+req.params.id, ['hint_production', 'hint_customer']);
+  if (!d) return res.status(404).json({ error: 'Nicht gefunden' });
   d.items.forEach(item => {
-    if (item.print_settings_json) {
-      try { item.print_settings = JSON.parse(item.print_settings_json); } catch {}
-    }
-    attachDeliveredRevision(item, d.status === 'DELIVERED');
     // Rabatt aus dem Auftrag: Position und ganzer Auftrag
     item.delivery_discount_pct = d.discount_pct || 0;
     item.net_price = deliveryNetPrice(item.unit_price, item.discount_pct, d.discount_pct);
@@ -250,15 +233,12 @@ function positionCost(di) {
   const d = get('SELECT order_id FROM deliveries WHERE id=?', [di.delivery_id]);
   const o = get('SELECT * FROM orders WHERE id=?', [oi?.order_id ?? d?.order_id ?? 0]);
   const printer = _positionPrinter(di);
-  const rm = di.raw_material_id && get('SELECT weight_g FROM raw_materials WHERE id=?', [di.raw_material_id]);
-  const mov = di.raw_material_id && get(`SELECT unit_price FROM raw_material_movements WHERE raw_material_id=? AND type='in' AND unit_price IS NOT NULL
-      ORDER BY created_at DESC, id DESC LIMIT 1`, [di.raw_material_id]);
   const r = calculate({
     qty,
     grams: _plannedGramsPerPiece(di, item)?.grams ?? 0,
     print_h: _plannedPrintHoursPerPiece(di) ?? 0,
     work_h: oi?.estimated_hours || 0, setup_h: oi?.setup_hours || 0,
-    price_per_g: rm?.weight_g > 0 && mov?.unit_price != null ? mov.unit_price / rm.weight_g : 0,
+    price_per_g: pricePerGram(di.raw_material_id).value,
     machine_rate: printer?.cost_per_hour > 0 ? printer.cost_per_hour : 0,
     labor_rate: laborRate(o?.contact_user_id).value,
     scrap_pct: calcParams().scrap_pct,
@@ -530,6 +510,15 @@ router.put('/api/delivery-items/:id/revision', (req, res) => {
 });
 
 router.get('/api/deliveries/:id/delivery-data', (req, res) => {
+  // Lieferschein geht an den Kunden: nur der Kundenhinweis, nie die internen
+  const d = deliveryWithItems(+req.params.id, ['hint_customer']);
+  if (!d) return res.status(404).json({ error: 'Nicht gefunden' });
+  res.json(d);
+});
+
+// Produktionsauftrag mit Kunde, Auftrag und Positionen — für die Ansicht und
+// den Lieferschein. hints: die Hinweise der Teile, die mitkommen.
+function deliveryWithItems(id, hints) {
   const d = get(`SELECT d.*,c.name as customer_name,c.email as customer_email,
     c.street as customer_street,c.postal_code as customer_postal_code,
     c.city as customer_city,c.country as customer_country,c.number as customer_number,
@@ -537,22 +526,22 @@ router.get('/api/deliveries/:id/delivery-data', (req, res) => {
     FROM deliveries d
     LEFT JOIN customers c ON d.customer_id=c.id
     LEFT JOIN orders o ON d.order_id=o.id
-    WHERE d.id=?`, [req.params.id]);
-  if (!d) return res.status(404).json({ error: 'Nicht gefunden' });
-  // Lieferschein geht an den Kunden: nur der Kundenhinweis, nie die internen
-  d.items = all(`SELECT di.*,i.item_number,i.item_type,i.name as item_name,i.short_code,i.hint_customer,
+    WHERE d.id=?`, [id]);
+  if (!d) return null;
+  d.items = all(`SELECT di.*,i.item_number,i.item_type,i.name as item_name,i.short_code,
+    ${hints.map(h => 'i.' + h).join(',')},
     rm.name as rm_name, rm.material_type as rm_type, rm.color as rm_color
     FROM delivery_items di LEFT JOIN items i ON di.item_id=i.id
     LEFT JOIN raw_materials rm ON di.raw_material_id=rm.id
     WHERE di.delivery_id=? ORDER BY di.position,di.id`, [d.id]);
-  d.items.forEach(item => {
+  for (const item of d.items) {
     if (item.print_settings_json) {
       try { item.print_settings = JSON.parse(item.print_settings_json); } catch {}
     }
     attachDeliveredRevision(item, d.status === 'DELIVERED');
-  });
-  res.json(d);
-});
+  }
+  return d;
+}
 
 // ── DRUCKDATEIEN IN EINEN ORDNER ──────────────────────────────
 // Alle Teile eines Produktionsauftrags zum Drucken: Kopien der Dateien in

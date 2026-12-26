@@ -29,7 +29,6 @@ function installGlobals() {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   global.fmtN = (v, d = 2) => (parseFloat(v) || 0).toFixed(d);
   global.fmtCHF = v => 'CHF ' + global.fmtN(v);
-  global.fmtChf = v => global.fmtCHF(parseFloat(v) || 0);
   global.fmtDate = d => (d ? '01.01.2026, 00:00' : '—');
   global.fmtD = d => d || '—';
   global.fmtDocD = global.fmtD;
@@ -934,13 +933,13 @@ test('Briefkopf: mit Logo das Logo und der Firmenname, ohne Logo wie bisher', ()
 
 test('Briefkopf: jedes Dokument mit Firmennamen zeigt auch das Logo', () => {
   // Jede Funktion, die ein eigenes Dokument (<!DOCTYPE html>) mit dem Firmennamen
-  // baut, nimmt den Briefkopf aus _docLogo — sonst fehlt dort das Logo
+  // baut, nimmt den Briefkopf aus _docLogo (direkt oder über _docHeaderHtml) — sonst fehlt dort das Logo
   const missing = [];
   for (const f of fs.readdirSync(path.join(FE, 'js')).filter(f => f.endsWith('.js'))) {
     const src = read('js/' + f);
     for (const m of src.matchAll(/^(?:async )?function (\w+)\([^)]*\) \{\n([\s\S]*?)^\}$/gm)) {
       const [, name, body] = m;
-      if (body.includes('<!DOCTYPE html>') && body.includes('company_name') && !body.includes('_docLogo(')) missing.push(`${f}: ${name}`);
+      if (body.includes('<!DOCTYPE html>') && body.includes('company_name') && !/_docLogo\(|_docHeaderHtml\(/.test(body)) missing.push(`${f}: ${name}`);
     }
   }
   assert.deepStrictEqual(missing, []);
