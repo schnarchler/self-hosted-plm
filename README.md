@@ -270,7 +270,8 @@ Implement (creates the revision to work in for each part) → Done.
 - Complete **history** of all changes (Navigation → History, exportable as CSV)
 
 ### ERP
-- Customer management (KD-0001)
+- Customer management (KD-0001) – the overview shows open quotes and orders and what the
+  customer ordered in the past (invoiced, declined, cancelled)
 - Customer can also be entered as free text
 - **Quote as an order phase**: one record instead of two (see below)
 - Orders with invoice PDF, including labour time as a line item (at the default hourly rate); the
@@ -359,7 +360,8 @@ button. Settings reopen on the page used last.
 - **General**: **Appearance** (language, font size, design), **Users** (user, superuser, admin;
   names in history and release; function, email, phone and hourly rate per person, shown as contact on quote, order and invoice; **⏱ Times**: which projects
   and orders someone worked on and for how long, by period), **Version** (running version, updates, what has changed)
-- **Data**: **Backup & export** (create, download and restore backups; export, file index),
+- **Data**: **Data overview** (how many projects, items, orders, files; database size, last
+  backup), **Backup & export** (create, download and restore backups; export, file index),
   **Storage location** (data path, moving the data)
 - **Company & documents**: **Company** (letterhead, logo, bank), **Documents & prices** (VAT, default
   hourly rate, document language, footers), **Receipts & labels**, **Numbering** (prefixes, digits, revision format)

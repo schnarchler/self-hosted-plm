@@ -164,7 +164,7 @@
 /* ── DESIGN „Helles Design" ──
    Echtes Light-Theme: weisse Flaechen, dunkle Schrift. Akzent- und Signalfarben
    sind abgedunkelt, damit sie als Schrift auf Weiss mindestens 4.5:1 erreichen.
-   Text auf --bg1 (#fff): 16.6 / 10.4 / 7.4 / 5.3, auf --bg3 noch >= 4.5:1. */
+   Text auf --bg1 (#fff): 16.9 / 10.8 / 7.4 / 5.8, auf --bg3 noch >= 4.5:1. */
 :root[data-theme="hell"] {
   color-scheme: light;
 
@@ -181,7 +181,7 @@
   --t1: #1a1d23;
   --t2: #383e49;
   --t3: #4f5664;
-  --t4: #646b78;
+  --t4: #5f6673;
 
   --grey-soft: rgba(100,110,125,.14);
 

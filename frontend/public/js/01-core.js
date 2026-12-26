@@ -470,7 +470,7 @@ function _renderRecent() {
     return `<button class="nav-item fs-md gap-6" style="padding:4px 12px 4px 16px" onclick="_openRecent(${JSON.stringify(r).replace(/"/g,'&quot;')})">
       <span class="fs-md shrink-0">${icon}</span>
       <span class="ellipsis ta-l grow">${esc(r.label)}</span>
-      ${r.sub ? `<span class="fs-md code c-t4 shrink-0">${esc(r.sub)}</span>` : ''}
+      ${r.sub ? `<span class="fs-md code c-t4 ellipsis" style="max-width:60%">${esc(r.sub)}</span>` : ''}
     </button>`;
   }).join('');
 }

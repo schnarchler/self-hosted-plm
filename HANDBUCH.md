@@ -110,7 +110,7 @@ ihn sich — die Adresse steht dann in der Adresszeile des Browsers auf dem PLM-
 > Einige Dinge gehen nur am PLM-PC selbst: Checkout-Verzeichnis ändern, Update installieren,
 > CAD-Programm und Slicer starten. Die Dateien eines Checkouts liegen ebenfalls dort.
 
-**Server beenden:** Oben rechts → **■ Beenden**. Bei aktiven Checkouts wird gefragt ob zuerst eingecheckt werden soll. Danach ist PLM für alle im Netz geschlossen.
+**Server beenden:** Oben rechts **☰** → **■ Server beenden**. Bei aktiven Checkouts wird gefragt ob zuerst eingecheckt werden soll. Danach ist PLM für alle im Netz geschlossen.
 
 ### Daten auf einem Netzlaufwerk (mehrere PCs)
 
@@ -195,7 +195,7 @@ Funktionen. Details stehen jeweils im verlinkten Kapitel.
 
 1. Im Part → Tab **Revisionen** → **+ Datei**
 2. Dateien ins Feld ziehen oder auswählen (mehrere gleichzeitig möglich). PLM benennt sie
-   einheitlich um, z. B. `0001-prt-001_rev1_001.stl`, und erkennt den Dateityp selbst
+   einheitlich um, z. B. `0001-prt-001_rev1.stl` (eine zweite STL derselben Revision `…_rev1_2.stl`), und erkennt den Dateityp selbst
    (STL/3MF/STEP → CAD, `.gcode` → GCODE, PDF, Bild …).
    **Bilder** (JPG, PNG, WebP): Beim Hochladen fragt PLM **Originalgrösse** oder **Komprimieren** und
    zeigt, wie gross die Bilder komprimiert wären. Komprimieren verkleinert auf höchstens 2500 px an
@@ -209,7 +209,7 @@ Funktionen. Details stehen jeweils im verlinkten Kapitel.
    nicht sauber gelesen: im **Datenblatt** neben **Druckparameter** auf **↻ Aus 3MF neu einlesen** —
    die Werte der neusten 3MF der Revision ersetzen dann die eingetragenen; was nicht in der Datei
    steht (z. B. Notizen), bleibt. Nur im Entwurf.
-4. **Gewicht** in Gramm eintragen: Tab **Datenblatt** → **Allgemein** → **✏** neben Gewicht. Es wird für die Preiskalkulation gebraucht.
+4. **Gewicht** in Gramm eintragen: Tab **Datenblatt** → **Gewicht & Masse** → **✏** neben Gewicht. Es wird für die Preiskalkulation gebraucht.
    Gewicht und Preis gelten für die gewählte Revision (siehe 6.9).
 
 ### 3.4 Freigeben
@@ -223,12 +223,12 @@ Funktionen. Details stehen jeweils im verlinkten Kapitel.
 ### 3.5 Kunde und Angebot
 
 1. Navigation → **Kunden** → **+ Kunde** → Name / Firma, Adresse → speichern
-2. Navigation → **Aufträge** → **+ Angebot**
-3. Bezeichnung und Kunde eingeben → speichern
+2. Navigation → **Aufträge** → **+ Auftrag** (oder beim Kunden **⋯ → + Angebot**)
+3. Bezeichnung und Kunde eingeben, Status **Angebot** → speichern
 4. **+ Position** → **PLM-Item verknüpfen** (Item-Nummer oder Name suchen), Menge eingeben.
    Mit Rohmaterial, Arbeitszeit und Druckzeit rechnet PLM einen Preis vor →
    **Als Preis übernehmen** (siehe 10).
-5. **📄 Angebot PDF** → im Browser drucken oder als PDF speichern und dem Kunden senden.
+5. **PDF** oben rechts → im Browser drucken oder als PDF speichern und dem Kunden senden.
 
 ### 3.6 Auftrag, Produktion, Lieferung, Rechnung
 
@@ -238,11 +238,11 @@ Funktionen. Details stehen jeweils im verlinkten Kapitel.
    **Produktion** des Auftrags. Dort Rohmaterial und Drucker je Position eintragen.
 3. Gefertigt → Status des Produktionsauftrags auf **Geliefert**. PLM schlägt vor, das verbrauchte
    Rohmaterial abzubuchen (**Abbuchen** oder **Nicht abbuchen**) und hält die gelieferte
-   Revision fest. **📄 Lieferschein** druckt den Lieferschein.
+   Revision fest. **Lieferschein** oben rechts im Produktionsauftrag druckt den Lieferschein.
 4. Sind alle Produktionsaufträge geliefert, steht der Auftrag auf **Geliefert**.
-5. **📄 Rechnung PDF** → danach fragt PLM, ob der Auftrag **als fakturiert markiert** werden soll.
+5. **PDF** oben rechts (nach dem Liefern ist das die Rechnung, sonst **⋯ → 📄 Rechnung PDF**) → danach fragt PLM, ob der Auftrag **als fakturiert markiert** werden soll.
 
-Ohne Angebot (Auftrag als **Entwurf** angelegt): **📄 Auftrag PDF** an den Kunden senden. Er kreuzt
+Ohne Angebot (Auftrag als **Entwurf** angelegt): **PDF** (der Auftrag zum Bestätigen) an den Kunden senden. Er kreuzt
 **bestätigt** oder **abgelehnt** an und schickt es zurück → **✓ Auftrag bestätigen** bzw.
 **Abgelehnt**.
 
@@ -254,7 +254,7 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  Logo  │  Suchfeld (Ctrl+K)  │ ? │ 💬 │ Name │ CAD │ ⬆ │ Beenden │  ← Topbar
+│  Logo  │  Suchfeld (Ctrl+K)        │ ⏱ │ ? │ 💬 │ Name │ ⬆ │ ☰ │  ← Topbar
 ├────────┼─────────────────────────────────────────────────────────┤
 │        │  Listenbereich                       │ Detail            │
 │  Nav   │  (links)                             │ (rechts)          │
@@ -273,12 +273,12 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 
 | Knopf | Funktion |
 |---|---|
+| **⏱** | Zeit erfassen oder Stoppuhr starten; läuft sie, steht hier die Zeit (siehe 6.14) |
 | **?** | Hilfe: dieses Handbuch, beim Kapitel zur gerade offenen Ansicht (auch mit **F1**) |
 | 💬 | Fehler melden oder Idee einreichen (ab zwei Personen, siehe 20) |
 | Name | Wer gerade arbeitet; Klick wechselt die Person (ab zwei Personen) |
-| **🖥 CAD** | Startet das CAD-Programm (siehe 20, CAD & Checkout) |
-| **⬆ Checkouts** | Übersicht aller ausgecheckten Items (siehe 9) |
-| **■ Beenden** | Server beenden |
+| **⬆ Checkouts** | Übersicht aller ausgecheckten Items (siehe 9) — nur sichtbar, solange etwas ausgecheckt ist |
+| **☰** | Weitere Aktionen: **🖥 CAD starten** (wenn eingerichtet, siehe 20, CAD & Checkout), **⬆ Checkouts** und **■ Server beenden** |
 
 **Befehlszeile im Suchfeld:** Mit zwei Buchstaben ohne Maus überall hin — wie die
 Transaktionscodes in SAP. **Ctrl+K** springt ins Suchfeld.
@@ -438,9 +438,9 @@ Revision im Status DFT und einen Kurzcode (siehe 6.8) — ausser einer virtuelle
 > Ein Teil, das in einer Baugruppe angelegt wird, steht damit noch **nicht** in deren Stückliste.
 > In die Stückliste kommt es über **+ Position hinzufügen** (siehe 6.10).
 
-**Ändern:** Item öffnen → **✏ Bearbeiten** (Name, Beschreibung, Quelle, Klassifizierung, Eigenschaften).
+**Ändern:** Item öffnen → **⋯** → **✏ Bearbeiten** (Name, Beschreibung, Quelle, Klassifizierung, Eigenschaften).
 Die **Beschreibung** gehört zur Revision: Sie gilt für die gewählte Revision, die anderen behalten ihren Text. Eine neue Revision übernimmt den Text der vorherigen. Mit **✏** neben der Beschreibung im Datenblatt lässt sie sich in jeder Revision ändern, auch wenn diese freigegeben ist. Die Änderung steht in der Historie.
-**Verschieben:** **↪** im Titel → **Zielprojekt** wählen → **Verschieben**. Die Nummer passt sich dem neuen Projekt an.
+**Verschieben:** **⋯** → **↪ In anderes Projekt verschieben** → **Zielprojekt** wählen → **Verschieben**. Die Nummer passt sich dem neuen Projekt an.
 **Kopieren / Variante:** Tab **Datenblatt** → unten bei **Varianten** → **⧉ Kopieren** → Name und Projekt wählen → **⧉ Anlegen**. Das neue Item bekommt eine neue Nummer und einen neuen Kurzcode und startet als erste Revision im Entwurf — mit dem Inhalt der angezeigten Revision: Gewicht, Preis, Beschreibung, Druckparameter, Stückliste (samt Normteilen), dazu Klassifizierung, Eigenschaften, Hinweise und Notizen. **Als Variante verknüpfen** (vorgewählt) legt es gleich in dieselbe Variantengruppe (siehe 6.15). **Dateien mitkopieren** ist aus — meist wird die Geometrie anders; mit Häkchen tragen die Dateien die neue Nummer im Namen.
 **Löschen:** Tab **Revisionen** → **🗑 Item löschen**. Freigegebene oder gelieferte Items nur unter **Einstellungen → Datensätze löschen**.
 
@@ -486,13 +486,12 @@ Für zugekaufte Kleinteile ohne eigene Konstruktion gibt es die **Normteile** (s
 
 | Tab | Inhalt |
 |---|---|
-| **Datenblatt** | Alles Wichtige auf einen Blick (siehe 6.6) |
+| **Datenblatt** | Alles Wichtige auf einen Blick (siehe 6.6); ganz unten die **Varianten** (siehe 6.15) |
 | **Revisionen** | Revisionen, Dateien, Stückliste, Freigabe |
-| **Historie** | Alle Änderungen an diesem Item |
-| **Zeiten** | Erfasste Arbeitszeit (siehe 6.14) |
 | **Verwendung** | In welchen Baugruppen das Item steckt (siehe 6.12) |
 | **Aufträge** | Produktionsaufträge und gelieferte Stände (siehe 12.3) |
-| **Varianten** | Verknüpfte Ausführungen (siehe 6.15) |
+| **Zeiten** | Erfasste Arbeitszeit (siehe 6.14) — nicht bei Dokumenten |
+| **Historie** | Alle Änderungen an diesem Item |
 
 **Revisionen-Tab:**
 - Verkaufspreis (VP) und Gewicht der gewählten Revision direkt inline editierbar
@@ -503,10 +502,19 @@ Für zugekaufte Kleinteile ohne eigene Konstruktion gibt es die **Normteile** (s
 - Freigabe-Workflow (siehe 8)
 - **Revision löschen** — nur für eine Revision im Entwurf, die nicht geliefert ist
 
-**Schaltflächen im Titel** (rechts):
-- **✏** — Name, Beschreibung, Quelle, Klassifizierung und Eigenschaften bearbeiten (solange keine Revision freigegeben ist)
-- **↪** — Item in ein anderes Projekt verschieben
-- **⇄** — Dieses Item mit einem anderen Item vergleichen
+**Kopf:** Oben Typ, Nummer und Projekt, darunter der Name mit der gewählten Revision und ihrem
+Status. Rechts:
+- **PDF** — Datenblatt oder Prüfprotokoll drucken, bei Baugruppen auch die Stückliste (siehe 6.16)
+- **⬇ Auschecken** bzw. **⬆ Einchecken** (siehe 9) — nicht bei Dokumenten
+- **⋯** — das Seltene: **✏ Bearbeiten** (Name, Beschreibung, Quelle, Klassifizierung und
+  Eigenschaften, solange keine Revision freigegeben ist), **↪ In anderes Projekt verschieben**,
+  **⇄ Mit anderem Item vergleichen** (siehe 6.17), **⌗ Mindmap** (siehe 6.13) und
+  **⚠ Hinweis hinzufügen** (siehe 6.7)
+
+**Projektbaum:** Links steht jedes Item als Kästchen wie in der Teileliste — oben der Name mit
+Status-Kürzel (DFT, REV, REL, ECO, OBS; Darüberfahren zeigt den ausgeschriebenen Status) und
+**CO**, wenn es ausgecheckt ist; darunter Nummer und Kurzcode. Unten in der Spalte erklärt eine
+Legende die Kürzel. Baugruppen klappen mit **▶** ihre Stückliste auf.
 
 **Revisionen im Projektbaum:** Hat ein Item mehr als eine Revision, lässt es sich im Baum links mit **▶** aufklappen — wie eine Baugruppe. Jede Revision steht mit Status, Gewicht und Preis darunter; ein Klick öffnet das Item in genau dieser Revision. Bei Baugruppen stehen die Revisionen über der Stückliste.
 
@@ -583,7 +591,7 @@ Zeichen, die klein gedruckt leicht verwechselt werden: `0 O Q`, `1 I L`, `2 Z`, 
 
 ### 6.9 Gewicht
 
-Das Gewicht eines Parts wird im Tab **Datenblatt** unter **Allgemein** mit **✏** eingetragen (in Gramm), ebenso der Verkaufspreis. Bei einer Baugruppe steht neben dem Preis **BOM … übernehmen**, um die Summe der Stückliste als Preis zu setzen. Es wird für die automatische Materialkostenkalkulation in Angeboten verwendet.
+Das Gewicht eines Parts wird im Tab **Datenblatt** unter **Gewicht & Masse** mit **✏** eingetragen (in Gramm), der Verkaufspreis unter **Kaufmännisch**. Bei einer Baugruppe steht neben dem Preis **BOM … übernehmen**, um die Summe der Stückliste als Preis zu setzen. Es wird für die automatische Materialkostenkalkulation in Angeboten verwendet.
 
 Gewicht und Verkaufspreis gehören zur **Revision**. Eine neue Revision (auch über ECO oder Check-in) übernimmt beide Werte der bisherigen; danach lassen sie sich in der neuen Revision ändern, ohne dass die alte ihren Wert verliert — z. B. wenn ein optimiertes Teil leichter wird. Das **Gewicht** ist nur in der aktuell offenen Revision änderbar: der neusten, solange sie nicht in Review, freigegeben, veraltet oder geliefert ist. Ältere und gesperrte Revisionen zeigen ihr Gewicht mit 🔒 — ein neues Gewicht kommt dort über eine neue Revision. Der **Verkaufspreis** ist kaufmännisch und bleibt in jeder Revision änderbar. Jede Änderung steht in der Historie mit Revision, alt → neu. Angebote, Aufträge, Listen und Kalkulation verwenden die Werte der aktiven Revision (die freigegebene, sonst die neuste). Der **Revisionsvergleich** zeigt Gewicht und Preis mit.
 
@@ -628,7 +636,7 @@ Die Ansicht gruppiert nach Baugruppe: Pro Baugruppe werden alle Revisionen aufge
 
 ### 6.13 Mindmap
 
-**⌗ Mindmap** im Datenblatt zeigt die Abhängigkeiten als Graph:
+**⌗ Mindmap** (Item öffnen → **⋯** oben rechts) zeigt die Abhängigkeiten als Graph:
 
 ```
 Baugruppen, die es verwenden  ──►  [ Item ]  ──►  Teile, aus denen es besteht
@@ -724,7 +732,7 @@ Items, die in mehreren Ausführungen existieren (z.B. `Halterung M3`, `Halterung
 
 ### 6.16 Dokumentvorlagen
 
-**📄 Als PDF…** im Datenblatt öffnet das Vorlagen-Modal:
+**PDF** oben rechts im Item öffnet die Auswahl der Vorlagen:
 
 | Vorlage | Inhalt |
 |---------|--------|
@@ -736,7 +744,7 @@ Klick auf eine Vorlage öffnet ein Druckfenster im Browser → **Drucken** oder 
 
 ### 6.17 Itemvergleich
 
-**⇄** (Vergleich-Symbol im Titel) öffnet die Vergleichsansicht.
+**⋯** → **⇄ Mit anderem Item vergleichen** öffnet die Vergleichsansicht.
 
 1. Erstes Item ist bereits vorgewählt
 2. Zweites Item suchen → **Vergleichen**
@@ -756,7 +764,7 @@ Revisionen-Tab → **⇄ Revisionen vergleichen** (erscheint ab zwei Revisionen)
 
 ### 6.19 Klassifizierung
 
-Farbige Chips im Projektbaum und in der Detailansicht, z. B. Eigenteil, Kaufteil. Gesetzt unter
+Farbige Chips im Datenblatt unter **Einordnung**, z. B. Eigenteil, Kaufteil. Gesetzt unter
 **✏ Bearbeiten** am Item. Neue Items werden anhand der Quelle automatisch als Eigen- oder Kaufteil
 eingestuft (Vorgabe unter Einstellungen → Klassifizierungen). Je Klassifizierung lassen sich **Eigenschaften**
 festlegen (Werkstoff, Oberfläche …), die dann am Item ausgefüllt werden. Konfiguration siehe 20,
@@ -960,7 +968,7 @@ Rückfrage mit allen Dateinamen auch diese Dateien — nur am PC, auf dem PLM l�
 
 ### Angebot anlegen
 
-Ein Angebot ist die erste **Phase eines Auftrags** — kein eigener Datensatz. Navigation → Aufträge → **+ Angebot** (oder **+ Auftrag** mit Status **Angebot**).
+Ein Angebot ist die erste **Phase eines Auftrags** — kein eigener Datensatz. Navigation → Aufträge → **+ Auftrag** mit Status **Angebot**, beim Kunden **⋯ → + Angebot** oder in der Befehlszeile `AN+`.
 
 Felder: Bezeichnung (Pflicht), Kunde, Angebotsdatum, **Gültig bis**, Gesamtrabatt (%), Zahlungsbedingungen, MwSt. (%), geschätzte Stunden, **Ansprechpartner**, Notizen. Vorgaben kommen aus Einstellungen → Belege & Preise — bei einem neuen Angebot auch das Datum „Gültig bis“ (heute + „Angebot gültig (Tage)“).
 
@@ -1110,6 +1118,11 @@ ansteht und bis wann das reicht, z. B. um bei einer Offerte einen Termin zu nenn
   verknüpft, zählt dessen Zeit bei beiden als Ist.
 - Die geschätzte **Arbeitszeit** im Kopf des Auftrags zählt hier nicht, nur Konstruktionspositionen.
 
+**Kopf des Auftrags:** oben Nummer, Kunde (Klick öffnet ihn) und Projekt, darunter Bezeichnung und
+Status. Rechts **PDF** (Angebot, Auftrag oder Rechnung — je nach Stand) und der **nächste Schritt**
+als Hauptknopf (siehe unten); alles andere steht im Menü **⋯**: Bearbeiten, Duplizieren,
+Projekt anlegen, die einzelnen PDFs, Bon, Abgelehnt und Löschen.
+
 | Knopf | Funktion |
 |---|---|
 | **✏️ Bearbeiten** | Kopfdaten ändern (Kunde, Daten, Rabatt, MwSt. …) |
@@ -1182,6 +1195,8 @@ Status: `Geplant → In Produktion → Hergestellt → Geliefert`
 **Geliefert kommt mit dem Auftrag:** Wird ein Auftrag auf **Geliefert** gesetzt (Status oder Bearbeiten), werden alle seine noch nicht gelieferten Produktionsaufträge mitgeliefert — mit Lieferdatum und fixierten Revisionen; der Materialabzug wird danach für jeden der Reihe nach angeboten. Einzeln auf Geliefert setzen geht weiterhin, z. B. bei einer Teillieferung; sind alle Produktionsaufträge geliefert, wird der Auftrag **Geliefert**.
 
 Tabs: **Positionen**, **Details**, **Rückverfolgung**, **Verlauf**.
+
+**Kopf:** rechts **Lieferschein** (PDF) und der nächste Schritt als Hauptknopf (**▶ Produktion starten**, **✓ Hergestellt**, **🚚 Liefern**); im Menü **⋯** **✏️ Bearbeiten**, **📂 Druckdateien** und — nur solange er geplant ist — **🗑 Löschen**.
 
 **Board:** Oben rechts **☰ Liste | ▦ Board** (wird pro Person gemerkt). Das Board ist ein Kanban mit den Spalten **Geplant**, **In Produktion**, **Hergestellt** und **Geliefert** (letzte 14 Tage), die fälligsten oben. Eine Karte ziehen oder mit **‹ ›** verschieben ändert den Status; in **Geliefert** werden die Revisionen fixiert und der Materialabzug angeboten — wie in der Liste. Suche, Alle/Eigenständig und Datum filtern auch das Board.
 
@@ -1375,7 +1390,15 @@ Navigation → **Kunden** → **+ Kunde** — jeder Kunde erhält eine automatis
 **Felder:** Name / Firma (Pflicht), Kontaktperson, E-Mail, Telefon, Adresse, Notizen.
 
 **Tabs im Kunden:** **Übersicht**, **Aufträge**, **Projekte**, **Produktion**, **Verlauf** — alles zu diesem Kunden an einem Ort.
-**+ Projekt** in der Übersicht legt ein Projekt für diesen Kunden an.
+
+**Übersicht:** oben Umsatz, offene Aufträge, offene Angebote und der letzte Auftrag; darunter
+Adresse und Kontakt (**⧉ Adresse kopieren**). Dann **Offene Vorgänge** (Angebote und Aufträge,
+die noch laufen) und **Bisherige Aufträge** — was der Kunde früher bestellt hat: fakturierte,
+abgelehnte und stornierte, die neusten zuerst. Es stehen die letzten acht da; **Alle … anzeigen**
+springt in den Tab **Aufträge**. Ein Klick auf eine Zeile öffnet den Auftrag.
+
+**Kopf:** **+ Auftrag** rechts; im Menü **⋯** **+ Angebot**, **+ Projekt** (legt ein Projekt für
+diesen Kunden an), **✏️ Bearbeiten** und **🗑 Löschen**.
 
 Bei Aufträgen, Angeboten und Projekten kann der Kunde per Suchfeld gefunden oder als Freitext eingegeben werden.
 
@@ -1389,7 +1412,7 @@ Navigation → **Lager** — fertige Teile und Zukaufteile mit Bestand. Spalten 
 
 **+ Artikel**: Name (Pflicht), Kategorie, SKU / Artikelnr., Farbe, Material, **Rohmaterial** und **Lot-Nr.** (woraus ein gedrucktes Teil gefertigt ist — für die Rückverfolgung; Material und Farbe werden vom Rohmaterial vorbelegt), Einheit, Mindestbestand, Preis / Einheit, Anfangsbestand, Notizen, optional **Verknüpftes PLM-Teil**. Im Artikel führt das Rohmaterial per Klick zum Rohmaterial; dort steht der Artikel unter **Verwendet in → Im Lager**.
 
-**Buchen:** **+ Zugang** / **− Abgang** → **Typ** wählen, Menge eingeben, optional eine **Referenz** (Freitext oder Auftrag) und eine Notiz → **Buchen**.
+**Buchen:** oben rechts im Artikel **+ Zugang** / **− Abgang** (im Menü **⋯**: **🛒 Nachbestellen**, **✏️ Bearbeiten**, **🗑 Löschen**) → **Typ** wählen, Menge eingeben, optional eine **Referenz** (Freitext oder Auftrag) und eine Notiz → **Buchen**.
 
 | Typ | Wirkung |
 |---|---|
@@ -1435,6 +1458,8 @@ ENTWURF ──► BESTELLT ──► ERHALTEN
 | **Bestellt** | An Lieferant übermittelt |
 | **Erhalten** | Wareneingang gebucht |
 | **Storniert** | Abgebrochen |
+
+**Kopf der Bestellung:** rechts **PDF** und je nach Stand **Bestellen →** oder **📦 Wareneingang**; im Menü **⋯** **✏ Bearbeiten**, **Stornieren** und **🗑 Löschen**.
 
 ### 16.3 Bestellung anlegen
 
@@ -1606,7 +1631,8 @@ nächsten Öffnen erscheint die zuletzt gewählte Seite.
 | Allgemein | **Darstellung** | Sprache, Schriftgrösse, Farbdesign |
 | | **Benutzer** | wer mit PLM arbeitet, Rollen, PIN, Funktion, Stundensatz, Zeiten pro Person |
 | | **Version** | laufende Version, nach Updates suchen, Änderungen |
-| Daten | **Sicherung & Export** | Sicherungen, Export, Datei-Index (siehe 21) |
+| Daten | **Datenbestand** | wie viel in PLM steckt: Projekte, Items, Aufträge, Dateien, Grösse der Datenbank, letzte Sicherung (siehe 5) |
+| | **Sicherung & Export** | Sicherungen, Export, Datei-Index (siehe 21) |
 | | **Speicherort** | Speicherbelegung, Datenpfad, Daten verschieben |
 | Firma & Belege | **Firma** | Briefkopf, Logo, Bankangaben |
 | | **Belege & Preise** | MwSt., Angebotsgültigkeit, Zahlungsbedingungen, Standard-Stundensatz, Sprache der Belege, Fusszeilen |
@@ -1721,7 +1747,7 @@ Name und Kosten eines Druckers lassen sich jederzeit ändern: ✏️ öffnet die
 
 ### CAD & Checkout
 Gilt nur für diesen PC (steht in `plm.config`) und ist nur dort änderbar.
-- **CAD-Programm** — zeigt, ob das Programm für den 🖥 CAD-Button gefunden wird (**↻ Neu prüfen**). Der Pfad steht in `plm.config` (`cad_path=…`, eine auskommentierte Vorlage steht in neuen Dateien schon drin), nicht in der Oberfläche: Die Einstellungen sind ohne Anmeldung im ganzen Netz erreichbar
+- **CAD-Programm** — zeigt, ob das Programm für **☰ → 🖥 CAD starten** gefunden wird (**↻ Neu prüfen**). Der Pfad steht in `plm.config` (`cad_path=…`, eine auskommentierte Vorlage steht in neuen Dateien schon drin), nicht in der Oberfläche: Die Einstellungen sind ohne Anmeldung im ganzen Netz erreichbar
 - **Checkout-Verzeichnis** — Zielordner für Checkouts. War früher ein Ordner eingetragen, den es auf diesem PC nicht gibt, steht er darunter als Hinweis
 
 ### Datensätze löschen
@@ -1813,7 +1839,7 @@ Rohmaterial **Gewicht / Stück**.
 **Kein Vorschaubild / keine 3D-Vorschau.**
 Die neuste Revision hat weder STL noch STEP noch eine 3MF mit Bild noch ein Bild. Eine solche Datei hochladen.
 
-**„Im Slicer öffnen“ oder „🖥 CAD“ ist grau.**
+**„Im Slicer öffnen“ oder „🖥 CAD starten“ (im Menü ☰) ist grau.**
 Das Programm wurde nicht gefunden. Pfad in `plm.config` eintragen (siehe 20, 3D-Druck bzw. CAD & Checkout).
 Beides funktioniert nur am PLM-PC.
 
@@ -1875,7 +1901,7 @@ PLM läuft, und geht nicht über den Browser:
 1. `plm.config` öffnen. Sie liegt im PLM-Ordner neben `START-PLM.bat`; der genaue Pfad steht unter
    **Einstellungen → Speicherort**.
 2. Eine Zeile `reset_admin_pin=1` anfügen und speichern.
-3. PLM beenden (**■ Beenden**) und neu starten.
+3. PLM beenden (**☰** → **■ Server beenden**) und neu starten.
 
 PLM entfernt beim Start die PINs aller Admins, löscht die Zeile wieder aus `plm.config` und
 vermerkt es in der Historie. Danach die Admin-Kachel ohne PIN wählen und gleich eine neue setzen.

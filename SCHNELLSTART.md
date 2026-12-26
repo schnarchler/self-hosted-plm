@@ -13,7 +13,7 @@ Das Wichtigste auf einer Seite. Ausführlich steht alles im **[Handbuch](HANDBUC
 | **Windows** | Doppelklick auf `START-PLM.bat` (Desktop-Icon: einmal `VERKNUEPFUNG-ERSTELLEN.bat`) |
 | **Linux** | `bash start-plm.sh` oder Doppelklick auf `PLM-ERP` |
 | **Adresse** | `http://localhost:3000`, von anderen PCs im Netz `http://<PC-Name>:3000` |
-| **Beenden** | oben rechts **■ Beenden** |
+| **Beenden** | oben rechts **☰** → **■ Server beenden** |
 
 Der Browser öffnet sich von selbst. Beim ersten Start installiert PLM die nötigen Pakete, das
 dauert einmalig etwas länger.
@@ -29,11 +29,11 @@ es übernehmen soll ([Handbuch, Kapitel 2](HANDBUCH.md#daten-auf-einem-netzlaufw
 Alles unter **Einstellungen**:
 
 1. **Firma** — Name, Adresse, Bankverbindung, Logo (für Angebote, Rechnungen, Lieferscheine)
-2. **Kalkulation** — Standard-Stundensatz, MwSt., Zahlungsbedingungen
+2. **Belege & Preise** — Standard-Stundensatz, MwSt., Zahlungsbedingungen
 3. **3D-Druck** — Drucker (mit CHF/h) und Düsen
 4. **Benutzer** — Personen mit Rolle, Funktion und eigenem Stundensatz (für die Entwicklungskosten)
-5. **Daten → Checkout-Verzeichnis** — wenn mit CAD gearbeitet wird; gilt nur für diesen PC
-6. **PLM → Freigabe-Workflow** — **Mit Freigabe** (Standard) oder **Ohne Freigabe**
+5. **Werkstatt → CAD & Checkout** — Checkout-Verzeichnis, wenn mit CAD gearbeitet wird; gilt nur für diesen PC
+6. **PLM → Freigabe** — **Mit Freigabe** (Standard) oder **Ohne Freigabe**
 
 ## 3. Der Ablauf in acht Schritten
 
@@ -44,9 +44,9 @@ Alles unter **Einstellungen**:
 | 3 | Dateien und Gewicht | Tab **Revisionen** → **+ Datei** (3MF liefert die Druckparameter); Gewicht im **Datenblatt** → **✏** |
 | 4 | Freigeben | Tab **Revisionen** → **✓ Freigeben** |
 | 5 | Kunde | **Kunden → + Kunde** |
-| 6 | Angebot | **Aufträge → + Angebot** → **+ Position** mit PLM-Item → **📄 Angebot PDF** |
-| 7 | Auftrag und Produktion | **✓ Angebot angenommen** → **🔧 Produktionsauftrag anlegen** → Status **Geliefert** |
-| 8 | Rechnung | **📄 Rechnung PDF** → als fakturiert markieren |
+| 6 | Angebot | **Aufträge → + Auftrag** mit Status **Angebot** (oder beim Kunden **⋯ → + Angebot**) → **+ Position** mit PLM-Item → **PDF** |
+| 7 | Auftrag und Produktion | **✓ Angebot angenommen** → **🔧 Produktionsauftrag anlegen** → … → **🚚 Liefern** (der Knopf oben rechts zeigt immer den nächsten Schritt) |
+| 8 | Rechnung | **PDF** (nach dem Liefern die Rechnung) → als fakturiert markieren |
 
 Ein freigegebenes Teil ändern: Tab **Revisionen** → **⚡ ECO starten** → Grund eingeben. PLM
 legt eine neue Revision an und übernimmt Dateien, Stückliste und Druckparameter.

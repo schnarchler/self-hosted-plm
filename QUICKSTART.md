@@ -14,7 +14,7 @@ The essentials on one page. Everything in detail is in the **[README](README.md)
 | **Windows** | Double-click `START-PLM.bat` (desktop icon: run `VERKNUEPFUNG-ERSTELLEN.bat` once) |
 | **Linux** | `bash start-plm.sh` or double-click `PLM-ERP` |
 | **Address** | `http://localhost:3000`, from other PCs on the network `http://<pc-name>:3000` |
-| **Quit** | top right **■ Quit** |
+| **Quit** | top right **☰** → **■ Stop server** |
 
 The browser opens by itself. On first start, PLM installs the required packages, which takes
 a little longer once. Requires [Node.js](https://nodejs.org) (LTS).
@@ -34,11 +34,11 @@ Everything under **Settings**:
 
 1. **Company** — name, address, bank details, logo, document language (for quotes, invoices,
    delivery notes)
-2. **Calculation** — default hourly rate, VAT, payment terms
+2. **Documents & prices** — default hourly rate, VAT, payment terms
 3. **3D printing** — printers (with CHF/h) and nozzles
 4. **Users** — people with a role, function and their own hourly rate (for development costs)
-5. **Data → Checkout directory** — if you work with CAD; applies to this PC only
-6. **PLM → Release workflow** — **With release** (default) or **Without release**
+5. **Workshop → CAD & checkout** — checkout directory, if you work with CAD; applies to this PC only
+6. **PLM → Release** — **With release** (default) or **Without release**
 
 ## 3. The workflow in eight steps
 
@@ -49,9 +49,9 @@ Everything under **Settings**:
 | 3 | Files and weight | **Revisions** tab → **+ File** (a 3MF provides the print parameters); weight on the **Data sheet** → **✏** |
 | 4 | Release | **Revisions** tab → **✓ Release** |
 | 5 | Customer | **Customers → + Customer** |
-| 6 | Quote | **Orders → + Quote** → **+ Line** with a PLM item → **📄 Quote PDF** |
-| 7 | Order and production | **✓ Quote accepted** → **🔧 Create production order** → status **Delivered** |
-| 8 | Invoice | **📄 Invoice PDF** → mark as invoiced |
+| 6 | Quote | **Orders → + Order** with status **Quote** (or in the customer **⋯ → + Quote**) → **+ Line** with a PLM item → **PDF** |
+| 7 | Order and production | **✓ Quote accepted** → **🔧 Create production order** → … → **🚚 Deliver** (the button at the top right always shows the next step) |
+| 8 | Invoice | **PDF** (after delivery, the invoice) → mark as invoiced |
 
 Changing a released part: **Revisions** tab → **⚡ Start ECO** → enter a reason. PLM creates a
 new revision and carries over files, BOM and print parameters.

@@ -5,6 +5,8 @@
 //   node docs/make-screenshots.js en      → docs/images/en/*.png
 //   node docs/make-screenshots.js de      → docs/images/de/*.png
 //   CHROME=/pfad/zu/chrome node docs/make-screenshots.js en
+//   SHOT_FONT='Liberation Sans' node docs/make-screenshots.js en   → andere Schrift,
+//     falls die Systemschrift keinen fetten Schnitt hat (Bilder wirken sonst dünn)
 //
 // Braucht Node 22 (WebSocket) und Chrome oder Chromium.
 const { spawn } = require('child_process');
@@ -132,6 +134,7 @@ async function main() {
     await pg.eval(`localStorage.setItem('plm.lang', '${LANG}'); localStorage.removeItem('plm_recent'); 1`);
     await pg.send('Page.navigate', { url: BASE + '/' }); await sleep(2500);
     await pg.eval(`document.querySelectorAll('#dynModal').forEach(m => m.remove()); 1`);
+    if (process.env.SHOT_FONT) await pg.eval(`document.documentElement.style.setProperty('--sans', ${JSON.stringify(JSON.stringify(process.env.SHOT_FONT) + ', sans-serif')}); 1`);
 
     await pg.eval(`gotoView('dashboard').then(() => 1)`); await sleep(1200);
     await pg.shot(path.join(OUT, 'dashboard.png'));

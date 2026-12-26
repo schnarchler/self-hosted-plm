@@ -247,7 +247,8 @@ ECO-Weg steht dort weiterhin zur Verfügung.
 - Vollständige **Historie** aller Änderungen (Navigation → Historie, als CSV exportierbar)
 
 ### ERP
-- Kundenverwaltung (KD-0001)
+- Kundenverwaltung (KD-0001) – die Übersicht zeigt offene Angebote und Aufträge und was der
+  Kunde bisher bestellt hat (fakturiert, abgelehnt, storniert)
 - Kunde als Freitext eingeben möglich
 - **Angebot als Auftragsphase** – ein Vorgang statt zwei Datensätze (siehe unten)
 - Aufträge mit Rechnungs-PDF inkl. Arbeitszeit als Position (zum Standard-Stundensatz); der
@@ -329,7 +330,8 @@ Speichern-Knopf. Beim Öffnen erscheint die zuletzt gewählte Seite.
 - **Allgemein** – **Darstellung** (Sprache, Schriftgrösse, Design), **Benutzer** (User, Superuser,
   Admin; Namen in Historie und Freigabe; Funktion, E-Mail, Telefon und Stundensatz pro Person, als Ansprechpartner auf Angebot, Auftrag und Rechnung; **⏱ Zeiten**: wer für
   welche Projekte und Aufträge wie lange gearbeitet hat, nach Zeitraum), **Version** (laufende Version, Updates, was sich geändert hat)
-- **Daten** – **Sicherung & Export** (Sicherungen anlegen, herunterladen, wiederherstellen; Export,
+- **Daten** – **Datenbestand** (wie viele Projekte, Items, Aufträge, Dateien; Grösse der Datenbank,
+  letzte Sicherung), **Sicherung & Export** (Sicherungen anlegen, herunterladen, wiederherstellen; Export,
   Datei-Index), **Speicherort** (Datenpfad, Daten verschieben)
 - **Firma & Belege** – **Firma** (Briefkopf, Logo, Bank), **Belege & Preise** (MwSt., Standard-Stundensatz,
   Sprache der Belege, Fusszeilen), **Bon & Etiketten**, **Nummerierung** (Präfixe, Stellen, Revisionsformat)
@@ -423,14 +425,14 @@ gegen die nächstältere; beide Seiten sind wählbar und tauschbar.
 | Dateien | über den Namen ohne `_revN` zugeordnet; bei gleicher Grösse entscheidet eine Prüfsumme |
 
 Eine bei ECO oder „Neue Revision“ kopierte Datei gilt so als unverändert.
-„Nur Änderungen“ blendet Gleiches aus. Der Knopf ⇄ in der Titelzeile vergleicht
-weiterhin zwei **verschiedene** Items.
+„Nur Änderungen“ blendet Gleiches aus. „⇄ Mit anderem Item vergleichen“ im Menü ⋯ der
+Titelzeile vergleicht weiterhin zwei **verschiedene** Items.
 
 ---
 
 ## Mindmap – Abhängigkeiten
 
-Der ⌗-Knopf in der Titelzeile eines Items (oder im Datenblatt-Tab) öffnet den
+„⌗ Mindmap“ im Menü ⋯ in der Titelzeile eines Items öffnet den
 Abhängigkeitsgraphen:
 
 ```
