@@ -26,6 +26,14 @@ async function renderInventory() {
   const items = await api('/api/inventory');
   const badgeInv = document.getElementById('badge-inventory');
   if (badgeInv) badgeInv.textContent = items.length || '—';
+  if (state.view !== 'inventory') return;   // inzwischen woanders hin geklickt
+  // Keine Artikel: gleich zum Rohmaterial — ausser man kommt von dort, hat
+  // also den Tab „Artikel“ bewusst gewählt (z. B. um den ersten anzulegen)
+  if (!items.length && state.prevView !== 'rawmaterials') {
+    state.view = 'rawmaterials';
+    if (!_historyBlocked) history.replaceState({ view: 'rawmaterials' }, '');
+    return renderRawMaterials();
+  }
   if (!items.length) {
     setLeftBody(`<div class="empty"><div class="empty-icon">📦</div><div class="empty-text">${_t('Noch keine Lagerartikel')}</div><div style="margin-top:10px"><button class="btn btn-primary" onclick="openInventoryModal()">${_t('Ersten Artikel anlegen')}</button></div></div>`);
     return;

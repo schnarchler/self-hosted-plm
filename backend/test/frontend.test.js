@@ -1366,6 +1366,36 @@ test('Ablauf im Auftrag: der nächste Schritt passt zum Stand', () => {
   assert.deepStrictEqual([fertig.next, fertig.done, [...fertig.skip].sort()], [null, 6, [0, 2, 3]], 'ohne Angebot und Produktion: übersprungen');
 });
 
+test('Auftragsliste „Als Nächstes“: was ansteht, mit Hinweisen', () => {
+  global._todayIso = () => '2026-12-07';
+  const F = evalPart('js/05-erp-views.js', '// ── ABLAUF DES AUFTRAGS', 'function _orderFlowHtml', '({ _orderFlow, _orderNext })');
+  const nx = o => { const r = F._orderNext({ id: 1, deliveries: [], item_count: 2, prod_items: 2, ...o }, '2026-12-07'); return r && [r.label, r.note, r.tone, ...r.extra]; };
+  assert.deepStrictEqual(nx({ status: 'QUOTE', valid_until: '2026-12-20' }), ['Zusage abwarten', '', 'wait']);
+  assert.deepStrictEqual(nx({ status: 'QUOTE', valid_until: '2026-12-01' }), ['Nachfassen', 'Angebot abgelaufen', 'warn']);
+  assert.deepStrictEqual(nx({ status: 'DRAFT', item_count: 0, prod_items: 0 }), ['Positionen erfassen', '', 'warn']);
+  assert.deepStrictEqual(nx({ status: 'DRAFT', design_open: 1 }), ['✓ Auftrag bestätigen', '', '', '📐 1 Konstruktion offen']);
+  assert.deepStrictEqual(nx({ status: 'CONFIRMED', design_open: 2 }), ['📐 Konstruieren', '2 Positionen offen', ''], 'zuerst konstruieren');
+  assert.deepStrictEqual(nx({ status: 'CONFIRMED' }), ['🔧 Produktion anlegen', '', '']);
+  assert.deepStrictEqual(nx({ status: 'CONFIRMED', item_count: 1, prod_items: 0 }), ['🚚 Liefern', 'nichts zu produzieren', '']);
+  assert.deepStrictEqual(nx({ status: 'CONFIRMED', deliveries: [{ status: 'DRAFT' }], missing_prod: 1 }),
+    ['▶ Produktion starten', 'geplant', '', '⚠ 1 Position fehlt in der Produktion']);
+  assert.deepStrictEqual(nx({ status: 'CONFIRMED', deliveries: [{ status: 'READY' }, { status: 'PRODUCTION' }], design_open: 1 }),
+    ['⚙ In Produktion', '1 von 2 hergestellt', 'wait', '📐 1 Konstruktion offen']);
+  assert.deepStrictEqual(nx({ status: 'CONFIRMED', deliveries: [{ status: 'READY', from_stock: 1 }] }), ['🚚 Liefern', 'aus dem Lager', '']);
+  assert.deepStrictEqual(nx({ status: 'DELIVERED' }), ['📄 Rechnung stellen', '', '']);
+  assert.deepStrictEqual(nx({ status: 'INVOICED', due_date: '2026-12-31' }), ['Zahlung abwarten', '', 'wait']);
+  assert.deepStrictEqual(nx({ status: 'INVOICED', due_date: '2026-12-01' }), ['Zahlung mahnen', '', 'late']);
+  assert.deepStrictEqual(nx({ status: 'INVOICED', paid_at: '2026-12-02' }), ['✓ Erledigt', '', 'wait']);
+  assert.strictEqual(nx({ status: 'CANCELLED' }), null);
+
+  // Im Auftrag: nichts zu fertigen (nur Konstruktion) → gleich liefern, kein leerer Produktionsauftrag
+  const nurKonstr = F._orderFlow({ id: 1, status: 'CONFIRMED', deliveries: [], items: [{ kind: 'design', done_at: '2026-12-01' }] });
+  assert.match(nurKonstr.next[1], /'DELIVERED'/);
+  assert.deepStrictEqual([nurKonstr.cur, [...nurKonstr.skip].sort()], [4, [0, 2, 3]]);
+  // leerer Auftrag: wie bisher
+  assert.match(F._orderFlow({ id: 1, status: 'CONFIRMED', deliveries: [], items: [] }).next[1], /orderToDelivery/);
+});
+
 test('Dashboard „Zu erledigen“: das Dringende aus allen Bereichen, rot vor gelb vor blau vor grau', () => {
   global.fmtPay = v => 'CHF ' + (+v).toFixed(2);
   global.DELIVERY_ST_LABEL = { DRAFT: 'Geplant', PRODUCTION: 'In Produktion', READY: 'Hergestellt', DELIVERED: 'Geliefert' };

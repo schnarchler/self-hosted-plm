@@ -499,6 +499,22 @@ test('Virtuelle Baugruppe: Freigeben fixiert die Positionen auf die aktuelle Rev
   await api('/api/settings', 'PUT', { release_checks: prevChecks });
 });
 
+test('Auftragsliste: Stand der Produktion, offene Konstruktion, was in der Produktion fehlt', async () => {
+  const o = await api('/api/orders', 'POST', { title: 'Als Nächstes' });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Teil', quantity: 3, unit: 'pcs', unit_price: 10 });
+  const row = async () => { const x = (await api('/api/orders')).find(r => r.id === o.id); return [x.deliveries, x.design_open, x.prod_items, x.missing_prod]; };
+  assert.deepStrictEqual(await row(), [[], 0, 1, 0]);
+  const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Nachgereicht', quantity: 1, unit: 'pcs', unit_price: 5 });
+  await api(`/api/orders/${o.id}/items`, 'POST', { kind: 'design', description: 'Halter anpassen', quantity: 2, unit: 'h', unit_price: 0 });
+  assert.deepStrictEqual(await row(), [[{ status: 'DRAFT', from_stock: 0 }], 1, 2, 1], 'nachgereichte Position fehlt in der Produktion');
+  // dasselbe wie im Auftrag selbst
+  assert.strictEqual((await api(`/api/orders/${o.id}`)).missing_in_production.length, 1);
+  await api(`/api/deliveries/${d.id}`, 'DELETE');
+  await api(`/api/orders/${o.id}/status`, 'PUT', { status: 'DRAFT' });
+  await api(`/api/orders/${o.id}`, 'DELETE');
+});
+
 test('Rüstzeit einmal pro Position, Nachkalkulation: Plan, Produktion, effektiv', async () => {
   const prevRate = (await api('/api/settings')).hourly_rate ?? '';
   await api('/api/settings', 'PUT', { hourly_rate: '50' });
@@ -515,6 +531,8 @@ test('Rüstzeit einmal pro Position, Nachkalkulation: Plan, Produktion, effektiv
   // Die Auftragsliste liefert nur Anzahl und Summe der Positionen
   const inList = (await api('/api/orders')).find(x => x.id === o.id);
   assert.deepStrictEqual([inList.item_count, inList.computed_total, inList.items], [1, 200, undefined]);
+  // … und für „Als Nächstes“: Produktion, offene Konstruktion, was zu fertigen ist
+  assert.deepStrictEqual([inList.deliveries, inList.design_open, inList.prod_items, inList.missing_prod], [[], 0, 1, 0]);
 
   // In der Produktion: Plan dort = 0.1 h × 10 + 2 h Rüsten = 3 h
   const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});

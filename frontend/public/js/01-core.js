@@ -606,6 +606,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 
 // ── VIEWS ─────────────────────────────────────────────────────
 async function gotoView(v) {
+  state.prevView = state.view;
   state.view = v;
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   // Manche Ansichten sind Tabs unter einem anderen Menüpunkt (NAV_OF_VIEW)

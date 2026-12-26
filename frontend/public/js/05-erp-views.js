@@ -877,6 +877,7 @@ const _ORDER_SORT_COLS = {
   number: o => o.number || '', title: o => (o.title || '').toLowerCase(), customer: o => (o.customer_name || '').toLowerCase(),
   status: o => _ORDER_GROUPS.findIndex(g => g.key === _orderGroupOf(o)), date: o => o.order_date || '',
   deadline: o => _orderDeadline(o)?.date || '', total: o => o.computed_total ?? -Infinity,
+  next: o => ['DECLINED', 'CANCELLED'].includes(o.status) ? 99 : _orderFlow(o).cur,
 };
 function _orderSortState() {
   const [col, dir] = String(_pref('orders_sort', 'number:desc')).split(':');
@@ -928,6 +929,7 @@ function _orderRowHtml(o, today) {
     <td style="color:var(--t2)">${esc(o.customer_name)||'—'}</td>
     <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${o.items ? o.items.length : o.item_count || 0}</td>
     <td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${_stSel('order',o.id,o.status)}${o.status === 'INVOICED' ? _payBadge(o) : ''}</div></td>
+    <td style="font-size:13px">${_orderNextHtml(o, today)}</td>
     <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(o.order_date)}</td>
     <td style="font-family:var(--mono);font-size:13px;white-space:nowrap">${_orderDeadlineHtml(o, today)}</td>
     <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--green)">${o.computed_total != null ? fmtPay(o.computed_total) : '—'}</td>
@@ -954,8 +956,8 @@ function _render_orderRows() {
   const sort = _orderSortState();
   const th = (label, col, align = 'left') => grouped || !col ? `<th style="text-align:${align}">${label}</th>`
     : `<th style="text-align:${align};cursor:pointer;user-select:none;white-space:nowrap;${sort.col === col ? 'color:var(--t1)' : ''}" onclick="_sortOrdersBy('${col}')">${label}${sort.col === col ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</th>`;
-  document.getElementById('_order-thead').innerHTML = `<tr>${th(_t('Nummer'), 'number')}${th(_t('Bezeichnung'), 'title')}${th(_t('Kunde'), 'customer')}${th(_t('Pos.'))}${th('Status', 'status')}${th(_t('Datum'), 'date')}${th(_t('Termin'), 'deadline')}${th('Total', 'total', 'right')}<th></th></tr>`;
-  if (!rows.length) { el.innerHTML = '<tr><td colspan="9" style="padding:20px;text-align:center;color:var(--t3)">' + _t('Keine Treffer') + '</td></tr>'; return; }
+  document.getElementById('_order-thead').innerHTML = `<tr>${th(_t('Nummer'), 'number')}${th(_t('Bezeichnung'), 'title')}${th(_t('Kunde'), 'customer')}${th(_t('Pos.'))}${th('Status', 'status')}${th(_t('Als Nächstes'), 'next')}${th(_t('Datum'), 'date')}${th(_t('Termin'), 'deadline')}${th('Total', 'total', 'right')}<th></th></tr>`;
+  if (!rows.length) { el.innerHTML = '<tr><td colspan="10" style="padding:20px;text-align:center;color:var(--t3)">' + _t('Keine Treffer') + '</td></tr>'; return; }
 
   if (!grouped) {
     const val = _ORDER_SORT_COLS[sort.col];
@@ -978,7 +980,7 @@ function _render_orderRows() {
     const sum = list.reduce((a, o) => a + (o.computed_total || 0), 0);
     const late = list.filter(o => { const d = _orderDeadline(o); return d && d.kind !== 'paid' && d.date < today; }).length;
     return `<tr class="ord-group" onclick="_toggleOrderGroup('${g.key}')" title="${_t(g.hint)}">
-      <td colspan="7"><span class="ord-group-arrow">${shut ? '▸' : '▾'}</span> ${_t(g.label)} <span class="ord-group-n">${list.length}</span>
+      <td colspan="8"><span class="ord-group-arrow">${shut ? '▸' : '▾'}</span> ${_t(g.label)} <span class="ord-group-n">${list.length}</span>
         ${late ? `<span class="ord-group-late">⚠ ${g.key === 'quote' ? _t('{n} abgelaufen', { n: late }) : _t('{n} überfällig', { n: late })}</span>` : ''}</td>
       <td class="ord-group-sum">${sum ? fmtPay(sum) : ''}</td><td></td>
     </tr>${shut ? '' : list.map(o => _orderRowHtml(o, today)).join('')}`;
@@ -1294,7 +1296,9 @@ function _orderFlow(o) {
   else if (o.status === 'DRAFT') { done = 0; cur = 1; next = [_t('✓ Auftrag bestätigen'), `_orderSetStatus(${id},'CONFIRMED')`]; }
   else if (o.status === 'CONFIRMED') {
     done = 1; cur = 2;
-    if (noProd) next = [_t('🔧 Produktionsauftrag anlegen'), `orderToDelivery(${id})`];
+    const cnt = _orderCounts(o);
+    if (noProd && cnt.items && !cnt.prodItems) { cur = 4; skip.add(2); skip.add(3); next = [_t('🚚 Liefern'), `_orderSetStatus(${id},'DELIVERED')`]; }
+    else if (noProd) next = [_t('🔧 Produktionsauftrag anlegen'), `orderToDelivery(${id})`];
     else if (minR === 0 && Math.max(...ranks) === 0) { next = [_t('▶ Produktion starten'), `_orderProdStatus(${id},'PRODUCTION')`]; note = _t('geplant'); }
     else if (minR < 2) { next = [_t('✓ Hergestellt'), `_orderProdStatus(${id},'READY')`]; note = lose.length > 1 ? _t('{n} von {total} hergestellt', { n: made, total: lose.length }) : _t('läuft'); }
     else { done = 3; cur = 4; next = [_t('🚚 Liefern'), `_orderSetStatus(${id},'DELIVERED')`]; }
@@ -1308,6 +1312,60 @@ function _orderFlow(o) {
   // Alles aus dem Lager: nie in Produktion gewesen, aber hergestellt
   if (lose.length && lose.every(d => d.from_stock) && done >= 3) skip.add(2);
   return { done, cur, next, note, skip };
+}
+// Was im Auftrag steht — aus den Positionen (Detail) oder den Zahlen der Liste.
+// Ohne Angabe (z. B. im Dashboard) gilt: es gibt etwas zu fertigen.
+function _orderCounts(o) {
+  if (o.items) return {
+    items: o.items.length,
+    prodItems: o.items.filter(i => i.kind !== 'design' && !i.skip_production).length,
+    designOpen: o.items.filter(i => i.kind === 'design' && !i.done_at).length,
+    missing: (o.missing_in_production || []).length,
+  };
+  return { items: o.item_count ?? 1, prodItems: o.prod_items ?? 1, designOpen: o.design_open || 0, missing: o.missing_prod || 0 };
+}
+// Für die Auftragsliste: was als Nächstes ansteht, kurz. tone: '' = du bist dran,
+// 'wait' = wartet auf andere, 'warn' = braucht Aufmerksamkeit, 'late' = überfällig.
+// extra: Hinweise darunter (fehlt in der Produktion, Konstruktion offen).
+function _orderNext(o, today = _todayIso()) {
+  const c = _orderCounts(o), lose = o.deliveries || [], extra = [];
+  const r = (label, note = '', tone = '') => ({ label, note, tone, extra });
+  if (o.status === 'CONFIRMED' && lose.length && c.missing)
+    extra.push(_t(c.missing === 1 ? '⚠ 1 Position fehlt in der Produktion' : '⚠ {n} Positionen fehlen in der Produktion', { n: c.missing }));
+  // offene Konstruktion als Hinweis — ausser sie ist selbst der nächste Schritt
+  if (['DRAFT', 'CONFIRMED'].includes(o.status) && c.designOpen && !(o.status === 'CONFIRMED' && !lose.length))
+    extra.push(_t(c.designOpen === 1 ? '📐 1 Konstruktion offen' : '📐 {n} Konstruktionen offen', { n: c.designOpen }));
+  switch (o.status) {
+    case 'QUOTE':
+      return o.valid_until && o.valid_until < today ? r(_t('Nachfassen'), _t('Angebot abgelaufen'), 'warn') : r(_t('Zusage abwarten'), '', 'wait');
+    case 'DRAFT':
+      return c.items ? r(_t('✓ Auftrag bestätigen')) : r(_t('Positionen erfassen'), '', 'warn');
+    case 'CONFIRMED': {
+      if (!c.items) return r(_t('Positionen erfassen'), '', 'warn');
+      if (!lose.length && c.designOpen) return r(_t('📐 Konstruieren'), _t(c.designOpen === 1 ? '1 Position offen' : '{n} Positionen offen', { n: c.designOpen }));
+      if (!lose.length) return c.prodItems ? r(_t('🔧 Produktion anlegen')) : r(_t('🚚 Liefern'), _t('nichts zu produzieren'));
+      const ranks = lose.map(d => _PROD_RANK_FE[d.status] ?? 0), minR = Math.min(...ranks);
+      if (Math.max(...ranks) === 0) return r(_t('▶ Produktion starten'), _t('geplant'));
+      if (minR < 2) {
+        const made = ranks.filter(x => x >= 2).length;
+        return r(_t('⚙ In Produktion'), lose.length > 1 ? _t('{n} von {total} hergestellt', { n: made, total: lose.length }) : '', 'wait');
+      }
+      return r(_t('🚚 Liefern'), lose.every(d => d.from_stock) ? _t('aus dem Lager') : _t('hergestellt'));
+    }
+    case 'DELIVERED': return r(_t('📄 Rechnung stellen'));
+    case 'INVOICED':
+      if (o.paid_at) return r(_t('✓ Erledigt'), '', 'wait');
+      return o.due_date && o.due_date < today ? r(_t('Zahlung mahnen'), '', 'late') : r(_t('Zahlung abwarten'), '', 'wait');
+    default: return null;
+  }
+}
+function _orderNextHtml(o, today) {
+  const n = _orderNext(o, today);
+  if (!n) return '<span style="color:var(--t4)">—</span>';
+  const col = { '': 'var(--blue)', wait: 'var(--t3)', warn: 'var(--amber)', late: 'var(--red)' }[n.tone];
+  return `<span style="color:${col};font-weight:${n.tone === 'wait' ? 400 : 500};white-space:nowrap">${esc(n.label)}</span>`
+    + (n.note ? `<div style="font-size:11px;color:var(--t4)">${esc(n.note)}</div>` : '')
+    + n.extra.map(x => `<div style="font-size:11px;color:var(--amber)">${esc(x)}</div>`).join('');
 }
 function _orderFlowHtml(o) {
   if (o.status === 'DECLINED' || o.status === 'CANCELLED') {

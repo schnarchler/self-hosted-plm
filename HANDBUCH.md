@@ -974,6 +974,22 @@ Status: `Angebot → Bestätigt → Geliefert → Fakturiert`, ohne vorheriges A
   anfangs zugeklappt. Beim Suchen oder Filtern sind alle Gruppen offen.
 - **Liste** zeigt alle Aufträge ohne Gruppen; Klick auf einen Spaltenkopf sortiert danach
   (nochmals Klick: umgekehrt). Leere Werte stehen immer unten.
+- Die Spalte **Als Nächstes** sagt pro Auftrag, was ansteht — derselbe Schritt wie der Knopf im
+  Ablauf oben im Auftrag (siehe unten):
+
+  | Stand | Als Nächstes |
+  |---|---|
+  | Angebot | **Zusage abwarten**, nach «gültig bis» gelb **Nachfassen** |
+  | Entwurf | **✓ Auftrag bestätigen** (ohne Positionen: **Positionen erfassen**) |
+  | Bestätigt, offene Konstruktion, noch keine Produktion | **📐 Konstruieren** |
+  | Bestätigt, keine Produktion | **🔧 Produktion anlegen** — **🚚 Liefern**, wenn nichts zu fertigen ist (nur Konstruktion oder alles «Nicht in die Produktion») |
+  | Produktion geplant / läuft / hergestellt | **▶ Produktion starten** / **⚙ In Produktion** (bei mehreren «1 von 2 hergestellt») / **🚚 Liefern** |
+  | Geliefert | **📄 Rechnung stellen** |
+  | Fakturiert | **Zahlung abwarten**, nach der Fälligkeit rot **Zahlung mahnen** |
+
+  Blau heisst: du bist dran; grau: wartet auf andere. Darunter in Gelb, was sonst noch offen ist:
+  Positionen, die in der Produktion fehlen, und offene Konstruktionspositionen. In der **Liste**
+  sortiert ein Klick auf den Spaltenkopf nach dem Stand im Ablauf.
 - Die Spalte **Termin** zeigt je nach Stand Liefertermin, «gültig bis», Fälligkeit oder das
   Zahlungsdatum; rot mit ⚠, wenn er überschritten ist.
 
@@ -1071,7 +1087,7 @@ ansteht und bis wann das reicht, z. B. um bei einer Offerte einen Termin zu nenn
 |---|---|
 | Angebot | **✓ Angebot angenommen** |
 | Entwurf | **✓ Auftrag bestätigen** |
-| Bestätigt, keine Produktion | **🔧 Produktionsauftrag anlegen** |
+| Bestätigt, keine Produktion | **🔧 Produktionsauftrag anlegen** — gibt es nichts zu fertigen (nur Konstruktion), gleich **🚚 Liefern** |
 | Produktion geplant | **▶ Produktion starten** — alle Produktionsaufträge auf *In Produktion* |
 | In Produktion | **✓ Hergestellt** — alle auf *Hergestellt* (bei mehreren steht „1 von 2 hergestellt“) |
 | Alles hergestellt | **🚚 Liefern** — Auftrag und Produktion geliefert, Materialabzug |
@@ -1327,7 +1343,7 @@ Bei Aufträgen, Angeboten und Projekten kann der Kunde per Suchfeld gefunden ode
 
 ## 15. Lager
 
-Navigation → **Lager** — fertige Teile und Zukaufteile mit Bestand. Spalten sind per Klick sortierbar.
+Navigation → **Lager** — fertige Teile und Zukaufteile mit Bestand. Spalten sind per Klick sortierbar. Gibt es noch keine Artikel, öffnet **Lager** gleich den Tab **Rohmaterial**; der Tab **Artikel** bleibt erreichbar, um den ersten anzulegen.
 
 **+ Artikel**: Name (Pflicht), Kategorie, SKU / Artikelnr., Farbe, Material, **Rohmaterial** und **Lot-Nr.** (woraus ein gedrucktes Teil gefertigt ist — für die Rückverfolgung; Material und Farbe werden vom Rohmaterial vorbelegt), Einheit, Mindestbestand, Preis / Einheit, Anfangsbestand, Notizen, optional **Verknüpftes PLM-Teil**. Im Artikel führt das Rohmaterial per Klick zum Rohmaterial; dort steht der Artikel unter **Verwendet in → Im Lager**.
 

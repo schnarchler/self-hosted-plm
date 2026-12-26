@@ -98,11 +98,27 @@ router.get('/api/orders', (req, res) => {
   // selbst liefert GET /api/orders/:id (sonst wächst die Liste mit jeder Position)
   const sums = {};
   for (const r of all(`SELECT order_id, COUNT(*) AS n,
-      SUM(quantity * COALESCE(unit_price,0) * (1 - COALESCE(discount_pct,0) / 100.0)) AS sub
+      SUM(quantity * COALESCE(unit_price,0) * (1 - COALESCE(discount_pct,0) / 100.0)) AS sub,
+      SUM(CASE WHEN kind='design' AND done_at IS NULL THEN 1 ELSE 0 END) AS design_open,
+      SUM(CASE WHEN COALESCE(kind,'')<>'design' AND COALESCE(skip_production,0)=0 THEN 1 ELSE 0 END) AS prod_items
       FROM order_items GROUP BY order_id`)) sums[r.order_id] = r;
+  // Für „Als Nächstes“: Stand der Produktionsaufträge und was dort noch fehlt
+  const prod = {}, missing = {};
+  for (const d of all('SELECT order_id, status, from_stock FROM deliveries WHERE order_id IS NOT NULL ORDER BY id'))
+    (prod[d.order_id] ??= []).push({ status: d.status, from_stock: d.from_stock ? 1 : 0 });
+  for (const r of all(`SELECT oi.order_id, COUNT(*) AS n FROM order_items oi
+      WHERE COALESCE(oi.skip_production,0)=0 AND COALESCE(oi.kind,'')<>'design'
+        AND EXISTS (SELECT 1 FROM deliveries d WHERE d.order_id=oi.order_id)
+        AND NOT EXISTS (${_IN_PRODUCTION})
+      GROUP BY oi.order_id`)) missing[r.order_id] = r.n;
   orders.forEach(o => {
-    o.item_count = sums[o.id]?.n || 0;
-    o.computed_total = orderTotal(o, sums[o.id]?.sub || 0);
+    const s = sums[o.id];
+    o.item_count = s?.n || 0;
+    o.computed_total = orderTotal(o, s?.sub || 0);
+    o.design_open = s?.design_open || 0;
+    o.prod_items = s?.prod_items || 0;
+    o.deliveries = prod[o.id] || [];
+    o.missing_prod = missing[o.id] || 0;
   });
   res.json(orders);
 });
@@ -197,12 +213,14 @@ function logStatus(type, id, labels, from, to, details = '') {
 // Auftragspositionen, die in keinem Produktionsauftrag des Auftrags stehen —
 // z. B. nach dem Anlegen der Produktion hinzugefügt. Ältere Produktions-
 // positionen ohne Verknüpfung zählen über Item und Beschreibung (wie beim Preis-Sync).
+// Steht die Auftragsposition oi in einem Produktionsauftrag des Auftrags?
+// (verknüpft oder, bei alten Daten, gleiches Teil und gleiche Bezeichnung)
+const _IN_PRODUCTION = `SELECT 1 FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id
+      WHERE d.order_id=oi.order_id AND (di.order_item_id=oi.id
+        OR (di.order_item_id IS NULL AND COALESCE(di.item_id,-1)=COALESCE(oi.item_id,-1) AND di.description=oi.description))`;
 function orderItemsMissingInProduction(orderId) {
   return all(`SELECT oi.id, oi.description, oi.quantity, oi.unit FROM order_items oi
-    WHERE oi.order_id=? AND COALESCE(oi.skip_production,0)=0 AND COALESCE(oi.kind,'')<>'design' AND NOT EXISTS (
-      SELECT 1 FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id
-      WHERE d.order_id=oi.order_id AND (di.order_item_id=oi.id
-        OR (di.order_item_id IS NULL AND COALESCE(di.item_id,-1)=COALESCE(oi.item_id,-1) AND di.description=oi.description)))
+    WHERE oi.order_id=? AND COALESCE(oi.skip_production,0)=0 AND COALESCE(oi.kind,'')<>'design' AND NOT EXISTS (${_IN_PRODUCTION})
     ORDER BY COALESCE(oi.position,oi.id), oi.id`, [orderId]);
 }
 
