@@ -245,6 +245,11 @@ async function openProject(id) {
   state.project = p;
   state.item = null;
   if (state.filterBomChildren === undefined) state.filterBomChildren = true;
+  // Das Projekt ersetzt die linke Seite: die Ansicht ist jetzt „Projekte“,
+  // auch wenn man aus der Suche oder einem Treffer kommt. Sonst glaubt die
+  // Suche, ihre Ergebnisliste sei noch da, und die nächste Suche bliebe stumm.
+  if (state.view !== 'projects') { state.prevView = state.view; state.view = 'projects'; }
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('ni-projects').classList.add('active');
   _pushHistory({ view: 'projects', detailType: 'project', detailId: p.id });
 

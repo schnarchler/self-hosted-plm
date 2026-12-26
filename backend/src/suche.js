@@ -5,7 +5,7 @@ const router = express.Router();
 
 module.exports = { router };
 
-const { all, count } = require('./datenbank');
+const { get, all, count } = require('./datenbank');
 const { getLatestRevision } = require('./revisionsstand');
 const { findByPrintCode } = require('./kurzcode');
 const { thumbIdSql } = require('./vorschau');
@@ -149,4 +149,55 @@ router.get('/api/search', (req, res) => {
     ORDER BY rm.name LIMIT 15`, wr.params);
 
   res.json({ code_match, items: shown, items_total, projects, datasets, orders, customers, deliveries, rawMaterials, class_counts, class: '' });
+});
+
+// ── BEFEHLSZEILE: Beleg über seine Nummer finden ──────────────
+// „AU 15“ im Suchfeld fragt hier nach dem Auftrag 15. Die Nummer darf so
+// kurz sein, wie man sie tippt: „AUF-2026-015“, „2026-15“ oder „15“.
+// Zuerst zählt die genaue Nummer (Gross-/Kleinschreibung egal). Sonst müssen
+// die letzten Zahlengruppen stimmen (führende Nullen egal), und Buchstaben im
+// Suchwort müssen vorne in der Nummer stehen. Passen mehrere — „15“ aus
+// verschiedenen Jahren —, gilt der neuste Beleg.
+function matchNumber(rows, q) {
+  const s = String(q || '').trim().toUpperCase();
+  if (!s) return null;
+  const exact = rows.find(r => String(r.number || '').toUpperCase() === s);
+  if (exact) return exact;
+  const groups = x => (String(x).match(/\d+/g) || []).map(Number);
+  const want = groups(s);
+  if (!want.length) return null;
+  const letters = s.replace(/[^A-ZÄÖÜ]/g, '');
+  const hits = rows.filter(r => {
+    const n = String(r.number || '').toUpperCase();
+    const have = groups(n);
+    if (have.length < want.length) return false;
+    if (!want.every((v, i) => have[have.length - want.length + i] === v)) return false;
+    return !letters || n.replace(/[^A-ZÄÖÜ]/g, '').startsWith(letters);
+  });
+  return hits.sort((a, b) => b.id - a.id)[0] || null;
+}
+
+const LOOKUP_TABLES = {
+  project: 'projects', customer: 'customers', order: 'orders', delivery: 'deliveries',
+  po: 'purchase_orders', supplier: 'suppliers', ecr: 'ecrs',
+};
+
+// Antwortet immer mit { match }: null heisst „nicht gefunden“, die Oberfläche
+// sucht dann normal weiter. Teile: Kurzcode (auch mit Revision, „K7M-2“) oder
+// die volle Teilenummer — eine verkürzte Nummer wäre über Projekte hinweg
+// mehrdeutig.
+router.get('/api/lookup', (req, res) => {
+  const type = String(req.query.type || '');
+  const q = String(req.query.q || '').trim();
+  if (!q || q.length > 80) return res.json({ match: null });
+  if (type === 'item') {
+    const m = findByPrintCode(q);
+    if (m) return res.json({ match: { id: m.item.id, number: m.item.item_number, project_id: m.item.project_id, revision_id: m.revision?.id ?? null } });
+    const it = get('SELECT id, item_number, project_id FROM items WHERE LOWER(item_number)=LOWER(?)', [q]);
+    return res.json({ match: it ? { id: it.id, number: it.item_number, project_id: it.project_id, revision_id: null } : null });
+  }
+  const table = LOOKUP_TABLES[type];
+  if (!table) return res.json({ match: null });
+  const m = matchNumber(all(`SELECT id, number FROM ${table} WHERE number IS NOT NULL`), q);
+  res.json({ match: m ? { id: m.id, number: m.number } : null });
 });

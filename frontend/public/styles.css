@@ -148,6 +148,17 @@ body {
 .tb-search input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-glow); }
 .tb-search input::placeholder { color: var(--t4); }
 .tb-search .si { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--t3); pointer-events: none; }
+/* Befehlszeile (js/24-befehle.js): Liste unter dem Suchfeld */
+.cmd-pal { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 60;
+  background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r-sm); box-shadow: var(--sh-pop);
+  padding: 4px; max-height: 60vh; overflow-y: auto; }
+.cmd-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 4px; cursor: pointer; font-size: 14px; color: var(--t2); }
+.cmd-row.active { background: var(--bg3); color: var(--t1); }
+.cmd-row:hover { background: var(--bg3); }
+.cmd-code { font-family: var(--mono); font-size: 12px; font-weight: 600; min-width: 34px; color: var(--blue); }
+.cmd-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-extra { font-family: var(--mono); font-size: 11px; color: var(--t4); }
+.cmd-foot { font-size: 11px; color: var(--t4); padding: 6px 8px 2px; margin-top: 4px; border-top: 1px solid var(--line); }
 .tb-right {
   margin-left: auto;
   display: flex;

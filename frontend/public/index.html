@@ -19,9 +19,10 @@
   </div>
   <div class="tb-search">
     <svg class="si" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-    <input id="globalSearch" placeholder="Suche: Nummer, Kurzcode, Name …" oninput="onSearch(this.value)"
-      onclick="if(!this.value && state.view !== 'search') gotoView('search')" title="Klick ins leere Feld: Suche mit Filter nach Klassifizierung"
-      onkeydown="if(event.key==='Enter'){event.preventDefault();onSearchEnter(this.value)}">
+    <input id="globalSearch" placeholder="Suche oder Befehl (/ zeigt alle) …" oninput="_cmdInput(this.value)" autocomplete="off"
+      onclick="if(!this.value && state.view !== 'search') gotoView('search')" onfocus="_cmdFocus(this.value)" onblur="_cmdClose()"
+      title="Suchen: Nummer, Kurzcode, Name. Befehle: „AU 15“ öffnet Auftrag 15, „AU+“ legt einen an, „/“ listet alle. Ctrl+K springt hierher."
+      onkeydown="_cmdKeydown(event)">
   </div>
   <div class="tb-right">
     <button id="tb-time" class="btn btn-ghost btn-sm tb-time" onclick="onTimeButton()" title="Zeit erfassen oder Stoppuhr starten">⏱</button>
@@ -639,7 +640,6 @@
           <input class="fi" type="number" id="li-setup-hours" min="0" step="0.25" placeholder="0" oninput="_calcLiCost()">
         </div>
       </div>
-      <div class="form-row">
       <div class="form-row cols3">
         <div class="fg"><label class="fl" title="Leer: aus den Druckparametern (.3mf), inkl. Stützen">Filament pro Stk (g)</label>
           <input class="fi" type="number" id="li-grams" min="0" step="1" placeholder="auto" oninput="_calcLiCost()">
@@ -656,6 +656,7 @@
           <input class="fi" type="number" id="li-design-h" min="0" step="0.25" placeholder="0" style="max-width:160px">
         </div>
       </div>
+      <div class="form-row">
         <div class="fg"><label class="fl">Beschreibung *</label><input class="fi" id="li-desc" placeholder="Leistungsbeschreibung oder Bezeichnung"></div>
       </div>
       <div class="form-row cols3">
@@ -950,5 +951,6 @@
 <script src="js/21-hilfe.js"></script>
 <script src="js/22-kennzahlen.js"></script>
 <script src="js/23-bilder.js"></script>
+<script src="js/24-befehle.js"></script>
 </body>
 </html>

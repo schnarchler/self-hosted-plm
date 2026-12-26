@@ -8,8 +8,8 @@ const I18N_EN = {
   // ── index.html: Kopfzeile und Navigation ──────────────────────
   '■ Beenden': '■ Quit',
   'Server beenden': 'Stop server',
-  'Suche: Nummer, Kurzcode, Name …': 'Search: number, short code, name …',
-  'Klick ins leere Feld: Suche mit Filter nach Klassifizierung': 'Click into the empty field: search with classification filter',
+  'Suche oder Befehl (/ zeigt alle) …': 'Search or command (/ lists all) …',
+  'Suchen: Nummer, Kurzcode, Name. Befehle: „AU 15“ öffnet Auftrag 15, „AU+“ legt einen an, „/“ listet alle. Ctrl+K springt hierher.': 'Search: number, short code, name. Commands: “AU 15” opens order 15, “AU+” creates one, “/” lists all. Ctrl+K jumps here.',
   'Fehler melden oder Idee einreichen': 'Report a bug or suggest an idea',
   'CAD-Programm starten': 'Start CAD program',
   'Aktive Checkouts anzeigen': 'Show active checkouts',
@@ -3228,4 +3228,17 @@ const I18N_EN = {
   'Datei oder Stückliste': 'File or BOM',
   'CAD-Datei': 'CAD file',
   'Zeichnung (PDF)': 'Drawing (PDF)',
+
+  // ── js/24-befehle.js: Befehlszeile im Suchfeld ────────────────
+  'Dashboard': 'Dashboard',
+  'Neues Teil': 'New part',
+  'Neues Rohmaterial': 'New raw material',
+  'Neues Angebot': 'New quote',
+  'Neue Bestellung': 'New purchase order',
+  'Suchen nach „{q}“': 'Search for “{q}”',
+  '{what} {q} öffnen': 'Open {what} {q}',
+  '{name} öffnen': 'Open {name}',
+  'Stattdessen suchen nach „{q}“': 'Search for “{q}” instead',
+  '{what} „{q}“ nicht gefunden': '{what} “{q}” not found',
+  '↑↓ wählen · Enter ausführen · Esc schliessen · / zeigt alle Befehle': '↑↓ select · Enter run · Esc close · / lists all commands',
 };

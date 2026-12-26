@@ -277,6 +277,45 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 | **⬆ Checkouts** | Übersicht aller ausgecheckten Items (siehe 9) |
 | **■ Beenden** | Server beenden |
 
+**Befehlszeile im Suchfeld:** Mit zwei Buchstaben ohne Maus überall hin — wie die
+Transaktionscodes in SAP. **Ctrl+K** springt ins Suchfeld.
+
+| Eingabe | Wirkung |
+|---|---|
+| `AU` | Bereich **Aufträge** öffnen |
+| `AU 15` | Auftrag 15 öffnen — `15`, `2026-15` oder die volle Nummer `AUF-2026-015`; gibt es die 15 in mehreren Jahren, den neusten |
+| `AU+` | Neuen Auftrag anlegen |
+| `/` | Alle Befehle auflisten; `/a` oder `/lief` filtert |
+
+Unter dem Feld zeigt eine Liste, was **Enter** tut; **↑ ↓** wählt, **Esc** schliesst. Der letzte
+Eintrag sucht stattdessen normal nach dem Text. Ein `/` davor geht auch (`/AU 15`). Wird die
+Nummer nicht gefunden, zeigt die Suche ähnliche Treffer.
+
+| Kürzel | Bereich | Nummer öffnen | `+` Neu |
+|---|---|---|---|
+| `DB` | Dashboard | | |
+| `KZ` | Kennzahlen (nur Admin) | | |
+| `PR` | Projekte | Projekt | Projekt |
+| `TE` | Teile | Kurzcode (`TE K7M-2`) oder volle Teilenummer | Teil |
+| `NT` | Normteile | | Normteil |
+| `AE` / `ÄN` | Änderungen | Änderungsantrag | Änderungsantrag |
+| `KU` | Kunden | Kunde | Kunde |
+| `LA` | Lager | | Lagerartikel |
+| `RM` | Rohmaterial | | Rohmaterial |
+| `AU` | Aufträge | Auftrag | Auftrag |
+| `AN` | Angebote (in Aufträge) | Angebot | Angebot |
+| `KO` / `KA` | Konstruktion / Kalkulation | | |
+| `PD` | Produktion | Produktionsauftrag | Produktionsauftrag |
+| `EK` | Einkauf | Bestellung | Bestellung |
+| `LF` | Lieferanten | Lieferant | Lieferant |
+| `HI` | Historie | | |
+| `ES` | Einstellungen | | |
+| `SU` | Suche (`SU Halter PETG` sucht) | | |
+| `HB` | Handbuch | | |
+
+Kurzcodes (`K7M`), Nummern und Suchwörter funktionieren wie bisher; Werkstoffe wie `PA 12`
+sind bewusst kein Befehl.
+
 **Hilfe in der Oberfläche:** Ein **?** neben einem Feld zeigt beim Überfahren eine kurze Erklärung.
 
 **Handbuch im Programm:** **Hilfe** unten in der Navigation, das **?** oben rechts oder **F1** öffnen
