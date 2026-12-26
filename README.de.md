@@ -231,7 +231,8 @@ ECO-Weg steht dort weiterhin zur Verfügung.
 - **Freigabe-Workflow abschaltbar** – unter Einstellungen → Freigabe wählbar zwischen
   Freigabelauf (DFT → REL → ECO, optional mit Prüfung REV) und einfachem Betrieb ohne Freigabe
 - **Druckparameter aus 3MF** – beim Hochladen einer `.3mf` an eine Revision werden
-  Schichthöhe, Füllung, Füllmuster, Temperaturen, Material und Drucker automatisch übernommen
+  Schichthöhe, Füllung, Füllmuster, Temperaturen, Material und Drucker automatisch übernommen;
+  **↻ Aus 3MF neu einlesen** im Datenblatt liest die Datei noch einmal, falls etwas fehlt
 - **Klassifizierung automatisch** – neue Items werden anhand der Quelle als Eigen-
   oder Kaufteil eingestuft (Vorgaben unter Einstellungen → Klassifizierungen)
 - **Freie Notizen** pro Item – für alles was nicht in die Beschreibung gehört

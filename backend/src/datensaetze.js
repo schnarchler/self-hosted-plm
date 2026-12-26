@@ -20,28 +20,39 @@ const { thumbPath, meshPath } = require('./vorschau');
 // statt sie noch einmal von Hand einzutippen. Beim Hinzufügen werden nur leere
 // Felder gefüllt; overwrite (eine geänderte 3MF ersetzt die alte, z. B. beim
 // Einchecken) übernimmt alle Werte, die in der Datei stehen.
+// Werte aus einer 3MF: Slicer-Einstellungen und, wenn geslict, Druckzeit und
+// Filament pro Stück (Platte ÷ Teile darauf). Wirft, wenn die Datei kaputt ist.
+function read3mfPrintValues(filePath) {
+  const buf = fs.readFileSync(filePath);
+  const parsed = parse3mfSettings(buf);
+  const vals = parsed.settings ? printSettingsFrom3mf(parsed.settings) : {};
+  const slice = parse3mfSlice(buf);
+  if (slice) {
+    const n = slice.objects || 1;
+    if (slice.print_h > 0) vals.print_duration = Math.round(slice.print_h / n * 1000) / 1000;
+    if (slice.filament_g > 0) vals.filament_weight_total = Math.round(slice.filament_g / n * 100) / 100;
+  }
+  for (const k of Object.keys(vals)) if (vals[k] === null || vals[k] === undefined) delete vals[k];
+  return vals;
+}
+
+// Werte in die Druckparameter der Revision schreiben; gibt die Zahl der
+// geänderten Felder zurück
+function writePrintValues(revId, vals, displayName, overwrite) {
+  const cur = get('SELECT * FROM print_settings WHERE revision_id=?', [revId]);
+  const empty = k => !cur || cur[k] === null || cur[k] === '';
+  const cols = Object.keys(vals).filter(k => overwrite ? !cur || String(cur[k]) !== String(vals[k]) : empty(k));
+  if (!cols.length) return 0;
+  if (!cur) run('INSERT INTO print_settings (revision_id) VALUES (?)', [revId]);
+  run(`UPDATE print_settings SET ${cols.map(c => c + '=?').join(',')} WHERE revision_id=?`,
+    [...cols.map(c => vals[c]), revId]);
+  log('revision', revId, 'Druckparameter', `${cols.length} Werte aus ${displayName} ${overwrite ? 'aktualisiert' : 'übernommen'}`);
+  return cols.length;
+}
+
 function apply3mfPrintSettings(revId, filePath, displayName, { overwrite = false } = {}) {
   try {
-    const buf = fs.readFileSync(filePath);
-    const parsed = parse3mfSettings(buf);
-    const vals = parsed.settings ? printSettingsFrom3mf(parsed.settings) : {};
-    // Geslict: Druckzeit und Filament pro Stück (Platte ÷ Teile darauf)
-    const slice = parse3mfSlice(buf);
-    if (slice) {
-      const n = slice.objects || 1;
-      if (slice.print_h > 0) vals.print_duration = Math.round(slice.print_h / n * 1000) / 1000;
-      if (slice.filament_g > 0) vals.filament_weight_total = Math.round(slice.filament_g / n * 100) / 100;
-    }
-    if (!Object.keys(vals).length) return 0;
-    const cur = get('SELECT * FROM print_settings WHERE revision_id=?', [revId]);
-    const empty = k => !cur || cur[k] === null || cur[k] === '';
-    const cols = Object.keys(vals).filter(k => vals[k] !== null && (overwrite ? !cur || String(cur[k]) !== String(vals[k]) : empty(k)));
-    if (!cols.length) return 0;
-    if (!cur) run('INSERT INTO print_settings (revision_id) VALUES (?)', [revId]);
-    run(`UPDATE print_settings SET ${cols.map(c => c + '=?').join(',')} WHERE revision_id=?`,
-      [...cols.map(c => vals[c]), revId]);
-    log('revision', revId, 'Druckparameter', `${cols.length} Werte aus ${displayName} ${overwrite ? 'aktualisiert' : 'übernommen'}`);
-    return cols.length;
+    return writePrintValues(revId, read3mfPrintValues(filePath), displayName, overwrite);
   } catch (e) {
     console.error('3MF-Auswertung fehlgeschlagen:', e.message);
     return 0;
@@ -84,6 +95,30 @@ router.post('/api/revisions/:revId/datasets', upload.single('file'), (req, res) 
 
   saveDb();
   res.json(get('SELECT * FROM datasets WHERE id=?', [id]));
+});
+
+// 3MF der Revision neu einlesen, z. B. wenn beim Hochladen etwas nicht sauber
+// gelesen wurde: alle Werte aus der Datei ersetzen die Druckparameter, Felder,
+// die in der Datei fehlen, bleiben. Ohne dataset_id die neueste 3MF.
+router.post('/api/revisions/:revId/reread-3mf', (req, res) => {
+  const rev = get('SELECT * FROM revisions WHERE id=?', [req.params.revId]);
+  if (!rev) return res.status(404).json({ error: 'Revision nicht gefunden' });
+  if (rejectIfLocked(res, rev.id)) return;
+  const files = all('SELECT * FROM datasets WHERE revision_id=? ORDER BY id DESC', [rev.id])
+    .filter(d => path.extname(d.original_name || d.filename || '').toLowerCase() === '.3mf');
+  const ds = req.body?.dataset_id ? files.find(d => d.id === Number(req.body.dataset_id)) : files[0];
+  if (!ds) return res.status(404).json({ error: 'Keine 3MF-Datei in dieser Revision' });
+  const fp = path.join(konfig.FILES_DIR, ds.filename);
+  if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Datei fehlt' });
+  let vals;
+  try { vals = read3mfPrintValues(fp); }
+  catch (e) { return res.status(422).json({ error: `Die 3MF-Datei lässt sich nicht lesen: ${e.message}` }); }
+  const found = Object.keys(vals).length;
+  if (!found) return res.status(422).json({ error: 'In der 3MF-Datei stehen keine Druckparameter' });
+  const changed = writePrintValues(rev.id, vals, ds.original_name, true);
+  saveDb();
+  res.json({ file: ds.original_name, found, changed,
+    print_settings: get('SELECT * FROM print_settings WHERE revision_id=?', [rev.id]) });
 });
 
 router.get('/api/datasets/:id/download', (req, res) => {

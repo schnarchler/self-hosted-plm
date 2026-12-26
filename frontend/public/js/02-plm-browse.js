@@ -103,14 +103,16 @@ function _renderPartsRows() {
       const co = state.checkouts.some(c => c.item_id === i.id);
       return `<div class="tree-row${i.id === sel ? ' selected' : ''}" id="tr-${i.id}" onclick="openItemDetail(${i.id})"${_thumbAttr(i.thumb_id)}>
         ${_itemChip(i.item_type, 22)}
-        <span class="tree-num">${esc(i.item_number)}</span>${_phantomTag(i)}
-        ${code ? `<span class="tree-revno" title="Kurzcode · rev${esc(i.rev ?? '')}">${esc(code)}</span>`
-          : i.rev ? `<span class="tree-revno">rev${esc(i.rev)}</span>` : ''}
-        <span class="tree-name">${esc(i.name)}</span>
-        <span class="tree-right">
-          <span class="fs-sm mono c-t4" title="Projekt ${esc(i.project_number)} · ${esc(i.project_name)}">${esc(i.project_number)}</span>
-          ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
-          ${i.status ? `<span class="status st-${i.status} tree-rev" title="${esc(PLM_ST_LABEL[i.status] || '')}">${i.status}</span>` : ''}
+        <span class="tree-body"><span class="tree-line">
+          <span class="tree-num">${esc(i.item_number)}</span>${_phantomTag(i)}
+          ${code ? `<span class="tree-revno" title="Kurzcode · rev${esc(i.rev ?? '')}">${esc(code)}</span>`
+            : i.rev ? `<span class="tree-revno">rev${esc(i.rev)}</span>` : ''}
+          <span class="tree-right">
+            <span class="fs-sm mono c-t4" title="Projekt ${esc(i.project_number)} · ${esc(i.project_name)}">${esc(i.project_number)}</span>
+            ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
+            ${i.status ? `<span class="status st-${i.status} tree-rev" title="${esc(PLM_ST_LABEL[i.status] || '')}">${i.status}</span>` : ''}
+          </span></span>
+          <span class="tree-name">${esc(i.name)}</span>
         </span>
       </div>`;
     }).join('') : '<div class="fs-md c-t3" style="padding:8px 2px">' + _t('Kein Teil passt zum Filter.') + '</div>');
@@ -257,9 +259,11 @@ async function openProject(id) {
     `<div class="breadcrumb"><span onclick="gotoView('projects')">${_t('Projekte')}</span><span class="sep">/</span>${
       p.color ? `<span class="shrink-0" style="width:9px;height:9px;border-radius:50%;background:${esc(p.color)};display:inline-block;margin-right:2px"></span>` : ''
     }<strong>${esc(p.name)}</strong><span class="chip" style="margin-left:6px${p.color ? ';border-color:'+esc(p.color)+'66;color:'+esc(p.color) : ''}">${p.number}</span></div>`,
-    `<button class="btn btn-ghost btn-sm" onclick="openItemModal(${p.id},null,'asm')">${_t('+ Baugruppe')}</button>
-     <button class="btn btn-ghost btn-sm" onclick="openItemModal(${p.id},null,'prt')">${_t('+ Part')}</button>
-     <button class="btn btn-ghost btn-sm" onclick="openItemModal(${p.id},null,'doc')">${_t('+ Dokument')}</button>`
+    _menuHtml([
+      [_t('+ Part'), `openItemModal(${p.id},null,'prt')`],
+      [_t('+ Baugruppe'), `openItemModal(${p.id},null,'asm')`],
+      [_t('+ Dokument'), `openItemModal(${p.id},null,'doc')`],
+    ], _t('+ Neu ▾'), _t('Neues Item anlegen'), 'btn-primary')
   );
 
   renderProjectTree(p);
@@ -391,13 +395,15 @@ function _renderTreeNode(item, map, isRoot) {
       style="${co ? 'background:var(--amber-soft);box-shadow:inset 2px 0 0 var(--amber);' : ''}">
       <span class="tree-tog c-t4" id="${tid}" onclick="event.stopPropagation();togN('${nid}','${tid}')" title="${revKids.length && !bomKids.length ? _t('Revisionen') : ''}">${hasKids ? '▶' : ''}</span>
       ${_itemChip(item.item_type, 22)}
-      <span class="tree-num">${esc(item.item_number)}</span>${_phantomTag(item)}
-      ${printCodeOf(item, rev) ? `<span class="tree-revno" title="Kurzcode · rev${esc(rev?.rev ?? '')}">${esc(printCodeOf(item, rev))}</span>`
-        : rev ? `<span class="tree-revno">rev${esc(rev.rev)}</span>` : ''}
-      <span class="tree-name">${esc(item.name)}</span>
-      <span class="tree-right">
-        ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
-        ${rev ? `<span class="status st-${rev.status} tree-rev" title="${esc(PLM_ST_LABEL[rev.status] || '')}">${rev.status}</span>` : ''}
+      <span class="tree-body"><span class="tree-line">
+        <span class="tree-num">${esc(item.item_number)}</span>${_phantomTag(item)}
+        ${printCodeOf(item, rev) ? `<span class="tree-revno" title="Kurzcode · rev${esc(rev?.rev ?? '')}">${esc(printCodeOf(item, rev))}</span>`
+          : rev ? `<span class="tree-revno">rev${esc(rev.rev)}</span>` : ''}
+        <span class="tree-right">
+          ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
+          ${rev ? `<span class="status st-${rev.status} tree-rev" title="${esc(PLM_ST_LABEL[rev.status] || '')}">${rev.status}</span>` : ''}
+        </span></span>
+        <span class="tree-name">${esc(item.name)}</span>
       </span>
     </div>
     ${hasKids ? `<div id="${nid}" class="tree-children" data-item-id="${item.id}" style="display:none">${childHtml}</div>` : ''}
@@ -877,6 +883,16 @@ function _initVisibleStl() {
 }
 
 const SLICER_FILE_EXTS = ['stl', '3mf', 'obj', 'step', 'stp', 'amf'];
+// Druckparameter aus der 3MF der Revision neu lesen (Server: neueste 3MF)
+async function reread3mf(revId) {
+  let r;
+  try { r = await api(`/api/revisions/${revId}/reread-3mf`, 'POST', {}); } catch { return; }
+  toast(r.changed ? _t('{n} Werte aus {file} übernommen', { n: r.changed, file: r.file })
+    : _t('Druckparameter entsprechen schon {file}', { file: r.file }), 'ok');
+  if (!state.item) return;
+  state.item = await api(`/api/items/${state.item.id}`);
+  renderItemDetail(state.item, state.activeRevId);
+}
 const _extOf = d => String(d.original_name || '').split('.').pop().toLowerCase();
 function _isSlicerFile(d) { return SLICER_FILE_EXTS.includes(_extOf(d)); }
 // Fürs Datenblatt: das 3MF-Projekt (mit Druckeinstellungen) vor dem nackten Modell
@@ -1040,6 +1056,10 @@ function renderItemSheet(item, activeRevId) {
   // -- Druckparameter der aktiven Revision
   let psBlock = '';
   const ps = rev?.print_settings;
+  // Mit einer 3MF im Entwurf: die Werte lassen sich aus der Datei neu einlesen
+  const reread = rev && !revLocked(rev) && (rev.datasets || []).some(d => _extOf(d) === '3mf')
+    ? `<button class="btn btn-ghost btn-xs normal-case" style="order:1" onclick="reread3mf(${rev.id})" title="${_t('Druckparameter noch einmal aus der 3MF-Datei lesen — Werte aus der Datei ersetzen die eingetragenen')}">${_t('↻ Aus 3MF neu einlesen')}</button>`
+    : '';
   if (ps) {
     // In Blöcken nach Thema; Bezeichnungen und Einheiten aus PRINT_PARAMS (01-core.js)
     const label = key => printParamLabel(key);
@@ -1052,11 +1072,14 @@ function renderItemSheet(item, activeRevId) {
       [_t('Drucker & Kosten'), cells(['printer', 'print_duration', 'filament_price_kg', 'printer_cost_hr'])],
     ]);
     if (groups) {
-      psBlock = `<div class="sep-label">${_t('Druckparameter')}</div>
+      psBlock = `<div class="sep-label">${_t('Druckparameter')}${reread}</div>
         ${groups}
         ${ps.notes ? `<div class="fs-md pre-wrap c-t3 mt-8">${esc(ps.notes)}</div>` : ''}`;
     }
   }
+
+  if (!psBlock && reread) psBlock = `<div class="sep-label">${_t('Druckparameter')}${reread}</div>
+    <div class="fs-md c-t3">${_t('Aus der 3MF-Datei wurden keine Druckparameter gelesen.')}</div>`;
 
   // -- Stückliste (nur Baugruppen): welche Teile verbaut sind, in der
   // gewählten Revision. Hier nur lesen; bearbeiten geht im Tab Revisionen,

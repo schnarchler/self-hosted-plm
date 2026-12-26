@@ -45,7 +45,7 @@ Everything under **Settings**:
 | | Step | How |
 |---|---|---|
 | 1 | Create a project | **Projects → + Project** → name |
-| 2 | Create a part | Open the project → **+ Part** → name (or **Parts → + Part** and choose a project) |
+| 2 | Create a part | Open the project → **+ New** → **+ Part** → name (or **Parts → + Part** and choose a project) |
 | 3 | Files and weight | **Revisions** tab → **+ File** (a 3MF provides the print parameters); weight on the **Data sheet** → **✏** |
 | 4 | Release | **Revisions** tab → **✓ Release** |
 | 5 | Customer | **Customers → + Customer** |

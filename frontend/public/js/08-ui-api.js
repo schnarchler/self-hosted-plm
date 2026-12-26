@@ -110,12 +110,12 @@ function switchTab(btn, targetId) {
 // Einträge (false, '') fallen weg, ebenso doppelte und randständige Striche.
 // Das Menü liegt fest über allem (position: fixed) — der Kopf des Detail-Panels
 // schneidet sonst ab.
-function _menuHtml(items, label = '⋯', title = _t('Weitere Aktionen')) {
+function _menuHtml(items, label = '⋯', title = _t('Weitere Aktionen'), cls = 'btn-ghost') {
   const list = items.filter(Boolean).filter((it, i, a) => it !== '-' || (i > 0 && i < a.length - 1 && a[i - 1] !== '-'));
   const rows = list.map(it => it === '-' ? '<div class="menu-sep" role="separator"></div>'
     : `<button class="menu-item${it[2]?.danger ? ' danger' : ''}" role="menuitem" onclick="_closeMenus();${it[1]}"${
         it[2]?.title ? ` title="${esc(it[2].title)}"` : ''}>${it[0]}</button>`).join('');
-  return `<span class="menu-wrap"><button class="btn btn-ghost btn-sm" aria-haspopup="menu" aria-expanded="false" title="${esc(title)}"
+  return `<span class="menu-wrap"><button class="btn ${cls} btn-sm" aria-haspopup="menu" aria-expanded="false" title="${esc(title)}"
     onclick="_toggleMenu(this,event)">${label}</button><div class="menu" role="menu" hidden>${rows}</div></span>`;
 }
 function _toggleMenu(btn, ev) {

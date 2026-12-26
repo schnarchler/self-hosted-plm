@@ -142,6 +142,22 @@ test('Druckparameter werden aus einer 3MF-Datei übernommen', async () => {
   await api(`/api/revisions/${rev}/print-settings`, 'PUT', { ...ps, material: 'ABS' });
   await upload3mf(rev, f);
   assert.strictEqual((await api(`/api/items/${item.id}`)).revisions[0].print_settings.material, 'ABS');
+
+  // Neu einlesen: die Werte der Datei ersetzen die geänderten, Notizen bleiben
+  await api(`/api/revisions/${rev}/print-settings`, 'PUT', { ...ps, material: 'ABS', infill: 80, notes: 'von Hand' });
+  const r = await api(`/api/revisions/${rev}/reread-3mf`, 'POST', {});
+  assert.strictEqual(r.changed, 2, 'Material und Füllung');
+  assert.ok(r.found >= 8);
+  assert.strictEqual(r.print_settings.material, 'PETG');
+  assert.ok(same(r.print_settings.infill, 25));
+  assert.strictEqual(r.print_settings.notes, 'von Hand');
+  assert.strictEqual((await api(`/api/revisions/${rev}/reread-3mf`, 'POST', {})).changed, 0, 'schon aktuell');
+
+  // Ohne 3MF in der Revision und in einer gesperrten Revision nicht
+  const other = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Ohne Datei', item_type: 'prt' });
+  assert.strictEqual((await apiFails(`/api/revisions/${await firstRev(other.id)}/reread-3mf`, 'POST')).status, 404);
+  await api(`/api/revisions/${rev}/status`, 'PUT', { status: 'REV' });
+  assert.strictEqual((await apiFails(`/api/revisions/${rev}/reread-3mf`, 'POST')).status, 409);
 });
 
 test('Stückliste: Revision folgt automatisch, bis sie fixiert wird', async () => {

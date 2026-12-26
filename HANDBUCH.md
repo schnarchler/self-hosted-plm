@@ -185,7 +185,7 @@ Funktionen. Details stehen jeweils im verlinkten Kapitel.
 1. Navigation → **Projekte** → **+ Projekt**
 2. **Bezeichnung** eingeben, optional Kunde, Farbe und Beschreibung → speichern.
    Das Projekt bekommt automatisch eine Nummer, z. B. `0001`.
-3. Projekt anklicken → **+ Part**
+3. Projekt anklicken → **+ Neu** → **+ Part**
 4. **Bezeichnung** eingeben (Pflicht), optional Beschreibung, Quelle / Download-Link und
    Verkaufspreis → speichern.
 5. Das Part öffnet sich rechts. Es hat die Nummer `0001-prt-001`, die erste Revision **rev1** im
@@ -205,7 +205,10 @@ Funktionen. Details stehen jeweils im verlinkten Kapitel.
    Belegen im Einkauf und beim Wareneingang.
 3. Eine hochgeladene **3MF** liefert automatisch die Druckparameter (Schichthöhe, Füllung,
    Temperaturen …). Beim Hochladen füllt sie nur leere Felder; wird eine geänderte 3MF
-   **eingecheckt**, gelten ihre Werte und ersetzen die bisherigen.
+   **eingecheckt**, gelten ihre Werte und ersetzen die bisherigen. Wurde beim Hochladen etwas
+   nicht sauber gelesen: im **Datenblatt** neben **Druckparameter** auf **↻ Aus 3MF neu einlesen** —
+   die Werte der neusten 3MF der Revision ersetzen dann die eingetragenen; was nicht in der Datei
+   steht (z. B. Notizen), bleibt. Nur im Entwurf.
 4. **Gewicht** in Gramm eintragen: Tab **Datenblatt** → **Allgemein** → **✏** neben Gewicht. Es wird für die Preiskalkulation gebraucht.
    Gewicht und Preis gelten für die gewählte Revision (siehe 6.9).
 
@@ -425,7 +428,7 @@ oben sortiert nach Nummer oder Name. Ein Klick öffnet das Teil rechts.
 
 | Was | Wo |
 |---|---|
-| Baugruppe, Part, Dokument im Projekt | Projekt öffnen → **+ Baugruppe** / **+ Part** / **+ Dokument** |
+| Baugruppe, Part, Dokument im Projekt | Projekt öffnen → **+ Neu** → **+ Baugruppe** / **+ Part** / **+ Dokument** |
 | Aus der Liste aller Teile | **Teile** → **+ Teil** → **Projekt** wählen (Pflicht, die Nummer hängt am Projekt). Vorgeschlagen wird das Projekt des offenen Teils, sonst das zuletzt gewählte |
 | Unterbaugruppe oder Part in einer Baugruppe | Baugruppe öffnen → Tab **Revisionen** → **+ Unterbaugruppe**; im Dialog lässt sich der **Typ** auf Part umstellen |
 

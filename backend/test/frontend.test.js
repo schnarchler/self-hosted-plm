@@ -1196,7 +1196,7 @@ test('Teile: alle Projekte in einer Liste, Filter nach Text und Typ', () => {
   try {
     P.set(items, '', '');
     assert.match(el.innerHTML, /2 Teile/);
-    assert.match(el.innerHTML, /onclick="openItemDetail\(1\)"[\s\S]*MM3-2[\s\S]*Winkel &lt;links&gt;[\s\S]*>0001<[\s\S]*st-REL/);
+    assert.match(el.innerHTML, /onclick="openItemDetail\(1\)"[\s\S]*MM3-2[\s\S]*>0001<[\s\S]*st-REL[\s\S]*Winkel &lt;links&gt;/);
     assert.match(el.innerHTML, /tree-co/, 'ausgecheckt markiert');
     P.set(items, 'beta', '');
     assert.match(el.innerHTML, /1 von 2 Teilen/);

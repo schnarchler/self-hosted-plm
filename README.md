@@ -254,7 +254,8 @@ Implement (creates the revision to work in for each part) → Done.
   release process (DFT → REL → ECO, optionally with review REV) and simple mode without
   release
 - **Print parameters from 3MF**: uploading a `.3mf` to a revision automatically takes
-  over layer height, infill, infill pattern, temperatures, material and printer
+  over layer height, infill, infill pattern, temperatures, material and printer;
+  **↻ Re-read from 3MF** in the datasheet reads the file again if something was not picked up
 - **Automatic classification**: new items are classified as in-house or purchased parts
   based on their source (defaults under Settings → Classifications)
 - **Free notes** per item, for everything that does not belong in the description
