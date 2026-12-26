@@ -2,7 +2,6 @@
 // Teil der aufgeteilten app.js; klassische Scripts mit gemeinsamem globalem Scope,
 // Ladereihenfolge siehe index.html.
 // -- ITEMVERGLEICH ---------------------------------------------
-let _compareSearchTimer;
 function openItemCompareSearch(itemId) {
   window._compareBaseId = itemId;
   document.getElementById('cmp-search').value = '';
@@ -12,24 +11,9 @@ function openItemCompareSearch(itemId) {
 }
 
 function _compareSearch(q) {
-  clearTimeout(_compareSearchTimer);
-  const el = document.getElementById('cmp-results');
-  if (!q) { el.innerHTML = ''; return; }
-  _compareSearchTimer = setTimeout(async () => {
-    const items = await api('/api/items-for-bom?q=' + encodeURIComponent(q)).catch(() => []);
-    const base = window._compareBaseId;
-    const filtered = items.filter(i => i.id !== base);
-    if (!filtered.length) { el.innerHTML = '<div style="padding:10px;font-size:13px;color:var(--t3)">' + _t('Keine Treffer') + '</div>'; return; }
-    el.innerHTML = filtered.map(i => `
-      <div onclick="runItemCompare(${base},${i.id})"
-        style="padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)"
-        onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-        ${_itemChip(i.item_type,16)}
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}</span>
-        <span style="flex:1;font-size:13px">${esc(i.name)}</span>
-        <span style="font-size:12px;color:var(--t4);font-family:var(--mono)">${esc(i.project_number)}</span>
-      </div>`).join('');
-  }, 200);
+  const base = window._compareBaseId;
+  itemSearch(q, 'cmp-results', i => runItemCompare(base, i.id),
+    { url: '/api/items-for-bom', filter: i => i.id !== base, sub: i => i.project_number });
 }
 
 async function runItemCompare(idA, idB) {
@@ -470,7 +454,7 @@ function generateItemTemplate(type, opts = {}) {
       const bom = rev.bom || [];
       const std = rev.bom_std || [];
       if (bom.length || std.length) {
-        const bomTotal = bom.reduce((s, b) => s + (b.default_price != null ? b.default_price * b.quantity : 0), 0);
+        const bomTotal = bomPriceSum(bom);
         const stdTotal = std.reduce((s, b) => s + (b.unit_price || 0) * b.quantity, 0);
         const unpriced = bom.filter(b => b.default_price == null).length;
         // Welche Teile verbaut sind — wie im Datenblatt am Bildschirm; Preise
@@ -550,7 +534,7 @@ function generateItemTemplate(type, opts = {}) {
   } else if (type === 'stueckliste') {
     const bom = rev?.bom || [];
     const bomStd = rev?.bom_std || [];
-    const totalPrice = bom.reduce((s,b) => s + (b.default_price != null ? b.default_price * b.quantity : 0), 0);
+    const totalPrice = bomPriceSum(bom);
     const totalDev = bom.reduce((s,b) => s + (b.dev_hours||0), 0);
 
     body += `<div style="display:flex;gap:20px;margin-bottom:16px;font-size:13px;color:#6b7280">

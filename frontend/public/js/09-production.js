@@ -567,27 +567,8 @@ async function handle3mfUpload(file) {
 }
 
 // ── DELIVERY ITEM SEARCH (reuses items-all endpoint) ──────────
-let _dimSearchTimer;
-async function searchItemsForDim(q) {
-  clearTimeout(_dimSearchTimer);
-  const res = document.getElementById('dim-plm-results');
-  if (!q || q.length < 1) { res.style.display='none'; return; }
-  _dimSearchTimer = setTimeout(async () => {
-    const items = await api('/api/items-all?exclude_phantom=1&q='+encodeURIComponent(q));
-    if (!items.length) { res.innerHTML='<div style="padding:10px;font-size:13px;color:var(--t3)">' + _t('Keine Treffer') + '</div>'; res.style.display='block'; return; }
-    res.innerHTML = items.map(i => {
-      const icon = _itemChip(i.item_type, 18);
-      return `<div onclick="selectDimLinkedItem(${i.id})"
-        style="padding:9px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)"
-        onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-        <span>${icon}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}</span>
-        <span style="flex:1;font-size:13px">${esc(i.name)}</span>
-        <span style="font-size:13px;color:var(--t3)">${esc(i.project_name)}</span>
-      </div>`;
-    }).join('');
-    res.style.display = 'block';
-  }, 200);
+function searchItemsForDim(q) {
+  itemSearch(q, 'dim-plm-results', i => selectDimLinkedItem(i.id), { excludePhantom: true });
 }
 
 async function _showDimStockInfo(itemId) {

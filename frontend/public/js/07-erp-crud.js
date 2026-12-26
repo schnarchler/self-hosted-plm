@@ -264,12 +264,8 @@ function _delOrderMsg(r) {
 }
 
 // ── AUFTRAGSPOSITIONEN ────────────────────────────────────────
-function renderLineItems(items, orderId, taxRate, discountPct, includeTax) {
-  const subtotal = items.reduce((s,i)=>s+(i.quantity*i.unit_price*(1-(i.discount_pct||0)/100)),0);
-  const discAmt = subtotal * discountPct / 100;
-  const net = subtotal - discAmt;
-  const tax = includeTax ? net * taxRate / 100 : 0;
-  const total = net + tax;
+// Die Summen stehen gesammelt darunter (_orderTotalsHtml, Beträge vom Server)
+function renderLineItems(items, orderId, discountPct) {
   const hasLineDiscount = items.some(i=>(i.discount_pct||0)>0);
   const showDiscount = hasLineDiscount || discountPct > 0;
   if (!items.length) return `<div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Noch keine Positionen')}</div>`;
@@ -335,17 +331,6 @@ function renderLineItems(items, orderId, taxRate, discountPct, includeTax) {
         }).join('')}
       </tbody>
     </table>
-    <div style="padding:10px 12px;border-top:1px solid var(--line);font-size:13px">
-      <div style="display:flex;justify-content:flex-end;gap:24px">
-        <div style="text-align:right">
-          ${discountPct>0?`<div style="color:var(--t3)">${_t('Zwischentotal:')} <span style="font-family:var(--mono)">${fmtChf(subtotal)}</span></div>
-          <div style="color:var(--amber)">${_t('Rabatt {pct}%:', { pct: discountPct })} <span style="font-family:var(--mono)">-${fmtChf(discAmt)}</span></div>`:''}
-          <div style="color:var(--t2)">${_t('Netto:')} <span style="font-family:var(--mono)">${fmtChf(net)}</span></div>
-          ${includeTax?`<div style="color:var(--t3)">${_t('MwSt. {rate}%:', { rate: taxRate })} <span style="font-family:var(--mono)">${fmtChf(tax)}</span></div>`:''}
-          <div style="font-size:13px;font-weight:600;margin-top:4px;color:var(--green)">${_t('Total:')} <span style="font-family:var(--mono)">${fmtPay(total)}</span></div>
-        </div>
-      </div>
-    </div>
   </div>`;
 }
 
@@ -519,29 +504,8 @@ async function _toggleDesignDone(itemId, orderId, done) {
   refreshOrderPositionen(orderId);
 }
 
-let _liSearchTimer;
-async function searchItemsForLine(q) {
-  clearTimeout(_liSearchTimer);
-  const res = document.getElementById('li-plm-results');
-  if (!q || q.length < 1) { res.style.display='none'; return; }
-  _liSearchTimer = setTimeout(async () => {
-    const items = await api('/api/items-all?exclude_phantom=1&q='+encodeURIComponent(q));
-    if (!items.length) { res.innerHTML='<div style="padding:10px;font-size:13px;color:var(--t3)">' + _t('Keine Treffer') + '</div>'; res.style.display='block'; return; }
-    res.innerHTML = items.map(i => {
-      const rev = i.latest_revision;
-      const icon = _itemChip(i.item_type, 18);
-      return `<div onclick="selectLinkedItem(${i.id})"
-        style="padding:9px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)"
-        onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-        <span>${icon}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}</span>
-        <span style="flex:1;font-size:13px">${esc(i.name)}</span>
-        <span style="font-size:13px;color:var(--t3)">${esc(i.project_name)}</span>
-        ${rev?`<span class="status st-${rev.status}" style="margin-left:4px">rev${rev.rev}</span>`:''}
-      </div>`;
-    }).join('');
-    res.style.display = 'block';
-  }, 200);
+function searchItemsForLine(q) {
+  itemSearch(q, 'li-plm-results', i => selectLinkedItem(i.id), { excludePhantom: true, rev: true });
 }
 
 async function selectLinkedItem(itemId) {
@@ -621,26 +585,9 @@ async function openBomImport(orderId) {
   </div>`);
 }
 
-let _bqmSearchTimer;
 function _bqmSearch(q) {
-  clearTimeout(_bqmSearchTimer);
-  const res = document.getElementById('bqm-results');
-  if (!q || q.length < 1) { res.style.display = 'none'; return; }
-  _bqmSearchTimer = setTimeout(async () => {
-    const items = await api('/api/items-all?q=' + encodeURIComponent(q));
-    const asms = items.filter(i => i.item_type === 'asm');
-    if (!asms.length) { res.innerHTML = '<div style="padding:10px;font-size:13px;color:var(--t3)">' + _t('Keine Baugruppen gefunden') + '</div>'; res.style.display = 'block'; return; }
-    res.innerHTML = asms.map(i => `
-      <div onclick="_bqmSelectAsm(${i.id})"
-        style="padding:9px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)"
-        onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-        <span>${_itemChip('asm', 16)}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}</span>
-        <span style="flex:1;font-size:13px">${esc(i.name)}</span>
-        <span style="font-size:13px;color:var(--t3)">${esc(i.project_name)}</span>
-      </div>`).join('');
-    res.style.display = 'block';
-  }, 200);
+  itemSearch(q, 'bqm-results', i => _bqmSelectAsm(i.id),
+    { filter: i => i.item_type === 'asm', empty: _t('Keine Baugruppen gefunden') });
 }
 
 async function _bqmSelectAsm(itemId) {

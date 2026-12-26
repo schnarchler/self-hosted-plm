@@ -8,16 +8,14 @@ module.exports = { router };
 const { saveDb, run, get, all, runGetId } = require('./datenbank');
 const { nextCustomerNumber } = require('./nummern');
 const { log, logChanges, CUSTOMER_HIST, erpLog } = require('./historie');
-const { orderTotal, REVENUE_STATUSES, OPEN_ORDER_STATUSES } = require('./auftraege');
+const { orderInvoiceAmounts, REVENUE_STATUSES, OPEN_ORDER_STATUSES } = require('./auftraege');
 
 router.get('/api/customers', (req, res) => {
   const customers = all('SELECT * FROM customers ORDER BY name COLLATE NOCASE');
   const orders = all(`
-    SELECT o.customer_id, o.status, o.discount_pct, o.include_tax, o.tax_rate,
-      COALESCE(o.order_date, substr(o.created_at,1,10)) as activity_date,
-      COALESCE(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)), 0) as subtotal
-    FROM orders o LEFT JOIN order_items oi ON oi.order_id = o.id
-    WHERE o.customer_id IS NOT NULL GROUP BY o.id`);
+    SELECT o.id, o.customer_id, o.status,
+      COALESCE(o.order_date, substr(o.created_at,1,10)) as activity_date
+    FROM orders o WHERE o.customer_id IS NOT NULL`);
   const byCustomer = {};
   orders.forEach(o => (byCustomer[o.customer_id] ??= []).push(o));
   customers.forEach(c => {
@@ -26,7 +24,7 @@ router.get('/api/customers', (req, res) => {
     c.open_order_count = list.filter(o => OPEN_ORDER_STATUSES.includes(o.status)).length;
     c.open_quote_count = list.filter(o => o.status === 'QUOTE').length;
     c.revenue = list.filter(o => REVENUE_STATUSES.includes(o.status))
-      .reduce((s, o) => s + orderTotal(o, o.subtotal), 0);
+      .reduce((s, o) => s + (orderInvoiceAmounts(o.id)?.net || 0), 0);   // Umsatz netto, wie die Kennzahlen
     c.last_activity = list.reduce((m, o) => (o.activity_date > m ? o.activity_date : m), '') || null;
   });
   res.json(customers);
@@ -48,12 +46,16 @@ router.get('/api/customers/:id', (req, res) => {
 
   // Angebote sind Auftraege in der Phase QUOTE, darum keine eigene Liste mehr
   c.orders = all(`
-    SELECT o.*, COALESCE(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)), 0) as subtotal,
-      COUNT(oi.id) as item_count
+    SELECT o.*, COUNT(oi.id) as item_count
     FROM orders o LEFT JOIN order_items oi ON oi.order_id = o.id
     WHERE o.customer_id=? GROUP BY o.id ORDER BY COALESCE(o.order_date, o.created_at) DESC, o.id DESC`, [c.id]);
-  c.orders.forEach(o => { o.total = orderTotal(o, o.subtotal); });
-  c.revenue = c.orders.filter(o => REVENUE_STATUSES.includes(o.status)).reduce((s, o) => s + o.total, 0);
+  c.orders.forEach(o => {
+    const a = orderInvoiceAmounts(o.id);
+    o.total = a?.total ?? 0;   // wie auf der Rechnung
+    o.net = a?.net ?? 0;
+  });
+  // Umsatz netto (ohne MwSt.), wie in der Kundenliste und den Kennzahlen
+  c.revenue = c.orders.filter(o => REVENUE_STATUSES.includes(o.status)).reduce((s, o) => s + o.net, 0);
 
   c.deliveries = all(`
     SELECT d.*, COUNT(di.id) as item_count,

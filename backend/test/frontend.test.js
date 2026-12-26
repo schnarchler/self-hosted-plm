@@ -1036,7 +1036,7 @@ test('Datenblatt: Verkaufspreis bleibt bei freigegebener Revision änderbar', ()
   assert.match(h, /CHF 59\.48 <button[^>]*onclick="openPriceModal\(7\)"/, '✏ direkt hinter dem Preis');
 });
 
-test('Datenblatt: Gewicht nur in der offenen Revision, Varianten nur hier, BOM-Summe als Preis', () => {
+test('Datenblatt: Gewicht nur in der offenen Revision, Varianten nur hier, Teilpreise führen zum Preisdialog', () => {
   const rel = demoItem({ revisions: [{ id: 31, rev: '2', status: 'REL', datasets: [] }] });
   global.state.item = rel;
   const h = renderItemSheet(rel, 31);
@@ -1046,7 +1046,8 @@ test('Datenblatt: Gewicht nur in der offenen Revision, Varianten nur hier, BOM-S
   const asm = demoItem({ item_type: 'asm', default_price: 10, revisions: [{ id: 31, rev: '1', status: 'DFT', datasets: [],
     bom: [{ default_price: 4, quantity: 3 }, { default_price: null, quantity: 1 }] }] });
   global.state.item = asm;
-  assert.match(renderItemSheet(asm, 31), /openPriceModal\(7,12\.00\)[^>]*>BOM CHF 12\.00 übernehmen/);
+  // Ein Weg zum Preis: der Hinweis öffnet den Preisdialog (Kalkulation und Summe der Teilpreise)
+  assert.match(renderItemSheet(asm, 31), /openPriceModal\(7\)"[^>]*>Teile CHF 12\.00</);
 });
 
 test('Datenblatt: Baugruppe zeigt die Teile der Stückliste, bearbeiten nur im Entwurf', () => {
@@ -1273,9 +1274,20 @@ test('Auftrag: Positionen mit Arbeitszeit, Zeiten und „Aus BOM kalkulieren“'
   global._renderBillableTimeSection = te => `<zeiten n="${te.length}">`;
   global.state.settings = { hourly_rate: '80' };
   try {
-    const { _orderPosHtml } = evalPart('js/05-erp-views.js', 'function _orderPosHtml', 'async function refreshOrderPositionen', '({ _orderPosHtml })');
+    const { _orderPosHtml, _orderTotalsHtml } = evalPart('js/05-erp-views.js', 'function _orderTotalsHtml', 'async function refreshOrderPositionen', '({ _orderPosHtml, _orderTotalsHtml })');
     const o = { id: 7, status: 'QUOTE', items: [{ quantity: 2, unit_price: 10 }], estimated_hours: 1.5, include_hours: 1 };
     const html = _orderPosHtml(o, [{}, {}]);
+    assert.doesNotMatch(html, /order-totals/, 'ohne Beträge vom Server kein Total');
+    // Ein Total über alles, Beträge vom Server (orderAmounts)
+    global.fmtPay = v => 'CHF ' + (Math.round(v * 20) / 20).toFixed(2);
+    global._fmtDur = h => h + ' h';
+    const t = _orderTotalsHtml({ positions: 20, work: [{ kind: 'estimated', hours: 1.5, rate: 80, total: 120 }, { kind: 'time', hours: 2, rate: 80, total: 160 }],
+      work_total: 280, subtotal: 300, discount_pct: 10, discount: 30, net: 270, include_tax: true, tax_rate: 8.1, tax: 21.87, total: 291.87 });
+    assert.match(t, /Positionen[\s\S]*CHF 20\.00[\s\S]*Arbeitszeit 1\.50 h × CHF 80\.00\/h[\s\S]*CHF 120\.00[\s\S]*Erfasste Zeit 2 h[\s\S]*CHF 160\.00/);
+    assert.match(t, /Zwischentotal[\s\S]*CHF 300\.00[\s\S]*Rabatt 10 %[\s\S]*−CHF 30\.00[\s\S]*Netto[\s\S]*CHF 270\.00[\s\S]*MwSt\. 8\.1 %[\s\S]*CHF 21\.87[\s\S]*Total[\s\S]*CHF 291\.85/);
+    assert.strictEqual((t.match(/>Total</g) || []).length, 1, 'genau ein Total');
+    const plain = _orderTotalsHtml({ positions: 20, work: [], work_total: 0, subtotal: 20, discount_pct: 0, discount: 0, net: 20, include_tax: false, tax_rate: 0, tax: 0, total: 20 });
+    assert.doesNotMatch(plain, /Positionen|Rabatt|MwSt/, 'nur Positionen: Netto und Total');
     assert.match(html, /<pos n="1" auftrag="7">/);
     assert.match(html, /Arbeitszeit[\s\S]*CHF 120\.00[\s\S]*eingerechnet/);
     assert.match(html, /<zeiten n="2">/);

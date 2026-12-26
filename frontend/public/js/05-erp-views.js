@@ -774,7 +774,7 @@ async function openCustomerDetail(id) {
         <button class="btn btn-red btn-sm" onclick="delCustomer(${c.id})">${_t('🗑 Löschen')}</button>
       </div>
       ${_partnerKpis([
-        [_t('Umsatz'), c.revenue > 0 ? fmtCHF(c.revenue) : '—', _t('bestätigt bis fakturiert'), c.revenue > 0 ? 'var(--green)' : ''],
+        [_t('Umsatz'), c.revenue > 0 ? fmtCHF(c.revenue) : '—', _t('bestätigt bis fakturiert, ohne MwSt.'), c.revenue > 0 ? 'var(--green)' : ''],
         [_t('Offene Aufträge'), nOpen, '', nOpen ? 'var(--amber)' : ''],
         [_t('Offene Angebote'), nQuotes, '', nQuotes ? 'var(--blue)' : ''],
         [_t('Letzter Auftrag'), lastDate ? fmtD(lastDate) : '—', c.created_at ? _t('Kunde seit {date}', { date: fmtD(c.created_at) }) : ''],
@@ -1043,20 +1043,14 @@ async function _savePayment(kind, id, field, value) {
 }
 
 // Zum Standard-Stundensatz (bill_rate vom Server); ohne Satz nicht auf der Rechnung
-function _renderBillableTimeSection(timeEntries, taxRate, discountPct, includeTax, itemsTotal) {
+// Erfasste, verrechenbare Zeit am Auftrag. Im Angebot noch nicht auf der Rechnung
+// (erst ab Bestätigung, wie orderInvoiceAmounts). Die Summe steht im Total darunter.
+function _renderBillableTimeSection(timeEntries, isQuote) {
   const billable = timeEntries.filter(e => e.billable);
   if (!billable.length) return '';
-  const billableH = billable.filter(e => e.bill_rate > 0).reduce((s,e)=>s+(e.hours||0),0);
-  const timeCost = billable.reduce((s,e)=>s+(e.hours||0)*(e.bill_rate||0),0);
-  const discAmt = itemsTotal * discountPct / 100;
-  const netItems = itemsTotal - discAmt;
-  // Der Auftragsrabatt gilt auch für die Arbeitszeit
-  const timeDisc = timeCost * discountPct / 100;
-  const grandNet = netItems + timeCost - timeDisc;
-  const tax = includeTax ? grandNet * taxRate / 100 : 0;
-  const grandTotal = grandNet + tax;
   return `<div style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px">
-    <div style="padding:6px 8px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px">${_t('Arbeitszeit (verrechenbar)')}</div>
+    <div style="padding:6px 8px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px">${_t('Arbeitszeit (verrechenbar)')}${
+      isQuote ? ` <span style="text-transform:none;letter-spacing:0;color:var(--amber)">· ${_t('im Angebot noch nicht verrechnet')}</span>` : ''}</div>
     <table style="width:100%"><tbody>
       ${billable.map(e => {
         const rate = e.bill_rate > 0 ? e.bill_rate : 0;
@@ -1072,17 +1066,28 @@ function _renderBillableTimeSection(timeEntries, taxRate, discountPct, includeTa
         </tr>`;
       }).join('')}
     </tbody></table>
-    <div style="padding:10px 12px;border-top:1px solid var(--line);font-size:13px">
-      <div style="display:flex;justify-content:flex-end;gap:24px">
-        <div style="text-align:right">
-          <div style="color:var(--t3)">${_t('Positionen:')} <span style="font-family:var(--mono)">${fmtCHF(netItems)}</span></div>
-          <div style="color:var(--t2)">+ ${_t('Arbeitszeit {time}:', { time: _fmtDur(billableH) })} <span style="font-family:var(--mono)">${fmtCHF(timeCost)}</span></div>
-          ${timeDisc > 0 ? `<div style="color:var(--amber)">− ${_t('Rabatt {pct}% auf Arbeitszeit:', { pct: discountPct })} <span style="font-family:var(--mono)">${fmtCHF(timeDisc)}</span></div>` : ''}
-          ${includeTax?`<div style="color:var(--t3)">${_t('MwSt. {rate}%:', { rate: taxRate })} <span style="font-family:var(--mono)">${fmtCHF(tax)}</span></div>`:''}
-          <div style="font-size:13px;font-weight:600;margin-top:4px;color:var(--green)">${_t('Gesamttotal:')} <span style="font-family:var(--mono)">${fmtPay(grandTotal)}</span></div>
-        </div>
-      </div>
-    </div>
+  </div>`;
+}
+
+// Ein Total für den ganzen Auftrag — die Beträge rechnet der Server wie auf der
+// Rechnung (orderAmounts): Positionen, Arbeitszeit, Rabatt über alles, MwSt.
+function _orderTotalsHtml(a) {
+  if (!a) return '';
+  const row = (label, v, style = 'color:var(--t3)') => `<div style="display:flex;justify-content:space-between;gap:24px;${style}">
+      <span>${label}</span><span style="font-family:var(--mono)">${v}</span></div>`;
+  const est = a.work.filter(w => w.kind === 'estimated');
+  const time = a.work.filter(w => w.kind === 'time');
+  const sum = list => list.reduce((s, w) => s + w.total, 0);
+  const hours = list => list.reduce((s, w) => s + w.hours, 0);
+  return `<div class="order-totals">
+    ${a.work.length ? row(_t('Positionen'), fmtCHF(a.positions)) : ''}
+    ${est.map(w => row(_t('Arbeitszeit {h} × {rate}/h', { h: fmtN(w.hours, 2) + ' h', rate: fmtCHF(w.rate) }), fmtCHF(w.total))).join('')}
+    ${time.length ? row(_t('Erfasste Zeit {time}', { time: _fmtDur(hours(time)) }), fmtCHF(sum(time))) : ''}
+    ${a.discount_pct > 0 ? row(_t('Zwischentotal'), fmtCHF(a.subtotal))
+      + row(_t('Rabatt {pct} %', { pct: fmtN(a.discount_pct, a.discount_pct % 1 ? 1 : 0) }), '−' + fmtCHF(a.discount), 'color:var(--amber)') : ''}
+    ${row(_t('Netto'), fmtCHF(a.net), 'color:var(--t2)')}
+    ${a.include_tax ? row(_t('MwSt. {rate} %', { rate: fmtN(a.tax_rate, a.tax_rate % 1 ? 1 : 0) }), fmtCHF(a.tax)) : ''}
+    ${row(_t('Total'), fmtPay(a.total), 'font-weight:600;color:var(--green);margin-top:4px;padding-top:4px;border-top:1px solid var(--line)')}
   </div>`;
 }
 
@@ -1091,18 +1096,12 @@ function _renderBillableTimeSection(timeEntries, taxRate, discountPct, includeTa
 function _orderPosHtml(o, timeEntries) {
   const id = o.id;
   const items = o.items || [];
-  const subtotal = items.reduce((s,i)=>s+(i.quantity*i.unit_price*(1-(i.discount_pct||0)/100)),0);
   const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
   const estHours = o.estimated_hours || 0;
   const hoursCost = estHours * hourlyRate;
   const hoursNet = hoursCost * (1 - (o.discount_pct||0) / 100);
+  // Nur die Angabe; eingerechnet steht sie im Total darunter
   const hoursSection = estHours > 0 ? (() => {
-    const discAmt = subtotal * (o.discount_pct||0) / 100;
-    const net = subtotal - discAmt;
-    // Der Auftragsrabatt gilt auch für die Arbeitszeit
-    const grandNet = o.include_hours ? net + hoursNet : net;
-    const tax = o.include_tax ? grandNet * (o.tax_rate||0) / 100 : 0;
-    const grandTotal = grandNet + tax;
     return `<div style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:10px;font-size:13px">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
         <span style="font-weight:600;color:var(--t2)">${_t('Arbeitszeit')}</span>
@@ -1114,18 +1113,14 @@ function _orderPosHtml(o, timeEntries) {
         ${(o.discount_pct||0) > 0 ? `<span style="color:var(--amber)">− ${o.discount_pct}% ${_t('Rabatt')} = <span style="font-family:var(--mono)">${fmtCHF(hoursNet)}</span></span>` : ''}
         <span style="font-size:13px;padding:1px 7px;border-radius:10px;background:${o.include_hours?'rgba(110,222,156,.12)':'var(--bg2)'};color:${o.include_hours?'var(--green)':'var(--t3)'}">${o.include_hours?'eingerechnet':_t('nicht eingerechnet')}</span>
       </div>
-      ${o.include_hours && items.length ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:flex;justify-content:flex-end">
-        <div style="text-align:right;font-size:13px;color:var(--t2)">${_t('Gesamttotal inkl. Arbeitszeit:')}
-          <span style="font-family:var(--mono);font-weight:700;font-size:13px;color:var(--green);margin-left:8px">${fmtCHF(grandTotal)}</span>
-        </div>
-      </div>` : ''}
     </div>`;
   })() : '';
   return `
-    ${renderLineItems(items, id, o.tax_rate??0, o.discount_pct||0, !!o.include_tax)}
+    ${renderLineItems(items, id, o.discount_pct||0)}
     ${_calcSummaryHtml(o.calc_summary)}
     ${hoursSection}
-    ${_renderBillableTimeSection(timeEntries, o.tax_rate??0, o.discount_pct||0, !!o.include_tax, subtotal)}
+    ${_renderBillableTimeSection(timeEntries, o.status === 'QUOTE')}
+    ${_orderTotalsHtml(o.amounts)}
     <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
       <button class="btn btn-ghost btn-sm" onclick="openLineItemModal(${id})">${_t('+ Position')}</button>
       <button class="btn btn-ghost btn-sm" onclick="openDesignModal(${id})" title="${_t('Was zu konstruieren ist, direkt im Auftrag — wenn es kein eigenes Projekt gibt')}">${_t('📐 + Konstruktion')}</button>

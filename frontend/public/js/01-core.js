@@ -35,6 +35,9 @@ const _hintHtml = h => `<div>
 // Revision gilt der Wert am Item — der spiegelt die aktive Revision.
 const _revHas = (rev, k) => !!rev && Object.prototype.hasOwnProperty.call(rev, k);
 function revPrice(item, rev) { return (_revHas(rev, 'default_price') ? rev.default_price : item.default_price) ?? null; }
+// Summe der Verkaufspreise der Teile in der Stückliste (Teile ohne Preis zählen 0) —
+// für Datenblatt, PDF und den Vergleich im Preisdialog
+function bomPriceSum(bom) { return (bom || []).reduce((s, b) => s + (b.default_price != null ? b.default_price * b.quantity : 0), 0); }
 // Beschreibung ebenso: jede Revision hat ihre eigene
 function revDesc(item, rev) { return (_revHas(rev, 'item_description') && rev.item_description != null ? rev.item_description : item.description) || ''; }
 function revWeight(item, rev) { return (_revHas(rev, 'weight_g') ? rev.weight_g : item.weight_g) ?? null; }

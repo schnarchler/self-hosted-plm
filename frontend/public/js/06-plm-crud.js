@@ -896,12 +896,12 @@ async function saveWeightModal(itemId) {
 // Einzige Stelle, an der der Verkaufspreis eines bestehenden Items geändert
 // wird — auch bei freigegebener Revision. Der Preis ist kaufmännisch: keine
 // neue Revision, dafür ein Protokolleintrag mit alt → neu und Grund.
-// preset: vorgeschlagener Preis (z.B. BOM-Summe), sonst der aktuelle.
-function openPriceModal(itemId, preset) {
+// Bei Baugruppen steht die Summe der Teilpreise in der Kalkulation zum Vergleich (_pmBomHtml).
+function openPriceModal(itemId) {
   const item = state.item;
   if (!item || item.id !== itemId) return;
   const rev = _selRev(itemId);
-  const price = preset != null ? preset : revPrice(item, rev);
+  const price = revPrice(item, rev);
   // Kalkulation wie im Auftrag: Herstellkosten aus .3mf/Stückliste, Vorschlag mit Aufschlag
   const calc = item.item_type !== 'doc';
   const num = (id, label, opts = {}) => `<div class="fg"><label class="fl"${opts.title ? ` title="${esc(opts.title)}"` : ''}>${label}</label>
@@ -954,7 +954,7 @@ function openPriceModal(itemId, preset) {
         <div class="fg"><label class="fl">${_t('Verkaufspreis (CHF)')}</label><input class="fi" id="pm-price" type="number" step="0.01" min="0" placeholder="0.00"
           value="${price != null ? price : ''}" oninput="_calcPmCost()" onkeydown="if(event.key==='Enter')savePriceModal(${item.id})"></div>
         <div class="fg"><label class="fl">${_t('Grund (optional)')}</label><input class="fi" id="pm-reason" placeholder="${_t('z.B. Zulieferer teurer')}"
-          value="${preset != null ? _t('Aus BOM übernommen') : ''}" onkeydown="if(event.key==='Enter')savePriceModal(${item.id})"></div>
+          onkeydown="if(event.key==='Enter')savePriceModal(${item.id})"></div>
       </div>
       ${calcBlock}
       <div style="font-size:13px;color:var(--t3);margin-top:${calc ? 12 : 0}px">${_t('Gilt für {rev} und braucht keine neue Revision. Die Änderung steht im Protokoll; bestehende Angebote und Aufträge behalten ihren Preis.', { rev: rev ? 'rev' + esc(rev.rev) : _t('die aktive Revision') })}</div>
@@ -1059,6 +1059,23 @@ function _pmChangedHtml(loaded, pos, c) {
   return `<div style="font-size:12px;color:var(--amber);margin-bottom:8px">⚠ ${_t('Seit {date} geändert: Herstellkosten {old} → {new} pro Stk (Einkaufspreis, Druckparameter oder Sätze)',
     { date: fmtD(String(loaded.created_at).slice(0, 10)), old: fmtCHF(loaded.per_piece), new: fmtCHF(per) })}</div>`;
 }
+// Baugruppe: Summe der Verkaufspreise der Teile als zweiter Anhaltspunkt — übernehmen
+// setzt den Preis und den Grund wie früher der Knopf „BOM übernehmen“
+function _pmBomHtml(price) {
+  const item = state.item;
+  const rev = item && _selRev(item.id);
+  if (item?.item_type !== 'asm' || !rev?.bom?.length) return '';
+  const sum = bomPriceSum(rev.bom);
+  if (!(sum > 0)) return '';
+  const unpriced = rev.bom.filter(b => b.default_price == null).length;
+  const same = Math.abs((parseFloat(price) || 0) - sum) < 0.005;
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line2);padding-top:6px;margin-top:6px;font-size:13px">
+    <span style="color:var(--t3)">${_t('Summe der Teilpreise')}${unpriced ? ` <span style="font-size:11px;color:var(--amber)">(${_t('{n} ohne Preis', { n: unpriced })})</span>` : ''}</span>
+    <div style="display:flex;align-items:center;gap:8px"><span style="font-family:var(--mono)">${fmtCHF(sum)}</span>
+      ${same ? '<span style="font-size:12px;color:var(--green)">✓</span>'
+        : `<button class="btn btn-ghost btn-sm" onclick="set('pm-price','${sum.toFixed(2)}');set('pm-reason',_t('Aus BOM übernommen'));_calcPmCost()">${_t('Übernehmen')}</button>`}</div>
+  </div>`;
+}
 async function _doCalcPmCost() {
   const hint = document.getElementById('pm-cost-hint');
   if (!hint || !state.item) return;
@@ -1073,8 +1090,8 @@ async function _doCalcPmCost() {
   ph('pm-print-hours', c.inputs.print_h, c.sources.print_h);
   const mk = document.getElementById('pm-markup'); if (mk) mk.placeholder = fmtN(r.params.markup_pct, 0);
   hint.innerHTML = _pmChangedHtml(window._pmLoaded, pos, c)
-    + _liCalcHtml(c, r.params, pos, 0, { priceId: 'pm-price', recalc: '_calcPmCost()', itemRow: false })
-    || `<div class="li-calc-empty">${_t('Keine Druckparameter und keine Stückliste: links Werte eintragen — dann rechnet PLM die Herstellkosten und schlägt einen Preis vor.')}</div>`;
+    + ((_liCalcHtml(c, r.params, pos, 0, { priceId: 'pm-price', recalc: '_calcPmCost()', itemRow: false }) + _pmBomHtml(pos.unit_price))
+    || `<div class="li-calc-empty">${_t('Keine Druckparameter und keine Stückliste: links Werte eintragen — dann rechnet PLM die Herstellkosten und schlägt einen Preis vor.')}</div>`);
   const sum = document.getElementById('pm-calc-sum');
   if (sum) sum.textContent = _liCalcSummary(c, pos, 0);
 }

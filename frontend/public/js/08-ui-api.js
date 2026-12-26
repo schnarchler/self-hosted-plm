@@ -193,6 +193,78 @@ async function loadStats() {
   }, _statsShown ? 800 : 0);
 }
 
+// ── TEILESUCHE ────────────────────────────────────────────────
+// Ein Baustein für jedes Feld „Teil suchen“: Treffer als Liste unter dem Feld
+// (resultsId), ein Klick oder Enter nimmt einen Treffer, pick(item) bekommt ihn.
+// opts: url ('/api/items-all' oder '/api/items-for-bom'), excludePhantom, filter(i),
+// limit, rev (Revision zeigen), price (Verkaufspreis, sonst Herstellkosten),
+// sub(i) (Text rechts, sonst das Projekt), empty (Text ohne Treffer)
+const _itemSearchState = {};
+function itemSearch(q, resultsId, pick, opts = {}) {
+  const st = _itemSearchState[resultsId] ??= { seq: 0 };
+  clearTimeout(st.timer);
+  const res = document.getElementById(resultsId);
+  if (!res) return;
+  if (!String(q || '').trim()) { res.style.display = 'none'; res.innerHTML = ''; return; }
+  st.timer = setTimeout(async () => {
+    const seq = ++st.seq;
+    const url = (opts.url || '/api/items-all') + '?' + (opts.excludePhantom ? 'exclude_phantom=1&' : '') + 'q=' + encodeURIComponent(q);
+    let items = await api(url).catch(() => []);
+    if (seq !== st.seq) return;   // inzwischen weitergetippt
+    if (opts.filter) items = items.filter(opts.filter);
+    if (opts.limit) items = items.slice(0, opts.limit);
+    st.hits = items;
+    st.pick = pick;
+    res.innerHTML = items.length
+      ? items.map((i, n) => _itemSearchRow(i, `_itemSearchPick('${resultsId}',${n})`, opts)).join('')
+      : `<div class="pick-muted">${opts.empty || _t('Keine Treffer')}</div>`;
+    res.style.display = 'block';
+  }, 200);
+}
+function _itemSearchPick(resultsId, n) {
+  const st = _itemSearchState[resultsId];
+  const i = st?.hits?.[n];
+  if (!i) return;
+  const res = document.getElementById(resultsId);
+  if (res) res.style.display = 'none';
+  st.pick(i, n);
+}
+function _itemSearchRow(i, onclick, opts) {
+  const rev = opts.rev && i.latest_revision;
+  const price = opts.price ? (i.default_price ?? i.manufacturing_cost?.total ?? null) : null;
+  const sub = opts.sub ? opts.sub(i) : i.project_name;
+  return `<div class="pick-row" onclick="${onclick}">
+    ${_itemChip(i.item_type, 16)}<span class="pick-num">${esc(i.item_number)}</span><span style="flex:1;min-width:0">${esc(i.name)}</span>
+    ${price != null ? `<span class="pick-sub" style="font-family:var(--mono)">${fmtCHF(price)}</span>` : ''}
+    ${sub ? `<span class="pick-sub">${esc(sub)}</span>` : ''}
+    ${rev ? `<span class="status st-${rev.status}">rev${esc(rev.rev)}</span>` : ''}
+  </div>`;
+}
+
+// Jede Trefferliste unter einem Suchfeld (Feld xyz-search, Liste xyz-results,
+// oder data-results am Feld): ↑/↓ wählen, Enter nimmt — ohne Auswahl den ersten
+// Treffer —, Esc schliesst nur die Liste, nicht das Fenster.
+document.addEventListener('keydown', e => {
+  const inp = e.target;
+  if (!(inp instanceof HTMLInputElement) || !['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(e.key)) return;
+  const resId = inp.dataset.results || (inp.id.endsWith('-search') ? inp.id.replace(/-search$/, '-results') : null);
+  const res = resId && document.getElementById(resId);
+  if (!res || res.style.display === 'none' || !res.children.length) return;
+  const rows = [...res.children].filter(r => r.hasAttribute('onclick') && getComputedStyle(r).pointerEvents !== 'none');
+  if (e.key === 'Escape') {
+    e.preventDefault(); e.stopPropagation();
+    res.style.display = 'none';
+    return;
+  }
+  if (!rows.length) return;
+  e.preventDefault(); e.stopPropagation();
+  let i = rows.findIndex(r => r.classList.contains('dd-active'));
+  if (e.key === 'Enter') { (rows[i] || rows[0]).click(); return; }
+  i = e.key === 'ArrowDown' ? Math.min(i + 1, rows.length - 1) : Math.max(i - 1, 0);
+  rows.forEach((r, n) => r.classList.toggle('dd-active', n === i));
+  rows[i].scrollIntoView({ block: 'nearest' });
+}, true);
+
 // ── API ───────────────────────────────────────────────────────
 async function api(url, method='GET', body=null, _again=true) {
   // X-PLM-Lang: Der Server übersetzt Fehlermeldungen in die Sprache der Oberfläche

@@ -15,7 +15,7 @@ const { nextProjectNumber } = require('./nummern');
 const { getLatestRevision, deleteRevisionContent } = require('./revisionsstand');
 const { log, logChanges, PROJECT_HIST } = require('./historie');
 const { thumbIdSql } = require('./vorschau');
-const { orderTotal } = require('./auftraege');
+const { orderInvoiceAmounts } = require('./auftraege');
 
 // Kunde aus der Kundenliste (customer_id) oder als Freitext (customer), nie beides
 function customerFields(body) {
@@ -28,7 +28,6 @@ function customerFields(body) {
 // einem Teil aus dem Projekt (via_items: Nummern dieser Teile)
 function projectOrders(projectId) {
   const orders = all(`SELECT o.*, COALESCE(c.name, o.customer_name_free) AS customer_name,
-      COALESCE(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)), 0) AS subtotal,
       COUNT(oi.id) AS item_count
     FROM orders o LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN order_items oi ON oi.order_id=o.id
     WHERE o.project_id=? OR o.id IN (SELECT x.order_id FROM order_items x JOIN items i ON i.id=x.item_id WHERE i.project_id=?)
@@ -37,7 +36,7 @@ function projectOrders(projectId) {
   all(`SELECT DISTINCT oi.order_id, i.item_number FROM order_items oi JOIN items i ON i.id=oi.item_id
     WHERE i.project_id=? ORDER BY i.item_number`, [projectId]).forEach(r => (via[r.order_id] ??= []).push(r.item_number));
   orders.forEach(o => {
-    o.total = orderTotal(o, o.subtotal);
+    o.total = orderInvoiceAmounts(o.id)?.total ?? 0;   // wie auf der Rechnung
     o.direct = o.project_id === projectId;
     o.via_items = via[o.id] || [];
   });

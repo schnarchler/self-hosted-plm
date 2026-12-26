@@ -978,11 +978,11 @@ function renderItemSheet(item, activeRevId) {
   const weightAfter = item.item_type === 'doc' ? ''
     : weightLock ? ` <span title="${esc(weightLock)}" style="font-size:12px">🔒</span>`
     : btnEdit('openWeightModal', _t('Gewicht dieser Revision eintragen'));
-  // Baugruppe: Summe der Stückliste als Preis übernehmen
-  const bomPriceTotal = item.item_type === 'asm'
-    ? (rev?.bom || []).reduce((s, b) => s + (b.default_price != null ? b.default_price * b.quantity : 0), 0) : 0;
+  // Baugruppe: die Summe der Teilpreise steht im Preisdialog neben der Kalkulation —
+  // ein Weg zum Preis. Weicht der Preis ab, führt der Hinweis dorthin.
+  const bomPriceTotal = item.item_type === 'asm' ? bomPriceSum(rev?.bom) : 0;
   const bomPriceBtn = bomPriceTotal > 0 && Math.abs(bomPriceTotal - (priceVal ?? 0)) > 0.005
-    ? ` <button class="btn btn-ghost btn-sm" style="padding:0 6px;font-size:12px" onclick="openPriceModal(${item.id},${bomPriceTotal.toFixed(2)})" title="${_t('Summe der Stückliste als Verkaufspreis übernehmen')}">${_t('BOM {price} übernehmen', { price: fmtChf(bomPriceTotal) })}</button>`
+    ? ` <button class="btn btn-ghost btn-sm" style="padding:0 6px;font-size:12px" onclick="openPriceModal(${item.id})" title="${_t('Preis mit der Kalkulation und der Summe der Teilpreise vergleichen')}">${_t('Teile {price}', { price: fmtChf(bomPriceTotal) })}</button>`
     : '';
 
   // Letzte gespeicherte Kalkulation des Preises: Datum, Tooltip mit den Zahlen, Klick öffnet sie
@@ -1052,7 +1052,7 @@ function renderItemSheet(item, activeRevId) {
     const bom = rev?.bom || [];
     const std = rev?.bom_std || [];
     const priced = bom.filter(b => b.default_price != null);
-    const bomTotal = priced.reduce((s, b) => s + b.default_price * b.quantity, 0);
+    const bomTotal = bomPriceSum(priced);
     const stdTotal = std.reduce((s, b) => s + ((b.unit_price || 0) * b.quantity), 0);
     const positions = bom.length + std.length;
     const bw = rev?.bom_weight || {};
@@ -1377,7 +1377,6 @@ function renderVariantsSection(item) {
   </div>`;
 }
 
-let _variantSearchTimer;
 async function openLinkVariantModal(itemId) {
   window._linkVariantItemId = itemId;
   document.getElementById('lv-search').value = '';
@@ -1386,25 +1385,10 @@ async function openLinkVariantModal(itemId) {
   document.getElementById('lv-search').focus();
 }
 
-async function _variantSearch(q) {
-  clearTimeout(_variantSearchTimer);
-  const res = document.getElementById('lv-results');
-  if (!q) { res.innerHTML = ''; return; }
-  _variantSearchTimer = setTimeout(async () => {
-    const items = await api('/api/items-for-bom?q=' + encodeURIComponent(q)).catch(() => []);
-    const sourceId = window._linkVariantItemId;
-    const filtered = items.filter(i => i.id !== sourceId);
-    if (!filtered.length) { res.innerHTML = '<div style="padding:10px;font-size:13px;color:var(--t3)">' + _t('Keine Treffer') + '</div>'; return; }
-    res.innerHTML = filtered.map(i => `
-      <div onclick="doLinkVariant(${i.id})"
-        style="padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)"
-        onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-        ${_itemChip(i.item_type, 16)}
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}</span>
-        <span style="flex:1;font-size:13px">${esc(i.name)}</span>
-        <span style="font-size:12px;color:var(--t4);font-family:var(--mono)">${esc(i.project_number)}</span>
-      </div>`).join('');
-  }, 200);
+function _variantSearch(q) {
+  const sourceId = window._linkVariantItemId;
+  itemSearch(q, 'lv-results', i => doLinkVariant(i.id),
+    { url: '/api/items-for-bom', filter: i => i.id !== sourceId, sub: i => i.project_number });
 }
 
 async function doLinkVariant(otherId) {

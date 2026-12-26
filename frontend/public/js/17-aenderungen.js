@@ -153,28 +153,12 @@ function _renderEcrItems() {
     </div>`).join('') || '<div style="font-size:13px;color:var(--t3)">' + _t('Noch kein Teil gewählt') + '</div>';
 }
 
-let _ecrSearchTimer, _ecrHits = [];
 function _ecrSearch(q) {
-  clearTimeout(_ecrSearchTimer);
-  const res = document.getElementById('ecr-results');
-  if (!q.trim()) { res.style.display = 'none'; return; }
-  _ecrSearchTimer = setTimeout(async () => {
-    _ecrHits = (await api('/api/items-all?q=' + encodeURIComponent(q)).catch(() => []))
-      .filter(i => !_ecrDraft.items.some(x => x.item_id === i.id)).slice(0, 20);
-    res.innerHTML = _ecrHits.length ? _ecrHits.map((i, n) => `<div onclick="_ecrAdd(${n})"
-        style="padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)"
-        onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-        ${_itemChip(i.item_type, 14)}
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}</span>
-        <span style="flex:1;font-size:13px">${esc(i.name)}</span>
-        <span style="font-size:13px;color:var(--t3)">${esc(i.project_name || '')}</span>
-      </div>`).join('') : '<div style="padding:10px;font-size:13px;color:var(--t3)">' + _t('Keine Treffer') + '</div>';
-    res.style.display = 'block';
-  }, 200);
+  itemSearch(q, 'ecr-results', i => _ecrAdd(i),
+    { filter: i => !_ecrDraft.items.some(x => x.item_id === i.id), limit: 20 });
 }
 
-function _ecrAdd(n) {
-  const i = _ecrHits[n];
+function _ecrAdd(i) {
   if (!i) return;
   _ecrDraft.items.push({ item_id: i.id, item_number: i.item_number, name: i.name, item_type: i.item_type, note: '' });
   document.getElementById('ecr-results').style.display = 'none';

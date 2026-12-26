@@ -248,30 +248,8 @@ function _invRawMatChanged(rmId) {
   }
 }
 
-let _invPlmTimer;
 function searchInvPlmItem(q) {
-  clearTimeout(_invPlmTimer);
-  const res = document.getElementById('inv-plm-results');
-  if (!q || q.length < 1) { res.style.display='none'; return; }
-  _invPlmTimer = setTimeout(async () => {
-    const items = await api('/api/items-all?exclude_phantom=1&q='+encodeURIComponent(q));
-    if (!items.length) { res.innerHTML='<div style="padding:10px;font-size:13px;color:var(--t3)">' + _t('Keine Treffer') + '</div>'; res.style.display='block'; return; }
-    res.innerHTML = items.map(i => {
-      const icon = _itemChip(i.item_type, 18);
-      const mc = i.manufacturing_cost;
-      const price = i.default_price ?? mc?.total ?? null;
-      return `<div onclick="selectInvPlmItem(${i.id})"
-        style="padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)"
-        onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-        <span>${icon}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}</span>
-        <span style="flex:1;font-size:13px">${esc(i.name)}</span>
-        ${price!=null?`<span style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtCHF(price)}</span>`:''}
-        <span style="font-size:13px;color:var(--t3)">${esc(i.project_name)}</span>
-      </div>`;
-    }).join('');
-    res.style.display = 'block';
-  }, 200);
+  itemSearch(q, 'inv-plm-results', i => selectInvPlmItem(i.id), { excludePhantom: true, price: true });
 }
 
 async function selectInvPlmItem(itemId) {

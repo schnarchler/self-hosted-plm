@@ -1431,3 +1431,10 @@ a { color: inherit; text-decoration: none; }
 .pm-hist-row > :last-child { justify-self: end; }
 .pm-hist-tag { font-size: 11px; color: var(--blue); }
 @media (max-width: 800px) { .pm-hist-row { grid-template-columns: 1fr 1fr; } }
+
+/* Auftrag: ein Total über Positionen und Arbeitszeit (wie auf der Rechnung) */
+.order-totals { margin: 0 0 10px auto; max-width: 360px; padding: 10px 12px; font-size: 13px;
+  background: var(--bg0); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; gap: 3px; }
+
+/* Trefferlisten: mit ↑/↓ gewählte Zeile (siehe Tastatur in 08-ui-api.js) */
+.dd-active { background: var(--bg3) !important; box-shadow: inset 3px 0 0 var(--blue); }

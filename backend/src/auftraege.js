@@ -5,8 +5,8 @@ const express = require('express');
 const router = express.Router();
 
 module.exports = {
-  router, orderTotal, logStatus, orderItemsMissingInProduction, syncPriceFromOrderItem,
-  deliveryNetPrice, orderInvoiceAmounts,
+  router, logStatus, orderItemsMissingInProduction, syncPriceFromOrderItem,
+  deliveryNetPrice, orderInvoiceAmounts, orderAmounts,
   get REVENUE_STATUSES() { return REVENUE_STATUSES; },
   get OPEN_ORDER_STATUSES() { return OPEN_ORDER_STATUSES; },
 };
@@ -27,10 +27,6 @@ const { setDeliveryStatus, positionCost } = require('./produktion');
 const { _today, _addDays, paymentDays } = require('./zahlungen');
 
 // Auftragstotal wie auf dem Beleg: Positionen, Gesamtrabatt, MwSt. falls ausgewiesen
-function orderTotal(o, subtotal) {
-  const net = subtotal - subtotal * (o.discount_pct||0) / 100;
-  return net + (o.include_tax ? net*(o.tax_rate||0)/100 : 0);
-}
 // Umsatz zaehlt erst ab Bestaetigung; Angebote, Entwuerfe und Abgelehntes nicht
 const REVENUE_STATUSES = ['CONFIRMED', 'DELIVERED', 'INVOICED'];
 const OPEN_ORDER_STATUSES = ['DRAFT', 'CONFIRMED', 'DELIVERED'];
@@ -143,7 +139,7 @@ router.get('/api/orders', (req, res) => {
   orders.forEach(o => {
     const s = sums[o.id];
     o.item_count = s?.n || 0;
-    o.computed_total = orderTotal(o, s?.sub || 0);
+    o.computed_total = orderInvoiceAmounts(o.id)?.total ?? 0;   // wie auf der Rechnung
     o.design_open = s?.design_open || 0;
     o.prod_items = s?.prod_items || 0;
     o.deliveries = prod[o.id] || [];
@@ -206,7 +202,9 @@ router.get('/api/orders/:id', (req, res) => {
   // auskommt und man nicht in die Produktionsliste wechseln muss.
   o.deliveries = all(`SELECT d.*, (SELECT COUNT(*) FROM delivery_items di WHERE di.delivery_id=d.id) as item_count
     FROM deliveries d WHERE d.order_id=? ORDER BY d.id`, [o.id]);
-  o.invoice_total = orderInvoiceAmounts(o.id)?.total ?? null;   // Betrag wie auf der Rechnung, für die Zahlung
+  // Beträge wie auf der Rechnung: Aufschlüsselung für den Tab Positionen, Total für die Zahlung
+  o.amounts = orderAmounts(o.id);
+  o.invoice_total = o.amounts?.total ?? null;
   o.missing_in_production = o.deliveries.length ? orderItemsMissingInProduction(o.id) : [];
   o.quantity_mismatch = o.deliveries.length ? orderQuantityMismatch(o.id) : [];
   o.changelog = erpLog(req, 'order', o.id);
@@ -576,7 +574,9 @@ router.put('/api/order-items/:id/move', (req, res) => {
 });
 
 // Beträge eines Auftrags wie auf der Rechnung: Positionen mit Rabatten,
-// Arbeitszeit (geschätzt und verrechenbar erfasst), MwSt. — total = Gesamtbetrag
+// Arbeitszeit (geschätzt und verrechenbar erfasst), MwSt. — total = Gesamtbetrag,
+// net = ohne MwSt. (Umsatz). Die einzige Stelle, die das rechnet: Liste, Detail,
+// Kunde, Projekt, Dashboard, Kennzahlen, Zahlungen und Belege lesen hier.
 function orderInvoiceAmounts(orderId) {
   const o = get(`SELECT o.*, COALESCE(c.name, o.customer_name_free) AS customer_name
     FROM orders o LEFT JOIN customers c ON c.id=o.customer_id WHERE o.id=?`, [orderId]);
@@ -587,18 +587,30 @@ function orderInvoiceAmounts(orderId) {
   const rate = parseFloat(getSetting('hourly_rate', '0')) || 0;
   const work = [];
   if (rate > 0 && o.include_hours && o.estimated_hours > 0)
-    work.push({ label: docText('Arbeitszeit'), hours: +o.estimated_hours, rate, total: o.estimated_hours * rate });
+    work.push({ kind: 'estimated', label: docText('Arbeitszeit'), hours: +o.estimated_hours, rate, total: o.estimated_hours * rate });
   // Erfasste Zeit zum Standard-Stundensatz (siehe billableTimeOfOrder)
   if (o.status !== 'QUOTE') {
     for (const t of billableTimeOfOrder(o.id)) if (t.rate > 0)
-      work.push({ label: t.description || docText('Arbeitszeit'), hours: +t.hours || 0, rate: t.rate, total: (+t.hours || 0) * t.rate });
+      work.push({ kind: 'time', label: t.description || docText('Arbeitszeit'), hours: +t.hours || 0, rate: t.rate, total: (+t.hours || 0) * t.rate });
   }
   // Der Rabatt des Auftrags gilt für alles, auch für die Arbeitszeit
   const workTotal = work.reduce((s, w) => s + w.total, 0);
   const workDiscount = workTotal * (o.discount_pct || 0) / 100;
   const workNet = workTotal - workDiscount;
   const workTax = o.include_tax ? workNet * (o.tax_rate || 0) / 100 : 0;
-  return { o, work, workTotal, workDiscount, workTax, total: o.total + workNet + workTax };
+  return { o, work, workTotal, workDiscount, workTax, net: o.net + workNet, total: o.total + workNet + workTax };
+}
+// Für die Ansicht: dieselben Beträge, zusammengefasst (Rabatt und MwSt. über alles)
+function orderAmounts(orderId) {
+  const a = orderInvoiceAmounts(orderId);
+  if (!a) return null;
+  const { o } = a;
+  return {
+    positions: o.subtotal, work: a.work.map(({ kind, label, hours, rate, total }) => ({ kind, label, hours, rate, total })),
+    work_total: a.workTotal, subtotal: o.subtotal + a.workTotal,
+    discount_pct: o.discount_pct || 0, discount: o.discount_amount + a.workDiscount, net: a.net,
+    include_tax: !!o.include_tax, tax_rate: o.tax_rate || 0, tax: o.tax_amount + a.workTax, total: a.total,
+  };
 }
 
 // -- NACHKALKULATION -------------------------------------------
@@ -830,7 +842,7 @@ router.get('/api/orders/:id/invoice-data', (req, res) => {
     FROM orders o LEFT JOIN customers c ON o.customer_id=c.id WHERE o.id=?`, [req.params.id]);
   if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
   o.positions = all(`SELECT oi.*,i.item_number,i.item_type FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id
-    WHERE oi.order_id=? AND ${ON_DOCS}`, [o.id]);
+    WHERE oi.order_id=? AND ${ON_DOCS} ORDER BY COALESCE(oi.position,oi.id),oi.id`, [o.id]);
   attachSubItems(o.positions);
   computeTotals(o);
   // Auf der Rechnung nur Zeit mit Satz, wie im Total (orderInvoiceAmounts)

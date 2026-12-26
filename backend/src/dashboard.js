@@ -16,6 +16,8 @@ const { _isThisPc } = require('./sperre');
 const { openPayments } = require('./zahlungen');
 const { APP_VERSION } = require('./version');
 const { openPoForArticle } = require('./einkauf');
+// Ganzes Modul: REVENUE_STATUSES ist ein Getter und erst nach dem Laden lesbar
+const auftraege = require('./auftraege');
 
 // Nur was offen ist und Aufmerksamkeit braucht — leere Bereiche blendet die
 // Oberfläche aus. Fristen sind schon sortiert: die dringendsten zuerst.
@@ -23,13 +25,12 @@ router.get('/api/dashboard', (req, res) => {
   const thisMonth = new Date().toISOString().slice(0, 7);
   const orders = (statuses, orderBy) => all(`
     SELECT o.id, o.number, o.title, o.status, o.delivery_date, o.valid_until, o.origin_quote_number, o.paid_at,
-      COALESCE(c.name, o.customer_name_free) as customer_name,
-      SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)) as total
+      COALESCE(c.name, o.customer_name_free) as customer_name
     FROM orders o
     LEFT JOIN customers c ON o.customer_id = c.id
-    LEFT JOIN order_items oi ON oi.order_id = o.id
     WHERE o.status IN (${statuses.map(() => '?').join(',')})
-    GROUP BY o.id ORDER BY ${orderBy}`, statuses);
+    ORDER BY ${orderBy}`, statuses)
+    .map(o => ({ ...o, total: auftraege.orderInvoiceAmounts(o.id)?.total ?? 0 }));   // wie auf der Rechnung
   // Offen: Entwurf, bestätigt und geliefert (noch zu fakturieren) — mit dem Stand
   // ihrer Produktionsaufträge für die Fortschrittsleiste
   const openOrders = orders(['DRAFT', 'CONFIRMED', 'DELIVERED'], 'o.id DESC');
@@ -82,18 +83,18 @@ router.get('/api/dashboard', (req, res) => {
    .map(x => ({ ...x, open_po: openPoForArticle(x.kind, x.id) }));
 
   // Umsatz der letzten sechs Monate (wie revenueMonth: nach Anlagedatum), ältester zuerst
+  // Umsatz netto (ohne MwSt., nach allen Rabatten, mit verrechneter Arbeitszeit) —
+  // derselbe Betrag wie in den Kennzahlen und beim Kunden; hier nach Anlagemonat
+  const netById = new Map(all(`SELECT id, substr(created_at,1,7) AS m FROM orders
+    WHERE status IN (${auftraege.REVENUE_STATUSES.map(() => '?').join(',')})`, auftraege.REVENUE_STATUSES)
+    .map(o => [o.id, { m: o.m, net: auftraege.orderInvoiceAmounts(o.id)?.net || 0 }]));
+  const revenueOf = month => [...netById.values()].filter(o => !month || o.m === month).reduce((s, o) => s + o.net, 0);
   const revenueMonths = () => Array.from({ length: 6 }, (_, i) => {
     const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (5 - i));
     const m = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    return { month: m, total: get(`SELECT COALESCE(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)), 0) as total
-      FROM order_items oi JOIN orders o ON oi.order_id = o.id
-      WHERE o.status IN ('CONFIRMED','INVOICED','DELIVERED') AND o.created_at LIKE ?`, [m + '%'])?.total || 0 };
+    return { month: m, total: revenueOf(m) };
   });
-  const revenue = monthOnly => get(`
-    SELECT COALESCE(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount_pct,0)/100.0)), 0) as total
-    FROM order_items oi JOIN orders o ON oi.order_id = o.id
-    WHERE o.status IN ('CONFIRMED','INVOICED','DELIVERED')${monthOnly ? ' AND o.created_at LIKE ?' : ''}`,
-    monthOnly ? [thisMonth + '%'] : [])?.total || 0;
+  const revenue = monthOnly => revenueOf(monthOnly ? thisMonth : null);
 
   // Kennzahlen zur Datenbank — Zählungen und Summen aus der DB (die
   // Dateigrössen stehen in datasets), ohne jede Datei auf der Platte anzufassen

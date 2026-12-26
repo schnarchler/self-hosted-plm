@@ -32,7 +32,7 @@ const MAX_MONTHS = 60;
 function orderNet(id, cache) {
   if (cache?.has(id)) return cache.get(id);
   const a = orderInvoiceAmounts(id);
-  const net = a ? (a.o.net || 0) + (a.workTotal || 0) - (a.workDiscount || 0) : 0;
+  const net = a?.net || 0;
   cache?.set(id, net);
   return net;
 }

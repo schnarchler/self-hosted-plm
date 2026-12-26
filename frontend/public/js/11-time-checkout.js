@@ -1095,25 +1095,8 @@ async function attachCheckoutFileToItem(f) {
   </div>`);
 }
 
-let _atfTimer;
 function _atfSearch(q) {
-  clearTimeout(_atfTimer);
-  const res = document.getElementById('atf-results');
-  if (!q || q.length < 1) { res.style.display = 'none'; return; }
-  _atfTimer = setTimeout(async () => {
-    const items = await api('/api/items-all?q=' + encodeURIComponent(q));
-    if (!items.length) { res.innerHTML = '<div style="padding:10px;font-size:13px;color:var(--t3)">' + _t('Keine Treffer') + '</div>'; res.style.display = 'block'; return; }
-    res.innerHTML = items.map(i => `
-      <div onclick="_atfSelect(${i.id},'${esc(i.item_number)}','${esc(i.name)}')"
-        style="padding:9px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)"
-        onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-        <span>${_itemChip(i.item_type, 15)}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}</span>
-        <span style="flex:1;font-size:13px">${esc(i.name)}</span>
-        <span style="font-size:13px;color:var(--t3)">${esc(i.project_name)}</span>
-      </div>`).join('');
-    res.style.display = 'block';
-  }, 200);
+  itemSearch(q, 'atf-results', i => _atfSelect(i.id, i.item_number, i.name));
 }
 
 function _atfSelect(id, number, name) {
