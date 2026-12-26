@@ -594,83 +594,97 @@
 
 <!-- Positionsdialog (Auftragspositionen) -->
 <div class="overlay" id="lineItemModal">
-  <div class="modal" style="max-width:560px">
+  <div class="modal li-modal">
     <div class="modal-head"><div class="modal-title" id="li-title">Position hinzufügen</div><button class="btn btn-icon btn-ghost" onclick="closeModal('lineItemModal')">✕</button></div>
     <div class="modal-body">
-      <!-- PLM Item search -->
-      <div class="form-row" style="margin-bottom:6px">
+      <!-- Was auf dem Beleg steht -->
+      <div class="form-row">
         <div class="fg">
-          <label class="fl">PLM-Item verknüpfen <span style="color:var(--t3)">(optional)</span></label>
-          <div id="li-plm-selected" style="display:none;background:var(--bg3);border:1px solid var(--blue);border-radius:var(--r);padding:7px 10px;margin-bottom:6px;align-items:center;gap:8px">
+          <label class="fl">PLM-Item verknüpfen</label>
+          <div id="li-plm-selected" style="display:none;background:var(--bg3);border:1px solid var(--blue);border-radius:var(--r);padding:7px 10px;align-items:center;gap:8px">
             <span id="li-plm-badge" style="font-family:var(--mono);font-size:10px;color:var(--blue)"></span>
             <span id="li-plm-name" style="font-size:12px;flex:1"></span>
             <button class="btn btn-icon btn-ghost btn-sm" onclick="clearLinkedItem()" title="Verknüpfung aufheben">✕</button>
           </div>
-          <div style="position:relative">
+          <div style="position:relative" id="li-plm-search-wrap">
             <input class="fi" id="li-plm-search" placeholder="Item-Nummer oder Name suchen…" oninput="searchItemsForLine(this.value)" autocomplete="off">
             <div id="li-plm-results" style="display:none;position:absolute;z-index:300;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto"></div>
           </div>
         </div>
       </div>
-      <div class="form-row cols2">
-        <div class="fg"><label class="fl">Rohmaterial <span style="color:var(--t3)">(optional)</span></label>
-          <div style="position:relative">
-            <input class="fi" id="li-rawmat-search" placeholder="Farbe, Material oder Name…" autocomplete="off"
-              oninput="_rmSearch(this.value,'li-rawmat-results','li-rawmat')"
-              onfocus="_rmSearch(this.value,'li-rawmat-results','li-rawmat')"
-              onblur="setTimeout(()=>document.getElementById('li-rawmat-results').style.display='none',200)">
-            <div id="li-rawmat-results" style="display:none;position:absolute;z-index:400;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto"></div>
-          </div>
-          <input type="hidden" id="li-rawmat">
-        </div>
-        <div class="fg"><label class="fl">Arbeitszeit pro Stk (h) <span style="color:var(--t3)">(optional)</span></label>
-          <input class="fi" type="number" id="li-hours" min="0" step="0.25" placeholder="0" oninput="_calcLiCost()">
-        </div>
-      </div>
-      <div class="form-row cols3">
-        <div class="fg"><label class="fl">Drucker <span style="color:var(--t3)">(optional)</span></label>
-          <select class="fs" id="li-printer" onchange="_calcLiCost()">
-            <option value="">— kein Drucker —</option>
-          </select>
-        </div>
-        <div class="fg"><label class="fl">Druckzeit pro Stk (h)</label>
-          <input class="fi" type="number" id="li-print-hours" min="0" step="0.25" placeholder="0" oninput="_calcLiCost()">
-        </div>
-        <div class="fg"><label class="fl" title="Drucker vorbereiten, Platten einrichten, Slicen — zählt einmal für die ganze Position, nicht pro Stück">Rüstzeit (h) <span style="color:var(--t3)">(einmal)</span></label>
-          <input class="fi" type="number" id="li-setup-hours" min="0" step="0.25" placeholder="0" oninput="_calcLiCost()">
-        </div>
-      </div>
-      <div class="form-row cols3">
-        <div class="fg"><label class="fl" title="Leer: aus den Druckparametern (.3mf), inkl. Stützen">Filament pro Stk (g)</label>
-          <input class="fi" type="number" id="li-grams" min="0" step="1" placeholder="auto" oninput="_calcLiCost()">
-        </div>
-        <div class="fg"><label class="fl" title="Lackieren, Gewindeeinsätze, Zukauf … pro Stück">Fremdleistung pro Stk (CHF)</label>
-          <input class="fi" type="number" id="li-external" min="0" step="0.05" placeholder="0" oninput="_calcLiCost()">
-        </div>
-        <div class="fg"><label class="fl" title="Leer: Vorgabe aus den Einstellungen">Aufschlag (%)</label>
-          <input class="fi" type="number" id="li-markup" min="0" step="1" placeholder="auto" oninput="_calcLiCost()">
-        </div>
-      </div>
-      <div class="form-row" id="li-design-row" style="display:none">
-        <div class="fg"><label class="fl" title="Wird als eigene Konstruktionsposition angelegt, zum Standard-Stundensatz — nicht im Stückpreis">Konstruktion (h) <span style="color:var(--t3)">(eigene Position, optional)</span></label>
-          <input class="fi" type="number" id="li-design-h" min="0" step="0.25" placeholder="0" style="max-width:160px">
-        </div>
-      </div>
       <div class="form-row">
         <div class="fg"><label class="fl">Beschreibung *</label><input class="fi" id="li-desc" placeholder="Leistungsbeschreibung oder Bezeichnung"></div>
       </div>
-      <div class="form-row cols3">
+      <div class="form-row li-cols4">
         <div class="fg"><label class="fl">Menge</label><input class="fi" id="li-qty" type="number" value="1" min="1" step="1" oninput="_calcLiCost()"></div>
         <div class="fg"><label class="fl">Einheit</label>
           <select class="fs" id="li-unit"><option value="pcs">Stk</option><option>h</option><option>m</option><option>mm</option><option>g</option><option>kg</option><option value="set">Set</option><option value="flat">Pauschal</option></select>
         </div>
         <div class="fg"><label class="fl">Einzelpreis (CHF)</label><input class="fi" id="li-price" type="number" step="0.01" value="0" oninput="_calcLiCost()"></div>
-      </div>
-      <div id="li-cost-hint" style="display:none;margin:-4px 0 8px;padding:10px 12px;background:var(--bg3);border:1px solid var(--line2);border-radius:var(--r);font-size:13px;color:var(--t2)"></div>
-      <div class="form-row cols2">
         <div class="fg"><label class="fl">Rabatt (%)</label><input class="fi" id="li-disc" type="number" step="0.1" value="0" min="0" max="100" oninput="_calcLiCost()"></div>
+      </div>
+      <div class="form-row" style="margin-bottom:4px">
         <div class="fg"><label class="fl">Notizen</label><input class="fi" id="li-notes" placeholder="optional"></div>
       </div>
+
+      <!-- Kalkulation: links die Eingaben, rechts das Ergebnis. Zugeklappt zeigt die Kopfzeile die Zahlen. -->
+      <details class="li-calc" id="li-calc">
+        <summary><span class="li-calc-title">Kalkulation</span><span id="li-calc-sum" class="li-calc-sum"></span></summary>
+        <div class="li-calc-grid">
+          <div class="li-calc-in">
+            <div class="li-grp">Druck</div>
+            <div class="form-row cols2">
+              <div class="fg"><label class="fl">Rohmaterial</label>
+                <div style="position:relative">
+                  <input class="fi" id="li-rawmat-search" placeholder="Farbe, Material oder Name…" autocomplete="off"
+                    oninput="_rmSearch(this.value,'li-rawmat-results','li-rawmat')"
+                    onfocus="_rmSearch(this.value,'li-rawmat-results','li-rawmat')"
+                    onblur="setTimeout(()=>document.getElementById('li-rawmat-results').style.display='none',200)">
+                  <div id="li-rawmat-results" style="display:none;position:absolute;z-index:400;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto"></div>
+                </div>
+                <input type="hidden" id="li-rawmat">
+              </div>
+              <div class="fg"><label class="fl">Drucker</label>
+                <select class="fs" id="li-printer" onchange="_calcLiCost()">
+                  <option value="">— kein Drucker —</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row cols2">
+              <div class="fg"><label class="fl" title="Leer: aus den Druckparametern (.3mf), inkl. Stützen">Filament (g/Stk)</label>
+                <input class="fi" type="number" id="li-grams" min="0" step="1" placeholder="auto" oninput="_calcLiCost()">
+              </div>
+              <div class="fg"><label class="fl" title="Leer: aus den Druckparametern (.3mf)">Druckzeit (h/Stk)</label>
+                <input class="fi" type="number" id="li-print-hours" min="0" step="0.25" placeholder="0" oninput="_calcLiCost()">
+              </div>
+            </div>
+            <div class="li-grp">Arbeit</div>
+            <div class="form-row cols2">
+              <div class="fg"><label class="fl" title="Nachbearbeiten, Montieren, Verpacken … pro Stück">Arbeit (h/Stk)</label>
+                <input class="fi" type="number" id="li-hours" min="0" step="0.25" placeholder="0" oninput="_calcLiCost()">
+              </div>
+              <div class="fg"><label class="fl" title="Drucker vorbereiten, Platten einrichten, Slicen — zählt einmal für die ganze Position, nicht pro Stück">Rüsten (h, einmal)</label>
+                <input class="fi" type="number" id="li-setup-hours" min="0" step="0.25" placeholder="0" oninput="_calcLiCost()">
+              </div>
+            </div>
+            <div class="li-grp">Zuschläge</div>
+            <div class="form-row cols2">
+              <div class="fg"><label class="fl" title="Lackieren, Gewindeeinsätze, Zukauf … pro Stück">Fremdleistung (CHF/Stk)</label>
+                <input class="fi" type="number" id="li-external" min="0" step="0.05" placeholder="0" oninput="_calcLiCost()">
+              </div>
+              <div class="fg"><label class="fl" title="Leer: Vorgabe aus den Einstellungen">Aufschlag (%)</label>
+                <input class="fi" type="number" id="li-markup" min="0" step="1" placeholder="auto" oninput="_calcLiCost()">
+              </div>
+            </div>
+            <div class="form-row" id="li-design-row" style="display:none;margin-bottom:0">
+              <div class="fg"><label class="fl" title="Wird als eigene Konstruktionsposition angelegt, zum Standard-Stundensatz — nicht im Stückpreis">Konstruktion (h) → eigene Position</label>
+                <input class="fi" type="number" id="li-design-h" min="0" step="0.25" placeholder="0">
+              </div>
+            </div>
+          </div>
+          <div id="li-cost-hint" class="li-calc-out"></div>
+        </div>
+      </details>
       <input type="hidden" id="li-parent-id">
       <input type="hidden" id="li-item-id">
       <input type="hidden" id="li-linked-plm-id">

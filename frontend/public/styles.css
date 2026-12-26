@@ -472,6 +472,8 @@ body {
   background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; color: var(--t1); font: inherit; cursor: pointer;
   transition: background .12s var(--ease), border-color .12s var(--ease); }
 .who-tile:hover, .who-tile:focus-visible { background: var(--bg3); border-color: var(--uc, var(--blue)); outline: none; }
+/* Tastatur: deutlicher Ring um die Kachel, die Enter nimmt — :focus, damit er auch beim Öffnen gleich sichtbar ist */
+.who-tile:focus { outline: none; background: var(--bg3); border-color: var(--uc, var(--blue)); box-shadow: 0 0 0 2px var(--uc, var(--blue)); }
 /* Farbe der Person: Streifen oben auf der Kachel */
 .who-tile[style*="--uc"] { border-top: 4px solid var(--uc); padding-top: 13px; }
 /* Avatar als Farbwähler: das Farbfeld liegt unsichtbar darüber */
@@ -1393,3 +1395,30 @@ a { color: inherit; text-decoration: none; }
 .pc-low { color:var(--amber); }
 .pc-ok { color:var(--green); }
 .pc-foot { font-size:11.5px; color:var(--t4); margin-top:8px; }
+
+/* ── Positionsdialog im Auftrag: oben die Position, darunter die Kalkulation ── */
+.modal.li-modal { max-width: 940px; }
+.form-row.li-cols4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+.li-calc { margin-top: 14px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--bg1); }
+.li-calc > summary {
+  display: flex; align-items: baseline; gap: 12px; padding: 10px 14px; cursor: pointer; list-style: none; user-select: none;
+}
+.li-calc > summary::-webkit-details-marker { display: none; }
+.li-calc > summary::before { content: '▸'; color: var(--t4); font-size: 11px; transition: transform .15s var(--ease); }
+.li-calc[open] > summary::before { transform: rotate(90deg); }
+.li-calc[open] > summary { border-bottom: 1px solid var(--line); }
+.li-calc-title { font-weight: 600; font-size: 13px; color: var(--t2); }
+.li-calc-sum { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--t3); }
+.li-calc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 12px 14px 14px; }
+.li-calc-in .form-row { margin-bottom: 8px; }
+.li-grp { font-size: 12px; font-weight: 600; color: var(--t3); margin: 6px 0 6px; }
+.li-grp:first-child { margin-top: 0; }
+.li-calc-out {
+  align-self: start; padding: 12px 14px; background: var(--bg3); border: 1px solid var(--line2); border-radius: var(--r);
+  font-size: 13px; color: var(--t2);
+}
+.li-calc-empty { color: var(--t3); font-size: 12px; line-height: 1.5; }
+@media (max-width: 800px) {
+  .form-row.li-cols4 { grid-template-columns: 1fr 1fr; }
+  .li-calc-grid { grid-template-columns: 1fr; }
+}

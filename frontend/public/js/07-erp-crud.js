@@ -557,7 +557,8 @@ async function selectLinkedItem(itemId) {
   if (dispWeight != null) extras.push(`⚖ ${fmtN(dispWeight, 1)} g${item.effective_weight_g != null && item.weight_g == null ? ' ' + _t('(BOM)') : ''}`);
   if (item.default_price != null) extras.push(`VP: ${fmtCHF(item.default_price)}`);
   document.getElementById('li-plm-name').textContent = item.name + (item.project?.name ? ' · ' + item.project.name : '') + (extras.length ? ' · ' + extras.join(' · ') : '');
-  sel.style.display = 'flex';
+  _liShowLinked(true);
+  document.getElementById('li-calc').open = true;
   if (!V('li-desc')) set('li-desc', item.item_number + ' – ' + item.name);
   if (item.default_price != null && !(parseFloat(V('li-price')) > 0)) set('li-price', item.default_price);
   window._liItem = item;
@@ -789,8 +790,25 @@ async function _doCalcLiCost() {
   const mk = document.getElementById('li-markup'); if (mk) mk.placeholder = fmtN(r.params.markup_pct, 0);
   const order = state.orderDetail?.id === +V('li-parent-id') ? state.orderDetail : null;
   const html = _liCalcHtml(c, r.params, pos, order?.discount_pct || 0);
-  hint.innerHTML = html;
-  hint.style.display = html ? 'block' : 'none';
+  hint.innerHTML = html || `<div class="li-calc-empty">${_t('Teil verknüpfen oder links Werte eintragen — dann rechnet PLM die Herstellkosten und schlägt einen Preis vor.')}</div>`;
+  hint.style.display = 'block';
+  const sum = document.getElementById('li-calc-sum');
+  if (sum) sum.textContent = _liCalcSummary(c, pos, order?.discount_pct || 0);
+}
+// Kopfzeile der Kalkulation — auch zugeklappt sieht man die Zahlen
+function _liCalcSummary(c, pos, orderDiscPct = 0) {
+  const per = c?.result?.per_piece;
+  if (!(per > 0)) return '';
+  const m = _liMargin(pos.unit_price, pos.discount_pct, per, orderDiscPct);
+  return [_t('Herst. {price}/Stk', { price: fmtCHF(per) }),
+    c.suggested_price != null && _t('Vorschlag {price}', { price: fmtCHF(c.suggested_price) }),
+    m?.pct != null && _t('Marge {pct} %', { pct: m.pct.toFixed(0) })].filter(Boolean).join(' · ');
+}
+// Verknüpftes Teil: Badge statt Suchfeld
+function _liShowLinked(on) {
+  document.getElementById('li-plm-selected').style.display = on ? 'flex' : 'none';
+  const w = document.getElementById('li-plm-search-wrap');
+  if (w) w.style.display = on ? 'none' : '';
 }
 
 // Rechner im Positionsdialog: Herstellkosten aufgeschlüsselt mit Herkunft,
@@ -854,7 +872,7 @@ function _liCalcHtml(c, params, pos, orderDiscPct = 0) {
 function clearLinkedItem() {
   set('li-linked-plm-id', '');
   window._liItem = null;
-  document.getElementById('li-plm-selected').style.display = 'none';
+  _liShowLinked(false);
   document.getElementById('li-plm-search').value = '';
   _calcLiCost();
 }
@@ -890,7 +908,7 @@ function openLineItemModal(orderId, itemId) {
   document.getElementById('li-save').textContent = itemId ? _t('Speichern') : _t('Hinzufügen');
   document.getElementById('li-plm-results').style.display = 'none';
   document.getElementById('li-plm-search').value = '';
-  document.getElementById('li-cost-hint').style.display = 'none';
+  document.getElementById('li-cost-hint').innerHTML = '';
   // Reset raw material search field
   const rmSearch = document.getElementById('li-rawmat-search');
   if (rmSearch) rmSearch.value = '';
@@ -910,17 +928,21 @@ function openLineItemModal(orderId, itemId) {
       set('li-linked-plm-id', li.item_id);
       document.getElementById('li-plm-badge').innerHTML = _itemChip(li.item_type, 18) + ' <span style="font-family:var(--mono)">' + esc(li.item_number) + '</span>';
       document.getElementById('li-plm-name').textContent = li.description;
-      document.getElementById('li-plm-selected').style.display = 'flex';
+      _liShowLinked(true);
     } else {
-      document.getElementById('li-plm-selected').style.display = 'none';
+      _liShowLinked(false);
     }
   } else {
     ['li-desc','li-notes'].forEach(f=>set(f,''));
     set('li-qty',1); set('li-price',0); set('li-disc',0);
     document.getElementById('li-unit').value = 'pcs';
-    document.getElementById('li-plm-selected').style.display = 'none';
+    _liShowLinked(false);
     _rmSetValue('li-rawmat', '', '');
   }
+  // Kalkulation aufgeklappt, sobald es etwas zu rechnen gibt; reine Leistungen (Versand …) bleiben zu
+  document.getElementById('li-calc').open = !!(li && (li.item_id || li.raw_material_id || li.printer_name || li.estimated_hours
+    || li.setup_hours || li.estimated_print_hours || li.manufacturing_cost));
+  document.getElementById('li-calc-sum').textContent = '';
   openModal('lineItemModal');
 }
 

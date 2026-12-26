@@ -129,7 +129,40 @@ function _showWhoOverlay(kind, s, done) {
     </div>`;
   document.body.appendChild(ov);
 
-  const onKey = e => { if (e.key === 'Escape' && cancellable) { e.preventDefault(); finish(false); } };
+  // Tastatur: Tab bleibt im Fenster, Pfeile und Anfangsbuchstabe wählen die Kachel,
+  // Enter nimmt sie — mit PIN springt der Fokus ins PIN-Feld, dort wieder Enter
+  const onKey = e => {
+    if (e.key === 'Escape' && cancellable) { e.preventDefault(); finish(false); return; }
+    if (e.key === 'Tab') {
+      const f = [...ov.querySelectorAll('button, input')].filter(el => !el.disabled && !el.closest('[hidden]'));
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      const next = i < 0 ? (e.shiftKey ? f.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + f.length) % f.length;
+      e.preventDefault();
+      f[next].focus();
+      return;
+    }
+    const tiles = [...ov.querySelectorAll('.who-tile')];
+    const at = tiles.indexOf(document.activeElement);
+    if (at < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+    let to = -1;
+    const cols = Math.max(1, tiles.filter(t => t.offsetTop === tiles[0].offsetTop).length);
+    if (e.key === 'ArrowRight') to = Math.min(at + 1, tiles.length - 1);
+    else if (e.key === 'ArrowLeft') to = Math.max(at - 1, 0);
+    else if (e.key === 'ArrowDown') to = Math.min(at + cols, tiles.length - 1);
+    else if (e.key === 'ArrowUp') to = Math.max(at - cols, 0);
+    else if (e.key === 'Home') to = 0;
+    else if (e.key === 'End') to = tiles.length - 1;
+    else if (e.key.length === 1 && /\p{L}|\d/u.test(e.key)) {
+      // Nächste Person mit diesem Anfangsbuchstaben, nach der aktuellen weiter
+      const k = e.key.toLocaleLowerCase();
+      for (let n = 1; n <= tiles.length && to < 0; n++) {
+        const t = tiles[(at + n) % tiles.length];
+        if (t.querySelector('.who-name').textContent.trim().toLocaleLowerCase().startsWith(k)) to = (at + n) % tiles.length;
+      }
+    }
+    if (to >= 0) { e.preventDefault(); tiles[to].focus(); }
+  };
   const finish = ok => { ov.remove(); document.removeEventListener('keydown', onKey, true); done(ok); };
   document.addEventListener('keydown', onKey, true);
   ov.querySelector('[data-cancel]')?.addEventListener('click', () => finish(false));
