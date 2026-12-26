@@ -1786,3 +1786,33 @@ test('Aufräumen: Produktionsordner mit unveränderten Druckdateien weg, eigene 
   assert.ok(all.production.includes(d.number));
   assert.ok(!fs.existsSync(r.dir));
 });
+
+test('Direkt in der Produktion erfasste Position: zählt bei ihrer Auftragsposition, Nachtragen verknüpft statt doppelt', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Nachtragen' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Clip', item_type: 'prt' });
+  const cust = await api('/api/customers', 'POST', { name: 'Nachtrag AG' });
+  const o = await api('/api/orders', 'POST', { title: 'Clips', customer_id: cust.id });
+  const d = await api('/api/deliveries', 'POST', { title: 'Clips', order_id: o.id });
+  // Zuerst in der Produktion erfasst (andere Bezeichnung), erst danach im Auftrag
+  const di = await api(`/api/deliveries/${d.id}/items`, 'POST', { description: 'Clip rot', item_id: teil.id, quantity: 1, unit: 'pcs' });
+  const oi = await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Clip', item_id: teil.id, quantity: 1, unit: 'pcs', unit_price: 3.5 });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Halter', quantity: 2, unit: 'pcs', unit_price: 5 });
+  assert.strictEqual((await api(`/api/orders/${o.id}`)).missing_in_production.length, 2);
+
+  // Nachkalkulation: keine Zusatzzeile ohne Erlös, die Produktion zählt beim Clip
+  const pc = await api(`/api/orders/${o.id}/post-calc`);
+  assert.ok(!pc.lines.some(l => l.extra), 'keine Zusatzzeile');
+  assert.deepStrictEqual(pc.lines.find(l => l.id === oi.id).deliveries, [d.number]);
+
+  // Nachtragen: Clip wird verknüpft, Halter kommt in den offenen Produktionsauftrag
+  const r = await api(`/api/orders/${o.id}/link-production`, 'POST', {});
+  assert.strictEqual(r.linked, 1);
+  assert.strictEqual(r.open_delivery.id, d.id);
+  assert.strictEqual(r.missing.length, 1);
+  await api(`/api/deliveries/${d.id}/take-order-items`, 'POST', { order_item_ids: r.missing });
+  const items = (await api(`/api/deliveries/${d.id}`)).items;
+  assert.strictEqual(items.length, 2, 'Clip nicht doppelt');
+  assert.strictEqual(items.find(x => x.id === di.id).order_item_id, oi.id);
+  assert.strictEqual((await api(`/api/orders/${o.id}`)).missing_in_production.length, 0);
+  assert.strictEqual((await api(`/api/orders/${o.id}/link-production`, 'POST', {})).linked, 0);
+});

@@ -5,7 +5,7 @@ const express = require('express');
 const router = express.Router();
 
 module.exports = {
-  router, logStatus, orderItemsMissingInProduction, syncPriceFromOrderItem,
+  router, logStatus, orderItemsMissingInProduction, syncPriceFromOrderItem, linkOrphanProduction,
   deliveryNetPrice, orderInvoiceAmounts, orderAmounts,
   get REVENUE_STATUSES() { return REVENUE_STATUSES; },
   get OPEN_ORDER_STATUSES() { return OPEN_ORDER_STATUSES; },
@@ -258,6 +258,49 @@ function orderItemsMissingInProduction(orderId) {
     WHERE oi.order_id=? AND COALESCE(oi.skip_production,0)=0 AND COALESCE(oi.kind,'')<>'design' AND NOT EXISTS (${_IN_PRODUCTION})
     ORDER BY COALESCE(oi.position,oi.id), oi.id`, [orderId]);
 }
+
+// Produktionspositionen eines Auftrags ohne Verknüpfung (direkt in der
+// Produktion erfasst) einer Auftragsposition zuordnen, die selbst noch keine
+// verknüpfte Produktionsposition hat: gleiches Teil, ohne Teil gleiche
+// Bezeichnung. Je Auftragsposition höchstens eine. Map: Produktions- → Auftragsposition
+function matchOrphanProduction(orderId) {
+  const orphans = all(`SELECT di.id, di.item_id, di.description FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id
+    WHERE d.order_id=? AND (di.order_item_id IS NULL OR di.order_item_id NOT IN (SELECT id FROM order_items WHERE order_id=?))
+    ORDER BY di.id`, [orderId, orderId]);
+  const map = new Map();
+  if (!orphans.length) return map;
+  const open = all(`SELECT oi.id, oi.item_id, oi.description FROM order_items oi
+    WHERE oi.order_id=? AND COALESCE(oi.kind,'')<>'design' AND COALESCE(oi.skip_production,0)=0
+      AND NOT EXISTS (SELECT 1 FROM delivery_items x WHERE x.order_item_id=oi.id)
+    ORDER BY COALESCE(oi.position,oi.id), oi.id`, [orderId]);
+  const norm = v => String(v || '').trim().toLowerCase();
+  for (const oi of open) {
+    const k = orphans.findIndex(di => oi.item_id ? di.item_id === oi.item_id
+      : !di.item_id && norm(di.description) === norm(oi.description));
+    if (k < 0) continue;
+    map.set(orphans[k].id, oi.id);
+    orphans.splice(k, 1);
+  }
+  return map;
+}
+// … und die Zuordnung speichern; gibt die Zahl der verknüpften zurück
+function linkOrphanProduction(orderId) {
+  const map = matchOrphanProduction(orderId);
+  for (const [diId, oiId] of map) run('UPDATE delivery_items SET order_item_id=? WHERE id=?', [oiId, diId]);
+  return map.size;
+}
+// Fehlende Positionen nachtragen: erst vorhandene Produktionspositionen
+// verknüpfen, den Rest in den jüngsten offenen Produktionsauftrag — gibt es
+// keinen, legt das Frontend einen neuen an (to-delivery mit den übrigen)
+router.post('/api/orders/:id/link-production', (req, res) => {
+  if (!get('SELECT 1 AS y FROM orders WHERE id=?', [req.params.id])) return res.status(404).json({ error: 'Nicht gefunden' });
+  const linked = tx(() => linkOrphanProduction(+req.params.id));
+  if (linked) log('order', +req.params.id, 'Produktion verknüpft', `${linked} Position${linked === 1 ? '' : 'en'}`);
+  saveDb();
+  const open = get(`SELECT id, number FROM deliveries WHERE order_id=? AND status<>'DELIVERED' AND COALESCE(from_stock,0)=0
+    ORDER BY id DESC LIMIT 1`, [req.params.id]);
+  res.json({ linked, missing: orderItemsMissingInProduction(+req.params.id).map(m => m.id), open_delivery: open || null });
+});
 
 // „Nicht in die Produktion“: der Hinweis auf fehlende Positionen lässt sie in Ruhe
 router.post('/api/orders/:id/skip-production', (req, res) => {
@@ -636,6 +679,10 @@ function orderPostCalc(orderId) {
 
   const lines = [], design = [];
   let workInProduction = 0;
+  // Direkt in der Produktion erfasste Positionen, die zu einer Auftragsposition passen
+  const orphanOf = new Map();
+  for (const [diId, oiId] of matchOrphanProduction(o.id)) orphanOf.set(oiId, [...(orphanOf.get(oiId) || []), diId]);
+  const matched = new Set([...orphanOf.values()].flat());
   for (const oi of items) {
     if (oi.kind === 'design') {
       // Konstruktion: Soll = offerierte Stunden, Ist = am verknüpften Item/Projekt gebucht
@@ -663,8 +710,10 @@ function orderPostCalc(orderId) {
     // Plan: die festgehaltene Kalkulation, sonst live (gleicher Rechenweg)
     const mc = orderItemCost(oi, o);
     const plan = mc.total > 0 ? mc.total : null;
+    const extraIds = orphanOf.get(oi.id) || [];
     const prod = all(`SELECT di.*, d.number AS delivery_number, d.status AS delivery_status
-      FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id WHERE di.order_item_id=? ORDER BY di.id`, [oi.id]);
+      FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id
+      WHERE di.order_item_id=? OR di.id IN (${extraIds.map(Number).join(',') || 'NULL'}) ORDER BY di.id`, [oi.id]);
     let actual = null, source = plan != null ? 'plan' : 'none', produced = 0;
     if (prod.length) {
       const costs = prod.map(di => ({ di, c: positionCost(di) }));
@@ -687,6 +736,7 @@ function orderPostCalc(orderId) {
   for (const di of all(`SELECT di.*, d.number AS delivery_number FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id
       WHERE d.order_id=? AND (di.order_item_id IS NULL OR di.order_item_id NOT IN (SELECT id FROM order_items WHERE order_id=?))
       ORDER BY di.id`, [o.id, o.id])) {
+    if (matched.has(di.id)) continue;
     const c = positionCost(di);
     if (!(c.total > 0)) continue;
     workInProduction += di.actual_work_h || 0;

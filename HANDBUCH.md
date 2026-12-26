@@ -1043,7 +1043,7 @@ Plan darunter. Die Tabelle zeigt pro Position Erlös, Kosten Plan, Kosten Ist un
 - **Kosten Plan** = Kalkulation der Position (Material, Druck, Arbeit, Rüstzeit) × Menge.
 - **Kosten Ist** kommt aus der Produktion: **effektiv**, wo dort effektive Werte erfasst sind
   (Druckzeit, Filament, Arbeitszeit), sonst **Plan Produktion**; ohne Produktionsauftrag der Plan.
-  Produktionspositionen ohne eigene Auftragsposition (z. B. eine Zusatzfarbe) stehen als eigene Zeile.
+  Produktionspositionen ohne eigene Auftragsposition (z. B. eine Zusatzfarbe) stehen als eigene Zeile. Wurde eine Position direkt in der Produktion erfasst und gehört zu einer Auftragsposition ohne Produktion (gleiches Teil, ohne Teil gleiche Bezeichnung), zählt sie bei dieser Auftragsposition — nicht als Zusatzzeile ohne Erlös.
 - **Konstruktion:** Soll = offerierte Stunden, Ist = am verknüpften Teil oder Projekt gebuchte Zeit.
 - **Arbeitszeit am Auftrag:** alle im Tab **Zeiten** gebuchten Stunden, verrechenbar oder nicht.
 - Zeit kostet den Satz der Person, sonst den Standard-Stundensatz; Material den letzten Einkaufspreis.
@@ -1186,7 +1186,7 @@ Tabs: **Positionen**, **Details**, **Rückverfolgung**, **Verlauf**.
 **Board:** Oben rechts **☰ Liste | ▦ Board** (wird pro Person gemerkt). Das Board ist ein Kanban mit den Spalten **Geplant**, **In Produktion**, **Hergestellt** und **Geliefert** (letzte 14 Tage), die fälligsten oben. Eine Karte ziehen oder mit **‹ ›** verschieben ändert den Status; in **Geliefert** werden die Revisionen fixiert und der Materialabzug angeboten — wie in der Liste. Suche, Alle/Eigenständig und Datum filtern auch das Board.
 
 **Auftrag und Produktion bleiben gleich:**
-- **Positionen, die später in den Auftrag kommen**, fehlen in der Produktion. Der Reiter **Produktion** im Auftrag meldet sie: **⬇ In … übernehmen** (in den gewählten Produktionsauftrag, solange er nicht geliefert ist), **＋ Als eigener Produktionsauftrag** (nur mit diesen Positionen) oder **Nicht in die Produktion** (z. B. Versand, Montage — danach erscheint der Hinweis für sie nicht mehr).
+- **Positionen, die später in den Auftrag kommen**, fehlen in der Produktion. Der Reiter **Produktion** im Auftrag meldet sie: **⬇ In … übernehmen** (in den gewählten Produktionsauftrag, solange er nicht geliefert ist), **＋ Als eigener Produktionsauftrag** (nur mit diesen Positionen) oder **Nicht in die Produktion** (z. B. Versand, Montage — danach erscheint der Hinweis für sie nicht mehr). Schneller geht es oben im Reiter **Positionen** mit **Nachtragen**: Steht dasselbe Teil schon direkt erfasst in der Produktion, wird es nur verknüpft; die übrigen kommen in den offenen Produktionsauftrag, ohne offenen in einen neuen. Eine in der Produktion neu erfasste Position verknüpft PLM von selbst mit der Auftragsposition desselben Teils, die noch in keiner Produktion steht.
 - **Liefertermin:** Ändert er sich im Auftrag, ziehen die Produktionsaufträge nach, die noch den alten (oder keinen) Termin haben und nicht geliefert sind. Ein eigens gesetzter Termin bleibt.
 - Preis, Rabatt und Material laufen wie bisher mit (siehe 11).
 - **Menge:** Ändert sich die Menge einer Auftragsposition, kommt die Differenz in die verknüpfte Produktionsposition

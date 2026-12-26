@@ -21,7 +21,7 @@ const {
   DELIVERY_HIST, DELIVERY_ITEM_HIST, erpLog
 } = require('./historie');
 const {
-  logStatus, orderItemsMissingInProduction, syncPriceFromOrderItem, deliveryNetPrice
+  logStatus, orderItemsMissingInProduction, syncPriceFromOrderItem, deliveryNetPrice, linkOrphanProduction
 } = require('./auftraege');
 
 // Fehlende Auftragspositionen in einen Produktionsauftrag übernehmen — wie beim
@@ -411,6 +411,9 @@ router.post('/api/deliveries/:id/items', (req, res) => {
     freezeDeliveryItem(get('SELECT * FROM delivery_items WHERE id=?', [id]), 'delivery');
   }
   log('delivery', req.params.id, 'Position hinzugefügt', `„${HIST_FMT.text(description)}" · ${_histNum(quantity || 1)} ${unitLabel(normUnit(unit))}`);
+  // Gehört die Position zu einer Auftragsposition ohne Produktion (gleiches Teil)? Dann verknüpfen
+  const orderId = get('SELECT order_id FROM deliveries WHERE id=?', [req.params.id])?.order_id;
+  if (orderId) linkOrphanProduction(orderId);
   res.json(get('SELECT di.*, rm.name as rm_name, rm.material_type as rm_type, rm.color as rm_color FROM delivery_items di LEFT JOIN raw_materials rm ON di.raw_material_id=rm.id WHERE di.id=?', [id]));
 });
 

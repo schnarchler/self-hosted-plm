@@ -1373,8 +1373,31 @@ function _orderFlowHtml(o) {
   const goProd = `<span class="hint-act"><button class="btn btn-ghost btn-xs" onclick="document.querySelector('#dp-tabs .tab[data-pane=od-fert]')?.click()">${_t('Ansehen')}</button></span>`;
   return `<div class="flow">${_FLOW_STEPS.map((l, i) => step(l, i)).join('<span class="flow-line"></span>')}${
       f.done >= 6 ? `<span class="fs-sm fw-semi c-green ml-6">${_t('✓ Abgeschlossen')}</span>` : ''}</div>
-    ${missing.length ? `<div class="hint">⚠ ${_t(missing.length === 1 ? '1 Position fehlt in der Produktion' : '{n} Positionen fehlen in der Produktion', { n: missing.length })}${goProd}</div>` : ''}
+    ${missing.length ? `<div class="hint">⚠ ${_t(missing.length === 1 ? '1 Position fehlt in der Produktion' : '{n} Positionen fehlen in der Produktion', { n: missing.length })}
+      <span class="c-t3">· ${missing.map(m => esc(m.description)).join(', ')}</span>
+      <span class="hint-act"><button class="btn btn-ghost btn-xs" onclick="_fillMissing(${o.id})" title="${_t('Passt eine Position der Produktion zum selben Teil, wird sie verknüpft; die übrigen kommen in den offenen Produktionsauftrag, ohne einen offenen in einen neuen')}">${_t('@prod:Nachtragen')}</button>
+        <button class="btn btn-ghost btn-xs" onclick="document.querySelector('#dp-tabs .tab[data-pane=od-fert]')?.click()">${_t('Ansehen')}</button></span></div>` : ''}
     ${qtyOff.length ? `<div class="hint">⚠ ${_t(qtyOff.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: qtyOff.length })}${goProd}</div>` : ''}`;
+}
+// Fehlende Positionen nachtragen: zuerst direkt in der Produktion erfasste
+// Positionen (gleiches Teil) verknüpfen, den Rest in den offenen
+// Produktionsauftrag übernehmen, ohne einen offenen einen neuen anlegen
+async function _fillMissing(orderId) {
+  let r;
+  try { r = await api(`/api/orders/${orderId}/link-production`, 'POST', {}); } catch { return; }
+  const msgs = [];
+  if (r.linked) msgs.push(_t(r.linked === 1 ? '1 Position mit der Produktion verknüpft' : '{n} Positionen mit der Produktion verknüpft', { n: r.linked }));
+  try {
+    if (r.missing.length && r.open_delivery) {
+      await api(`/api/deliveries/${r.open_delivery.id}/take-order-items`, 'POST', { order_item_ids: r.missing });
+      msgs.push(_t(r.missing.length === 1 ? '1 Position in {number} nachgetragen' : '{n} Positionen in {number} nachgetragen', { n: r.missing.length, number: r.open_delivery.number }));
+    } else if (r.missing.length) {
+      const d = await api(`/api/orders/${orderId}/to-delivery`, 'POST', { order_item_ids: r.missing });
+      msgs.push(_t('Produktionsauftrag {number} angelegt', { number: d.number }));
+    }
+  } catch { /* api() meldet den Fehler */ }
+  if (msgs.length) toast(msgs.join(' · '), 'ok');
+  openOrderDetail(orderId);
 }
 // Kopf des offenen Auftrags: Nummer, Kunde, Projekt; rechts PDF, der nächste
 // Schritt als Hauptknopf und alles Seltene im Menü „⋯“

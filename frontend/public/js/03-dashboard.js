@@ -280,7 +280,7 @@ const _HISTORY_ACTIONS = [
   _k('Konstruktionshinweis entfernt'), _k('Konstruktionshinweis gesetzt'), _k('Kundenhinweis entfernt'),
   _k('Kundenhinweis gesetzt'), _k('Material abgebucht'), _k('Neue Revision'), _k('Person angelegt'),
   _k('Person geändert'), _k('Position entfernt'), _k('Position geändert'), _k('Position hinzugefügt'),
-  _k('Preis geändert'), _k('Produktionsauftrag erzeugt'), _k('Prüfung'), _k('Revision'),
+  _k('Preis geändert'), _k('Produktion verknüpft'), _k('Produktionsauftrag erzeugt'), _k('Prüfung'), _k('Revision'),
   _k('Sicherung erstellt'), _k('Sicherung wiederhergestellt'), _k('Stand fixiert'), _k('Stand gelöst'),
   _k('Stand korrigiert'), _k('Variante entfernt'), _k('Variante verknüpft'), _k('Verschoben'),
   _k('Änderungsantrag'), _k('Änderungsantrag umsetzen')
