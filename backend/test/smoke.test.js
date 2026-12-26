@@ -230,6 +230,16 @@ test('Ausgaben: Bestellungen ab „Bestellt“, Lager direkt mit Preis, nichts d
   assert.ok((await api('/api/purchasing/costs')).total >= 124 + 80 + 44, 'ohne Zeitraum: alles');
 });
 
+test('Rohmaterial: Lots zuerst die aktiven, dann die leeren — je chronologisch nach dem Eingang', async () => {
+  const rm = await api('/api/raw-materials', 'POST', { name: 'PETG Lot-Reihenfolge', unit: 'pcs' });
+  for (const lot of ['L-1', 'L-2', 'L-3']) await api(`/api/raw-materials/${rm.id}/adjust`, 'POST', { qty: 2, type: 'in', lot_number: lot });
+  await api(`/api/raw-materials/${rm.id}/adjust`, 'POST', { qty: 2, type: 'out', lot_number: 'L-1' });   // leer
+  await api(`/api/raw-materials/${rm.id}/adjust`, 'POST', { qty: 1, type: 'out', lot_number: 'L-3' });   // zuletzt bewegt
+  const m = (await api('/api/raw-materials')).find(x => x.id === rm.id);
+  assert.deepStrictEqual(m.lots.map(l => [l.lot_number, l.remaining_qty]), [['L-2', 2], ['L-3', 1], ['L-1', 0]],
+    'eine Abbuchung schiebt ein Lot nicht nach vorn');
+});
+
 test('Zahlung: Kundenrechnung mit Fälligkeit aus den Zahlungsbedingungen, bezahlt oder offen', async () => {
   const day = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
   const o = await api('/api/orders', 'POST', { title: 'Zahlung', customer_name_free: 'Kunde', payment_terms: '10 Tage netto', include_tax: 1, tax_rate: 10 });

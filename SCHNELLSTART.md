@@ -13,7 +13,7 @@ Das Wichtigste auf einer Seite. Ausführlich steht alles im **[Handbuch](HANDBUC
 | **Windows** | Doppelklick auf `START-PLM.bat` (Desktop-Icon: einmal `VERKNUEPFUNG-ERSTELLEN.bat`) |
 | **Linux** | `bash start-plm.sh` oder Doppelklick auf `PLM-ERP` |
 | **Adresse** | `http://localhost:3000`, von anderen PCs im Netz `http://<PC-Name>:3000` |
-| **Beenden** | oben rechts **☰** → **■ Server beenden** |
+| **Beenden** | oben rechts **■ Beenden** |
 
 Der Browser öffnet sich von selbst. Beim ersten Start installiert PLM die nötigen Pakete, das
 dauert einmalig etwas länger.

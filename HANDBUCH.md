@@ -110,7 +110,7 @@ ihn sich — die Adresse steht dann in der Adresszeile des Browsers auf dem PLM-
 > Einige Dinge gehen nur am PLM-PC selbst: Checkout-Verzeichnis ändern, Update installieren,
 > CAD-Programm und Slicer starten. Die Dateien eines Checkouts liegen ebenfalls dort.
 
-**Server beenden:** Oben rechts **☰** → **■ Server beenden**. Bei aktiven Checkouts wird gefragt ob zuerst eingecheckt werden soll. Danach ist PLM für alle im Netz geschlossen.
+**Server beenden:** Oben rechts **■ Beenden**. Bei aktiven Checkouts wird gefragt ob zuerst eingecheckt werden soll. Danach ist PLM für alle im Netz geschlossen.
 
 ### Daten auf einem Netzlaufwerk (mehrere PCs)
 
@@ -254,7 +254,7 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  Logo  │  Suchfeld (Ctrl+K)        │ ⏱ │ ? │ 💬 │ Name │ ⬆ │ ☰ │  ← Topbar
+│  Logo  │  Suchfeld (Ctrl+K)    │ ⏱ │ ? │ 💬 │ Name │ ⬆ │ ☰ │ ■ │  ← Topbar
 ├────────┼─────────────────────────────────────────────────────────┤
 │        │  Listenbereich                       │ Detail            │
 │  Nav   │  (links)                             │ (rechts)          │
@@ -278,7 +278,8 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 | 💬 | Fehler melden oder Idee einreichen (ab zwei Personen, siehe 20) |
 | Name | Wer gerade arbeitet; Klick wechselt die Person (ab zwei Personen) |
 | **⬆ Checkouts** | Übersicht aller ausgecheckten Items (siehe 9) — nur sichtbar, solange etwas ausgecheckt ist |
-| **☰** | Weitere Aktionen: **🖥 CAD starten** (wenn eingerichtet, siehe 20, CAD & Checkout), **⬆ Checkouts** und **■ Server beenden** |
+| **☰** | Weitere Aktionen: **🖥 CAD starten** (wenn eingerichtet, siehe 20, CAD & Checkout) und **⬆ Checkouts** |
+| **■ Beenden** | Server beenden |
 
 **Befehlszeile im Suchfeld:** Mit zwei Buchstaben ohne Maus überall hin — wie die
 Transaktionscodes in SAP. **Ctrl+K** springt ins Suchfeld.
@@ -1360,7 +1361,7 @@ LOT-2024-011    200 g    CHF 23.50/g    ● aktiv
 LOT-2024-003      0 g    CHF 25.00/g    ● leer
 ```
 
-Aktive Lots erscheinen zuerst, leere danach (ausgegraut). In der Übersicht links werden leere Lots ausgeblendet.
+Aktive Lots erscheinen zuerst, leere danach (ausgegraut) — innerhalb jeder Gruppe chronologisch nach dem Eingang, das älteste zuerst (so, wie sie aufgebraucht werden). In der Übersicht links werden leere Lots ausgeblendet.
 
 **Pro Lot:**
 - **+ Nr.** vergibt eine Artikelnummer (auch über die Suche auffindbar)
@@ -1901,7 +1902,7 @@ PLM läuft, und geht nicht über den Browser:
 1. `plm.config` öffnen. Sie liegt im PLM-Ordner neben `START-PLM.bat`; der genaue Pfad steht unter
    **Einstellungen → Speicherort**.
 2. Eine Zeile `reset_admin_pin=1` anfügen und speichern.
-3. PLM beenden (**☰** → **■ Server beenden**) und neu starten.
+3. PLM beenden (**■ Beenden**) und neu starten.
 
 PLM entfernt beim Start die PINs aller Admins, löscht die Zeile wieder aus `plm.config` und
 vermerkt es in der Historie. Danach die Admin-Kachel ohne PIN wählen und gleich eine neue setzen.

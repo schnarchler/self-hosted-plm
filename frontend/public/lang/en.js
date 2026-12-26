@@ -6,7 +6,7 @@
 const I18N_EN = {
 
   // ── index.html: Kopfzeile und Navigation ──────────────────────
-  '■ Server beenden': '■ Stop server',
+  '■ Beenden': '■ Quit',
   'Weitere Aktionen': 'More actions',
   '@prod:Nachtragen': 'Add to production',
   'Passt eine Position der Produktion zum selben Teil, wird sie verknüpft; die übrigen kommen in den offenen Produktionsauftrag, ohne einen offenen in einen neuen': 'A production line for the same part is linked; the rest go into the open production order, or a new one if none is open',

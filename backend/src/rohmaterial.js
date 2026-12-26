@@ -82,16 +82,20 @@ router.get('/api/raw-materials', (req, res) => {
       SUM(CASE WHEN type='in' THEN qty ELSE -qty END) as remaining_qty,
       MAX(CASE WHEN type='in' THEN unit_price ELSE NULL END) as unit_price,
       MAX(created_at) as last_date,
+      MIN(CASE WHEN type='in' THEN created_at ELSE NULL END) as received_at,
       MAX(article_number) as article_number
       FROM raw_material_movements
       WHERE raw_material_id=? AND lot_number IS NOT NULL AND lot_number!=''
-      GROUP BY lot_number
-      ORDER BY MAX(created_at) DESC`, [m.id]);
-    const withoutLot = all(`SELECT id, '' as lot_number, qty, qty as remaining_qty, unit_price, created_at as last_date, notes, article_number
+      GROUP BY lot_number`, [m.id]);
+    const withoutLot = all(`SELECT id, '' as lot_number, qty, qty as remaining_qty, unit_price, created_at as last_date, created_at as received_at, notes, article_number
       FROM raw_material_movements
-      WHERE raw_material_id=? AND type='in' AND (lot_number IS NULL OR lot_number='')
-      ORDER BY created_at DESC`, [m.id]);
-    m.lots = [...withLot, ...withoutLot];
+      WHERE raw_material_id=? AND type='in' AND (lot_number IS NULL OR lot_number='')`, [m.id]);
+    // Zuerst alle mit Restmenge, dann die leeren; je chronologisch nach dem
+    // Eingang, das älteste zuerst — so, wie sie aufgebraucht werden (FIFO)
+    const empty = l => (l.remaining_qty ?? l.qty ?? 0) <= 0;
+    m.lots = [...withLot, ...withoutLot].sort((a, b) => empty(a) - empty(b)
+      || String(a.received_at || a.last_date || '').localeCompare(String(b.received_at || b.last_date || ''))
+      || a.id - b.id);
   });
   res.json(mats);
 });

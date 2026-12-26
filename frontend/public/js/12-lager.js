@@ -648,7 +648,7 @@ async function openRawMatDetail(id) {
       ${(() => {
         const lots = item.lots || [];
         if (!lots.length) return '';
-        // Sort: active lots first, depleted last
+        // Aktive zuerst, leere danach; innerhalb chronologisch (kommt so vom Server)
         const sorted = [...lots].sort((a, b) => {
           const aEmpty = (a.remaining_qty ?? a.qty ?? 0) <= 0;
           const bEmpty = (b.remaining_qty ?? b.qty ?? 0) <= 0;

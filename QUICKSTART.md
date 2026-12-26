@@ -14,7 +14,7 @@ The essentials on one page. Everything in detail is in the **[README](README.md)
 | **Windows** | Double-click `START-PLM.bat` (desktop icon: run `VERKNUEPFUNG-ERSTELLEN.bat` once) |
 | **Linux** | `bash start-plm.sh` or double-click `PLM-ERP` |
 | **Address** | `http://localhost:3000`, from other PCs on the network `http://<pc-name>:3000` |
-| **Quit** | top right **☰** → **■ Stop server** |
+| **Quit** | top right **■ Quit** |
 
 The browser opens by itself. On first start, PLM installs the required packages, which takes
 a little longer once. Requires [Node.js](https://nodejs.org) (LTS).
