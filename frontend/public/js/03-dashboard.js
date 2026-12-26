@@ -56,7 +56,7 @@ function _dashTodo(d, newInCheckout) {
   }
   for (const i of d.lowStock || []) if (!i.open_po)
     add(i.stock_qty <= 0 ? 0 : 1, i.stock_qty <= 0 ? _t('LEER') : _t('KNAPP'), (i.kind === 'rm' ? '🧵 ' : '') + esc(i.name),
-      _t('{stock} {unit} · Mindestbestand {min}', { stock: fmtN(i.stock_qty, 1).replace(/\.0$/, ''), unit: esc(_unit(i.unit)), min: fmtN(i.min_qty, 1).replace(/\.0$/, '') }),
+      _t('{stock} {unit} · Mindestbestand {min}', { stock: fmtN(i.stock_qty, 0), unit: esc(_unit(i.unit)), min: fmtN(i.min_qty, 0) }),
       _t('Nachbestellen'), `reorderArticles([{kind:'${i.kind}',id:${i.id}}])`, 'z');
   for (const q of d.openQuotes || []) if (q.valid_until && _daysFrom(q.valid_until) <= 3)
     add(1, _t('ANGEBOT'), `${esc(q.number)} · ${esc(q.title)}`, `${esc(q.customer_name || '—')} · ` + (_daysFrom(q.valid_until) < 0 ? _t('abgelaufen') : _t('läuft in {n} T. ab', { n: _daysFrom(q.valid_until) })),
@@ -237,7 +237,7 @@ async function renderDashboard() {
     const col = i.stock_qty < i.min_qty ? 'var(--red)' : 'var(--amber)';
     const open = i.kind === 'rm' ? `gotoView('rawmaterials').then(()=>openRawMatDetail(${i.id}))` : `gotoView('inventory');openInventoryDetail(${i.id})`;
     return `<div class="db-stock db-click" onclick="${open}">
-      <div class="db-line"><span>${i.kind === 'rm' ? '🧵 ' : ''}${esc(i.name)}</span><span class="db-num" style="color:${col}">${fmtN(i.stock_qty, 1).replace(/\.0$/, '')} / ${fmtN(i.min_qty, 1).replace(/\.0$/, '')}</span></div>
+      <div class="db-line"><span>${i.kind === 'rm' ? '🧵 ' : ''}${esc(i.name)}</span><span class="db-num" style="color:${col}">${fmtN(i.stock_qty, 0)} / ${fmtN(i.min_qty, 0)}</span></div>
       <div class="db-bar" aria-hidden="true"><span style="width:${pct}%;background:${col}"></span></div>
       ${i.open_po ? `<span class="db-sub">🛒 ${_t('bestellt')} · ${esc(i.open_po.number)}</span>` : ''}
     </div>`;

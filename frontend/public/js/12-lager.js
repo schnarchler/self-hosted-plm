@@ -104,15 +104,15 @@ function _invRenderTable(items) {
         return `<tr data-id="${i.id}" onclick="openInventoryDetail(${i.id})" class="pointer">
           ${nameTd}
           ${colorTd}
-          <td class="fs-md" style="color:${stockColor};font-weight:${state!=='ok'?600:400};${isMulti&&!isLast?borderBottom:''}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</td>
+          <td class="fs-md" style="color:${stockColor};font-weight:${state!=='ok'?600:400};${isMulti&&!isLast?borderBottom:''}">${fmtN(i.stock_qty,0)} ${_unit(i.unit)}${stockIcon}</td>
           ${plannedTd}
-          <td class="fs-md c-t3" style="${isMulti&&!isLast?borderBottom:''}">${i.min_qty>0?fmtN(i.min_qty,2)+' '+_unit(i.unit):'—'}</td>
+          <td class="fs-md c-t3" style="${isMulti&&!isLast?borderBottom:''}">${i.min_qty>0?fmtN(i.min_qty,0)+' '+_unit(i.unit):'—'}</td>
           <td style="${isMulti&&!isLast?borderBottom:''}"><div class="flex gap-4">
             <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMovementModal(${i.id},'in')" title="${_t('Zugang buchen')}">＋</button>
             <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMovementModal(${i.id},'out')" title="${_t('Abgang buchen')}">－</button>
           </div></td>
-          ${_cmpCell(esc(i.name), `<span class="fs-sm shrink-0" style="color:${stockColor}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</span>`,
-            [esc(i.color || ''), esc(i.material || ''), i.min_qty > 0 ? `${_t('Minimum')} ${fmtN(i.min_qty,2)} ${_unit(i.unit)}` : ''].filter(Boolean).join(' · '))}
+          ${_cmpCell(esc(i.name), `<span class="fs-sm shrink-0" style="color:${stockColor}">${fmtN(i.stock_qty,0)} ${_unit(i.unit)}${stockIcon}</span>`,
+            [esc(i.color || ''), esc(i.material || ''), i.min_qty > 0 ? `${_t('Minimum')} ${fmtN(i.min_qty,0)} ${_unit(i.unit)}` : ''].filter(Boolean).join(' · '))}
         </tr>`;
       }).join('');
     }).join('');
@@ -158,8 +158,8 @@ async function openInventoryDetail(id) {
         ${item.color?`<div><div class="ps-label">${_t('Farbe')}</div>${esc(item.color)}</div>`:''}
         ${item.material?`<div><div class="ps-label">${_t('Material')}</div>${esc(item.material)}</div>`:''}
         ${item.rm_name?`<div><div class="ps-label">${_t('Rohmaterial')}</div><span class="c-blue pointer" onclick="gotoView('rawmaterials').then(()=>openRawMatDetail(${item.raw_material_id}))" title="${_t('Rohmaterial öffnen')}">🧵 ${esc(item.rm_name)}</span>${item.lot_number ? ` <span class="fs-sm code c-t3">· ${_t('Lot')} ${esc(item.lot_number)}</span>` : ''}</div>`:''}
-        <div><div class="ps-label">${_t('Bestand')}</div><span class="fw-semi" style="color:${stockColor}">${fmtN(item.stock_qty,2)} ${_unit(item.unit)}${stockIcon}</span></div>
-        <div><div class="ps-label">${_t('Mindestbestand')}</div>${item.min_qty>0?fmtN(item.min_qty,2)+' '+_unit(item.unit):'—'}</div>
+        <div><div class="ps-label">${_t('Bestand')}</div><span class="fw-semi" style="color:${stockColor}">${fmtN(item.stock_qty,0)} ${_unit(item.unit)}${stockIcon}</span></div>
+        <div><div class="ps-label">${_t('Mindestbestand')}</div>${item.min_qty>0?fmtN(item.min_qty,0)+' '+_unit(item.unit):'—'}</div>
         ${item.unit_cost!=null?`<div><div class="ps-label">${_t('Wert / Einheit')}</div><span>${fmtCHF(item.unit_cost)}</span>
           <span class="fs-sm c-t3">${item.cost_source === 'calc' ? _t('Herstellkosten') : _t('Einstandspreis')}</span></div>`:''}
         ${item.linked_item_number?`<div class="span-2"><div class="ps-label">${_t('PLM-Teil')}</div>
@@ -173,7 +173,7 @@ async function openInventoryDetail(id) {
         <tbody>${item.movements.map(m => `<tr>
           <td class="fs-md c-t3">${fmtDT(m.created_at,'')}</td>
           <td><span class="tag pill fs-md" style="background:${m.qty>0?'var(--green-soft)':'var(--red-soft)'};color:${m.qty>0?'var(--green)':'var(--red)'}">${m.type==='adjust'?_t('Korrektur'):m.qty>0?_t('Zugang'):_t('Abgang')}</span></td>
-          <td class="fs-md fw-semi" style="color:${m.qty>0?'var(--green)':'var(--red)'}">${m.qty>0?'+':''}${fmtN(m.qty,2)} ${_unit(item.unit)}</td>
+          <td class="fs-md fw-semi" style="color:${m.qty>0?'var(--green)':'var(--red)'}">${m.qty>0?'+':''}${fmtN(m.qty,0)} ${_unit(item.unit)}</td>
           <td class="fs-md c-t3">${esc(m.reference||'—')}</td>
           <td class="fs-md c-t3">${esc(m.notes||'')}</td>
         </tr>`).join('')}</tbody>
@@ -220,10 +220,10 @@ async function openInventoryModal(id) {
       </div>
       <div class="cols2">
         <div class="fg"><label class="fl">${_t('Einheit')}</label><input id="inv-unit" class="fi" value="${esc(_unit(item?.unit))}"></div>
-        <div class="fg"><label class="fl">${_t('Mindestbestand')}</label><input id="inv-min" type="number" min="0" step="0.01" class="fi" value="${item?.min_qty||0}"></div>
+        <div class="fg"><label class="fl">${_t('Mindestbestand')}</label><input id="inv-min" type="number" min="0" step="1" class="fi" value="${item?.min_qty||0}"></div>
       </div>
       <div class="fg"><label class="fl" title="${_t('Lagerwert zu Kosten: eigene Teile mit Kalkulation zu den Herstellkosten, sonst zu diesem Preis')}">${_t('Einstandspreis / Einheit')}</label><input id="inv-price" type="number" min="0" step="0.01" class="fi" placeholder="—" value="${item?.price_per_unit!=null?item.price_per_unit:''}"></div>
-      ${!id ? `<div class="fg"><label class="fl">${_t('Anfangsbestand')}</label><input id="inv-stock" type="number" min="0" step="0.01" class="fi" value="0"></div>` : ''}
+      ${!id ? `<div class="fg"><label class="fl">${_t('Anfangsbestand')}</label><input id="inv-stock" type="number" min="0" step="1" class="fi" value="0"></div>` : ''}
       <div class="fg"><label class="fl">${_t('Notizen')}</label><textarea id="inv-notes" class="fs" rows="2" style="resize:vertical">${esc(item?.notes||'')}</textarea></div>
     </div>
     <div class="modal-foot">
@@ -284,6 +284,11 @@ async function saveInventoryItem(id) {
     notes: document.getElementById('inv-notes').value.trim()
   };
   if (!body.name) { toast(_t('Name erforderlich'), 'err'); return; }
+  // Im Lager liegen nur ganze Teile
+  const stockVal = document.getElementById('inv-stock')?.value;
+  if ([body.min_qty, stockVal].some(v => v !== undefined && v !== '' && !Number.isInteger(Number(v)))) {
+    toast(_t('Im Lager nur ganze Stück'), 'err'); return;
+  }
   if (id) {
     await api(`/api/inventory/${id}`, 'PUT', body);
   } else {
@@ -321,7 +326,7 @@ async function openMovementModal(itemId, defaultType) {
           <option value="out"${defaultType==='out'?' selected':''}>${_t('Abgang (−)')}</option>
           <option value="adjust">${_t('Korrektur (=)')}</option>
         </select></div>
-      <div class="fg"><label class="fl" id="mov-qty-label">${_t('Menge')}</label><input id="mov-qty" type="number" min="0" step="0.01" class="fi" placeholder="1"></div>
+      <div class="fg"><label class="fl" id="mov-qty-label">${_t('Menge')}</label><input id="mov-qty" type="number" min="0" step="1" class="fi" placeholder="1"></div>
       <div class="fg"><label class="fl">${_t('Referenz')}</label>
         <input id="mov-ref" class="fi" list="mov-ref-orders" placeholder="${_t('Freitext oder Auftrag wählen')}">${refList}</div>
       <div class="fg"><label class="fl">${_t('Notiz')}</label><input id="mov-notes" class="fi" placeholder="${_t('optional')}"></div>
@@ -340,6 +345,7 @@ async function saveMovement(itemId) {
   const notes = document.getElementById('mov-notes').value.trim();
   // Korrektur darf auf 0 setzen, Zugang und Abgang brauchen eine Menge
   if (isNaN(qty) || qty < 0 || (qty === 0 && type !== 'adjust')) { toast(_t('Menge erforderlich'), 'err'); return; }
+  if (!Number.isInteger(qty)) { toast(_t('Im Lager nur ganze Stück'), 'err'); return; }
   try {
     await api(`/api/inventory/${itemId}/movement`, 'POST', { type, qty, reference, notes });
   } catch { return; }   // Meldung kommt schon von api()
@@ -373,7 +379,7 @@ async function openInventoryDeductModal(orderItemId, plmItemId, qty, orderId) {
   const first = invItems[0];
   const options = invItems.map(i => {
     const variantLabel = [i.color, i.material].filter(Boolean).join(' / ');
-    return `<option value="${i.id}" data-stock="${i.stock_qty}" data-planned="${i.planned_qty||0}" data-unit="${esc(i.unit || 'pcs')}">${esc(i.name)}${variantLabel ? ` (${esc(variantLabel)})` : ''} — ${fmtN(i.stock_qty,2)} ${esc(_unit(i.unit))}</option>`;
+    return `<option value="${i.id}" data-stock="${i.stock_qty}" data-planned="${i.planned_qty||0}" data-unit="${esc(i.unit || 'pcs')}">${esc(i.name)}${variantLabel ? ` (${esc(variantLabel)})` : ''} — ${fmtN(i.stock_qty,0)} ${esc(_unit(i.unit))}</option>`;
   }).join('');
 
   _showDynModal(`<div class="modal modal-sm">
@@ -408,7 +414,7 @@ function _dedUpdateSaveBtn(inv, qty) {
   if (!btn) return;
   const enough = (inv.stock_qty || 0) >= qty;
   btn.disabled = !enough;
-  btn.title = enough ? '' : _t('Nicht genug Bestand ({stock} vorhanden)', { stock: `${fmtN(inv.stock_qty,2)} ${_unit(inv.unit)}` });
+  btn.title = enough ? '' : _t('Nicht genug Bestand ({stock} vorhanden)', { stock: `${fmtN(inv.stock_qty,0)} ${_unit(inv.unit)}` });
 }
 
 function _dedCheckQty(input) {
@@ -431,7 +437,7 @@ function _dedSyncSkip(qty) {
   if (!full) cb.checked = false;
   document.getElementById('ded-skip-hint').textContent = full
     ? _t('Die Teile liegen fertig im Lager: Die Position steht gleich auf „Hergestellt“ und kann geliefert werden.')
-    : _t('Nur mit der vollen Menge ({qty}) — der Rest muss sonst produziert werden.', { qty: fmtN(_dedCtx.qty, 2) });
+    : _t('Nur mit der vollen Menge ({qty}) — der Rest muss sonst produziert werden.', { qty: fmtN(_dedCtx.qty,0) });
 }
 
 function _dedStockHtmlInline(inv, reqQty) {
@@ -442,8 +448,8 @@ function _dedStockHtmlInline(inv, reqQty) {
   const bg = inv.stock_qty <= 0 || !enough ? 'var(--red-soft)' : avail < reqQty ? 'var(--amber-soft)' : 'var(--green-soft)';
   const border = inv.stock_qty <= 0 || !enough ? 'var(--red-line)' : avail < reqQty ? 'var(--amber-line)' : 'var(--green-line)';
   return `<div class="fs-md r-sm" style="padding:7px 10px;background:${bg};border:1px solid ${border};color:${color}">
-    <b>${_t('Bestand:')} ${fmtN(inv.stock_qty,2)} ${_unit(inv.unit)}</b>`
-    + (planned > 0 ? ` · ${_t('{n} geplant', { n: fmtN(planned,0) })} · <b>${_t('Verfügbar:')} ${fmtN(avail,2)} ${_unit(inv.unit)}</b>` : '')
+    <b>${_t('Bestand:')} ${fmtN(inv.stock_qty,0)} ${_unit(inv.unit)}</b>`
+    + (planned > 0 ? ` · ${_t('{n} geplant', { n: fmtN(planned,0) })} · <b>${_t('Verfügbar:')} ${fmtN(avail,0)} ${_unit(inv.unit)}</b>` : '')
     + (!enough ? ` — <b>${_t('Zu wenig Bestand!')}</b>` : '')
     + `</div>`;
 }
@@ -465,7 +471,7 @@ async function deductFromInventory() {
   // Final server-side check
   const fresh = await api(`/api/inventory/${invId}`).catch(() => null);
   if (fresh && fresh.stock_qty < qty) {
-    toast(_t('Nicht genug Bestand — verfügbar: {stock}', { stock: `${fmtN(fresh.stock_qty,2)} ${_unit(fresh.unit)}` }), 'err');
+    toast(_t('Nicht genug Bestand — verfügbar: {stock}', { stock: `${fmtN(fresh.stock_qty,0)} ${_unit(fresh.unit)}` }), 'err');
     return;
   }
   const skip = !!document.getElementById('ded-skip-prod')?.checked && qty >= (_dedCtx?.qty || Infinity);

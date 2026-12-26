@@ -112,7 +112,7 @@ function _rawMaterialStockHtml(rows) {
           style="display:flex;align-items:center;gap:8px;padding:6px 9px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-xs);cursor:pointer;font-size:var(--fs-md)">
           <span class="ellipsis grow min-w-0">📦 ${esc(r.name)}</span>
           <span class="code c-t3 shrink-0">${r.lot_number ? _t('Lot') + ' ' + esc(r.lot_number) : '—'}</span>
-          <span class="c-t3 shrink-0">${fmtN(r.stock_qty, 2).replace(/\.00$/, '')} ${esc(_unit(r.unit))}</span>
+          <span class="c-t3 shrink-0">${fmtN(r.stock_qty, 0)} ${esc(_unit(r.unit))}</span>
         </div>`).join('')}
     </div>`;
 }

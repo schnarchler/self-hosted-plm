@@ -1213,7 +1213,7 @@ function _invRowForSupplier(i) {
       <div class="partner-row-meta">${[i.sku ? esc(i.sku) : '', i.category ? esc(_invCat(i.category)) : ''].filter(Boolean).join(' · ') || '—'}</div>
     </div>
     <div class="ta-r">
-      <div class="fs-md">${fmtN(i.stock_qty || 0, 1)} ${esc(_unit(i.unit))}</div>
+      <div class="fs-md">${fmtN(i.stock_qty || 0, 0)} ${esc(_unit(i.unit))}</div>
       <div class="partner-row-meta">${i.price_per_unit != null ? fmtCHF(i.price_per_unit) + '/' + esc(_unit(i.unit)) : ''}</div>
     </div>
   </div>`;

@@ -527,8 +527,8 @@ function generateItemTemplate(type, opts = {}) {
         <tbody>${inv.map(l => `<tr>
           <td>${escHtml(l.name)}</td>
           <td style="font-family:monospace;font-size:12px">${escHtml(l.sku||'')}</td>
-          <td style="text-align:right;font-family:monospace">${fmtN(l.stock_qty||0, 1)} ${escHtml(_dunit(l.unit))}</td>
-          <td style="text-align:right;font-family:monospace">${l.min_qty != null ? fmtN(l.min_qty, 1) : '—'}</td>
+          <td style="text-align:right;font-family:monospace">${fmtN(l.stock_qty||0, 0)} ${escHtml(_dunit(l.unit))}</td>
+          <td style="text-align:right;font-family:monospace">${l.min_qty != null ? fmtN(l.min_qty, 0) : '—'}</td>
           <td style="text-align:right;font-family:monospace">${l.unit_cost != null ? fmtCHF(l.unit_cost) + '/' + escHtml(_dunit(l.unit)) : '—'}</td>
         </tr>`).join('')}</tbody></table>`;
     }

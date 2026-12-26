@@ -1146,8 +1146,8 @@ function renderItemSheet(item, activeRevId) {
             <span class="ds-type${low ? ' ds-warn' : ''}">${low ? _t('KNAPP') : _t('LAGER')}</span>
             <div class="ds-info">
               <div class="ds-name">${esc(l.name)}${l.sku ? ` <span class="fs-xs code c-t3">${esc(l.sku)}</span>` : ''}</div>
-              <div class="ds-meta">${fmtN(l.stock_qty || 0, 1)} ${esc(_unit(l.unit))}${
-                l.min_qty != null ? ` · ${_t('Min')} ${fmtN(l.min_qty, 1)}` : ''}${
+              <div class="ds-meta">${fmtN(l.stock_qty || 0, 0)} ${esc(_unit(l.unit))}${
+                l.min_qty != null ? ` · ${_t('Min')} ${fmtN(l.min_qty, 0)}` : ''}${
                 l.unit_cost != null ? ` · ${fmtCHF(l.unit_cost)}/${esc(_unit(l.unit))}` : ''}</div>
             </div>
           </div>`;

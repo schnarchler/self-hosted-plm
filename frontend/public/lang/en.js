@@ -1977,6 +1977,7 @@ const I18N_EN = {
   'Freitext oder Auftrag wählen': 'Free text or choose an order',
   'Buchen': 'Book',
   'Menge erforderlich': 'Quantity required',
+  'Im Lager nur ganze Stück': 'Only whole pieces in stock',
   'Buchung gespeichert': 'Booking saved',
   'Artikel und alle Bewegungen löschen?': 'Delete item and all movements?',
   'Kein Lagerartikel für dieses Teil verknüpft': 'No stock item linked to this part',
