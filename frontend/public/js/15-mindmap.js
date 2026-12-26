@@ -108,15 +108,15 @@ function _mmNodeSvg(n) {
       style="fill:var(--bg2);stroke:${isRoot ? col : 'var(--line2)'};stroke-width:${isRoot ? 2 : 1}"/>
     <rect x="${n._x}" y="${n._y}" width="3" height="${_MM.NODE_H}" rx="1.5" style="fill:${col}"/>
     <text x="${n._x + 11}" y="${n._y + 17}"
-      style="font-family:var(--mono);font-size:11.5px;fill:${col};font-weight:500">${esc(num)}</text>
+      class="mono fs-sm fw-medium" style="fill:${col}">${esc(num)}</text>
     <text x="${n._x + 11}" y="${n._y + 33}"
-      style="font-family:var(--sans);font-size:11.5px;fill:var(--t2)">${esc(name)}</text>
+      class="sans fs-sm" style="fill:var(--t2)">${esc(name)}</text>
     ${n.status ? `<circle cx="${n._x + _MM.NODE_W - 11}" cy="${n._y + 13}" r="4"
       style="fill:${_mmStatusColor(n.status)}"><title>rev${esc(n.rev)} · ${esc(n.status)}</title></circle>` : ''}
     ${n.kind === 'std' ? `<text x="${n._x + _MM.NODE_W - 9}" y="${n._y + 17}" text-anchor="end"
-      style="font-family:var(--mono);font-size:9.5px;fill:var(--t4)">${_t('NORM')}</text>` : ''}
+      class="mono fs-2xs" style="fill:var(--t4)">${_t('NORM')}</text>` : ''}
     ${n.variant ? `<text x="${n._x + _MM.NODE_W - 21}" y="${n._y + 17}" text-anchor="end"
-      style="font-family:var(--mono);font-size:9.5px;fill:var(--purple)">${_t('VAR')}<title>${_t('Variante')}</title></text>` : ''}
+      class="mono fs-2xs" style="fill:var(--purple)">${_t('VAR')}<title>${_t('Variante')}</title></text>` : ''}
   </g>`;
 }
 
@@ -192,7 +192,7 @@ function _mmEdgeSvg(e, L) {
     ${label ? `<g><rect x="${lx - lw / 2}" y="${ly - 7}" width="${lw}" height="14" rx="3"
         style="fill:var(--bg0);opacity:.9"/>
       <text x="${lx}" y="${ly + 3.5}" text-anchor="middle"
-        style="font-family:var(--mono);font-size:10px;fill:var(--t3)">${esc(qty)}${
+        class="fs-2xs mono" style="fill:var(--t3)">${esc(qty)}${
           pin ? `${qty ? ' · ' : ''}<tspan style="fill:var(--amber)">${esc(pin)}</tspan>` : ''}</text></g>` : ''}
   </g>`;
 }
@@ -209,7 +209,7 @@ function _mmRender() {
   const L = _mmLayout(data);
   const w = L.bounds.x1 - L.bounds.x0, h = L.bounds.y1 - L.bounds.y0;
 
-  host.innerHTML = `<svg id="mm-svg" width="100%" height="100%" style="display:block;cursor:grab">
+  host.innerHTML = `<svg id="mm-svg" width="100%" height="100%" class="block grab">
     <g id="mm-view" transform="translate(${_MM.tx},${_MM.ty}) scale(${_MM.scale})">
       <g id="mm-edges">${data.edges.map(e => _mmEdgeSvg(e, L)).join('')}</g>
       <g id="mm-nodes">${data.nodes.map(n => _mmNodeSvg(n)).join('')}</g>
@@ -368,12 +368,12 @@ function _mmInfo() {
   if (d.truncated?.up)   warn.push(_t('oben abgeschnitten'));
   if (d.truncated?.down) warn.push(_t('unten abgeschnitten'));
   el.innerHTML = `
-    <span>${_t('{n} verwenden es', { n: upN })}</span><span style="color:var(--line2)">│</span>
-    <span>${_t('{n} enthalten', { n: downN })}</span><span style="color:var(--line2)">│</span>
+    <span>${_t('{n} verwenden es', { n: upN })}</span><span class="c-line">│</span>
+    <span>${_t('{n} enthalten', { n: downN })}</span><span class="c-line">│</span>
     <span>${_t('{n} Teile', { n: items })}${std ? ' + ' + _t('{n} Normteile', { n: std }) : ''}</span>
-    ${d.variants ? `<span style="color:var(--line2)">│</span><span style="color:var(--purple)">${_t(d.variants === 1 ? '1 Variante' : '{n} Varianten', { n: d.variants })}</span>` : ''}
-    ${d.historic_up ? `<span style="color:var(--line2)">│</span><span style="color:var(--amber)">${_t('{n} nur in älteren Revisionen', { n: d.historic_up })}</span>` : ''}
-    ${warn.length ? `<span style="color:var(--line2)">│</span><span style="color:var(--amber)">⚠ ${warn.join(', ')}</span>` : ''}`;
+    ${d.variants ? `<span class="c-line">│</span><span class="c-purple">${_t(d.variants === 1 ? '1 Variante' : '{n} Varianten', { n: d.variants })}</span>` : ''}
+    ${d.historic_up ? `<span class="c-line">│</span><span class="c-amber">${_t('{n} nur in älteren Revisionen', { n: d.historic_up })}</span>` : ''}
+    ${warn.length ? `<span class="c-line">│</span><span class="c-amber">⚠ ${warn.join(', ')}</span>` : ''}`;
 }
 
 function _mmSetDepth(which, delta) {
@@ -394,40 +394,40 @@ function openItemMindmap(itemId) {
   const ov = document.createElement('div');
   ov.className = 'overlay open';
   ov.id = 'mindmapOverlay';
-  ov.innerHTML = `<div class="modal" style="max-width:min(1500px,96vw);width:96vw;height:90vh;display:flex;flex-direction:column">
-    <div class="modal-head" style="gap:12px;flex-wrap:wrap">
-      <div class="modal-title" style="display:flex;align-items:center;gap:9px;min-width:0">
+  ov.innerHTML = `<div class="modal flex col" style="max-width:min(1500px,96vw);width:96vw;height:90vh">
+    <div class="modal-head wrap gap-12">
+      <div class="modal-title flex items-c min-w-0 gap-8">
         <span>${_t('⌗ Mindmap')}</span>
-        <span id="mm-title" style="font-family:var(--mono);font-size:13px;color:var(--t3);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(title)}</span>
+        <span id="mm-title" class="ellipsis fs-md mono fw-normal c-t3">${esc(title)}</span>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap">
-        <span style="font-size:11px;font-family:var(--mono);color:var(--t4);text-transform:uppercase;letter-spacing:.8px">${_t('Verwendung')}</span>
+      <div class="flex wrap items-c ml-auto gap-6">
+        <span class="caps">${_t('Verwendung')}</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmSetDepth('up',-1)">−</button>
-        <span id="mm-up" style="font-family:var(--mono);font-size:13px;min-width:14px;text-align:center">${_MM.up}</span>
+        <span id="mm-up" class="fs-md mono ta-c" style="min-width:14px">${_MM.up}</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmSetDepth('up',1)">+</button>
-        <span style="color:var(--line2)">│</span>
-        <span style="font-size:11px;font-family:var(--mono);color:var(--t4);text-transform:uppercase;letter-spacing:.8px">${_t('Bestandteile')}</span>
+        <span class="c-line">│</span>
+        <span class="caps">${_t('Bestandteile')}</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmSetDepth('down',-1)">−</button>
-        <span id="mm-down" style="font-family:var(--mono);font-size:13px;min-width:14px;text-align:center">${_MM.down}</span>
+        <span id="mm-down" class="fs-md mono ta-c" style="min-width:14px">${_MM.down}</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmSetDepth('down',1)">+</button>
-        <span style="color:var(--line2)">│</span>
+        <span class="c-line">│</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmZoom(1/1.2)">−</button>
-        <span id="mm-zoom" style="font-family:var(--mono);font-size:13px;min-width:38px;text-align:center;color:var(--t3)">100%</span>
+        <span id="mm-zoom" class="fs-md mono ta-c c-t3" style="min-width:38px">100%</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmZoom(1.2)">+</button>
         <button class="btn btn-ghost btn-sm" onclick="_mmFit()">${_t('Einpassen')}</button>
         <button class="btn btn-ghost btn-sm" onclick="_mmClose()">✕</button>
       </div>
     </div>
-    <div id="mm-canvas" style="flex:1;min-height:0;background:var(--bg0);position:relative;overflow:hidden"></div>
-    <div style="display:flex;align-items:center;gap:10px;padding:9px 20px;border-top:1px solid var(--line);flex-wrap:wrap;background:var(--bg1);border-radius:0 0 var(--r-xl) var(--r-xl)">
-      <div id="mm-info" style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--t3);flex-wrap:wrap"></div>
-      <div style="margin-left:auto;display:flex;align-items:center;gap:12px;font-size:11px;color:var(--t4);flex-wrap:wrap">
+    <div id="mm-canvas" class="bg-0 grow rel clip" style="min-height:0"></div>
+    <div class="bg-1 bd-t flex wrap items-c gap-10" style="padding:9px 20px;border-radius:0 0 var(--r-xl) var(--r-xl)">
+      <div id="mm-info" class="fs-md c-t3 flex wrap items-c gap-10"></div>
+      <div class="fs-xs c-t4 flex wrap items-c ml-auto gap-12">
         ${[[_t('Baugruppe'),'var(--blue)'],[_t('Bauteil'),'var(--teal)'],[_t('Dokument'),'var(--purple)'],[_t('Normteil'),'var(--amber)']]
-          .map(([l,c]) => `<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:2px;background:${c}"></span>${l}</span>`).join('')}
-        <span style="color:var(--line2)">│</span>
-        <span style="display:inline-flex;align-items:center;gap:5px"><span style="font-family:var(--mono);color:var(--amber)">rev1</span> ${_t('feste Revision')}</span>
-        <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:16px;border-top:1.5px dashed var(--purple)"></span>${_t('Variante')}</span>
-        <span style="color:var(--line2)">│</span>
+          .map(([l,c]) => `<span class="inline-flex items-c gap-5"><span style="width:8px;height:8px;border-radius:2px;background:${c}"></span>${l}</span>`).join('')}
+        <span class="c-line">│</span>
+        <span class="inline-flex items-c gap-5"><span class="mono c-amber">rev1</span> ${_t('feste Revision')}</span>
+        <span class="inline-flex items-c gap-5"><span style="width:16px;border-top:1.5px dashed var(--purple)"></span>${_t('Variante')}</span>
+        <span class="c-line">│</span>
         <span>${_t('Ziehen zum Verschieben · Rad zum Zoomen · Klick: Mindmap dieses Teils · Doppelklick: Teil öffnen')}</span>
       </div>
     </div>

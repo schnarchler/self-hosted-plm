@@ -124,7 +124,7 @@ function renderChangelogList(entries) {
   return (entries || []).map(cl => `
     <div class="cl-row"><div class="cl-dot"></div>
     <div><div class="cl-action">${cl.rev != null ? `<span class="chip" style="margin-right:6px">rev${esc(cl.rev)}</span>` : ''}${esc(_histAction(cl.action))}</div><div class="cl-detail">${esc(cl.details||'')}</div></div>
-    ${_clTime(cl)}</div>`).join('') || '<div style="color:var(--t3);font-size:13px">' + _t('Leer') + '</div>';
+    ${_clTime(cl)}</div>`).join('') || '<div class="fs-md c-t3">' + _t('Leer') + '</div>';
 }
 function setLeftHeader(title, actionsHtml) {
   if (typeof title === 'string' && !title.includes('<')) {
@@ -234,8 +234,8 @@ function _itemSearchRow(i, onclick, opts) {
   const price = opts.cost ? (i.manufacturing_cost?.total ?? null) : null;
   const sub = opts.sub ? opts.sub(i) : i.project_name;
   return `<div class="pick-row" onclick="${onclick}">
-    ${_itemChip(i.item_type, 16)}<span class="pick-num">${esc(i.item_number)}</span><span style="flex:1;min-width:0">${esc(i.name)}</span>
-    ${price != null ? `<span class="pick-sub" style="font-family:var(--mono)">${fmtCHF(price)}</span>` : ''}
+    ${_itemChip(i.item_type, 16)}<span class="pick-num">${esc(i.item_number)}</span><span class="grow min-w-0">${esc(i.name)}</span>
+    ${price != null ? `<span class="pick-sub mono">${fmtCHF(price)}</span>` : ''}
     ${sub ? `<span class="pick-sub">${esc(sub)}</span>` : ''}
     ${rev ? `<span class="status st-${rev.status}">rev${esc(rev.rev)}</span>` : ''}
   </div>`;
@@ -316,12 +316,12 @@ function _agoTxt(iso) {
 }
 function _lockDialogHtml(l) {
   const h = l.holder;
-  const pc = h && !h.this_pc && _t('PLM auf {host}', { host: `<b style="color:var(--t1)">${esc(h.host)}</b>` });
+  const pc = h && !h.this_pc && _t('PLM auf {host}', { host: `<b class="c-t1">${esc(h.host)}</b>` });
   const who = pc || (h ? _t('ein anderes PLM auf diesem PC') : _t('ein anderes PLM'));          // wer arbeitet
   const byWho = pc || (h ? _t('einem anderen PLM auf diesem PC') : _t('einem anderen PLM'));   // von wem übernommen
-  const code = t => `<code style="font-family:var(--mono);user-select:all">${esc(t)}</code>`;
-  const pathCode = t => `<code style="font-family:var(--mono);user-select:all;word-break:break-all">${esc(t)}</code>`;
-  const strong = t => `<b style="color:var(--t1)">${t}</b>`;
+  const code = t => `<code class="mono select-all">${esc(t)}</code>`;
+  const pathCode = t => `<code class="mono break-all select-all">${esc(t)}</code>`;
+  const strong = t => `<b class="c-t1">${t}</b>`;
   const day = d => d ? new Date(d).toLocaleDateString(LOCALE) : '?';
   // Knöpfe: [Beschriftung, Aufruf, nur am PC selbst?]
   let title, text, buttons = [];
@@ -363,12 +363,12 @@ function _lockDialogHtml(l) {
     buttons.push([_t('Hier weiterarbeiten'), '_takeOverData(this)', true]);
   }
   const shown = buttons.filter(([, , localOnly]) => l.local || !localOnly);
-  return `<div class="modal" style="max-width:560px">
-    <div class="modal-head"><div class="modal-title" style="color:var(--amber)">${title}</div></div>
-    <div class="modal-body" style="padding:14px 16px;font-size:13px;color:var(--t2);line-height:1.6">${text}
-      ${shown.length < buttons.length ? '<div style="margin-top:10px;color:var(--t3)">' + _t('Entscheiden lässt sich das nur am PC, auf dem dieses PLM läuft.') + '</div>' : ''}
+  return `<div class="modal">
+    <div class="modal-head"><div class="modal-title c-amber">${title}</div></div>
+    <div class="modal-body fs-md c-t2 lh-relaxed" style="padding:14px 16px">${text}
+      ${shown.length < buttons.length ? '<div class="c-t3 mt-10">' + _t('Entscheiden lässt sich das nur am PC, auf dem dieses PLM läuft.') + '</div>' : ''}
     </div>
-    <div class="modal-foot" style="gap:6px;flex-wrap:wrap">
+    <div class="modal-foot wrap gap-6">
       <button class="btn btn-ghost" onclick="_doShutdown(false)">${_t('PLM hier beenden')}</button>
       ${shown.map(([label, call], i) => `<button class="btn ${i === shown.length - 1 ? 'btn-primary' : 'btn-ghost'}"
         onclick="${call}"${l.mode === 'loading' ? ' disabled' : ''}>${label}</button>`).join('')}
@@ -480,20 +480,20 @@ async function shutdownServer() {
   const newRootFiles = _scanResult.root_files;
 
   if (checkouts.length > 0) {
-    _showDynModal(`<div class="modal" style="max-width:640px;width:95vw">
+    _showDynModal(`<div class="modal">
       <div class="modal-head">
-        <div class="modal-title" style="color:var(--amber)">${_t('⚠ Aktive Checkouts')}</div>
+        <div class="modal-title c-amber">${_t('⚠ Aktive Checkouts')}</div>
       </div>
-      <div class="modal-body" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
-        <div style="font-size:13px;color:var(--t2)">${_t('{n} Checkout(s) aktiv · {files} Dateien', { n: checkouts.length, files: totalFiles })}</div>
-        <div style="display:flex;flex-direction:column;gap:4px">
-          ${checkouts.map(c => `<div style="font-size:13px;font-family:var(--mono);color:var(--t3)">
-            ${_itemChip(c.item_type,14)} <span style="color:var(--blue)">${esc(c.item_number)}</span> – ${esc(c.item_name)}
+      <div class="modal-body flex col gap-10" style="padding:14px 16px">
+        <div class="fs-md c-t2">${_t('{n} Checkout(s) aktiv · {files} Dateien', { n: checkouts.length, files: totalFiles })}</div>
+        <div class="flex col gap-4">
+          ${checkouts.map(c => `<div class="fs-md mono c-t3">
+            ${_itemChip(c.item_type,14)} <span class="c-blue">${esc(c.item_number)}</span> – ${esc(c.item_name)}
           </div>`).join('')}
         </div>
-        <div style="font-size:13px;color:var(--t3);padding-top:4px">${_t('Vor dem Beenden einchecken (Checkout-Ordner werden gelöscht)?')}</div>
+        <div class="fs-md c-t3" style="padding-top:4px">${_t('Vor dem Beenden einchecken (Checkout-Ordner werden gelöscht)?')}</div>
       </div>
-      <div class="modal-foot" style="gap:6px;flex-wrap:wrap">
+      <div class="modal-foot wrap gap-6">
         <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
         <button class="btn btn-red" onclick="_doShutdown(false)">${_t('Beenden ohne Einchecken')}</button>
         <button class="btn btn-primary" onclick="_doShutdown(true)">${_t('Einchecken & Beenden')}</button>
@@ -501,34 +501,34 @@ async function shutdownServer() {
     </div>`);
   } else if (newCount > 0) {
     const allFiles = [
-      ...newItemFiles.flatMap(g => g.new_files.map(f => `<span style="color:var(--blue);font-family:var(--mono)">${esc(g.item_number)}/</span>${esc(f.name)}`)),
-      ...newRootFiles.map(f => `<span style="color:var(--t3)">root/</span>${esc(f.name)}`)
+      ...newItemFiles.flatMap(g => g.new_files.map(f => `<span class="mono c-blue">${esc(g.item_number)}/</span>${esc(f.name)}`)),
+      ...newRootFiles.map(f => `<span class="c-t3">root/</span>${esc(f.name)}`)
     ];
-    _showDynModal(`<div class="modal" style="max-width:460px">
+    _showDynModal(`<div class="modal modal-sm">
       <div class="modal-head">
-        <div class="modal-title" style="color:var(--amber)">${_t('⚠ Nicht erfasste Dateien')}</div>
+        <div class="modal-title c-amber">${_t('⚠ Nicht erfasste Dateien')}</div>
       </div>
-      <div class="modal-body" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
-        <div style="font-size:13px;color:var(--t2)">${_t('{n} Datei(en) im Checkout-Ordner noch nicht im PLM erfasst:', { n: newCount })}</div>
-        <div style="display:flex;flex-direction:column;gap:3px;max-height:180px;overflow-y:auto">
-          ${allFiles.map(f => `<div style="font-size:13px;color:var(--t3)">${f}</div>`).join('')}
+      <div class="modal-body flex col gap-10" style="padding:14px 16px">
+        <div class="fs-md c-t2">${_t('{n} Datei(en) im Checkout-Ordner noch nicht im PLM erfasst:', { n: newCount })}</div>
+        <div class="flex col scroll-y gap-3" style="max-height:180px">
+          ${allFiles.map(f => `<div class="fs-md c-t3">${f}</div>`).join('')}
         </div>
-        <div style="font-size:13px;color:var(--t3)">${_t('Jetzt erfassen oder später?')}</div>
+        <div class="fs-md c-t3">${_t('Jetzt erfassen oder später?')}</div>
       </div>
-      <div class="modal-foot" style="gap:6px">
+      <div class="modal-foot gap-6">
         <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
         <button class="btn btn-red" onclick="_doShutdown(false)">${_t('Trotzdem beenden')}</button>
         <button class="btn btn-primary" onclick="_hideDynModal();showCheckoutList()">${_t('Jetzt erfassen')}</button>
       </div>
     </div>`);
   } else {
-    _showDynModal(`<div class="modal" style="max-width:360px">
+    _showDynModal(`<div class="modal modal-xs">
       <div class="modal-head">
         <div class="modal-title">${_t('Server beenden')}</div>
       </div>
       <div class="modal-body" style="padding:14px 16px">
-        <div style="font-size:13px;color:var(--t2)">${_t('PLM-Server wirklich beenden?')}</div>
-        <div style="font-size:13px;color:var(--t3);margin-top:6px">${_t('Die Weboberfläche ist danach nicht mehr erreichbar.')}</div>
+        <div class="fs-md c-t2">${_t('PLM-Server wirklich beenden?')}</div>
+        <div class="fs-md c-t3 mt-6">${_t('Die Weboberfläche ist danach nicht mehr erreichbar.')}</div>
       </div>
       <div class="modal-foot">
         <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -548,14 +548,14 @@ async function _doShutdown(checkinFirst) {
   try { fetch('/api/shutdown', { method: 'POST', keepalive: true }); } catch {}
   // Seite sofort ersetzen — Server braucht ~500ms bis process.exit
   // Farben aus den Tokens — das Stylesheet bleibt geladen, nur body wird ersetzt
-  document.body.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:var(--bg0);color:var(--t1);font-family:var(--sans);gap:16px;text-align:center;padding:20px">
-    <div style="font-size:36px;color:var(--t4)">■</div>
-    <div style="font-size:17px;font-weight:600">${_t('PLM & ERP wurde beendet')}</div>
-    <div style="font-size:13px;color:var(--t3)">${_t('Der Server wurde gestoppt.')}</div>
-    <button id="plm-close-btn" style="background:var(--bg2);border:1px solid var(--line2);color:var(--t1);padding:8px 20px;border-radius:var(--r-sm);cursor:pointer;font-size:13px;font-family:var(--sans)">${_t('✕ Tab schliessen')}</button>
-    <div id="plm-close-hint" style="display:none;font-size:13px;color:var(--t3);line-height:1.6;max-width:34em">
+  document.body.innerHTML = `<div class="sans ta-c c-t1 bg-0 flex col items-c gap-16 jc-center" style="height:100vh;padding:20px">
+    <div class="c-t4" style="font-size:36px">■</div>
+    <div class="fw-semi fs-xl">${_t('PLM & ERP wurde beendet')}</div>
+    <div class="fs-md c-t3">${_t('Der Server wurde gestoppt.')}</div>
+    <button id="plm-close-btn" class="fs-md sans c-t1 bg-2 bd-2 r-sm pointer" style="padding:8px 20px">${_t('✕ Tab schliessen')}</button>
+    <div id="plm-close-hint" class="fs-md c-t3 lh-relaxed" style="display:none;max-width:34em">
       ${_t('Dieser Tab lässt sich nicht per Knopf schliessen — das erlaubt der Browser nur für Tabs, die PLM selbst geöffnet hat (über den Starter).')}<br>
-      ${_t('Bitte mit {keys} schliessen (Mac: {mac}).', { keys: `<strong style="color:var(--t1);font-family:var(--mono)">${_t('Strg + W')}</strong>`, mac: '<strong style="color:var(--t1);font-family:var(--mono)">⌘ W</strong>' })}
+      ${_t('Bitte mit {keys} schliessen (Mac: {mac}).', { keys: `<strong class="mono c-t1">${_t('Strg + W')}</strong>`, mac: '<strong class="mono c-t1">⌘ W</strong>' })}
     </div>
   </div>`;
 

@@ -16,7 +16,7 @@ function _dashDue(date, kind) {
     : days <= 14 ? (quote ? _t('läuft in {n} T. ab', { n: days }) : _t('fällig in {n} T.', { n: days }))
     : (quote ? _t('gültig bis {date}', { date: fmtD(date) }) : _t('fällig {date}', { date: fmtD(date) }));
   const col = days < 0 ? 'var(--red)' : days <= 3 ? 'var(--amber)' : 'var(--t3)';
-  return `<span style="font-size:13px;color:${col};white-space:nowrap">${txt}</span>`;
+  return `<span class="fs-md nowrap" style="color:${col}">${txt}</span>`;
 }
 
 // ── Bausteine ──────────────────────────────────────────────────
@@ -131,7 +131,7 @@ async function renderDashboard() {
   setLeftHeader('Dashboard', `<button class="btn btn-ghost btn-sm" onclick="renderDashboard()" title="${_t('Aktualisieren')}">↺</button>`);
   setLeftTabs('dashboard', 'dashboard');
   closeDetail();
-  setLeftBody(`<div class="empty"><div class="empty-icon" style="font-size:20px;opacity:.4">⏳</div><div class="empty-text" style="font-size:13px">${_t('Lade…')}</div></div>`);
+  setLeftBody(`<div class="empty"><div class="empty-icon fs-2xl" style="opacity:.4">⏳</div><div class="empty-text fs-md">${_t('Lade…')}</div></div>`);
   const d = await api('/api/dashboard');
   // Checkout-Ordner dieses PCs frisch einlesen (wie die Anzeige „+n neu“ oben)
   if (typeof loadCheckouts === 'function') await loadCheckouts();
@@ -146,7 +146,7 @@ async function renderDashboard() {
   const who = state.session?.user?.name;
   const head = `<div class="db-head">
     <div><h1>${hello}${who ? ', ' + esc(who) : ''}</h1>
-      <p>${esc(today)} · ${todo.length ? `<strong style="color:var(--amber)">${_t(todo.length === 1 ? '1 Sache' : '{n} Dinge', { n: todo.length })}</strong> ${_t('zu erledigen')}` : `<strong style="color:var(--green)">${_t('nichts zu erledigen')}</strong>`}</p></div>
+      <p>${esc(today)} · ${todo.length ? `<strong class="c-amber">${_t(todo.length === 1 ? '1 Sache' : '{n} Dinge', { n: todo.length })}</strong> ${_t('zu erledigen')}` : `<strong class="c-green">${_t('nichts zu erledigen')}</strong>`}</p></div>
     <div class="db-actions">
       <button class="btn btn-primary" onclick="gotoView('orders').then(()=>openOrderModal())">${_t('+ Auftrag')}</button>
       <button class="btn btn-ghost" onclick="gotoView('deliveries').then(()=>openDeliveryModal())">${_t('+ Produktion')}</button>
@@ -182,7 +182,7 @@ async function renderDashboard() {
     const list = (d.openDeliveries || []).filter(x => x.status === st);
     return `<div class="db-ws-col"><div class="db-ws-head"><span class="status ${DELIVERY_ST_MAP[st]}">${esc(DELIVERY_ST_LABEL[st])}</span><span class="db-mono db-sub">${list.length}</span></div>
       ${list.slice(0, 3).map(x => `<button type="button" class="db-ws-card" onclick="gotoView('deliveries').then(()=>openDeliveryDetail(${x.id}))">
-          <span class="db-ws-top"><span class="db-mono" style="color:var(--blue)">${esc(x.number)}</span>${x.delivery_date ? _dashDue(x.delivery_date, 'delivery') : ''}</span>
+          <span class="db-ws-top"><span class="db-mono c-blue">${esc(x.number)}</span>${x.delivery_date ? _dashDue(x.delivery_date, 'delivery') : ''}</span>
           <span class="db-ws-title">${esc(x.title)}</span>
           <span class="db-sub">${[x.customer_name ? esc(x.customer_name) : (x.order_id ? '' : _t('eigenständig')), _t(x.item_count === 1 ? '1 Pos.' : '{n} Pos.', { n: x.item_count || 0 })].filter(Boolean).join(' · ')}</span>
         </button>`).join('') || `<div class="db-ws-empty">${_t('leer')}</div>`}
@@ -204,7 +204,7 @@ async function renderDashboard() {
   const stepLabel = o => typeof _orderFlow === 'function' ? (_FLOW_STEPS[Math.min(_orderFlow({ ...o, deliveries: o.deliveries || [] }).cur, _FLOW_STEPS.length - 1)] || '') : ORDER_ST_LABEL[o.status];
   // Kompakt für eine Kachel: Nummer und Titel, Kunde und Termin; rechts Betrag und Fortschritt
   const auftraege = _dbCard(_t('Aufträge & Angebote'), ords.length ? ords.slice(0, 5).map(o => `<div class="db-row" onclick="gotoView('orders');openOrderDetail(${o.id})">
-      <div class="db-row-text"><div><span class="db-mono" style="color:var(--blue);font-size:12.5px">${esc(o.number)}</span> ${esc(o.title)}</div>
+      <div class="db-row-text"><div><span class="db-mono c-blue fs-md">${esc(o.number)}</span> ${esc(o.title)}</div>
         <div class="db-sub">${esc(o.customer_name || '—')}${o.status === 'QUOTE' && o.valid_until ? ' · ' + _dashDue(o.valid_until, 'quote') : o.delivery_date ? ' · ' + _dashDue(o.delivery_date, 'order') : ''}</div></div>
       <div class="db-row-right"><span class="db-mono">${fmtCHF(o.total || 0)}</span>${progress(o)}<span class="db-step">${esc(stepLabel(o))}</span></div>
     </div>`).join('') + (ords.length > 5 ? `<div class="db-more">${_t('+ {n} weitere', { n: ords.length - 5 })}</div>` : '')
@@ -219,14 +219,14 @@ async function renderDashboard() {
   const rec = pay.receivable || [], pyb = pay.payable || [];
   // Summen klein über der Liste: wer schuldet, was ist zu bezahlen — Überfälliges rot
   const sumRow = (label, total, overdue, onclick, fmt) => `<div class="db-line db-click" onclick="${onclick}"><span>${label}</span>
-    <span class="db-mono">${fmt(total || 0)}${overdue ? ` <span style="color:var(--red)">· ${_t('{amount} überfällig', { amount: fmt(overdue) })}</span>` : ''}</span></div>`;
+    <span class="db-mono">${fmt(total || 0)}${overdue ? ` <span class="c-red">· ${_t('{amount} überfällig', { amount: fmt(overdue) })}</span>` : ''}</span></div>`;
   const geld = _dbCard(_t('Geld'), `
     ${sumRow(_t('Kunden schulden'), pay.receivable_total, pay.receivable_overdue, `_orderFilter={text:'',status:'',dateFrom:'',dateTo:'',pay:'open'};gotoView('orders')`, fmtPay)}
     ${sumRow(_t('Zu bezahlen'), pay.payable_total, pay.payable_overdue, `_poFilter={text:'',status:'',pay:'open'};_setPurchasingTab('orders',false);gotoView('purchasing')`, fmtCHF)}
-    ${rec.length ? `<div class="db-label" style="margin-top:10px">${_t('Offene Rechnungen')}</div>${rec.slice(0, 3).map(r => moneyRow(`${esc(r.number)} · ${esc(r.customer_name || '—')}`, r.total, r.due_date, `gotoView('orders');openOrderDetail(${r.id})`, fmtPay)).join('')}` : ''}
-    ${pyb.length ? `<div class="db-label" style="margin-top:10px">${_t('Zu bezahlen')}${nextDue ? ` <span style="text-transform:none;letter-spacing:0">· ${_t('nächste in {n} T.', { n: _daysFrom(nextDue.due_date) })}</span>` : ''}</div>${pyb.slice(0, 3).map(p => moneyRow(`${esc(p.number)} · ${esc(p.supplier_name || '—')}`, p.total, p.due_date, `_gotoPo(${p.id})`)).join('')}` : ''}
+    ${rec.length ? `<div class="db-label mt-10">${_t('Offene Rechnungen')}</div>${rec.slice(0, 3).map(r => moneyRow(`${esc(r.number)} · ${esc(r.customer_name || '—')}`, r.total, r.due_date, `gotoView('orders');openOrderDetail(${r.id})`, fmtPay)).join('')}` : ''}
+    ${pyb.length ? `<div class="db-label mt-10">${_t('Zu bezahlen')}${nextDue ? ` <span class="normal-case">· ${_t('nächste in {n} T.', { n: _daysFrom(nextDue.due_date) })}</span>` : ''}</div>${pyb.slice(0, 3).map(p => moneyRow(`${esc(p.number)} · ${esc(p.supplier_name || '—')}`, p.total, p.due_date, `_gotoPo(${p.id})`)).join('')}` : ''}
     <div class="db-revenue"><span>${_t('Umsatz {month}', { month: monthName })}</span>${spark}
-      <span class="db-mono">${fmtCHF(cur)}</span>${delta != null ? `<span style="color:var(--t3)">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)} %</span>` : ''}</div>`);
+      <span class="db-mono">${fmtCHF(cur)}</span>${delta != null ? `<span class="c-t3">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)} %</span>` : ''}</div>`);
 
   // ── Lager
   const low = d.lowStock || [];
@@ -240,7 +240,7 @@ async function renderDashboard() {
       <div class="db-bar" aria-hidden="true"><span style="width:${pct}%;background:${col}"></span></div>
       ${i.open_po ? `<span class="db-sub">🛒 ${_t('bestellt')} · ${esc(i.open_po.number)}</span>` : ''}
     </div>`;
-  }).join('') + (todoLow.length ? `<button class="btn btn-ghost btn-sm" style="margin-top:4px" onclick='reorderArticles(${JSON.stringify(todoLow.map(i => ({ kind: i.kind, id: i.id })))})'>${
+  }).join('') + (todoLow.length ? `<button class="btn btn-ghost btn-sm mt-4" onclick='reorderArticles(${JSON.stringify(todoLow.map(i => ({ kind: i.kind, id: i.id })))})'>${
       todoLow.length === 1 ? _t('🛒 Nachbestellen') : _t('🛒 Alle {n} nachbestellen', { n: todoLow.length })}</button>` : ''),
     { sub: _t('unter Mindestbestand'), link: `gotoView('inventory')` }) : '';
 
@@ -329,7 +329,7 @@ async function renderChangelog(kind = 'plm') {
     <button class="btn btn-ghost btn-sm" onclick="exportChangelog()">&#x2B07; CSV</button>`);
   // Zwei Tabs: PLM für alle, ERP (Belege, Kunden, Einkauf) nur für Admins
   setLeftTabs('changelog', erp ? 'erplog' : 'changelog');
-  setLeftBody(`<div class="empty"><div class="empty-icon" style="font-size:20px">⏳</div><div class="empty-text">${_t('Lade…')}</div></div>`);
+  setLeftBody(`<div class="empty"><div class="empty-icon fs-2xl">⏳</div><div class="empty-text">${_t('Lade…')}</div></div>`);
   const rows = await api((erp ? '/api/erp-log' : '/api/changelog') + '?limit=2000');
   _changelogRows = rows;
   _changelogKind = kind;
@@ -361,19 +361,19 @@ async function renderChangelog(kind = 'plm') {
 
   const html = Object.entries(byDate).map(([date, entries]) => `
     <div style="margin-bottom:18px">
-      <div style="font-family:var(--mono);font-size:13px;color:var(--t3);letter-spacing:1px;text-transform:uppercase;padding:4px 0;border-bottom:1px solid var(--line);margin-bottom:6px">${date}</div>
+      <div class="caps bd-b mb-6" style="padding:4px 0">${date}</div>
       ${entries.map(r => `
-        <div style="display:flex;gap:10px;padding:7px 6px;border-radius:var(--r);transition:background .1s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-          <div style="width:18px;text-align:center;flex-shrink:0;font-size:13px;margin-top:1px">${actionIcon(r.action)}</div>
-          <div style="flex:1;min-width:0">
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span style="font-size:13px;font-weight:500">${esc(_histAction(r.action))}</span>${_clUser(r)}
-              ${r.ref ? `<span style="font-family:var(--mono);font-size:13px;color:var(--blue);cursor:pointer" onclick="${_historyOpen(r)}">${r.item_type ? itemTypeIcon(r.item_type) : ({ project: '📁', order: '📋', delivery: '🚚', customer: '👤', ecr: '🛠', supplier: '🏭', purchase_order: '🛒' }[r.entity_type] || '')} ${esc(r.ref)}</span>` : ''}
+        <div class="r-md flex gap-10" style="padding:7px 6px;transition:background .1s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
+          <div class="fs-md ta-c shrink-0 mt-2" style="width:18px">${actionIcon(r.action)}</div>
+          <div class="grow min-w-0">
+            <div class="flex wrap items-c gap-6">
+              <span class="fs-md fw-medium">${esc(_histAction(r.action))}</span>${_clUser(r)}
+              ${r.ref ? `<span class="fs-md mono c-blue pointer" onclick="${_historyOpen(r)}">${r.item_type ? itemTypeIcon(r.item_type) : ({ project: '📁', order: '📋', delivery: '🚚', customer: '👤', ecr: '🛠', supplier: '🏭', purchase_order: '🛒' }[r.entity_type] || '')} ${esc(r.ref)}</span>` : ''}
             </div>
-            ${r.details ? `<div style="font-size:13px;color:var(--t3);margin-top:2px;${erp ? 'line-height:1.5' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:380px'}">${esc(r.details)}</div>` : ''}
-            ${r.label ? `<div style="font-size:13px;color:var(--t2);margin-top:1px">${esc(r.label)}</div>` : ''}
+            ${r.details ? `<div class="fs-md c-t3 mt-2" style="${erp ? 'line-height:1.5' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:380px'}">${esc(r.details)}</div>` : ''}
+            ${r.label ? `<div class="fs-md c-t2 mt-2">${esc(r.label)}</div>` : ''}
           </div>
-          <div style="font-family:var(--mono);font-size:11px;color:var(--t3);flex-shrink:0;white-space:nowrap;margin-top:2px">${r.created_at ? parseDbDate(r.created_at).toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit'}) : ''}</div>
+          <div class="fs-xs mono nowrap c-t3 shrink-0 mt-2">${r.created_at ? parseDbDate(r.created_at).toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit'}) : ''}</div>
         </div>`).join('')}
     </div>`).join('');
 

@@ -96,7 +96,7 @@ async function renderSettings(page) {
       <div><span>${_t('Datenbank')}</span><b>${fmtSize(stor.db_bytes)}</b></div>
       <div><span>${_t('Dateien')}</span><b>${fmtSize(stor.files_bytes)}</b></div>
       ${stor.trash_bytes ? `<div title="${_t('Gelöschte Dateien, die eine wiederhergestellte Sicherung noch braucht')}"><span>${_t('Papierkorb')}</span><b>${fmtSize(stor.trash_bytes)}</b></div>` : ''}
-      <div><span>${_t('Gesamt')}</span><b style="color:var(--blue)">${fmtSize(stor.total_bytes)}</b></div>
+      <div><span>${_t('Gesamt')}</span><b class="c-blue">${fmtSize(stor.total_bytes)}</b></div>
     </div>` : '';
 
   const nav = ST_NAV().map(([group, items]) => `<div class="st-nav-group">${group}</div>`
@@ -118,13 +118,13 @@ async function renderSettings(page) {
         _t('PLM sichert täglich automatisch: 7 Tage lang jede Sicherung, danach eine pro Monat (6 Monate) und eine pro Jahr (bis du sie löschst).'),
         `<div class="st-btns">
           <button class="btn btn-ghost" onclick="createBackupNow()">${_t('💾 Jetzt sichern')}</button>
-          <label class="btn btn-ghost" style="cursor:pointer" title="${_t('Eine Sicherung (.db) oder einen Gesamtexport (.zip) wiederherstellen')}">
+          <label class="btn btn-ghost pointer" title="${_t('Eine Sicherung (.db) oder einen Gesamtexport (.zip) wiederherstellen')}">
             ${_t('⬆ Aus Datei wiederherstellen…')}
             <input type="file" accept=".db,.zip" style="display:none" onchange="restoreBackupFromFile(this)">
           </label>
           <span id="st-backup-msg" class="st-msg"></span>
         </div>
-        <div id="st-backup-list" class="st-muted" style="margin-top:12px">${_t('Lädt Sicherungen…')}</div>
+        <div id="st-backup-list" class="st-muted mt-12">${_t('Lädt Sicherungen…')}</div>
         <div id="st-backup-dir" class="st-note"></div>
         <div class="st-note">${_t('Vor jedem Wiederherstellen sichert PLM den jetzigen Stand. Gelöschte Dateien bleiben 30 Tage im Papierkorb, damit eine ältere Sicherung sie wiederfindet.')}</div>`)
       + _stCard(_t('Export'), _t('Alle Daten als ZIP. Ein Gesamtexport lässt sich oben über „Aus Datei wiederherstellen“ komplett zurückspielen.'),
@@ -148,13 +148,13 @@ async function renderSettings(page) {
           ${inp('st-move-dir', _t('/absoluter/pfad/zum/neuen/ordner'))}
           <button class="btn btn-ghost" id="st-move-btn" onclick="moveDataDir()">${_t('&#x1F4E6; Daten verschieben')}</button>
         </div>
-        <label class="st-check" style="margin-top:8px"><input type="checkbox" id="st-move-keep">${_t('Daten am alten Ort behalten (kopieren statt verschieben)')}</label>
+        <label class="st-check mt-8"><input type="checkbox" id="st-move-keep">${_t('Daten am alten Ort behalten (kopieren statt verschieben)')}</label>
         <span id="st-move-msg" class="st-msg"></span>
-        <div id="st-move-progress" style="display:none;margin-top:10px;max-width:420px">
-          <div style="height:6px;background:var(--bg2);border:1px solid var(--line);border-radius:4px;overflow:hidden">
-            <div id="st-move-bar" style="height:100%;width:0;background:var(--blue);transition:width .3s"></div>
+        <div id="st-move-progress" class="mt-10" style="display:none;max-width:420px">
+          <div class="bg-2 bd clip" style="height:6px;border-radius:4px">
+            <div id="st-move-bar" class="h-full" style="width:0;background:var(--blue);transition:width .3s"></div>
           </div>
-          <div id="st-move-detail" style="font-size:12px;color:var(--t4);margin-top:5px"></div>
+          <div id="st-move-detail" class="fs-sm c-t4 mt-6"></div>
         </div>`)),
 
     // ── Firma & Belege
@@ -175,8 +175,8 @@ async function renderSettings(page) {
           ${fi('company_email','E-Mail',s.company_email,'info@firma.ch','email')}
           ${fi('company_website',_t('Website'),s.company_website,'www.firma.ch')}
         </div>
-        <div class="form-row" style="margin-bottom:0">${_logoBlock(s)}</div>`)
-      + _stCard(_t('Bankangaben'), '', `<div class="form-row cols3" style="margin-bottom:0">
+        <div class="form-row mb-0">${_logoBlock(s)}</div>`)
+      + _stCard(_t('Bankangaben'), '', `<div class="form-row cols3 mb-0">
           ${fi('bank_name',_t('Bank'),s.bank_name,_t('Zürcher Kantonalbank'))}
           ${fi('bank_iban','IBAN',s.bank_iban,'CH00 0000 0000 0000 0000 0')}
           ${fi('bank_bic',_t('BIC / SWIFT'),s.bank_bic,'ZKBKCHZZ80A')}
@@ -184,14 +184,14 @@ async function renderSettings(page) {
       + _stSave('saveSettings()')),
 
     _stPage('belege', _t('Belege & Preise'), _t('Vorgaben für neue Angebote und Rechnungen.'),
-      _stCard(_t('Standardwerte'), '', `<div class="form-row cols2" style="margin-bottom:0">
+      _stCard(_t('Standardwerte'), '', `<div class="form-row cols2 mb-0">
           ${fi('default_tax_rate',_t('Standard MwSt. (%)'),s.default_tax_rate,'','number')}
           ${fi('quote_validity_days',_t('Angebot gültig (Tage)'),s.quote_validity_days,'','number')}
           ${fi('default_payment_terms',_t('Zahlungsbedingungen'),s.default_payment_terms,_t('30 Tage netto'))}
           ${fi('hourly_rate',_t('Standard-Stundensatz (CHF/h)'),s.hourly_rate,'z.B. 120','number')}
         </div>`)
       + _stCard(_t('Kalkulation'), _t('Für den Preisvorschlag im Angebot: Herstellkosten + Aufschlag, aufgerundet. Die Arbeit kostet den Stundensatz des Ansprechpartners (unter Benutzer), sonst den Standard-Stundensatz. Der Aufschlag deckt Gemeinkosten und Gewinn.'),
-        `<div class="form-row cols2" style="margin-bottom:0">
+        `<div class="form-row cols2 mb-0">
           ${fi('calc_markup_pct',_t('Aufschlag (%)'),s.calc_markup_pct,'z.B. 50','number')}
           ${fi('calc_scrap_pct',_t('Ausschuss / Fehldrucke (%)'),s.calc_scrap_pct,'z.B. 5','number')}
           ${fi('calc_round_to',_t('Aufrunden auf (CHF)'),s.calc_round_to,'0.05','number')}
@@ -203,7 +203,7 @@ async function renderSettings(page) {
       + _stCard(_t('Fusszeilen'), _t('Stehen so auf den Belegen, wie sie hier eingetragen sind.'), `
         <div class="form-row">${ft('invoice_footer',_t('Fusszeile Rechnung'),s.invoice_footer,_t('Zahlungshinweis, Bankverbindung …'))}</div>
         <div class="form-row">${ft('quote_footer',_t('Fusszeile Angebot'),s.quote_footer,_t('Hinweis Gültigkeit, Lieferbedingungen …'))}</div>
-        <div class="form-row" style="margin-bottom:0">${ft('order_footer',_t('Fusszeile Auftrag'),s.order_footer,_t('Bitte um Bestätigung, Lieferbedingungen …'))}</div>`)
+        <div class="form-row mb-0">${ft('order_footer',_t('Fusszeile Auftrag'),s.order_footer,_t('Bitte um Bestätigung, Lieferbedingungen …'))}</div>`)
       + _stSave('saveSettings()')),
 
     _stPage('bon', _t('Bon & Etiketten'), _t('Ausdrucke auf dem Thermodrucker.'),
@@ -230,7 +230,7 @@ async function renderSettings(page) {
           <span>${_t('Kunden')}</span>${inp('adm-prefix-customer', 'KD')}${inp('adm-pad-customer', '3', 'type="number" min="1" max="8"')}
           <span>${_t('Projekte')}</span><span class="st-muted">—</span>${inp('adm-pad-project', '3', 'type="number" min="1" max="8"')}
         </div>
-        <label class="st-check" style="margin-top:12px"><input type="checkbox" id="adm-num-yearly">${_t('Jahreszahl in Nummer')}</label>`)
+        <label class="st-check mt-12"><input type="checkbox" id="adm-num-yearly">${_t('Jahreszahl in Nummer')}</label>`)
       + _stCard(_t('Item-Nummern'), '', `
         <div class="st-grid3">
           <span></span><span class="fl">${_t('Kürzel')}</span><span class="fl">${_t('Stellen')}</span>
@@ -249,15 +249,15 @@ async function renderSettings(page) {
     // ── PLM
     _stPage('klass', _t('Klassifizierungen'), _t('Einteilung der Bauteile, Baugruppen und Dokumente — in der Suche als Filter.'),
       _stCard(_t('Liste'), _t('Reihenfolge per Drag &amp; Drop. Umbenennen ändert den Eintrag beim Speichern an allen Items.'), `
-        <div id="st-class-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px"></div>
-        <div id="st-class-orphans" style="margin-bottom:12px"></div>
+        <div id="st-class-list" class="flex col gap-6 mb-12"></div>
+        <div id="st-class-orphans" class="mb-12"></div>
         <div class="st-inline">
           <input class="fi" id="st-class-new" placeholder="${_t('Neue Klassifizierung…')}" style="max-width:240px" onkeydown="if(event.key==='Enter')_addClass()">
           <button class="btn btn-ghost btn-sm" onclick="_addClass()">${_t('+ Hinzufügen')}</button>
-          <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="resetDesignColors()" title="${_t('Setzt die Farben auf die aktuelle Palette — für Datenbanken mit den Farben der alten Palette.')}">${_t('Standardfarben')}</button>
+          <button class="btn btn-ghost btn-sm ml-auto" onclick="resetDesignColors()" title="${_t('Setzt die Farben auf die aktuelle Palette — für Datenbanken mit den Farben der alten Palette.')}">${_t('Standardfarben')}</button>
           <span id="st-design-msg" class="st-msg"></span>
         </div>`)
-      + _stCard(_t('Standard für neue Teile'), _t('„—“ lässt das Feld leer.'), `<div class="form-row cols2" style="margin-bottom:0">
+      + _stCard(_t('Standard für neue Teile'), _t('„—“ lässt das Feld leer.'), `<div class="form-row cols2 mb-0">
           <div class="fg"><label class="fl">${_t('Ohne Quelle (Eigenteil)')}</label><select class="fs" id="st-class-own"></select></div>
           <div class="fg"><label class="fl">${_t('Mit Quelle (Kaufteil)')}</label><select class="fs" id="st-class-bought"></select></div>
         </div>`)
@@ -265,13 +265,13 @@ async function renderSettings(page) {
 
     _stPage('freigabe', _t('Freigabe'), _t('Welche Schritte eine Revision durchläuft.'),
       _stCard(_t('Ablauf'), '', `
-        <div id="st-wf-options" style="display:flex;flex-direction:column;gap:6px"></div>
-        <label class="st-check" style="margin-top:12px;align-items:baseline">
-          <input type="checkbox" id="st-four-eyes" style="position:relative;top:2px">
+        <div id="st-wf-options" class="flex col gap-6"></div>
+        <label class="st-check items-b mt-12">
+          <input type="checkbox" id="st-four-eyes" class="rel" style="top:2px">
           <span>${_t('Vier-Augen-Prinzip: Freigabe durch eine zweite Person')}</span></label>
         <div id="st-four-eyes-hint" class="st-note" style="margin-left:22px"></div>`)
       + _stCard(_t('Prüfung vor der Freigabe'), _t('Was eine Revision mitbringen muss, bevor sie freigegeben werden kann. Dazu kommen die Pflicht-Eigenschaften der Klassifizierung.'),
-        '<div id="st-release-checks" style="display:flex;flex-direction:column;gap:7px"></div>')
+        '<div id="st-release-checks" class="flex col gap-8"></div>')
       + _stSave('_savePlmPrefs()', 'st-plmprefs-msg')),
 
     _stPage('pruef', _t('Prüfprotokoll'), _t('Vorlage für „Dokument erstellen → Prüfprotokoll“.'),
@@ -282,20 +282,20 @@ async function renderSettings(page) {
       _stCard(_t('Slicer'), _t('Für „Im Slicer öffnen“ im Datenblatt und bei den Dateien einer Revision.'),
         `<div id="st-slicer-box" class="st-muted">${_t('Sucht installierte Slicer…')}</div>`)
       + _stCard(_t('@heading:Drucker'), '', `
-        <div id="st-printers-list" style="margin-bottom:8px"></div>
+        <div id="st-printers-list" class="mb-8"></div>
         <div class="st-inline">
           <input class="fi" id="st-pr-name" style="width:200px" placeholder="${_t('Druckername')}">
           <input class="fi" id="st-pr-cost" type="number" step="0.01" style="width:140px" placeholder="${_t('CHF/h (z.B. 1.50)')}">
           <button class="btn btn-ghost btn-sm" onclick="addPrinter()">${_t('+ Drucker hinzufügen')}</button>
         </div>`)
       + _stCard(_t('Düsen'), '', `
-        <div id="st-nozzles-list" style="margin-bottom:8px"></div>
+        <div id="st-nozzles-list" class="mb-8"></div>
         <div class="st-inline">
           <input class="fi" id="st-nz-size" style="width:140px" placeholder="${_t('Grösse (z.B. 0.4)')}">
           <button class="btn btn-ghost btn-sm" onclick="addNozzle()">${_t('+ Düse hinzufügen')}</button>
         </div>`)
       + _stCard(_t('Material-Vorlagen'), '', `
-        <div id="st-mats-list" style="margin-bottom:10px"></div>
+        <div id="st-mats-list" class="mb-10"></div>
         <div class="st-sub">
           <div class="form-row cols3">
             <div class="fg"><label class="fl">${_t('Name *')}</label><input class="fi" id="st-mat-name" placeholder="${_t('z.B. PLA')}"></div>
@@ -334,19 +334,19 @@ async function renderSettings(page) {
         </div>
         <div id="adm-del-teile">
           <div class="st-card-hint">${_t('Freigegebene (REL/OBS/ECO) oder gelieferte Items — Bauteile, Baugruppen und Dokumente')}</div>
-          <div id="st-del-items" style="display:flex;flex-direction:column;gap:4px"></div>
+          <div id="st-del-items" class="flex col gap-4"></div>
         </div>
         <div id="adm-del-projekte" hidden>
           <div class="st-card-hint">${_t('Projekte mit Inhalten (Items, Dateien)')}</div>
-          <div id="st-del-projects" style="display:flex;flex-direction:column;gap:4px"></div>
+          <div id="st-del-projects" class="flex col gap-4"></div>
         </div>
         <div id="adm-del-auftraege" hidden>
           <div class="st-card-hint">${_t('Aufträge (nicht Entwurf)')}</div>
-          <div id="st-del-orders" style="display:flex;flex-direction:column;gap:4px"></div>
+          <div id="st-del-orders" class="flex col gap-4"></div>
         </div>
         <div id="adm-del-produktion" hidden>
           <div class="st-card-hint">${_t('Produktionsaufträge (nicht Entwurf)')}</div>
-          <div id="st-del-deliveries" style="display:flex;flex-direction:column;gap:4px"></div>
+          <div id="st-del-deliveries" class="flex col gap-4"></div>
         </div>`)),
   ];
 
@@ -401,10 +401,10 @@ function _renderVersionBox() {
     v.source === 'zip' ? _t('ZIP-Download ohne Git') : v.source === 'git' ? 'Git' : '',
   ].filter(Boolean).join(' · ');
   const status = !u ? `<span class="st-muted">${_t('Noch nicht nach Updates gesucht')}</span>`
-    : u.available ? `<span style="color:var(--blue);font-weight:600">${_t(u.behind === 1 ? 'Version {v} verfügbar (1 neuer Commit)' : 'Version {v} verfügbar ({n} neue Commits)', { v: esc(u.version), n: u.behind })}</span>
+    : u.available ? `<span class="fw-semi c-blue">${_t(u.behind === 1 ? 'Version {v} verfügbar (1 neuer Commit)' : 'Version {v} verfügbar ({n} neue Commits)', { v: esc(u.version), n: u.behind })}</span>
         <button class="btn btn-primary btn-sm" onclick="showUpdateDialog()">${_t('Details und installieren')}</button>`
-    : u.fetched ? `<span style="color:var(--green)">✓ ${_t('Aktuell — das ist die neuste Version')}</span>`
-    : `<span style="color:var(--amber)">${_t('Update-Prüfung nicht möglich')}${u.error ? ': ' + esc(u.error) : ''}</span>`;
+    : u.fetched ? `<span class="c-green">✓ ${_t('Aktuell — das ist die neuste Version')}</span>`
+    : `<span class="c-amber">${_t('Update-Prüfung nicht möglich')}${u.error ? ': ' + esc(u.error) : ''}</span>`;
   box.innerHTML = `<div class="st-ver">
       <div class="st-ver-num">v${esc(v.version)}</div>
       <div class="st-ver-facts">${facts}</div>
@@ -445,10 +445,10 @@ async function _renderHistory() {
   box.innerHTML = days.map(d => `<div class="st-hist-day">${esc(d.day)}</div>
       ${d.rows.map(c => `<div class="st-hist-row">
         <span class="st-hist-ver">${c.version ? 'v' + esc(c.version) : ''}</span>
-        <span class="st-hist-subj">${esc(c.subject)}${c === first ? ` <span class="chip" style="color:var(--green)">${_t('installiert')}</span>` : ''}</span>
+        <span class="st-hist-subj">${esc(c.subject)}${c === first ? ` <span class="chip c-green">${_t('installiert')}</span>` : ''}</span>
         <code class="st-hist-hash">${esc(c.commit)}</code>
       </div>`).join('')}`).join('')
-    + (more ? `<button class="btn btn-ghost btn-sm" style="margin-top:12px" onclick="_moreHistory()">${_t('Ältere anzeigen')}</button>` : '')
+    + (more ? `<button class="btn btn-ghost btn-sm mt-12" onclick="_moreHistory()">${_t('Ältere anzeigen')}</button>` : '')
     + (h.error ? `<div class="st-note">${esc(h.error)}</div>` : '');
 }
 
@@ -473,7 +473,7 @@ function _loadCheckoutDir() {
     if (btn) btn.disabled = !c.local;
     const note = document.getElementById('st-checkout-note');
     if (note) note.innerHTML = [
-      c.legacy_path ? `<span style="color:var(--amber)">${_t('Früher für alle PCs eingetragen: {path} — auf diesem PC nicht vorhanden.', { path: `<code style="font-family:var(--mono)">${esc(c.legacy_path)}</code>` })}</span>` : '',
+      c.legacy_path ? `<span class="c-amber">${_t('Früher für alle PCs eingetragen: {path} — auf diesem PC nicht vorhanden.', { path: `<code class="mono">${esc(c.legacy_path)}</code>` })}</span>` : '',
       c.local ? '' : _t('Ändern geht nur am PC, auf dem das PLM läuft.'),
     ].filter(Boolean).join('<br>');
   }).catch(() => {});
@@ -493,20 +493,20 @@ async function loadBackupList() {
   const el = document.getElementById('st-backup-list');
   if (!el) return;
   try { _backupData = await api('/api/backups'); }
-  catch { el.innerHTML = '<span style="color:var(--red)">' + _t('Sicherungen konnten nicht geladen werden.') + '</span>'; return; }
+  catch { el.innerHTML = '<span class="c-red">' + _t('Sicherungen konnten nicht geladen werden.') + '</span>'; return; }
   const dirEl = document.getElementById('st-backup-dir');
-  if (dirEl && _backupData.dir) dirEl.innerHTML = _t('Ordner: {dir}', { dir: `<code class="st-code" style="user-select:all">${esc(_backupData.dir)}</code>` });
+  if (dirEl && _backupData.dir) dirEl.innerHTML = _t('Ordner: {dir}', { dir: `<code class="st-code select-all">${esc(_backupData.dir)}</code>` });
   const list = _backupData.backups || [];
   if (!list.length) { el.innerHTML = _t('Noch keine Sicherungen vorhanden.'); return; }
-  el.innerHTML = `<div style="display:flex;flex-direction:column;gap:5px">${list.map((b, i) => {
+  el.innerHTML = `<div class="flex col gap-5">${list.map((b, i) => {
     const ok = b.stats?.ok;
     const facts = ok ? [['projects', _t('Projekt'), _t('Projekte')], ['items', 'Item', 'Items'], ['orders', _t('Auftrag'), _t('Aufträge')]]
       .filter(([k]) => b.stats[k] != null).map(([k, one, many]) => `${b.stats[k]} ${b.stats[k] === 1 ? one : many}`).join(' · ') : '';
-    return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
-      <span class="chip" style="flex-shrink:0">${esc(BACKUP_KIND_LABEL[b.kind] || b.kind)}</span>
-      <div style="flex:1;min-width:200px">
-        <div style="font-family:var(--mono);font-size:12.5px;color:var(--t1)">${esc(b.name)}</div>
-        <div style="font-size:12px;color:var(--t3);margin-top:1px">${fmtDate(b.modified_at)} · ${fmtSize(b.size)}${facts ? ' · ' + facts : ''}${ok ? '' : ' · <span style="color:var(--red)">' + _t('beschädigt') + '</span>'}</div>
+    return `<div class="flex wrap items-c gap-10 box">
+      <span class="chip shrink-0">${esc(BACKUP_KIND_LABEL[b.kind] || b.kind)}</span>
+      <div class="grow" style="min-width:200px">
+        <div class="mono c-t1 fs-md">${esc(b.name)}</div>
+        <div class="fs-sm c-t3 mt-2">${fmtDate(b.modified_at)} · ${fmtSize(b.size)}${facts ? ' · ' + facts : ''}${ok ? '' : ' · <span class="c-red">' + _t('beschädigt') + '</span>'}</div>
       </div>
       <a class="btn btn-ghost btn-sm" href="/api/backups/${encodeURIComponent(b.name)}/download" download="${esc(b.name)}" title="${_t('Sicherung als Datei herunterladen')}">${_t('⬇ Herunterladen')}</a>
       ${ok ? `<button class="btn btn-ghost btn-sm" onclick="confirmRestoreBackup(${i})">${_t('Wiederherstellen')}</button>` : ''}
@@ -540,20 +540,20 @@ function confirmRestoreBackup(i) {
   const cur = _backupData.current || {};
   const rows = BACKUP_STAT_LABEL.filter(([k]) => b.stats[k] != null || cur[k] != null).map(([k, l]) => {
     const diff = (b.stats[k] ?? 0) - (cur[k] ?? 0);
-    return `<tr><td>${l}</td><td style="text-align:right;font-family:var(--mono)">${cur[k] ?? '—'}</td>
-      <td style="text-align:right;font-family:var(--mono)">${b.stats[k] ?? '—'}</td>
-      <td style="text-align:right;font-family:var(--mono);color:${diff < 0 ? 'var(--red)' : diff > 0 ? 'var(--green)' : 'var(--t4)'}">${diff > 0 ? '+' : ''}${diff || '±0'}</td></tr>`;
+    return `<tr><td>${l}</td><td class="mono ta-r">${cur[k] ?? '—'}</td>
+      <td class="mono ta-r">${b.stats[k] ?? '—'}</td>
+      <td class="ta-r mono" style="color:${diff < 0 ? 'var(--red)' : diff > 0 ? 'var(--green)' : 'var(--t4)'}">${diff > 0 ? '+' : ''}${diff || '±0'}</td></tr>`;
   }).join('');
-  _showDynModal(`<div class="modal" style="max-width:520px">
+  _showDynModal(`<div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">${_t('Sicherung wiederherstellen')}</div></div>
-    <div class="modal-body" style="font-size:13px;color:var(--t2)">
-      <div style="font-family:var(--mono);color:var(--t1)">${esc(b.name)}</div>
-      <div style="color:var(--t3);margin:2px 0 12px">${_t('gesichert {date}', { date: fmtDate(b.modified_at) })}${b.stats.last_change ? ' · ' + _t('letzte Änderung darin {date}', { date: fmtDate(b.stats.last_change) }) : ''}</div>
+    <div class="modal-body fs-md c-t2">
+      <div class="mono c-t1">${esc(b.name)}</div>
+      <div class="c-t3" style="margin:2px 0 12px">${_t('gesichert {date}', { date: fmtDate(b.modified_at) })}${b.stats.last_change ? ' · ' + _t('letzte Änderung darin {date}', { date: fmtDate(b.stats.last_change) }) : ''}</div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th></th><th style="text-align:right">${_t('Jetzt')}</th><th style="text-align:right">${_t('Sicherung')}</th><th style="text-align:right">${_t('Differenz')}</th></tr></thead>
+        <thead><tr><th></th><th class="ta-r">${_t('Jetzt')}</th><th class="ta-r">${_t('Sicherung')}</th><th class="ta-r">${_t('Differenz')}</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
-      <div style="margin-top:12px;line-height:1.55;color:var(--t3)">
+      <div class="c-t3 mt-12 lh-relaxed">
         ${_t('Alles, was seit dieser Sicherung erfasst wurde, ist danach nicht mehr in PLM. Der jetzige Stand wird vorher als „vor Wiederherstellung" gesichert — du kannst also zurück. Gelöschte Dateien holt PLM aus dem Papierkorb zurück, neuere Dateien bleiben im Dateiordner liegen.')}
       </div>
     </div>
@@ -589,15 +589,15 @@ async function restoreBackupFromFile(input) {
 
 function _showRestoreResult(r) {
   const f = r.files || {};
-  _showDynModal(`<div class="modal" style="max-width:480px">
-    <div class="modal-head"><div class="modal-title" style="color:var(--green)">${_t('✓ Sicherung wiederhergestellt')}</div></div>
-    <div class="modal-body" style="font-size:13px;color:var(--t2);line-height:1.6">
-      <div>${_t('{name} ist jetzt der aktuelle Stand.', { name: `<span style="font-family:var(--mono)">${esc(r.source)}</span>` })}</div>
-      <div style="color:var(--t3)">${_t('Der vorherige Stand liegt als {name} in der Liste.', { name: `<span style="font-family:var(--mono)">${esc(r.safety_backup)}</span>` })}</div>
-      ${f.extracted ? `<div style="margin-top:8px">${_t('{n} Datei(en) aus dem ZIP ergänzt.', { n: f.extracted })}</div>` : ''}
-      ${f.restored_from_trash ? `<div style="margin-top:8px">${_t('{n} gelöschte Datei(en) aus dem Papierkorb zurückgeholt.', { n: f.restored_from_trash })}</div>` : ''}
-      ${f.missing ? `<div style="margin-top:8px;color:var(--amber)">⚠ ${_t('{n} Datei(en) fehlen im Dateiordner und im Papierkorb:', { n: f.missing })}
-          <div style="font-family:var(--mono);font-size:12px;color:var(--t3);margin-top:4px">${(f.missing_names || []).map(esc).join('<br>')}${f.missing > (f.missing_names || []).length ? '<br>…' : ''}</div></div>` : ''}
+  _showDynModal(`<div class="modal modal-md">
+    <div class="modal-head"><div class="modal-title c-green">${_t('✓ Sicherung wiederhergestellt')}</div></div>
+    <div class="modal-body fs-md c-t2 lh-relaxed">
+      <div>${_t('{name} ist jetzt der aktuelle Stand.', { name: `<span class="mono">${esc(r.source)}</span>` })}</div>
+      <div class="c-t3">${_t('Der vorherige Stand liegt als {name} in der Liste.', { name: `<span class="mono">${esc(r.safety_backup)}</span>` })}</div>
+      ${f.extracted ? `<div class="mt-8">${_t('{n} Datei(en) aus dem ZIP ergänzt.', { n: f.extracted })}</div>` : ''}
+      ${f.restored_from_trash ? `<div class="mt-8">${_t('{n} gelöschte Datei(en) aus dem Papierkorb zurückgeholt.', { n: f.restored_from_trash })}</div>` : ''}
+      ${f.missing ? `<div class="c-amber mt-8">⚠ ${_t('{n} Datei(en) fehlen im Dateiordner und im Papierkorb:', { n: f.missing })}
+          <div class="fs-sm mono c-t3 mt-4">${(f.missing_names || []).map(esc).join('<br>')}${f.missing > (f.missing_names || []).length ? '<br>…' : ''}</div></div>` : ''}
     </div>
     <div class="modal-foot">
       <button class="btn btn-primary" onclick="location.reload()">${_t('Neu laden')}</button>
@@ -614,26 +614,26 @@ async function _renderSlicerSettings() {
   await loadSlicerStatus();
   const st = state.slicer;
   if (!st) { box.textContent = _t('Slicer-Status konnte nicht geladen werden.'); return; }
-  box.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px">
-      ${st.slicers.map(s => `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--t2)">
+  box.innerHTML = `<div class="flex col gap-6">
+      ${st.slicers.map(s => `<label class="c-t2 flex items-c pointer gap-8">
         <input type="radio" name="st-slicer" value="${s.id}" ${st.active === s.id ? 'checked' : ''}
-          onchange="saveSlicerChoice(this.value)" style="width:15px;height:15px;cursor:pointer;accent-color:var(--blue)">
+          onchange="saveSlicerChoice(this.value)" class="pointer accent" style="width:15px;height:15px">
         <span style="min-width:110px">${esc(s.name)}</span>
         ${s.found
-          ? `<span class="chip" style="color:var(--green)">installiert</span>
-             <span style="font-size:12px;color:var(--t4);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="${esc(s.where)}">${esc(s.where)}</span>`
-          : `<span class="chip">${_t('nicht gefunden')}</span>${s.error ? `<span style="font-size:12px;color:var(--amber)">${esc(s.error)}</span>` : ''}`}
+          ? `<span class="chip c-green">installiert</span>
+             <span class="ellipsis fs-sm mono c-t4 min-w-0" title="${esc(s.where)}">${esc(s.where)}</span>`
+          : `<span class="chip">${_t('nicht gefunden')}</span>${s.error ? `<span class="fs-sm c-amber">${esc(s.error)}</span>` : ''}`}
       </label>`).join('')}
     </div>
-    <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+    <div class="flex items-c gap-8 mt-8">
       <button class="btn btn-ghost btn-sm" onclick="_renderSlicerSettings()">${_t('↻ Neu suchen')}</button>
-      <span id="st-slicer-msg" style="font-size:13px"></span>
+      <span id="st-slicer-msg" class="fs-md"></span>
     </div>
-    <div style="font-size:11px;color:var(--t4);margin-top:6px;line-height:1.5">
+    <div class="fs-xs c-t4 mt-6 lh-relaxed">
       ${_t('Woanders installiert? In der Konfigdatei {file} {a}, {b} bzw. {c} eintragen und neu suchen. Arbeitskopien landen im Unterordner {dir} des Checkout-Verzeichnisses.', {
-        file: '<code style="font-family:var(--mono)">plm.config</code>', a: `<code style="font-family:var(--mono)">prusaslicer=${_t('/pfad/zum/programm')}</code>`,
-        b: '<code style="font-family:var(--mono)">bambustudio=…</code>', c: '<code style="font-family:var(--mono)">crealityprint=…</code>',
-        dir: '<code style="font-family:var(--mono)">Slicer</code>' })}
+        file: '<code class="mono">plm.config</code>', a: `<code class="mono">prusaslicer=${_t('/pfad/zum/programm')}</code>`,
+        b: '<code class="mono">bambustudio=…</code>', c: '<code class="mono">crealityprint=…</code>',
+        dir: '<code class="mono">Slicer</code>' })}
     </div>`;
 }
 
@@ -652,17 +652,17 @@ async function _renderCadSettings() {
   await loadCadStatus();
   const c = state.cad;
   if (!c) { box.textContent = _t('Status konnte nicht geladen werden.'); return; }
-  const code = t => `<code style="font-family:var(--mono)">${esc(t)}</code>`;
+  const code = t => `<code class="mono">${esc(t)}</code>`;
   const chip = !c.configured ? '<span class="chip">' + _t('nicht eingetragen') + '</span>'
-    : c.found ? '<span class="chip" style="color:var(--green)">gefunden</span>'
-    : '<span class="chip" style="color:var(--amber)">' + _t('nicht gefunden') + '</span>';
-  box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;min-width:0">
+    : c.found ? '<span class="chip c-green">gefunden</span>'
+    : '<span class="chip c-amber">' + _t('nicht gefunden') + '</span>';
+  box.innerHTML = `<div class="flex items-c min-w-0 gap-8">
       ${chip}
-      ${c.where ? `<span style="font-size:12px;color:var(--t4);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="${esc(c.where)}">${esc(c.where)}</span>` : ''}
-      <button class="btn btn-ghost btn-sm" style="margin-left:auto;flex-shrink:0" onclick="_renderCadSettings()">${_t('↻ Neu prüfen')}</button>
+      ${c.where ? `<span class="ellipsis fs-sm mono c-t4 min-w-0" title="${esc(c.where)}">${esc(c.where)}</span>` : ''}
+      <button class="btn btn-ghost btn-sm shrink-0 ml-auto" onclick="_renderCadSettings()">${_t('↻ Neu prüfen')}</button>
     </div>
-    ${c.legacy_path ? `<div style="font-size:12px;color:var(--amber);margin-top:6px">${_t('Früher eingetragen: {path} — auf diesem PC nicht vorhanden.', { path: code(c.legacy_path) })}</div>` : ''}
-    <div style="font-size:11px;color:var(--t4);margin-top:6px;line-height:1.5">
+    ${c.legacy_path ? `<div class="fs-sm c-amber mt-6">${_t('Früher eingetragen: {path} — auf diesem PC nicht vorhanden.', { path: code(c.legacy_path) })}</div>` : ''}
+    <div class="fs-xs c-t4 mt-6 lh-relaxed">
       ${_t('In der Konfigdatei {file} als {key} eintragen, dann neu prüfen.', { file: code('plm.config'), key: code('cad_path=' + _t('/pfad/zum/programm')) })}
       ${_t('Nicht hier in der Oberfläche, weil die Einstellungen ohne Anmeldung im ganzen Netz erreichbar sind.')}
     </div>`;
@@ -697,10 +697,10 @@ async function saveCheckoutDir() {
 function _logoBlock(s) {
   const has = !!s.company_logo_at;
   return `<div class="fg" id="st-logo"><label class="fl">${_t('Logo auf Angeboten, Rechnungen und Lieferscheinen')}</label>
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      ${has ? `<img src="/api/settings/logo?v=${esc(s.company_logo_at)}" alt="Logo" style="max-height:48px;max-width:200px;background:#fff;padding:4px;border-radius:var(--r-sm)">`
-            : `<span style="font-size:13px;color:var(--t3)">${_t('Kein Logo — die Belege zeigen den Firmennamen wie bisher')}</span>`}
-      <label class="btn btn-ghost btn-sm" style="cursor:pointer">${has ? _t('Anderes Logo…') : _t('Logo hochladen…')}
+    <div class="flex wrap items-c gap-10">
+      ${has ? `<img src="/api/settings/logo?v=${esc(s.company_logo_at)}" alt="Logo" class="r-sm" style="max-height:48px;max-width:200px;background:#fff;padding:4px">`
+            : `<span class="fs-md c-t3">${_t('Kein Logo — die Belege zeigen den Firmennamen wie bisher')}</span>`}
+      <label class="btn btn-ghost btn-sm pointer">${has ? _t('Anderes Logo…') : _t('Logo hochladen…')}
         <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none" onchange="uploadCompanyLogo(this.files[0])"></label>
       ${has ? `<button class="btn btn-ghost btn-sm" onclick="removeCompanyLogo()">${_t('Entfernen')}</button>` : ''}
     </div>
@@ -749,21 +749,25 @@ async function saveSettings() {
 function _showFirstRunModal(suggestedPath, configFile) {
   const id = 'first-run-modal';
   if (document.getElementById(id)) return;
+  // Normale Dialog-Bausteine; z-index über allem, auch über der Benutzerwahl
   const overlay = document.createElement('div');
   overlay.id = id;
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center';
+  overlay.className = 'overlay open';
+  overlay.style.zIndex = 9999;
   overlay.innerHTML = `
-    <div style="background:var(--bg2);border-radius:var(--r);padding:32px;max-width:520px;width:90%;box-shadow:0 8px 40px rgba(0,0,0,.4)">
-      <div style="font-size:18px;font-weight:600;margin-bottom:8px">${_t('Willkommen bei PLM')}</div>
-      <div style="font-size:14px;color:var(--t2);margin-bottom:20px">
-        ${_t('Bitte wähle, wo die Daten (Datenbank und Dateien) gespeichert werden sollen. Der Pfad wird dauerhaft in {file} gespeichert und kann später unter Einstellungen → Speicherort geändert werden.', { file: `<code style="font-family:var(--mono);font-size:12px">${esc(configFile || 'plm.config')}</code>` })}
+    <div class="modal modal-md">
+      <div class="modal-head"><span class="modal-title">${_t('Willkommen bei PLM')}</span></div>
+      <div class="modal-body">
+        <p class="fs-lg c-t2 mb-16">
+          ${_t('Bitte wähle, wo die Daten (Datenbank und Dateien) gespeichert werden sollen. Der Pfad wird dauerhaft in {file} gespeichert und kann später unter Einstellungen → Speicherort geändert werden.', { file: `<code class="fs-sm mono">${esc(configFile || 'plm.config')}</code>` })}
+        </p>
+        <div class="form-row">
+          <label class="fl">${_t('Datenverzeichnis')}</label>
+          <input id="fr-data-dir" class="fi" value="${esc(suggestedPath)}" placeholder="${_t('/absoluter/pfad/zum/datenverzeichnis')}">
+        </div>
+        <div id="fr-msg" class="fs-md" style="min-height:18px"></div>
       </div>
-      <div style="margin-bottom:16px">
-        <label style="font-size:13px;color:var(--t3);display:block;margin-bottom:4px">${_t('Datenverzeichnis')}</label>
-        <input id="fr-data-dir" class="fi" style="width:100%;box-sizing:border-box" value="${esc(suggestedPath)}" placeholder="${_t('/absoluter/pfad/zum/datenverzeichnis')}">
-      </div>
-      <div id="fr-msg" style="font-size:13px;min-height:18px;margin-bottom:16px"></div>
-      <div style="display:flex;gap:10px;justify-content:flex-end">
+      <div class="modal-foot">
         <button class="btn btn-ghost" onclick="document.getElementById('first-run-modal').remove()">${_t('Später')}</button>
         <button class="btn btn-primary" onclick="_saveFirstRunPath()">${_t('Speichern &amp; Server neu starten')}</button>
       </div>
@@ -886,8 +890,8 @@ async function _refreshDataPathInfo() {
   if (!d) return;
   const info = document.getElementById('st-datapath-info');
   if (info) info.innerHTML =
-    `DB: <code style="user-select:all">${esc(d.db_path)}</code><br>${_t('Dateien:')} <code style="user-select:all">${esc(d.files_dir)}</code>`
-    + (d.config_file ? `<br><span style="color:var(--t4);font-size:12px">${_t('Konfigdatei:')} <code style="user-select:all">${esc(d.config_file)}</code></span>` : '');
+    `DB: <code class="select-all">${esc(d.db_path)}</code><br>${_t('Dateien:')} <code class="select-all">${esc(d.files_dir)}</code>`
+    + (d.config_file ? `<br><span class="fs-sm c-t4">${_t('Konfigdatei:')} <code class="select-all">${esc(d.config_file)}</code></span>` : '');
   const inp = document.getElementById('st-data-dir');
   if (inp) inp.value = d.data_dir;
 }
@@ -911,36 +915,36 @@ function _renderPrinterList() {
   const row = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);margin-bottom:4px';
   el.innerHTML = state.printers.length ? state.printers.map(p => p.id === _editPrinterId ? `
     <div style="${row}" onkeydown="if(event.key==='Enter')savePrinter(${p.id});else if(event.key==='Escape')editPrinter(null)">
-      <input class="fi" id="st-pr-edit-name" style="flex:1;min-width:140px" value="${esc(p.name)}" placeholder="${_t('Druckername')}">
+      <input class="fi grow" id="st-pr-edit-name" style="min-width:140px" value="${esc(p.name)}" placeholder="${_t('Druckername')}">
       <input class="fi" id="st-pr-edit-cost" type="number" step="0.01" min="0" style="width:110px" value="${p.cost_per_hour ?? ''}">
-      <span style="font-size:13px;color:var(--t3)">CHF/h</span>
+      <span class="fs-md c-t3">CHF/h</span>
       <button class="btn btn-primary btn-sm" onclick="savePrinter(${p.id})">${_t('✓ Speichern')}</button>
       <button class="btn btn-ghost btn-sm" onclick="editPrinter(null)">${_t('Abbrechen')}</button>
     </div>` : `
     <div style="${row}">
-      <span style="flex:1;font-weight:500">${esc(p.name)}</span>
-      <span style="font-family:var(--mono);font-size:13px;color:var(--t3)">${p.cost_per_hour} CHF/h</span>
+      <span class="fw-medium grow">${esc(p.name)}</span>
+      <span class="fs-md mono c-t3">${p.cost_per_hour} CHF/h</span>
       <button class="btn btn-icon btn-ghost btn-sm" onclick="editPrinter(${p.id})">✏️</button>
       <button class="btn btn-icon btn-red btn-sm" onclick="delPrinter(${p.id})">✕</button>
-    </div>`).join('') : '<div style="color:var(--t3);font-size:13px;padding:4px 0">' + _t('Noch keine Drucker hinterlegt.') + '</div>';
+    </div>`).join('') : '<div class="note">' + _t('Noch keine Drucker hinterlegt.') + '</div>';
 }
 function _renderNozzleList() {
   const el = document.getElementById('st-nozzles-list'); if (!el) return;
-  el.innerHTML = state.nozzles.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">` +
-    state.nozzles.map(n => `<div style="display:inline-flex;align-items:center;gap:5px;background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:13px">
+  el.innerHTML = state.nozzles.length ? `<div class="flex wrap gap-6 mb-4">` +
+    state.nozzles.map(n => `<div class="fs-md bg-2 bd inline-flex items-c gap-5" style="border-radius:20px;padding:3px 10px">
       <span>${n.size} mm</span>
-      <button class="btn btn-icon btn-ghost btn-sm" style="padding:0;width:14px;height:14px;font-size:13px" onclick="delNozzle(${n.id})">✕</button>
-    </div>`).join('') + '</div>' : '<div style="color:var(--t3);font-size:13px;padding:4px 0">' + _t('Noch keine Düsen hinterlegt.') + '</div>';
+      <button class="btn btn-icon btn-ghost btn-sm fs-md p-0" style="width:14px;height:14px" onclick="delNozzle(${n.id})">✕</button>
+    </div>`).join('') + '</div>' : '<div class="note">' + _t('Noch keine Düsen hinterlegt.') + '</div>';
 }
 function _renderMatList() {
   const el = document.getElementById('st-mats-list'); if (!el) return;
   el.innerHTML = state.materialPresets.length ? state.materialPresets.map(m => `
-    <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);margin-bottom:4px">
-      <span style="font-weight:500;min-width:60px">${esc(m.name)}</span>
-      <span style="font-family:var(--mono);font-size:13px;color:var(--t3)">${[m.print_temp&&m.print_temp+'°C',m.bed_temp&&_t('Bett')+' '+m.bed_temp+'°C',m.nozzle&&m.nozzle+' mm',m.filament_price_kg&&m.filament_price_kg+' CHF/kg'].filter(Boolean).join(' · ')}</span>
-      <button class="btn btn-icon btn-ghost btn-sm" style="margin-left:auto" onclick="editMaterialPreset(${m.id})">✏️</button>
+    <div class="flex items-c gap-8 mb-4 box">
+      <span class="fw-medium" style="min-width:60px">${esc(m.name)}</span>
+      <span class="fs-md mono c-t3">${[m.print_temp&&m.print_temp+'°C',m.bed_temp&&_t('Bett')+' '+m.bed_temp+'°C',m.nozzle&&m.nozzle+' mm',m.filament_price_kg&&m.filament_price_kg+' CHF/kg'].filter(Boolean).join(' · ')}</span>
+      <button class="btn btn-icon btn-ghost btn-sm ml-auto" onclick="editMaterialPreset(${m.id})">✏️</button>
       <button class="btn btn-icon btn-red btn-sm" onclick="delMaterialPreset(${m.id})">✕</button>
-    </div>`).join('') : '<div style="color:var(--t3);font-size:13px;padding:4px 0">' + _t('Noch keine Vorlagen hinterlegt.') + '</div>';
+    </div>`).join('') : '<div class="note">' + _t('Noch keine Vorlagen hinterlegt.') + '</div>';
 }
 async function addPrinter() {
   const name = document.getElementById('st-pr-name').value.trim();
@@ -1024,50 +1028,50 @@ async function renderFileIndex() {
 
   const dsRows = datasets.map(f => `
     <tr>
-      <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(f.project_number)}</td>
-      <td style="font-size:13px">${esc(f.item_number||'—')}</td>
-      <td style="font-size:13px;color:var(--t2)">${esc(f.revision||'')}</td>
-      <td style="font-size:13px;font-weight:500">${esc(f.original_name)}</td>
-      <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${esc(f.filename)}</td>
-      <td style="font-family:var(--mono);font-size:13px;color:var(--t3);text-align:right">${fmtSize(f.file_size)}</td>
-      <td style="font-size:13px;color:var(--t3)">${fmtD(f.uploaded_at,'')}</td>
+      <td class="fs-md mono c-blue">${esc(f.project_number)}</td>
+      <td class="fs-md">${esc(f.item_number||'—')}</td>
+      <td class="fs-md c-t2">${esc(f.revision||'')}</td>
+      <td class="fs-md fw-medium">${esc(f.original_name)}</td>
+      <td class="fs-md mono c-t3">${esc(f.filename)}</td>
+      <td class="fs-md mono ta-r c-t3">${fmtSize(f.file_size)}</td>
+      <td class="fs-md c-t3">${fmtD(f.uploaded_at,'')}</td>
     </tr>`).join('');
 
   const docRows = documents.map(f => `
     <tr>
-      <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(f.project_number)}</td>
-      <td style="font-size:13px;color:var(--t3)" colspan="2">${_t('Projektdokument')}</td>
-      <td style="font-size:13px;font-weight:500">${esc(f.original_name)}</td>
-      <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${esc(f.filename)}</td>
-      <td style="font-family:var(--mono);font-size:13px;color:var(--t3);text-align:right">${fmtSize(f.file_size)}</td>
-      <td style="font-size:13px;color:var(--t3)">${fmtD(f.uploaded_at,'')}</td>
+      <td class="fs-md mono c-blue">${esc(f.project_number)}</td>
+      <td class="fs-md c-t3" colspan="2">${_t('Projektdokument')}</td>
+      <td class="fs-md fw-medium">${esc(f.original_name)}</td>
+      <td class="fs-md mono c-t3">${esc(f.filename)}</td>
+      <td class="fs-md mono ta-r c-t3">${fmtSize(f.file_size)}</td>
+      <td class="fs-md c-t3">${fmtD(f.uploaded_at,'')}</td>
     </tr>`).join('');
 
   const total = datasets.length + documents.length;
   const totalBytes = [...datasets,...documents].reduce((s,f) => s + (f.file_size||0), 0);
 
   setLeftBody(`<div style="padding:4px 0;max-width:1200px">
-    <div style="font-size:13px;color:var(--t3);margin-bottom:16px;line-height:1.6">
+    <div class="fs-md c-t3 mb-16 lh-relaxed">
       ${_t('Alle gespeicherten Dateien mit ihrem <strong>angezeigten Namen</strong> und dem <strong>tatsächlichen Dateinamen</strong> auf der Festplatte.')}<br>
-      ${_t('Speicherort:')} <code style="font-family:var(--mono);background:var(--bg2);padding:1px 5px;border-radius:3px">data/files/</code>
+      ${_t('Speicherort:')} <code class="mono bg-2 tag">data/files/</code>
       &nbsp;·&nbsp; ${_t('{n} Dateien', { n: total })} &nbsp;·&nbsp; ${_t('{size} gesamt', { size: fmtSize(totalBytes) })}
     </div>
 
-    <table style="width:100%;border-collapse:collapse;font-size:13px">
+    <table class="fs-md w-full" style="border-collapse:collapse">
       <thead>
         <tr style="border-bottom:2px solid var(--line)">
-          <th style="text-align:left;padding:6px 8px;color:var(--t3);font-weight:600;white-space:nowrap">${_t('Projekt')}</th>
-          <th style="text-align:left;padding:6px 8px;color:var(--t3);font-weight:600;white-space:nowrap">${_t('Artikel-Nr.')}</th>
-          <th style="text-align:left;padding:6px 8px;color:var(--t3);font-weight:600">${_t('Rev.')}</th>
-          <th style="text-align:left;padding:6px 8px;color:var(--t3);font-weight:600">${_t('Angezeigter Name')}</th>
-          <th style="text-align:left;padding:6px 8px;color:var(--t3);font-weight:600">${_t('Dateiname auf Festplatte')}</th>
-          <th style="text-align:right;padding:6px 8px;color:var(--t3);font-weight:600">${_t('Grösse')}</th>
-          <th style="text-align:left;padding:6px 8px;color:var(--t3);font-weight:600">${_t('Datum')}</th>
+          <th class="fw-semi ta-l nowrap c-t3 cell">${_t('Projekt')}</th>
+          <th class="fw-semi ta-l nowrap c-t3 cell">${_t('Artikel-Nr.')}</th>
+          <th class="fw-semi ta-l c-t3 cell">${_t('Rev.')}</th>
+          <th class="fw-semi ta-l c-t3 cell">${_t('Angezeigter Name')}</th>
+          <th class="fw-semi ta-l c-t3 cell">${_t('Dateiname auf Festplatte')}</th>
+          <th class="fw-semi ta-r c-t3 cell">${_t('Grösse')}</th>
+          <th class="fw-semi ta-l c-t3 cell">${_t('Datum')}</th>
         </tr>
       </thead>
       <tbody>
         ${dsRows}${docRows}
-        ${!total ? '<tr><td colspan="7" style="padding:20px;text-align:center;color:var(--t3)">' + _t('Keine Dateien vorhanden') + '</td></tr>' : ''}
+        ${!total ? '<tr><td colspan="7" class="ta-c c-t3" style="padding:20px">' + _t('Keine Dateien vorhanden') + '</td></tr>' : ''}
       </tbody>
     </table>
   </div>`);

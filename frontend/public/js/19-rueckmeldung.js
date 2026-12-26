@@ -40,21 +40,21 @@ function openFeedbackModal(kind = 'BUG') {
   const ctx = _feedbackContext();   // vor dem Öffnen: dort, wo man gerade war
   const kindBtn = k => `<button type="button" class="btn btn-sm ${k === kind ? 'btn-primary' : 'btn-ghost'}" data-kind="${k}"
       onclick="_feedbackKind('${k}')">${FEEDBACK_KIND[k].icon} ${FEEDBACK_KIND[k].label}</button>`;
-  _showDynModal(`<div class="modal" style="max-width:480px">
+  _showDynModal(`<div class="modal modal-md">
     <div class="modal-head">
       <div class="modal-title">${_t('Rückmeldung an den Admin')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
     </div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
-      <div style="display:flex;gap:6px">${kindBtn('BUG')}${kindBtn('IDEA')}</div>
+    <div class="modal-body flex col gap-12">
+      <div class="flex gap-6">${kindBtn('BUG')}${kindBtn('IDEA')}</div>
       <input type="hidden" id="fb-kind" value="${kind}">
       <div class="fg"><label class="fl" id="fb-label">${_feedbackPrompt(kind)}</label>
         <textarea class="ft" id="fb-text" rows="6" maxlength="5000"
           onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();_sendFeedback()}"></textarea>
       </div>
-      <div style="font-size:12px;color:var(--t3);line-height:1.5">
+      <div class="fs-sm c-t3 lh-relaxed">
         ${_t(ctx.item ? 'Wird mitgeschickt: dein Name, Ansicht {view}, Item {item}, Version und Browser' : 'Wird mitgeschickt: dein Name, Ansicht {view}, Version und Browser',
-          { view: `<strong style="color:var(--t2)">${esc(ctx.view)}</strong>`, item: `<strong style="color:var(--t2)">${esc(ctx.item || '')}</strong>` })}${ctx.errors ? ', ' + _t('die letzten {n} Fehlermeldungen', { n: ctx.errors.length }) : ''}.
+          { view: `<strong class="c-t2">${esc(ctx.view)}</strong>`, item: `<strong class="c-t2">${esc(ctx.item || '')}</strong>` })}${ctx.errors ? ', ' + _t('die letzten {n} Fehlermeldungen', { n: ctx.errors.length }) : ''}.
       </div>
     </div>
     <div class="modal-foot">
@@ -98,17 +98,17 @@ async function showFeedbackList() {
   const list = await api('/api/feedback');
   const row = f => {
     const k = FEEDBACK_KIND[f.kind];
-    return `<div onclick="openFeedbackDetail(${f.id})" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-sm);cursor:pointer;${f.status === 'DONE' ? 'opacity:.5' : ''}"
+    return `<div onclick="openFeedbackDetail(${f.id})" class="flex items-c gap-10 r-sm pointer" style="padding:8px 10px;${f.status === 'DONE' ? 'opacity:.5' : ''}"
         onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
       <span title="${k.label}">${k.icon}</span>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(_feedbackTitle(f.text))}</div>
-        <div style="font-size:12px;color:var(--t3)">${esc(f.user_name || '—')} · ${fmtDate(f.created_at)}</div>
+      <div class="grow min-w-0">
+        <div class="ellipsis fs-md">${esc(_feedbackTitle(f.text))}</div>
+        <div class="fs-sm c-t3">${esc(f.user_name || '—')} · ${fmtDate(f.created_at)}</div>
       </div>
-      ${f.status === 'DONE' ? '<span style="font-size:12px;color:var(--green)">' + _t('✓ erledigt') + '</span>' : ''}
+      ${f.status === 'DONE' ? '<span class="fs-sm c-green">' + _t('✓ erledigt') + '</span>' : ''}
     </div>`;
   };
-  _showDynModal(`<div class="modal" style="max-width:620px">
+  _showDynModal(`<div class="modal">
     <div class="modal-head">
       <div class="modal-title">${_t('Rückmeldungen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
@@ -123,26 +123,26 @@ async function openFeedbackDetail(id) {
   const f = (await api('/api/feedback')).find(x => x.id === id);
   if (!f) { toast(_t('Rückmeldung nicht mehr vorhanden'), 'err'); return; }
   const k = FEEDBACK_KIND[f.kind], c = f.context || {};
-  const line = (label, val) => val ? `<div style="display:flex;gap:10px;font-size:12px;padding:2px 0">
-      <span style="color:var(--t3);width:80px;flex-shrink:0">${label}</span>
-      <span style="color:var(--t2);font-family:var(--mono);word-break:break-word">${esc(val)}</span></div>` : '';
-  _showDynModal(`<div class="modal" style="max-width:620px">
+  const line = (label, val) => val ? `<div class="fs-sm flex gap-10" style="padding:2px 0">
+      <span class="c-t3 shrink-0" style="width:80px">${label}</span>
+      <span class="mono c-t2" style="word-break:break-word">${esc(val)}</span></div>` : '';
+  _showDynModal(`<div class="modal">
     <div class="modal-head">
       <div class="modal-title"><span style="color:${k.color}">${k.icon} ${k.label}</span> ${_t('von {name}', { name: esc(f.user_name || '—') })}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
     </div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
-      <div style="font-size:12px;color:var(--t3)">${fmtDate(f.created_at)}${f.status === 'DONE'
-        ? ` · <span style="color:var(--green)">${f.done_by ? _t('erledigt von {name}', { name: esc(f.done_by) }) : _t('erledigt')} ${fmtDate(f.done_at)}</span>` : ''}</div>
-      <div style="font-size:14px;white-space:pre-wrap;line-height:1.5">${esc(f.text)}</div>
-      <div style="background:var(--bg1);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 12px">
+    <div class="modal-body flex col gap-12">
+      <div class="fs-sm c-t3">${fmtDate(f.created_at)}${f.status === 'DONE'
+        ? ` · <span class="c-green">${f.done_by ? _t('erledigt von {name}', { name: esc(f.done_by) }) : _t('erledigt')} ${fmtDate(f.done_at)}</span>` : ''}</div>
+      <div class="fs-lg pre-wrap lh-relaxed">${esc(f.text)}</div>
+      <div class="bg-1 bd r-sm" style="padding:8px 12px">
         ${line(_t('Ansicht'), c.view)}${line('Item', c.item)}${line('Version', c.version)}
         ${line(_t('Fenster'), c.screen)}${line('Browser', c.browser)}
         ${(c.errors || []).map((e, i) => line(i ? '' : _t('Fehlermeldungen'), e) || '').join('')}
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn btn-ghost" style="margin-right:auto;color:var(--red)" onclick="_deleteFeedback(${f.id})">${_t('Löschen')}</button>
+      <button class="btn btn-ghost c-red" style="margin-right:auto" onclick="_deleteFeedback(${f.id})">${_t('Löschen')}</button>
       <button class="btn btn-ghost" onclick="showFeedbackList()">${_t('Alle Rückmeldungen')}</button>
       <button class="btn btn-primary" onclick="_setFeedbackDone(${f.id}, ${f.status !== 'DONE'})">${f.status === 'DONE' ? _t('Wieder öffnen') : _t('✓ Erledigt')}</button>
     </div>

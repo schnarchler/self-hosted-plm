@@ -16,27 +16,27 @@ async function loadTimeEntries(orderId) {
   const el = document.getElementById('time-entries-list');
   if (!el) return;
   el.innerHTML = `
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-      <div class="sep-label" style="margin:0;flex:1">${_t('Zeiterfassung')}</div>
-      <span style="font-size:13px;color:var(--t3)">${_t('Total:')} <strong style="color:var(--t1)">${_fmtDur(totalH)}</strong></span>
-      ${billableAmt>0?`<span style="font-size:13px;color:var(--green)">${_t('verrechenbar:')} <strong>${_fmtDur(billableH - noRateH)} = ${fmtCHF(billableAmt)}</strong></span>`:''}
+    <div class="flex items-c gap-8 mb-10">
+      <div class="sep-label grow" style="margin:0">${_t('Zeiterfassung')}</div>
+      <span class="fs-md c-t3">${_t('Total:')} <strong class="c-t1">${_fmtDur(totalH)}</strong></span>
+      ${billableAmt>0?`<span class="fs-md c-green">${_t('verrechenbar:')} <strong>${_fmtDur(billableH - noRateH)} = ${fmtCHF(billableAmt)}</strong></span>`:''}
       ${_timerButton('order', orderId)}
       <button class="btn btn-primary btn-sm" onclick="openTimeModal()">${_t('+ Eintrag')}</button>
     </div>
-    ${noRateH > 0 ? `<div style="font-size:13px;color:var(--amber);margin-bottom:8px">⚠ ${_t('{time} verrechenbar, aber kein Standard-Stundensatz — sie kommen nicht auf die Rechnung. Unter Einstellungen → Belege & Preise hinterlegen.', { time: _fmtDur(noRateH) })}</div>` : ''}
+    ${noRateH > 0 ? `<div class="fs-md c-amber mb-8">⚠ ${_t('{time} verrechenbar, aber kein Standard-Stundensatz — sie kommen nicht auf die Rechnung. Unter Einstellungen → Belege & Preise hinterlegen.', { time: _fmtDur(noRateH) })}</div>` : ''}
     ${entries.length ? `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Datum')}</th><th>${_t('Stunden')}</th><th>${_t('Beschreibung')}</th><th>${_t('Verrechnen')}</th><th></th></tr></thead>
       <tbody>${entries.map(e => `<tr>
-        <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(e.date)}${_teRangeLine(e)}</td>
-        <td style="font-family:var(--mono);font-size:13px;font-weight:600">${_fmtDur(e.hours)}</td>
-        <td style="color:var(--t2)">${esc(e.description||'')}${_teUserLine(e)}</td>
-        <td style="text-align:center"><span style="font-size:13px;padding:1px 7px;border-radius:10px;background:${e.billable?'rgba(110,222,156,.12)':'var(--bg2)'};color:${e.billable?'var(--green)':'var(--t3)'}">${e.billable?_t('Ja'):'—'}</span>${
-          e.billable ? `<div style="font-family:var(--mono);font-size:12px;color:${e.bill_rate > 0 ? 'var(--t3)' : 'var(--amber)'};margin-top:2px;white-space:nowrap">${
+        <td class="fs-md mono c-t3">${fmtD(e.date)}${_teRangeLine(e)}</td>
+        <td class="fs-md mono fw-semi">${_fmtDur(e.hours)}</td>
+        <td class="c-t2">${esc(e.description||'')}${_teUserLine(e)}</td>
+        <td class="ta-c"><span class="tag pill fs-md" style="background:${e.billable?'var(--green-soft)':'var(--bg2)'};color:${e.billable?'var(--green)':'var(--t3)'}">${e.billable?_t('Ja'):'—'}</span>${
+          e.billable ? `<div class="mono fs-sm mt-2 nowrap" style="color:${e.bill_rate > 0 ? 'var(--t3)' : 'var(--amber)'}">${
             e.bill_rate > 0 ? `${fmtCHF(e.bill_rate)}/h · ${fmtCHF(e.hours * e.bill_rate)}` : _t('ohne Satz')}</div>` : ''}</td>
-        <td style="display:flex;gap:4px">${_teActions(e, 'openTimeModal', 'delTimeEntry')}</td>
+        <td class="flex gap-4">${_teActions(e, 'openTimeModal', 'delTimeEntry')}</td>
       </tr>`).join('')}</tbody>
     </table></div>`
-    : '<div style="color:var(--t3);font-size:13px;padding:12px 0">' + _t('Noch keine Zeiteinträge') + '</div>'}`;
+    : '<div class="fs-md c-t3" style="padding:12px 0">' + _t('Noch keine Zeiteinträge') + '</div>'}`;
 }
 
 function _showDynModal(html) {
@@ -122,7 +122,7 @@ function _teUserField(p, e) {
   if (_teOwnOnly()) {
     const me = state.session.user;
     return `<div class="fg"><label class="fl">${_t('Person')}</label>
-      <div class="fi" style="display:flex;align-items:center;gap:6px;opacity:.8">${_avatar(me?.name || '?', 18, me?.color)}${esc(me?.name || '—')}</div></div>`;
+      <div class="fi flex items-c gap-6" style="opacity:.8">${_avatar(me?.name || '?', 18, me?.color)}${esc(me?.name || '—')}</div></div>`;
   }
   const sel = e.id ? e.user_id : state.session?.user?.id;
   // Deaktivierte Person eines alten Eintrags bleibt wählbar
@@ -140,33 +140,33 @@ function _teUserValue(p) {
 // Person in der Liste: Avatar mit Namen, sonst nichts
 function _teUserLine(e) {
   return e.user_name
-    ? `<div style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--t3);margin-top:2px">${_avatar(e.user_name, 16, e.user_color)}${esc(e.user_name)}${
-        e.user_job_title ? `<span style="color:var(--t4)">· ${esc(e.user_job_title)}</span>` : ''}</div>` : '';
+    ? `<div class="fs-sm c-t3 flex items-c gap-5 mt-2">${_avatar(e.user_name, 16, e.user_color)}${esc(e.user_name)}${
+        e.user_job_title ? `<span class="c-t4">· ${esc(e.user_job_title)}</span>` : ''}</div>` : '';
 }
 
 // Uhrzeiten unter dem Datum in der Liste, leer wenn nur die Dauer erfasst ist
 function _teRangeLine(e) {
   return e.start_time && e.end_time
-    ? `<div style="font-size:12px;color:var(--t4)">${esc(e.start_time)}–${esc(e.end_time)}</div>` : '';
+    ? `<div class="fs-sm c-t4">${esc(e.start_time)}–${esc(e.end_time)}</div>` : '';
 }
 
 function openTimeModal(entry) {
   const e = entry || {};
   const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
-  _showDynModal(`<div class="modal" style="max-width:380px">
+  _showDynModal(`<div class="modal modal-xs">
     <div class="modal-head"><div class="modal-title">${e.id ? _t('Zeiteintrag bearbeiten') : _t('Zeiteintrag erfassen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+    <div class="modal-body flex col gap-10">
       <div class="fg"><label class="fl">${_t('Datum')}</label>
         <input id="te-date" type="date" class="fi" value="${e.date||new Date().toISOString().slice(0,10)}"></div>
       ${_teTimeFields('te', e)}
       <div class="fg"><label class="fl">${_t('Beschreibung')}</label>
         <input id="te-desc" type="text" class="fi" placeholder="${_t('Konstruktion, Montage …')}" value="${esc(e.description||'')}"></div>
       ${_teUserField('te', e)}
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;padding:6px 0;border-top:1px solid var(--line)">
-        <input type="checkbox" id="te-billable" ${e.billable?'checked':''} style="width:15px;height:15px;cursor:pointer;accent-color:var(--blue)">
-        <span style="color:var(--t2)">${_t('Zeit verrechnen')}</span>
-        ${hourlyRate>0?`<span style="color:var(--t3);margin-left:4px">(${fmtCHF(hourlyRate)}/h)</span>`:''}
+      <label class="fs-md bd-t flex items-c pointer gap-8" style="padding:6px 0">
+        <input type="checkbox" id="te-billable" ${e.billable?'checked':''} class="check">
+        <span class="c-t2">${_t('Zeit verrechnen')}</span>
+        ${hourlyRate>0?`<span class="c-t3 ml-4">(${fmtCHF(hourlyRate)}/h)</span>`:''}
       </label>
     </div>
     <div class="modal-foot">
@@ -213,7 +213,7 @@ async function loadWhereUsed(itemId) {
   if (!el) return;
   const rows = await api(`/api/items/${itemId}/where-used`).catch(() => []);
   if (!rows.length) {
-    el.innerHTML = '<div style="color:var(--t3);font-size:13px;padding:8px 0">' + _t('Dieses Item wird in keiner Baugruppe verwendet.') + '</div>';
+    el.innerHTML = '<div class="note">' + _t('Dieses Item wird in keiner Baugruppe verwendet.') + '</div>';
     return;
   }
 
@@ -230,32 +230,32 @@ async function loadWhereUsed(itemId) {
       quantity: r.quantity, unit: r.unit, pinned_rev: r.pinned_rev, rev_outdated: r.rev_outdated });
   }
 
-  el.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px">
+  el.innerHTML = `<div class="flex col gap-6">
     ${grouped.map(g => `
-      <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden">
-        <div onclick="openProjectAndItem(${g.project_id},${g.id})" style="display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
+      <div class="bg-2 bd r-sm clip">
+        <div onclick="openProjectAndItem(${g.project_id},${g.id})" class="flex items-c pointer gap-8" style="padding:7px 10px;transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
           ${_itemChip(g.item_type, 16)}
-          <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(g.item_number)}</span>
-          <span style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(g.name)}</span>
+          <span class="fs-md mono c-blue">${esc(g.item_number)}</span>
+          <span class="ellipsis fs-md grow">${esc(g.name)}</span>
           ${_classChip(g.classification, 10)}
-          <span style="font-size:13px;color:var(--t4);font-family:var(--mono)">${esc(g.project_number)}</span>
+          <span class="fs-md mono c-t4">${esc(g.project_number)}</span>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:4px;padding:5px 10px 8px;border-top:1px solid var(--line)">
+        <div class="bd-t flex wrap gap-4" style="padding:5px 10px 8px">
           ${g.revs.map(rv => {
             // Welcher Stand dieses Teils steckt in dieser Verwendung?
             const pin = rv.pinned_rev;
             const title = `${fmtN(rv.quantity,0)} ${esc(_unit(rv.unit))}`
               + (pin ? ' · ' + _t('fest auf rev{rev}', { rev: pin.rev }) + (rv.rev_outdated ? ' ' + _t('(nicht mehr aktuell)') : '')
                      : ' ' + _t('· folgt automatisch der aktuellen Revision'));
-            return `<span style="display:inline-flex;align-items:center;gap:4px">
-              <span class="status st-${rv.status}" style="font-size:11px;cursor:pointer" title="${title}"
+            return `<span class="inline-flex items-c gap-4">
+              <span class="status st-${rv.status} fs-xs pointer" title="${title}"
                 onclick="openProjectAndItem(${g.project_id},${g.id},${rv.rev_id})">
                 rev${rv.rev}
               </span>
-              ${pin ? `<span style="font-size:10px;font-family:var(--mono);color:${rv.rev_outdated ? 'var(--amber)' : 'var(--t4)'}" title="${title}">🔒rev${esc(pin.rev)}</span>` : ''}
+              ${pin ? `<span class="fs-2xs mono" style="color:${rv.rev_outdated ? 'var(--amber)' : 'var(--t4)'}" title="${title}">🔒rev${esc(pin.rev)}</span>` : ''}
             </span>`;
           }).join('')}
-          <span style="font-size:12px;color:var(--t4);align-self:center;margin-left:2px">${_t(g.revs.length === 1 ? '1 Revision' : '{n} Revisionen', { n: g.revs.length })}</span>
+          <span class="fs-sm c-t4" style="align-self:center;margin-left:2px">${_t(g.revs.length === 1 ? '1 Revision' : '{n} Revisionen', { n: g.revs.length })}</span>
         </div>
       </div>`).join('')}
   </div>`;
@@ -270,58 +270,58 @@ async function loadErpUsage(itemId) {
   // Angebote sind Aufträge in der Phase „Angebot" — Status und Wörter kommen
   // aus den zentralen Tabellen in 01-core.js
   const row = (label, num, title, badge, date, qty, unit, price, cb, extra = '') =>
-    `<div onclick="${cb}" style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);cursor:pointer;transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background='var(--bg2)'">
-      <span style="font-size:10px;color:var(--t4);min-width:44px">${label}</span>
-      <span style="font-family:var(--mono);font-size:13px;color:var(--blue);flex-shrink:0">${esc(num)}</span>
-      <span style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(title||'—')}</span>
+    `<div onclick="${cb}" class="flex items-c pointer gap-8 box" style="transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background='var(--bg2)'">
+      <span class="fs-2xs c-t4" style="min-width:44px">${label}</span>
+      <span class="fs-md mono c-blue shrink-0">${esc(num)}</span>
+      <span class="ellipsis fs-md grow">${esc(title||'—')}</span>
       ${extra}
-      <span style="font-family:var(--mono);font-size:12px;color:var(--t3);flex-shrink:0">${fmtN(qty,0)} ${esc(_unit(unit))}</span>
-      ${price != null ? `<span style="font-family:var(--mono);font-size:12px;color:var(--t2);flex-shrink:0">${fmtCHF(price)}</span>` : ''}
+      <span class="fs-sm mono c-t3 shrink-0">${fmtN(qty,0)} ${esc(_unit(unit))}</span>
+      ${price != null ? `<span class="fs-sm mono c-t2 shrink-0">${fmtCHF(price)}</span>` : ''}
       ${badge}
-      ${date ? `<span style="font-size:11px;color:var(--t4);flex-shrink:0">${fmtD(date)}</span>` : ''}
+      ${date ? `<span class="fs-xs c-t4 shrink-0">${fmtD(date)}</span>` : ''}
     </div>`;
 
   // Welcher Stand steckt in diesem Produktionsauftrag? Fixiert = Schloss,
   // vor der Lieferung automatisch (blass), ↑ = es gibt inzwischen eine neuere
-  const revTag = d => !d.rev ? '' : `<span style="display:inline-flex;align-items:center;gap:3px;flex-shrink:0"
+  const revTag = d => !d.rev ? '' : `<span class="inline-flex items-c shrink-0 gap-3"
       title="${d.rev_auto ? _t('folgt automatisch der aktiven Revision') : d.status === 'DELIVERED' ? _t('gelieferter Stand') : _t('fest gewählt')}">
-      <span class="status st-${d.rev_status || 'DFT'}" style="font-size:11px${d.rev_auto ? ';opacity:.7' : ''}">${d.rev_auto ? '' : '🔒 '}rev${esc(d.rev)}</span>
-      ${d.rev_outdated ? '<span style="font-size:10px;font-family:var(--mono);color:var(--amber)">↑</span>' : ''}
+      <span class="status st-${d.rev_status || 'DFT'}" style="font-size:var(--fs-xs)${d.rev_auto ? ';opacity:.7' : ''}">${d.rev_auto ? '' : '🔒 '}rev${esc(d.rev)}</span>
+      ${d.rev_outdated ? '<span class="fs-2xs mono c-amber">↑</span>' : ''}
     </span>`;
 
   const section = (title, items, renderFn, hint = '') => items.length ? `
-    <div style="font-size:11px;text-transform:uppercase;color:var(--t3);letter-spacing:.06em;margin:12px 0 5px">${title}</div>
-    ${hint ? `<div style="font-size:12px;color:var(--t4);margin:-2px 0 6px">${hint}</div>` : ''}
-    <div style="display:flex;flex-direction:column;gap:4px">${items.map(renderFn).join('')}</div>` : '';
+    <div class="caps" style="margin:12px 0 5px">${title}</div>
+    ${hint ? `<div class="fs-sm c-t4" style="margin:-2px 0 6px">${hint}</div>` : ''}
+    <div class="flex col gap-4">${items.map(renderFn).join('')}</div>` : '';
 
   const activeOrders = orders.filter(o => ['CONFIRMED','DELIVERED','INVOICED'].includes(o.status));
   const totalQty = activeOrders.reduce((s, o) => s + (parseFloat(o.quantity) || 0), 0);
   const totalRev = activeOrders.reduce((s, o) => s + ((parseFloat(o.quantity)||0) * (parseFloat(o.unit_price)||0)), 0);
 
   const summaryHtml = (orders.length > 0) ? `
-    <div style="display:flex;gap:12px;align-items:center;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:4px;flex-wrap:wrap">
-      <span style="font-size:11px;text-transform:uppercase;color:var(--t4);letter-spacing:.06em">${_t('Total Aufträge')}</span>
-      <span style="font-family:var(--mono);font-size:14px;font-weight:600;color:var(--green)">${fmtCHF(totalRev)}</span>
-      <span style="font-size:12px;color:var(--t3)">${fmtN(totalQty,0)} ${_unit('pcs')} · ${_t(activeOrders.length === 1 ? '1 Auftrag' : '{n} Aufträge', { n: activeOrders.length })}</span>
-      ${orders.length !== activeOrders.length ? `<span style="font-size:11px;color:var(--t4)">${_t('(nur bestätigte, gelieferte und fakturierte)')}</span>` : ''}
+    <div class="flex wrap items-c gap-12 mb-4 box">
+      <span class="caps">${_t('Total Aufträge')}</span>
+      <span class="fs-lg mono fw-semi c-green">${fmtCHF(totalRev)}</span>
+      <span class="fs-sm c-t3">${fmtN(totalQty,0)} ${_unit('pcs')} · ${_t(activeOrders.length === 1 ? '1 Auftrag' : '{n} Aufträge', { n: activeOrders.length })}</span>
+      ${orders.length !== activeOrders.length ? `<span class="fs-xs c-t4">${_t('(nur bestätigte, gelieferte und fakturierte)')}</span>` : ''}
     </div>` : '';
 
   // Ein Produktionsauftrag kann direkt und als Teil einer Baugruppe auftauchen — einmal zählen
   const outdated = new Set([...deliveries, ...via_assembly].filter(d => d.status === 'DELIVERED' && d.rev_outdated).map(d => d.id)).size;
   const html = summaryHtml + [
     section(_t('Aufträge und Angebote'), orders, o => row(o.status === 'QUOTE' ? _t('ANGEBOT') : _t('AUFTRAG'), o.number, o.title,
-      stBadge('order', o.status, 'font-size:11px;flex-shrink:0'), o.order_date, o.quantity, o.unit, o.unit_price,
+      stBadge('order', o.status, 'font-size:var(--fs-xs);flex-shrink:0'), o.order_date, o.quantity, o.unit, o.unit_price,
       `gotoView('orders');openOrderDetail(${o.id})`)),
     section(_t('Produktionsaufträge'), deliveries, d => row(_t('PROD.'), d.number, d.customer_name || d.title,
-      stBadge('delivery', d.status, 'font-size:11px;flex-shrink:0'), d.delivery_date, d.quantity, d.unit, null,
+      stBadge('delivery', d.status, 'font-size:var(--fs-xs);flex-shrink:0'), d.delivery_date, d.quantity, d.unit, null,
       `gotoView('deliveries');openDeliveryDetail(${d.id})`, revTag(d)),
-      outdated ? `<span style="color:var(--amber)">↑</span> ${_t(outdated === 1 ? '1 gelieferter Produktionsauftrag hat einen älteren Stand als die aktuelle Revision' : '{n} gelieferte Produktionsaufträge haben einen älteren Stand als die aktuelle Revision', { n: outdated })}` : ''),
+      outdated ? `<span class="c-amber">↑</span> ${_t(outdated === 1 ? '1 gelieferter Produktionsauftrag hat einen älteren Stand als die aktuelle Revision' : '{n} gelieferte Produktionsaufträge haben einen älteren Stand als die aktuelle Revision', { n: outdated })}` : ''),
     section(_t('Geliefert als Teil einer Baugruppe'), via_assembly, d => row(_t('IN BG'), d.number, `${d.via_item_number || ''} · ${d.customer_name || d.title}`,
-      stBadge('delivery', d.status, 'font-size:11px;flex-shrink:0'), d.delivery_date, d.quantity, d.unit, null,
+      stBadge('delivery', d.status, 'font-size:var(--fs-xs);flex-shrink:0'), d.delivery_date, d.quantity, d.unit, null,
       `gotoView('deliveries');openDeliveryDetail(${d.id})`, revTag(d))),
   ].join('');
 
-  el.innerHTML = html || '<div style="color:var(--t3);font-size:13px;padding:8px 0">' + _t('Dieses Item wurde noch in keinem Auftrag, Angebot oder Produktionsauftrag verwendet.') + '</div>';
+  el.innerHTML = html || '<div class="note">' + _t('Dieses Item wurde noch in keinem Auftrag, Angebot oder Produktionsauftrag verwendet.') + '</div>';
 }
 
 function loadItemTimeEntries(itemId) { return _loadTimeTab({ kind: 'item', id: itemId }); }
@@ -341,24 +341,24 @@ async function _loadTimeTab(target) {
   const showCost = isAdmin() && entries.some(e => e.rate != null);
   el.innerHTML = `
     ${_itemTimeOverview(byUser, kind)}
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-      <span style="font-size:13px;color:var(--t3)">${entries.length ? _t('{n} Einträge · {time} gesamt', { n: entries.length, time: _fmtDur(totalH) }) : _t('Noch keine Einträge')}</span>
-      <div style="display:flex;gap:6px">${_timerButton(kind, id)}
+    <div class="flex items-c jc-between mb-10">
+      <span class="fs-md c-t3">${entries.length ? _t('{n} Einträge · {time} gesamt', { n: entries.length, time: _fmtDur(totalH) }) : _t('Noch keine Einträge')}</span>
+      <div class="flex gap-6">${_timerButton(kind, id)}
         <button class="btn btn-primary btn-sm" onclick="openItemTimeModal()">${_t('+ Eintrag')}</button></div>
     </div>
     ${entries.length ? `<div class="tbl-wrap"><table>
       <thead><tr>
-        <th>${_t('Datum')}</th><th>${_t('Stunden')}</th><th>${_t('Beschreibung')}</th>${showCost ? `<th style="text-align:right">${_t('Kosten')}</th>` : ''}<th></th>
+        <th>${_t('Datum')}</th><th>${_t('Stunden')}</th><th>${_t('Beschreibung')}</th>${showCost ? `<th class="ta-r">${_t('Kosten')}</th>` : ''}<th></th>
       </tr></thead>
       <tbody>
         ${entries.map(e => `<tr>
-          <td style="font-family:var(--mono);font-size:13px">${fmtD(e.date)}${_teRangeLine(e)}</td>
-          <td style="font-family:var(--mono);font-size:13px;white-space:nowrap">${_fmtDur(e.hours)}</td>
-          <td style="font-size:13px;color:var(--t2)">${esc(e.description||'—')}${_teUserLine(e)}</td>
-          ${showCost ? `<td style="font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap">${e.rate != null
-            ? `${fmtCHF(e.hours * e.rate)}<div style="font-size:12px;color:var(--t4)">${fmtCHF(e.rate)}/h</div>`
-            : '<span style="color:var(--t4)">—</span>'}</td>` : ''}
-          <td style="white-space:nowrap">${_teActions(e, 'openItemTimeModal', 'delItemTimeEntry')}</td>
+          <td class="fs-md mono">${fmtD(e.date)}${_teRangeLine(e)}</td>
+          <td class="fs-md mono nowrap">${_fmtDur(e.hours)}</td>
+          <td class="fs-md c-t2">${esc(e.description||'—')}${_teUserLine(e)}</td>
+          ${showCost ? `<td class="fs-md mono ta-r nowrap">${e.rate != null
+            ? `${fmtCHF(e.hours * e.rate)}<div class="fs-sm c-t4">${fmtCHF(e.rate)}/h</div>`
+            : '<span class="c-t4">—</span>'}</td>` : ''}
+          <td class="nowrap">${_teActions(e, 'openItemTimeModal', 'delItemTimeEntry')}</td>
         </tr>`).join('')}
       </tbody>
     </table></div>` : ''}`;
@@ -375,42 +375,42 @@ function _itemTimeOverview(rows, kind = 'item') {
   const showCost = isAdmin() && rows.some(r => r.cost != null);
   const totalCost = rows.reduce((s, r) => s + (r.cost || 0), 0);
   const unpriced = rows.reduce((s, r) => s + (r.unpriced_hours || 0), 0);
-  const num = 'font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap';
+  const num = 'font-family:var(--mono);font-size:var(--fs-md);text-align:right;white-space:nowrap';
   const person = r => r.user_name
-    ? `<div style="display:flex;align-items:center;gap:7px">${_avatar(r.user_name, 22, r.user_color)}<div style="min-width:0">
-        <div style="font-size:13px">${esc(r.user_name)}</div>${r.user_job_title ? `<div style="font-size:12px;color:var(--t3)">${esc(r.user_job_title)}</div>` : ''}</div></div>`
-    : `<span style="font-size:13px;color:var(--t3)">${_t('Ohne Person')}</span>`;
+    ? `<div class="flex items-c gap-8">${_avatar(r.user_name, 22, r.user_color)}<div class="min-w-0">
+        <div class="fs-md">${esc(r.user_name)}</div>${r.user_job_title ? `<div class="fs-sm c-t3">${esc(r.user_job_title)}</div>` : ''}</div></div>`
+    : `<span class="fs-md c-t3">${_t('Ohne Person')}</span>`;
   const share = r => {
     const pct = total > 0 ? Math.round(r.hours / total * 100) : 0;
-    return `<div style="display:flex;align-items:center;gap:8px;min-width:110px">
-      <div style="flex:1;height:6px;border-radius:3px;background:var(--bg3);overflow:hidden">
-        <div style="width:${pct}%;height:100%;background:${/^#[0-9a-f]{6}$/i.test(r.user_color || '') ? r.user_color : 'var(--blue)'}"></div></div>
-      <span style="font-size:12px;color:var(--t3);width:34px;text-align:right">${pct}%</span></div>`;
+    return `<div class="flex items-c gap-8" style="min-width:110px">
+      <div class="bg-3 grow r-xs clip" style="height:6px">
+        <div class="h-full" style="width:${pct}%;background:${/^#[0-9a-f]{6}$/i.test(r.user_color || '') ? r.user_color : 'var(--blue)'}"></div></div>
+      <span class="fs-sm ta-r c-t3" style="width:34px">${pct}%</span></div>`;
   };
-  return `<div class="sep-label" style="margin-top:0">${_t('Übersicht nach Person')}</div>
-    <div class="tbl-wrap" style="margin-bottom:6px"><table>
-      <thead><tr><th>${_t('Person')}</th><th style="text-align:right">${_t('Stunden')}</th>
-        ${withTree ? `<th style="text-align:right" title="${isProject ? _t('Direkt am Projekt erfasst, ohne seine Teile')
+  return `<div class="sep-label mt-0">${_t('Übersicht nach Person')}</div>
+    <div class="tbl-wrap mb-6"><table>
+      <thead><tr><th>${_t('Person')}</th><th class="ta-r">${_t('Stunden')}</th>
+        ${withTree ? `<th class="ta-r" title="${isProject ? _t('Direkt am Projekt erfasst, ohne seine Teile')
           : _t('Direkt an diesem Item erfasst, ohne die Teile der Stückliste')}">${_t('davon hier')}</th>` : ''}
-        <th>${_t('Anteil')}</th>${showCost ? `<th style="text-align:right">${_t('Kosten')}</th>` : ''}</tr></thead>
+        <th>${_t('Anteil')}</th>${showCost ? `<th class="ta-r">${_t('Kosten')}</th>` : ''}</tr></thead>
       <tbody>
         ${rows.map(r => `<tr>
           <td>${person(r)}</td>
           <td style="${num}">${_fmtDur(r.hours)}</td>
-          ${withTree ? `<td style="${num};color:var(--t3)">${_fmtDur(r.own_hours)}</td>` : ''}
+          ${withTree ? `<td class="c-t3" style="${num}">${_fmtDur(r.own_hours)}</td>` : ''}
           <td>${share(r)}</td>
           ${showCost ? `<td style="${num}">${r.cost != null ? fmtCHF(r.cost) : '—'}${r.cost != null && r.hours > 0
-            ? `<div style="font-size:12px;color:var(--t4)" title="${_t('Durchschnitt der beim Erfassen festgehaltenen Sätze')}">Ø ${fmtCHF(r.cost / (r.hours - r.unpriced_hours))}/h</div>` : ''}</td>` : ''}
+            ? `<div class="fs-sm c-t4" title="${_t('Durchschnitt der beim Erfassen festgehaltenen Sätze')}">Ø ${fmtCHF(r.cost / (r.hours - r.unpriced_hours))}/h</div>` : ''}</td>` : ''}
         </tr>`).join('')}
-        ${rows.length > 1 ? `<tr style="font-weight:600">
-          <td style="font-size:13px">${_t('Total')}</td>
+        ${rows.length > 1 ? `<tr class="fw-semi">
+          <td class="fs-md">${_t('Total')}</td>
           <td style="${num}">${_fmtDur(total)}</td>
-          ${withTree ? `<td style="${num};color:var(--t3)">${_fmtDur(rows.reduce((s, r) => s + (r.own_hours || 0), 0))}</td>` : ''}
+          ${withTree ? `<td class="c-t3" style="${num}">${_fmtDur(rows.reduce((s, r) => s + (r.own_hours || 0), 0))}</td>` : ''}
           <td></td>${showCost ? `<td style="${num}">${fmtCHF(totalCost)}</td>` : ''}
         </tr>` : ''}
       </tbody>
     </table></div>
-    <div style="font-size:12px;color:var(--t4);margin-bottom:16px;line-height:1.5">
+    <div class="fs-sm c-t4 mb-16 lh-relaxed">
       ${withTree ? (isProject ? _t('Samt allen Teilen des Projekts. Die Einträge unten stehen direkt am Projekt.')
         : _t('Samt den Teilen der Stückliste, wie die Entwicklungszeit im Datenblatt. Die Einträge unten gehören nur zu diesem Item.')) + ' ' : ''}
       ${showCost && unpriced > 0 ? _t('{time} ohne Stundensatz sind nicht in den Kosten enthalten.', { time: _fmtHours(unpriced) }) + ' ' : ''}
@@ -421,12 +421,12 @@ function _itemTimeOverview(rows, kind = 'item') {
 // opts (nach dem Check-in): title, intro (HTML oben), cancel (Text), foot (HTML links unten)
 function openItemTimeModal(entry, opts = {}) {
   const e = entry || {};
-  _showDynModal(`<div class="modal" style="max-width:380px">
+  _showDynModal(`<div class="modal modal-xs">
     <div class="modal-head">
       <div class="modal-title">${opts.title || (e.id ? _t('Zeit bearbeiten') : _t('Zeit erfassen'))}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
     </div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+    <div class="modal-body flex col gap-10">
       ${opts.intro || ''}
       <div class="fg"><label class="fl">${_t('Datum')}</label>
         <input id="ite-date" type="date" class="fi" value="${e.date||new Date().toISOString().slice(0,10)}"></div>
@@ -499,40 +499,40 @@ const CHECKOUT_TYPES = [
 
 function openCheckoutModal(itemId, itemNumber, itemType, hasRel) {
   const isAsm = itemType === 'asm';
-  _showDynModal(`<div class="modal" style="max-width:460px">
+  _showDynModal(`<div class="modal modal-sm">
     <div class="modal-head">
       <div class="modal-title">${_t('Auschecken — {number}', { number: esc(itemNumber) })}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
     </div>
     <div class="modal-body">
-      ${isAsm ? `<div style="background:rgba(157,180,255,.08);border:1px solid rgba(157,180,255,.2);border-radius:var(--r-sm);padding:9px 12px;margin-bottom:14px;font-size:13px;color:var(--t2)">
+      ${isAsm ? `<div class="fs-md c-t2 r-sm mb-14" style="background:var(--blue-tint);border:1px solid var(--blue-line);padding:9px 12px">
         ${_t('Baugruppe: jedes Teil aus der Stückliste kommt in seinen eigenen Ordner daneben — wie beim einzelnen Auschecken, mit festen Dateinamen ohne Revision. So findet das CAD die Teile immer am selben Ort, und ein Teil lässt sich zwischendurch einzeln hochladen.')}
       </div>` : ''}
-      <div style="font-size:13px;color:var(--t4);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">${_t('Revision')}</div>
-      <div style="display:flex;gap:8px;margin-bottom:14px">
-        <label style="display:flex;align-items:center;gap:7px;padding:7px 12px;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);cursor:pointer;flex:1">
-          <input type="radio" name="co-revmode" value="latest" checked style="accent-color:var(--blue);width:14px;height:14px;cursor:pointer;flex-shrink:0">
-          <div><div style="font-size:13px;font-weight:500">${_t('Neueste Revision')}</div></div>
+      <div class="caps mb-8">${_t('Revision')}</div>
+      <div class="flex gap-8 mb-14">
+        <label class="flex items-c grow pointer box gap-8">
+          <input type="radio" name="co-revmode" value="latest" checked class="shrink-0 pointer accent" style="width:14px;height:14px">
+          <div><div class="fs-md fw-medium">${_t('Neueste Revision')}</div></div>
         </label>
-        <label style="display:flex;align-items:center;gap:7px;padding:7px 12px;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);cursor:pointer;flex:1${hasRel ? '' : ';opacity:.4;pointer-events:none'}">
-          <input type="radio" name="co-revmode" value="released" ${hasRel ? '' : 'disabled'} style="accent-color:var(--green);width:14px;height:14px;cursor:pointer;flex-shrink:0">
-          <div><div style="font-size:13px;font-weight:500">${_t('Freigegeben (REL)')}</div></div>
+        <label class="flex items-c gap-8 bg-2 bd-2 r-sm pointer" style="padding:7px 12px;flex:1${hasRel ? '' : ';opacity:.4;pointer-events:none'}">
+          <input type="radio" name="co-revmode" value="released" ${hasRel ? '' : 'disabled'} class="shrink-0 pointer" style="accent-color:var(--green);width:14px;height:14px">
+          <div><div class="fs-md fw-medium">${_t('Freigegeben (REL)')}</div></div>
         </label>
       </div>
-      <div style="font-size:13px;color:var(--t4);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">${_t('Dateitypen auswählen')}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px">
+      <div class="caps mb-8">${_t('Dateitypen auswählen')}</div>
+      <div class="grid gap-6 mb-4" style="grid-template-columns:1fr 1fr">
         ${CHECKOUT_TYPES.map(t => `
-          <label style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);cursor:pointer;transition:border-color .15s" onmouseover="this.style.borderColor='var(--line3)'" onmouseout="this.style.borderColor='var(--line2)'">
-            <input type="checkbox" class="co-type" value="${t.key}" checked style="accent-color:var(--blue);width:14px;height:14px;cursor:pointer;flex-shrink:0">
+          <label class="flex items-c pointer gap-8 box" style="transition:border-color .15s" onmouseover="this.style.borderColor='var(--line3)'" onmouseout="this.style.borderColor='var(--line2)'">
+            <input type="checkbox" class="co-type check" value="${t.key}" checked>
             <div>
-              <div style="font-size:13px;font-weight:500">${t.label}</div>
-              ${t.hint?`<div style="font-size:13px;color:var(--t4);font-family:var(--mono)">${t.hint}</div>`:''}
+              <div class="fs-md fw-medium">${t.label}</div>
+              ${t.hint?`<div class="fs-md mono c-t4">${t.hint}</div>`:''}
             </div>
           </label>`).join('')}
       </div>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer">
-        <input type="checkbox" id="co-all" checked style="accent-color:var(--blue);width:14px;height:14px" onchange="document.querySelectorAll('.co-type').forEach(c=>c.checked=this.checked)">
-        <span style="font-size:13px;color:var(--t3)">${_t('Alle Typen auswählen')}</span>
+      <label class="flex items-c pointer gap-8 mt-6">
+        <input type="checkbox" id="co-all" checked class="check" onchange="document.querySelectorAll('.co-type').forEach(c=>c.checked=this.checked)">
+        <span class="fs-md c-t3">${_t('Alle Typen auswählen')}</span>
       </label>
     </div>
     <div class="modal-foot">
@@ -586,41 +586,41 @@ function _coIn(i, btn)   { doCheckin(_coFolders[i], btn); }
 function _coPartsHtml(c) {
   const parts = (c.parts || []).map(p => state.checkouts.find(x => x.folder_name === p)).filter(Boolean);
   if (!parts.length) return '';
-  return `<div style="font-size:12.5px;color:var(--t3);margin-bottom:6px">${_t(parts.length === 1 ? '+ 1 Teil in eigenem Ordner:' : '+ {n} Teile in eigenen Ordnern:', { n: parts.length })}
-    <span style="font-family:var(--mono)">${parts.map(p => esc(p.item_number) + (p.own ? ' (' + _t('auch einzeln') + ')' : '')).join(', ')}</span></div>`;
+  return `<div class="c-t3 mb-6 fs-md">${_t(parts.length === 1 ? '+ 1 Teil in eigenem Ordner:' : '+ {n} Teile in eigenen Ordnern:', { n: parts.length })}
+    <span class="mono">${parts.map(p => esc(p.item_number) + (p.own ? ' (' + _t('auch einzeln') + ')' : '')).join(', ')}</span></div>`;
 }
 
 function _showCheckoutResult(r) {
   _coFolders = [r.folder];
-  _showDynModal(`<div class="modal" style="max-width:520px">
+  _showDynModal(`<div class="modal modal-md">
     <div class="modal-head">
-      <div class="modal-title"><span style="color:var(--green)">✓</span> ${_t('Ausgecheckt — {n} Dateien', { n: r.files.length })}</div>
+      <div class="modal-title"><span class="c-green">✓</span> ${_t('Ausgecheckt — {n} Dateien', { n: r.files.length })}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
     </div>
     <div class="modal-body">
-      <div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:9px 12px;margin-bottom:12px">
-        <div style="font-size:13px;color:var(--t4);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">${_t('Ordner')}</div>
-        <div style="font-family:var(--mono);font-size:13px;color:var(--t1);word-break:break-all;user-select:all">${esc(r.folder)}</div>
+      <div class="mb-12 box">
+        <div class="caps mb-4">${_t('Ordner')}</div>
+        <div class="fs-md mono break-all select-all c-t1">${esc(r.folder)}</div>
       </div>
-      ${r.parts ? `<div style="font-size:13px;color:var(--t2);margin-bottom:10px">${_t(r.parts === 1 ? '1 Teil liegt in seinem eigenen Ordner daneben.' : '{n} Teile liegen in ihren eigenen Ordnern daneben.', { n: r.parts })}</div>` : ''}
-      ${(r.folders || []).some(f => f.reused) ? `<div style="font-size:13px;color:var(--t3);margin-bottom:10px">${_t('Schon ausgecheckt, unverändert gelassen:')}
-        <span style="font-family:var(--mono)">${r.folders.filter(f => f.reused && f.folder !== r.folder).map(f => esc(f.item_number)).join(', ') || esc(r.folders[0].item_number)}</span></div>` : ''}
-      ${r.files.some(f=>f.readonly) ? `<div style="background:rgba(245,192,97,.08);border:1px solid rgba(245,192,97,.25);border-radius:var(--r-sm);padding:7px 10px;margin-bottom:10px;font-size:13px;color:var(--amber)">
+      ${r.parts ? `<div class="fs-md c-t2 mb-10">${_t(r.parts === 1 ? '1 Teil liegt in seinem eigenen Ordner daneben.' : '{n} Teile liegen in ihren eigenen Ordnern daneben.', { n: r.parts })}</div>` : ''}
+      ${(r.folders || []).some(f => f.reused) ? `<div class="fs-md c-t3 mb-10">${_t('Schon ausgecheckt, unverändert gelassen:')}
+        <span class="mono">${r.folders.filter(f => f.reused && f.folder !== r.folder).map(f => esc(f.item_number)).join(', ') || esc(r.folders[0].item_number)}</span></div>` : ''}
+      ${r.files.some(f=>f.readonly) ? `<div class="fs-md c-amber r-sm mb-10" style="background:var(--amber-tint);border:1px solid var(--amber-line);padding:7px 10px">
         ${_t('🔒 Freigegebene Dateien (REL) sind schreibgeschützt kopiert worden.')}
       </div>` : ''}
-      <div style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:2px">
+      <div class="flex col scroll-y gap-2" style="max-height:220px">
         ${r.files.map(f => `
-          <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:var(--r-xs);background:var(--bg2)">
-            <span class="ds-type dt-${f.ds_type}" style="font-size:11px;flex-shrink:0">${f.ds_type}</span>
-            <span style="font-size:13px;color:var(--t2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span>
-            <span style="font-size:13px;color:var(--t4);font-family:var(--mono);flex-shrink:0">${esc(f.item_number)}</span>
-            ${f.readonly ? `<span title="${_t('Schreibgeschützt (REL)')}" style="font-size:13px;color:var(--amber)">🔒</span>` : ''}
+          <div class="bg-2 flex items-c gap-8 r-xs" style="padding:5px 8px">
+            <span class="ds-type dt-${f.ds_type} fs-xs shrink-0">${f.ds_type}</span>
+            <span class="ellipsis fs-md c-t2 grow">${esc(f.name)}</span>
+            <span class="fs-md mono c-t4 shrink-0">${esc(f.item_number)}</span>
+            ${f.readonly ? `<span title="${_t('Schreibgeschützt (REL)')}" class="fs-md c-amber">🔒</span>` : ''}
           </div>`).join('')}
       </div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-red btn-sm" onclick="_coIn(0,this)">${_t('⬆ Einchecken')}</button>
-      <div style="flex:1"></div>
+      <div class="grow"></div>
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Schliessen')}</button>
       <button class="btn btn-teal" onclick="_coOpen(0)">${_t('📂 Ordner öffnen')}</button>
     </div>
@@ -655,24 +655,24 @@ function _askRelChanged(r) {
     for (const f of r.files) byItem.set(f.item_number, [...(byItem.get(f.item_number) || []), f]);
     const groups = [...byItem].map(([number, files]) => {
       const [label, what] = CHECKIN_LOCKED[files[0].status] || [_t('gesperrt'), _t('eine neue Revision bekommt die Änderung')];
-      return `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px">
-        <div style="font-size:13px"><span style="font-family:var(--mono);color:var(--blue)">${esc(number)}</span>
-          <span style="color:var(--t3)">${_t('rev{rev} ist', { rev: esc(files[0].rev) })}</span> <strong style="color:var(--amber)">${label}</strong></div>
-        ${files.map(f => `<div style="font-family:var(--mono);font-size:12.5px;color:var(--t2);margin-top:3px">✎ ${esc(f.name)}</div>`).join('')}
-        <div style="font-size:12.5px;color:var(--t3);margin-top:4px">${_t('Hochladen: {what}.', { what })}</div>
+      return `<div class="box">
+        <div class="fs-md"><span class="mono c-blue">${esc(number)}</span>
+          <span class="c-t3">${_t('rev{rev} ist', { rev: esc(files[0].rev) })}</span> <strong class="c-amber">${label}</strong></div>
+        ${files.map(f => `<div class="mono c-t2 fs-md mt-4">✎ ${esc(f.name)}</div>`).join('')}
+        <div class="c-t3 mt-4 fs-md">${_t('Hochladen: {what}.', { what })}</div>
       </div>`;
     }).join('');
-    _showDynModal(`<div class="modal" style="max-width:580px;width:95vw">
+    _showDynModal(`<div class="modal">
       <div class="modal-head">
-        <div class="modal-title" style="color:var(--amber)">${_t(n === 1 ? '1 geänderte Datei — neu hochladen?' : '{n} geänderte Dateien — neu hochladen?', { n })}</div>
+        <div class="modal-title c-amber">${_t(n === 1 ? '1 geänderte Datei — neu hochladen?' : '{n} geänderte Dateien — neu hochladen?', { n })}</div>
         <button class="btn btn-icon btn-ghost" onclick="_relChoice(null)">✕</button>
       </div>
-      <div class="modal-body" style="display:flex;flex-direction:column;gap:8px">
-        <div style="font-size:13px;color:var(--t2)">${_t(n === 1 ? 'Im Checkout wurde eine Datei geändert, deren Stand in PLM gesperrt ist.' : 'Im Checkout wurden Dateien geändert, deren Stand in PLM gesperrt ist.')}
+      <div class="modal-body flex col gap-8">
+        <div class="fs-md c-t2">${_t(n === 1 ? 'Im Checkout wurde eine Datei geändert, deren Stand in PLM gesperrt ist.' : 'Im Checkout wurden Dateien geändert, deren Stand in PLM gesperrt ist.')}
           ${_t('Die Dateien in PLM bleiben unangetastet, bis du entscheidest.')}</div>
-        <div style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto">${groups}</div>
-        <div style="font-size:12.5px;color:var(--t3)">${_t('<strong style="color:var(--t2)">Verwerfen</strong> löscht die geänderten Dateien mit dem Checkout-Ordner.')}
-          ${_t('<strong style="color:var(--t2)">Abbrechen</strong> lässt den Ordner stehen.')}</div>
+        <div class="flex col scroll-y gap-6" style="max-height:260px">${groups}</div>
+        <div class="c-t3 fs-md">${_t('<strong class="c-t2">Verwerfen</strong> löscht die geänderten Dateien mit dem Checkout-Ordner.')}
+          ${_t('<strong class="c-t2">Abbrechen</strong> lässt den Ordner stehen.')}</div>
       </div>
       <div class="modal-foot">
         <button class="btn btn-ghost" onclick="_relChoice(null)">${_t('Abbrechen')}</button>
@@ -846,12 +846,12 @@ function _cleanupBoxHtml() {
   const slPlm = s.slicer?.in_plm || [], slOther = s.slicer?.other || [];
   const prSafe = _prodSafe(), prOwn = _prodOwn();
   if (!inPlm.length && !left.length && !slPlm.length && !slOther.length && !prSafe.length && !prOwn.length) return '';
-  const names = list => `<div style="font-family:var(--mono);font-size:12.5px;color:var(--t3);margin-top:6px;line-height:1.6">${list.join(' · ')}</div>`;
+  const names = list => `<div class="mono c-t3 mt-6 fs-md lh-relaxed">${list.join(' · ')}</div>`;
   const safe = inPlm.length || left.length || slPlm.length || prSafe.length;
-  return `<div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:10px 12px;display:flex;flex-direction:column;gap:10px">
+  return `<div class="flex col gap-10 box">
     ${safe ? `<div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span style="font-size:13px;color:var(--t2);flex:1;min-width:200px">
+      <div class="flex wrap items-c gap-8">
+        <span class="fs-md c-t2 grow" style="min-width:200px">
           ${inPlm.length ? _t(inPlm.length === 1 ? '<strong>1 Datei</strong> im Checkout-Verzeichnis ist schon in PLM (als Item angelegt oder angehängt).' : '<strong>{n} Dateien</strong> im Checkout-Verzeichnis sind schon in PLM (als Item angelegt oder angehängt).', { n: inPlm.length }) : ''}
           ${left.length ? _t(left.length === 1 ? '<strong>1 Ordner</strong> eines früheren Check-ins ist liegen geblieben (alles darin ist in PLM).' : '<strong>{n} Ordner</strong> früherer Check-ins sind liegen geblieben (alles darin ist in PLM).', { n: left.length }) : ''}
           ${slPlm.length ? _t(slPlm.length === 1 ? '<strong>1 Arbeitskopie</strong> im Slicer-Ordner ist unverändert in PLM.' : '<strong>{n} Arbeitskopien</strong> im Slicer-Ordner sind unverändert in PLM.', { n: slPlm.length }) : ''}
@@ -862,8 +862,8 @@ function _cleanupBoxHtml() {
       ${names([...inPlm.map(f => esc(f.name)), ...left.map(l => '📁 ' + esc(l.name)), ...slPlm.map(f => 'Slicer/' + esc(f.name)), ...prSafe.map(p => '📂 Produktion/' + esc(p.name))])}
     </div>` : ''}
     ${slOther.length ? `<div${safe ? ' style="border-top:1px solid var(--line);padding-top:10px"' : ''}>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span style="font-size:13px;color:var(--t2);flex:1;min-width:200px">${_t(slOther.length === 1
+      <div class="flex wrap items-c gap-8">
+        <span class="fs-md c-t2 grow" style="min-width:200px">${_t(slOther.length === 1
           ? '<strong>1 Datei</strong> im Slicer-Ordner ist nicht in PLM (G-Code oder im Slicer gespeichertes Projekt).'
           : '<strong>{n} Dateien</strong> im Slicer-Ordner sind nicht in PLM (G-Code oder im Slicer gespeicherte Projekte).', { n: slOther.length })}</span>
         <button class="btn btn-ghost btn-sm" onclick="emptySlicerDir(this)" title="${_t('Alle Dateien im Slicer-Ordner löschen, mit Rückfrage')}">${_t('Slicer-Ordner leeren…')}</button>
@@ -871,13 +871,13 @@ function _cleanupBoxHtml() {
       ${names(slOther.map(f => 'Slicer/' + esc(f.name)))}
     </div>` : ''}
     ${prOwn.length ? `<div${safe || slOther.length ? ' style="border-top:1px solid var(--line);padding-top:10px"' : ''}>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span style="font-size:13px;color:var(--t2);flex:1;min-width:200px">${_t(prOwn.length === 1
+      <div class="flex wrap items-c gap-8">
+        <span class="fs-md c-t2 grow" style="min-width:200px">${_t(prOwn.length === 1
           ? '<strong>1 Produktionsordner</strong> enthält eigene Dateien (im Slicer gespeichertes Projekt, G-Code).'
           : '<strong>{n} Produktionsordner</strong> enthalten eigene Dateien (im Slicer gespeicherte Projekte, G-Code).', { n: prOwn.length })}</span>
         <button class="btn btn-ghost btn-sm" onclick="emptyProductionDirs(this)" title="${_t('Alle Produktionsordner löschen, mit Rückfrage')}">${_t('Produktionsordner leeren…')}</button>
       </div>
-      ${names(prOwn.map(p => '📂 Produktion/' + esc(p.name) + ' <span style="color:var(--t4)">(' + p.own.map(esc).join(', ') + ')</span>'))}
+      ${names(prOwn.map(p => '📂 Produktion/' + esc(p.name) + ' <span class="c-t4">(' + p.own.map(esc).join(', ') + ')</span>'))}
     </div>` : ''}
   </div>`;
 }
@@ -890,33 +890,33 @@ async function showCheckoutList() {
   const totalFiles = state.checkouts.reduce((s, c) => s + (c.files?.length || 0), 0);   // auch die der Teile-Ordner
   const newCount = _scanNewCount();
 
-  _showDynModal(`<div class="modal" style="max-width:720px;width:95vw">
+  _showDynModal(`<div class="modal modal-lg">
     <div class="modal-head">
-      <div class="modal-title">Checkouts${list.length ? ` <span style="font-family:var(--mono);font-size:13px;color:var(--teal);font-weight:400">${_t('{n} aktiv · {files} Dateien', { n: list.length, files: totalFiles })}</span>` : ''}${newCount ? ` <span style="font-family:var(--mono);font-size:13px;color:var(--amber);font-weight:400">${_t('+{n} neu erkannt', { n: newCount })}</span>` : ''}</div>
+      <div class="modal-title">Checkouts${list.length ? ` <span class="fs-md mono fw-normal c-teal">${_t('{n} aktiv · {files} Dateien', { n: list.length, files: totalFiles })}</span>` : ''}${newCount ? ` <span class="fs-md mono fw-normal c-amber">${_t('+{n} neu erkannt', { n: newCount })}</span>` : ''}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
     </div>
-    <div class="modal-body" style="padding:12px 16px;display:flex;flex-direction:column;gap:12px;max-height:70vh;overflow-y:auto">
+    <div class="modal-body flex col scroll-y gap-12" style="padding:12px 16px;max-height:70vh">
 
       ${newCount ? `<div>
-        <div style="font-size:13px;font-weight:600;color:var(--amber);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em">${_t('Neue Dateien erkannt')}</div>
-        <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="caps c-amber mb-6">${_t('Neue Dateien erkannt')}</div>
+        <div class="flex col gap-6">
           ${_scanResult.item_files.map((g, gi) => `
-            <div style="background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:var(--r-sm);padding:10px 12px">
-              <div style="font-size:13px;font-weight:500;margin-bottom:4px">
-                In <span style="font-family:var(--mono);color:var(--blue)">${esc(g.item_number)}</span> – ${esc(g.item_name)}
+            <div class="r-sm" style="background:var(--amber-soft);border:1px solid var(--amber-line);padding:10px 12px">
+              <div class="fs-md fw-medium mb-4">
+                In <span class="mono c-blue">${esc(g.item_number)}</span> – ${esc(g.item_name)}
               </div>
-              <div style="font-family:var(--mono);font-size:13px;color:var(--t3);margin-bottom:6px">${g.new_files.map(f=>`${esc(f.name)} <span style="color:var(--t4)">[${f.ds_type}]</span>`).join(' · ')}</div>
-              <button class="btn btn-sm" style="background:var(--amber-soft);color:var(--amber);border:1px solid var(--amber-line)"
+              <div class="fs-md mono c-t3 mb-6">${g.new_files.map(f=>`${esc(f.name)} <span class="c-t4">[${f.ds_type}]</span>`).join(' · ')}</div>
+              <button class="btn btn-sm c-amber" style="background:var(--amber-soft);border:1px solid var(--amber-line)"
                 onclick="importCheckoutFiles(_scanResult.item_files[${gi}])">${_t('⬇ Zum Item hinzufügen')}</button>
             </div>`).join('')}
           ${_scanResult.root_files.map((f, fi) => `
-            <div style="background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:var(--r-sm);padding:10px 12px">
-              <div style="font-size:13px;font-weight:500;margin-bottom:4px">
-                ${_t('Neue Datei auf oberster Ebene:')} <span style="font-family:var(--mono);color:var(--t2)">${esc(f.name)}</span>
-                <span style="font-size:13px;color:var(--t4);margin-left:6px">[${f.ds_type}]</span>
+            <div class="r-sm" style="background:var(--amber-soft);border:1px solid var(--amber-line);padding:10px 12px">
+              <div class="fs-md fw-medium mb-4">
+                ${_t('Neue Datei auf oberster Ebene:')} <span class="mono c-t2">${esc(f.name)}</span>
+                <span class="fs-md c-t4 ml-6">[${f.ds_type}]</span>
               </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <button class="btn btn-sm" style="background:var(--amber-soft);color:var(--amber);border:1px solid var(--amber-line)"
+              <div class="flex wrap gap-6">
+                <button class="btn btn-sm c-amber" style="background:var(--amber-soft);border:1px solid var(--amber-line)"
                   onclick="importNewItem(_scanResult.root_files[${fi}])">${_t('+ Als neues Item anlegen (mit Datei)')}</button>
                 <button class="btn btn-sm btn-ghost"
                   onclick="attachCheckoutFileToItem(_scanResult.root_files[${fi}])">${_t('+ An Item anhängen')}</button>
@@ -928,44 +928,44 @@ async function showCheckoutList() {
       ${_cleanupBoxHtml()}
 
       ${list.length ? `<div>
-        <div style="font-size:13px;font-weight:600;color:var(--t3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em">${_t('Aktive Checkouts')}</div>
-        <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="caps mb-6">${_t('Aktive Checkouts')}</div>
+        <div class="flex col gap-6">
           ${list.map((c, i) => {
             const dt = parseDbDate(c.checked_out).toLocaleDateString(LOCALE,{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-            return `<div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:10px 12px">
-              <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+            return `<div class="box">
+              <div class="flex items-c gap-8 mb-6">
                 ${_itemChip(c.item_type,18)}
-                <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(c.item_number)}</span>
-                <span style="font-size:13px;font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.item_name)}</span>
-                <span style="font-size:13px;color:var(--t4);flex-shrink:0">${dt}</span>
+                <span class="fs-md mono c-blue">${esc(c.item_number)}</span>
+                <span class="ellipsis fs-md fw-medium grow">${esc(c.item_name)}</span>
+                <span class="fs-md c-t4 shrink-0">${dt}</span>
               </div>
-              <div style="font-family:var(--mono);font-size:13px;color:var(--t3);margin-bottom:6px;user-select:all;word-break:break-all">${esc(c.folder)}</div>
-              <div style="font-size:13px;color:var(--t4);margin-bottom:6px">${_t('{n} Dateien', { n: c.files?.length||0 })}${c.files?.some(f=>f.readonly)?' · <span style="color:var(--amber)">' + _t('🔒 schreibgeschützte') + '</span>':''}</div>
+              <div class="fs-md mono break-all select-all c-t3 mb-6">${esc(c.folder)}</div>
+              <div class="fs-md c-t4 mb-6">${_t('{n} Dateien', { n: c.files?.length||0 })}${c.files?.some(f=>f.readonly)?' · <span class="c-amber">' + _t('🔒 schreibgeschützte') + '</span>':''}</div>
               ${_coPartsHtml(c)}
-              <div style="display:flex;gap:6px">
+              <div class="flex gap-6">
                 <button class="btn btn-ghost btn-sm" onclick="_coOpen(${i})">${_t('📂 Öffnen')}</button>
                 <button class="btn btn-red btn-sm" onclick="_coIn(${i},this)">${_t('⬆ Einchecken')}</button>
               </div>
             </div>`;
           }).join('')}
         </div>
-      </div>` : (!newCount && !elsewhere.length ? `<div style="color:var(--t3);font-size:13px;padding:16px 0;text-align:center">${_t('Keine aktiven Checkouts')}</div>` : '')}
+      </div>` : (!newCount && !elsewhere.length ? `<div class="fs-md ta-c c-t3" style="padding:16px 0">${_t('Keine aktiven Checkouts')}</div>` : '')}
 
       ${elsewhere.length ? `<div>
-        <div style="font-size:13px;font-weight:600;color:var(--t3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em">${_t('Auf anderen PCs ausgecheckt')}</div>
-        <div style="display:flex;flex-direction:column;gap:6px">
-          ${elsewhere.map((c, i) => `<div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:10px 12px">
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div class="caps mb-6">${_t('Auf anderen PCs ausgecheckt')}</div>
+        <div class="flex col gap-6">
+          ${elsewhere.map((c, i) => `<div class="box">
+              <div class="flex wrap items-c gap-8">
                 ${_itemChip(c.item_type,18)}
-                <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(c.item_number)}</span>
-                <span style="font-size:13px;font-weight:500;flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.item_name)}</span>
-                <span style="font-size:13px;color:var(--amber);flex-shrink:0">auf ${esc(c.host)}</span>
-                <span style="font-size:13px;color:var(--t4);flex-shrink:0">${fmtDate(c.checked_out)}</span>
+                <span class="fs-md mono c-blue">${esc(c.item_number)}</span>
+                <span class="ellipsis fs-md fw-medium grow" style="min-width:120px">${esc(c.item_name)}</span>
+                <span class="fs-md c-amber shrink-0">auf ${esc(c.host)}</span>
+                <span class="fs-md c-t4 shrink-0">${fmtDate(c.checked_out)}</span>
                 <button class="btn btn-ghost btn-sm" title="${_t('Nur den Vermerk entfernen — z.B. wenn es den PC nicht mehr gibt')}" onclick="_coForget(${i},this)">${_t('Vermerk entfernen')}</button>
               </div>
             </div>`).join('')}
         </div>
-        <div style="font-size:12px;color:var(--t4);margin-top:6px">${_t('Eingecheckt wird an dem PC, auf dem ausgecheckt wurde.')}</div>
+        <div class="fs-sm c-t4 mt-6">${_t('Eingecheckt wird an dem PC, auf dem ausgecheckt wurde.')}</div>
       </div>` : ''}
 
     </div>
@@ -1000,34 +1000,34 @@ async function importNewItem(f) {
   const suggestedType = extMap[ext] || 'prt';
   const suggestedName = f.name.replace(/\.[^.]+$/, '');
 
-  _showDynModal(`<div class="modal" style="max-width:420px">
+  _showDynModal(`<div class="modal modal-sm">
     <div class="modal-head">
       <div class="modal-title">${_t('Neues Item anlegen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="showCheckoutList()">✕</button>
     </div>
-    <div class="modal-body" style="padding:16px;display:flex;flex-direction:column;gap:12px">
-      <div style="font-size:13px;color:var(--t3)">${_t('Datei:')} <span style="font-family:var(--mono);color:var(--t2)">${esc(f.name)}</span></div>
+    <div class="modal-body flex col gap-12" style="padding:16px">
+      <div class="fs-md c-t3">${_t('Datei:')} <span class="mono c-t2">${esc(f.name)}</span></div>
       <div>
-        <label style="font-size:13px;color:var(--t3);margin-bottom:4px;display:block">${_t('Projekt')}</label>
-        <select id="imp-project" class="input" style="width:100%">
+        <label class="fs-md c-t3 block mb-4">${_t('Projekt')}</label>
+        <select id="imp-project" class="input w-full">
           ${_importProjects.map(p => `<option value="${p.id}">${esc(p.number)} – ${esc(p.name)}</option>`).join('')}
         </select>
       </div>
       <div>
-        <label style="font-size:13px;color:var(--t3);margin-bottom:4px;display:block">${_t('Typ')}</label>
-        <select id="imp-type" class="input" style="width:100%">
+        <label class="fs-md c-t3 block mb-4">${_t('Typ')}</label>
+        <select id="imp-type" class="input w-full">
           <option value="prt"${suggestedType==='prt'?' selected':''}>${_t('🔩 Part (prt)')}</option>
           <option value="asm"${suggestedType==='asm'?' selected':''}>${_t('📦 Baugruppe (asm)')}</option>
           <option value="doc"${suggestedType==='doc'?' selected':''}>${_t('📄 Dokument (doc)')}</option>
         </select>
       </div>
       <div>
-        <label style="font-size:13px;color:var(--t3);margin-bottom:4px;display:block">Name</label>
-        <input id="imp-name" class="input" style="width:100%" value="${esc(suggestedName)}" placeholder="Name">
+        <label class="fs-md c-t3 block mb-4">Name</label>
+        <input id="imp-name" class="input w-full" value="${esc(suggestedName)}" placeholder="Name">
       </div>
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;padding:6px 0;border-top:1px solid var(--line)">
-        <input type="checkbox" id="imp-open" ${_impOpenPref() ? 'checked' : ''} style="width:15px;height:15px;cursor:pointer;accent-color:var(--blue)">
-        <span style="color:var(--t2)">${_t('Nach dem Anlegen im PLM öffnen')}</span>
+      <label class="fs-md bd-t flex items-c pointer gap-8" style="padding:6px 0">
+        <input type="checkbox" id="imp-open" ${_impOpenPref() ? 'checked' : ''} class="check">
+        <span class="c-t2">${_t('Nach dem Anlegen im PLM öffnen')}</span>
       </label>
     </div>
     <div class="modal-foot">
@@ -1065,25 +1065,25 @@ async function _doImportNewItem() {
 
 async function attachCheckoutFileToItem(f) {
   window._atfFile = f;
-  _showDynModal(`<div class="modal" style="max-width:480px">
+  _showDynModal(`<div class="modal modal-md">
     <div class="modal-head">
       <div class="modal-title">${_t('An Item anhängen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="showCheckoutList()">✕</button>
     </div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
-      <div style="font-size:13px;color:var(--t3)">
-        ${_t('Datei:')} <span style="font-family:var(--mono);color:var(--t2)">${esc(f.name)}</span>
+    <div class="modal-body flex col gap-12">
+      <div class="fs-md c-t3">
+        ${_t('Datei:')} <span class="mono c-t2">${esc(f.name)}</span>
       </div>
       <div class="fg"><label class="fl">${_t('Item suchen *')}</label>
-        <div style="position:relative">
+        <div class="rel">
           <input class="fi" id="atf-search" placeholder="${_t('Item-Nummer oder Name…')}"
             oninput="_atfSearch(this.value)" autocomplete="off">
-          <div id="atf-results" style="display:none;position:absolute;z-index:300;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto"></div>
+          <div id="atf-results" class="pick-results" style="display:none"></div>
         </div>
       </div>
-      <div id="atf-selected" style="display:none;background:var(--bg3);border:1px solid var(--blue);border-radius:var(--r);padding:7px 12px;font-size:13px;align-items:center;gap:8px">
-        <span id="atf-badge" style="font-family:var(--mono);color:var(--blue)"></span>
-        <span id="atf-name" style="flex:1"></span>
+      <div id="atf-selected" class="fs-md bg-3 r-md items-c gap-8" style="display:none;border:1px solid var(--blue);padding:7px 12px">
+        <span id="atf-badge" class="mono c-blue"></span>
+        <span id="atf-name" class="grow"></span>
         <button class="btn btn-icon btn-ghost btn-sm" onclick="document.getElementById('atf-selected').style.display='none';document.getElementById('atf-item-id').value=''">✕</button>
       </div>
       <input type="hidden" id="atf-item-id">

@@ -25,11 +25,7 @@ function _renderProjectColors(sel) {
   row.innerHTML = PROJECT_COLORS.map(c => {
     const on = (c.v || '') === (sel || '');
     return `<button type="button" title="${esc(c.name)}" onclick="_pickProjectColor('${c.v}')"
-      style="width:26px;height:26px;border-radius:50%;cursor:pointer;flex-shrink:0;
-        background:${c.v || 'transparent'};
-        border:${c.v ? '2px solid ' + (on ? 'var(--t1)' : 'transparent') : '2px dashed var(--line3)'};
-        box-shadow:${on && c.v ? '0 0 0 2px var(--bg2), 0 0 0 3px ' + c.v : 'none'};
-        display:grid;place-items:center;color:var(--t4);font-size:13px">${c.v ? '' : (on ? '●' : '')}</button>`;
+      class="pointer shrink-0 grid c-t4 fs-md" style="width:26px;height:26px;border-radius:50%;background:${c.v || 'transparent'};border:${c.v ? '2px solid ' + (on ? 'var(--t1)' : 'transparent') : '2px dashed var(--line3)'};box-shadow:${on && c.v ? '0 0 0 2px var(--bg2), 0 0 0 3px ' + c.v : 'none'};place-items:center">${c.v ? '' : (on ? '●' : '')}</button>`;
   }).join('');
   set('pm-color', sel || '');
 }
@@ -138,18 +134,18 @@ function _admPreview() {
   const el = document.getElementById('adm-preview');
   if (!el) return;
   el.innerHTML =
-    `<span style="color:var(--t4)">${_t('Auftrag:')} </span>${pre}-${yr}${'1'.padStart(padO,'0')}\n` +
-    `<span style="color:var(--t4)">${_t('Projekt:')} </span>${proj}\n` +
-    `<span style="color:var(--t4)">${_t('Baugruppe:')} </span>${proj}${sep}${sa}${sep}${'1'.padStart(padA,'0')}\n` +
-    `<span style="color:var(--t4)">${_t('Part in BG:')} </span>${proj}${sep}${sa}${sep}${'1'.padStart(padA,'0')}${sep}${sp}${sep}${'1'.padStart(padT,'0')}\n` +
-    `<span style="color:var(--t4)">${_t('Dokument:')} </span>${proj}${sep}${sd}${sep}${'1'.padStart(padD,'0')}\n` +
-    `<span style="color:var(--t4)">${_t('Revision:')} </span>rev${rev1} → rev${rev2}`;
+    `<span class="c-t4">${_t('Auftrag:')} </span>${pre}-${yr}${'1'.padStart(padO,'0')}\n` +
+    `<span class="c-t4">${_t('Projekt:')} </span>${proj}\n` +
+    `<span class="c-t4">${_t('Baugruppe:')} </span>${proj}${sep}${sa}${sep}${'1'.padStart(padA,'0')}\n` +
+    `<span class="c-t4">${_t('Part in BG:')} </span>${proj}${sep}${sa}${sep}${'1'.padStart(padA,'0')}${sep}${sp}${sep}${'1'.padStart(padT,'0')}\n` +
+    `<span class="c-t4">${_t('Dokument:')} </span>${proj}${sep}${sd}${sep}${'1'.padStart(padD,'0')}\n` +
+    `<span class="c-t4">${_t('Revision:')} </span>rev${rev1} → rev${rev2}`;
 }
 
 async function saveAdminSettings() {
-  _showDynModal(`<div class="modal" style="max-width:420px">
+  _showDynModal(`<div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">${_t('Nummerierung speichern')}</div></div>
-    <div class="modal-body" style="padding:14px 16px;font-size:13px;color:var(--t2)">
+    <div class="modal-body fs-md c-t2" style="padding:14px 16px">
       ${_t('Änderungen an Präfixen und Nummernformat gelten nur für <b>neu angelegte</b> Datensätze.')}<br><br>
       ${_t('Geänderte Zählerstände können bei falscher Eingabe zu <b>doppelten Nummern</b> führen.')}<br><br>
       ${_t('Wirklich speichern?')}
@@ -239,11 +235,11 @@ function _renderClassOrphans() {
   const orphans = (_classUsage.usage || []).filter(u => !inList.has(u.name.toLowerCase())
     && !_classRemovals.some(r => r.name.toLowerCase() === u.name.toLowerCase()));
   el.innerHTML = orphans.length ? `
-    <div style="font-size:13px;color:var(--amber);margin-bottom:6px">${_t('An Items gesetzt, aber nicht in der Liste:')}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px">${orphans.map(o => `
-      <span style="display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 9px;border:1px dashed var(--line3);border-radius:12px;font-size:12px;color:var(--t2)">
-        <span style="font-family:var(--mono)">${esc(o.name)}</span><span style="color:var(--t4)">${o.count}</span>
-        <button class="btn btn-ghost btn-sm" style="padding:1px 7px" data-cls="${esc(o.name)}" onclick="_adoptClass(this.dataset.cls)">${_t('＋ übernehmen')}</button>
+    <div class="fs-md c-amber mb-6">${_t('An Items gesetzt, aber nicht in der Liste:')}</div>
+    <div class="flex wrap gap-6">${orphans.map(o => `
+      <span class="fs-sm c-t2 inline-flex items-c gap-6" style="padding:3px 4px 3px 9px;border:1px dashed var(--line3);border-radius:12px">
+        <span class="mono">${esc(o.name)}</span><span class="c-t4">${o.count}</span>
+        <button class="btn btn-ghost btn-xs" data-cls="${esc(o.name)}" onclick="_adoptClass(this.dataset.cls)">${_t('＋ übernehmen')}</button>
       </span>`).join('')}</div>` : '';
 }
 function _adoptClass(name) {
@@ -266,13 +262,11 @@ function _renderWorkflowOptions(current) {
   if (!el) return;
   el.innerHTML = WORKFLOW_MODES.map(m => {
     const sel = m.id === current;
-    return `<div onclick="_pickWorkflow('${m.id}')" style="display:flex;gap:10px;padding:10px 12px;cursor:pointer;
-      border:1px solid ${sel ? 'var(--blue)' : 'var(--line)'};border-radius:var(--r-sm);
-      background:${sel ? 'var(--blue-glow)' : 'var(--bg2)'}">
-      <span style="color:var(--blue);flex-shrink:0">${sel ? '●' : '○'}</span>
-      <div style="min-width:0">
-        <div style="font-size:13px;font-weight:600;color:var(--t1)">${esc(m.title)}${m.id === 'full' ? ' <span class="chip" style="font-weight:400">' + _t('Standard') + '</span>' : ''}</div>
-        <div style="font-size:12.5px;color:var(--t3);margin-top:2px;line-height:1.5">${esc(m.desc)}</div>
+    return `<div onclick="_pickWorkflow('${m.id}')" class="flex gap-10 pointer r-sm" style="padding:10px 12px;border:1px solid ${sel ? 'var(--blue)' : 'var(--line)'};background:${sel ? 'var(--blue-glow)' : 'var(--bg2)'}">
+      <span class="c-blue shrink-0">${sel ? '●' : '○'}</span>
+      <div class="min-w-0">
+        <div class="fs-md fw-semi c-t1">${esc(m.title)}${m.id === 'full' ? ' <span class="chip fw-normal">' + _t('Standard') + '</span>' : ''}</div>
+        <div class="c-t3 mt-2 fs-md lh-relaxed">${esc(m.desc)}</div>
       </div>
     </div>`;
   }).join('');
@@ -298,9 +292,9 @@ function _loadPlmPrefs() {
   if (four) { four.checked = s.release_four_eyes === '1'; _fourEyesHint(); }
   const on = String(s.release_checks || '').split(',');
   const box = document.getElementById('st-release-checks');
-  if (box) box.innerHTML = RELEASE_CHECKS.map(([k, label, hint]) => `<label style="display:flex;align-items:baseline;gap:7px;cursor:pointer;font-size:13px;color:var(--t2)">
-      <input type="checkbox" data-check="${k}" ${on.includes(k) ? 'checked' : ''} style="width:15px;height:15px;cursor:pointer;accent-color:var(--blue);position:relative;top:2px">
-      <span>${esc(label)}${hint ? ` <span style="color:var(--t4)">· ${esc(hint)}</span>` : ''}</span></label>`).join('');
+  if (box) box.innerHTML = RELEASE_CHECKS.map(([k, label, hint]) => `<label class="fs-md c-t2 flex items-b pointer gap-8">
+      <input type="checkbox" data-check="${k}" ${on.includes(k) ? 'checked' : ''} class="rel check" style="top:2px">
+      <span>${esc(label)}${hint ? ` <span class="c-t4">· ${esc(hint)}</span>` : ''}</span></label>`).join('');
 }
 
 // Hinweis zum Vier-Augen-Prinzip: wirkt nur im Team. Hängen bleibt nichts —
@@ -357,16 +351,16 @@ function _renderClassList(list) {
     const used = c.orig ? _classCount(c.orig) : 0;
     const renamed = c.orig && c.orig !== c.name;
     const nFields = (c.fields || []).length;
-    return `<div class="cls-row" data-idx="${i}" data-orig="${esc(c.orig || '')}" data-fields="${esc(JSON.stringify(c.fields || []))}" draggable="true"
-      style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);transition:opacity .15s">
-      <span class="cls-handle" style="cursor:grab;color:var(--t4);font-size:16px;line-height:1;flex-shrink:0">⠿</span>
-      <input type="color" class="cls-color" value="${col}" title="${_t('Farbe wählen')}"
-        style="width:28px;height:28px;padding:2px;border:1px solid var(--line);border-radius:4px;background:var(--bg3);cursor:pointer;flex-shrink:0"
+    return `<div class="cls-row flex items-c gap-8 box" data-idx="${i}" data-orig="${esc(c.orig || '')}" data-fields="${esc(JSON.stringify(c.fields || []))}" draggable="true"
+      style="transition:opacity .15s">
+      <span class="cls-handle c-t4 shrink-0 fs-xl grab" style="line-height:1">⠿</span>
+      <input type="color" class="cls-color shrink-0 pointer fi-sm" value="${col}" title="${_t('Farbe wählen')}"
+        style="width:28px;height:28px;border-radius:4px"
         oninput="_onClassColorChange()">
-      <span class="cls-preview" style="font-family:var(--mono);font-size:13px;padding:2px 8px;border-radius:3px;background:${bg};color:${col};flex-shrink:0">${esc(c.name)}</span>
-      <input class="fi cls-name" value="${esc(c.name)}" style="flex:1;font-size:13px;padding:3px 7px;height:28px" oninput="_onClassNameInput(this)">
-      <span class="cls-used" style="font-size:12px;color:var(--t4);white-space:nowrap;flex-shrink:0" title="${_t('Items mit dieser Klassifizierung')}">${used ? _t(used === 1 ? '1 Item' : '{n} Items', { n: used }) : _t('unbenutzt')}</span>
-      <span class="cls-renamed" style="font-size:12px;color:var(--amber);white-space:nowrap;flex-shrink:0;${renamed ? '' : 'display:none'}">${_t('war „{name}"', { name: esc(c.orig || '') })}</span>
+      <span class="cls-preview tag mono fs-md shrink-0" style="background:${bg};color:${col}">${esc(c.name)}</span>
+      <input class="fi cls-name grow fi-sm" value="${esc(c.name)}" style="height:28px" oninput="_onClassNameInput(this)">
+      <span class="cls-used fs-sm nowrap c-t4 shrink-0" title="${_t('Items mit dieser Klassifizierung')}">${used ? _t(used === 1 ? '1 Item' : '{n} Items', { n: used }) : _t('unbenutzt')}</span>
+      <span class="cls-renamed fs-sm c-amber nowrap shrink-0" style="${renamed ? '' : 'display:none'}">${_t('war „{name}"', { name: esc(c.orig || '') })}</span>
       <button class="btn btn-ghost btn-sm" onclick="_editClassFields(this.closest('.cls-row'))" title="${_t('Felder wie Werkstoff, Oberfläche, Hersteller')}">${_t('Eigenschaften')}${nFields ? ` (${nFields})` : ''}</button>
       <button class="btn btn-red btn-icon btn-sm" onclick="_removeClass(${i})" title="${_t('Aus der Liste entfernen')}">✕</button>
     </div>`;
@@ -436,14 +430,14 @@ function _editClassFields(row) {
   try { fields = JSON.parse(row.dataset.fields || '[]'); } catch {}
   _cfDraft = { row, fields: fields.map(f => ({ ...f })) };
   const name = row.querySelector('.cls-name')?.value.trim() || '';
-  _showDynModal(`<div class="modal" style="max-width:520px;width:95vw">
+  _showDynModal(`<div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">${_t('Eigenschaften: {name}', { name: esc(name) })}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
     <div class="modal-body">
-      <div style="font-size:13px;color:var(--t3);margin-bottom:10px;line-height:1.55">${_t('Felder, die Items mit dieser Klassifizierung bekommen — z. B. Werkstoff, Oberfläche oder Hersteller. Sie stehen im Datenblatt, auf der PDF und sind durchsuchbar.')}
+      <div class="fs-md c-t3 mb-10 lh-relaxed">${_t('Felder, die Items mit dieser Klassifizierung bekommen — z. B. Werkstoff, Oberfläche oder Hersteller. Sie stehen im Datenblatt, auf der PDF und sind durchsuchbar.')}
         ${_t('<b>Pflicht</b> heisst: Ohne Wert lässt sich keine Revision freigeben.')}</div>
-      <div id="cf-list" style="display:flex;flex-direction:column;gap:6px"></div>
-      <div style="display:flex;gap:8px;margin-top:10px">
+      <div id="cf-list" class="flex col gap-6"></div>
+      <div class="flex gap-8 mt-10">
         <input class="fi" id="cf-new" placeholder="${_t('Neues Feld, z. B. Werkstoff')}" onkeydown="if(event.key==='Enter')_cfAdd()">
         <button class="btn btn-ghost btn-sm" onclick="_cfAdd()">${_t('+ Feld')}</button>
       </div>
@@ -460,14 +454,14 @@ function _cfRender() {
   const el = document.getElementById('cf-list');
   if (!el) return;
   const f = _cfDraft.fields;
-  el.innerHTML = f.map((x, i) => `<div style="display:flex;align-items:center;gap:8px">
+  el.innerHTML = f.map((x, i) => `<div class="flex items-c gap-8">
       <button class="btn btn-icon btn-ghost btn-sm" onclick="_cfMove(${i},-1)" ${i ? '' : 'disabled'} title="${_t('Nach oben')}">↑</button>
-      <input class="fi" style="flex:1" value="${esc(x.label)}" maxlength="40" oninput="_cfDraft.fields[${i}].label=this.value">
-      <label style="display:flex;align-items:center;gap:5px;font-size:13px;color:var(--t2);white-space:nowrap;cursor:pointer">
+      <input class="fi grow" value="${esc(x.label)}" maxlength="40" oninput="_cfDraft.fields[${i}].label=this.value">
+      <label class="fs-md nowrap c-t2 flex items-c pointer gap-5">
         <input type="checkbox" ${x.required ? 'checked' : ''} onchange="_cfDraft.fields[${i}].required=this.checked"
-          style="width:15px;height:15px;accent-color:var(--blue)"> ${_t('Pflicht')}</label>
+          class="check"> ${_t('Pflicht')}</label>
       <button class="btn btn-icon btn-ghost btn-sm" onclick="_cfDraft.fields.splice(${i},1);_cfRender()" title="${_t('Entfernen — die Werte an den Items werden beim Speichern gelöscht')}">✕</button>
-    </div>`).join('') || '<div style="font-size:13px;color:var(--t3)">' + _t('Noch keine Felder') + '</div>';
+    </div>`).join('') || '<div class="fs-md c-t3">' + _t('Noch keine Felder') + '</div>';
 }
 function _cfMove(i, d) {
   const f = _cfDraft.fields;
@@ -512,9 +506,9 @@ function _removeClass(idx) {
   if (!c) return;
   const used = c.orig ? _classCount(c.orig) : 0;
   if (!used) { list.splice(idx, 1); _renderClassList(list); return; }
-  _showDynModal(`<div class="modal" style="max-width:440px">
+  _showDynModal(`<div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">${_t('Klassifizierung entfernen')}</div></div>
-    <div class="modal-body" style="font-size:13px;color:var(--t2);line-height:1.55">
+    <div class="modal-body fs-md c-t2 lh-relaxed">
       ${_t(used === 1 ? '„{name}" ist an <strong>1 Item</strong> gesetzt. Was soll beim Speichern mit diesem Item passieren?' : '„{name}" ist an <strong>{n} Items</strong> gesetzt. Was soll beim Speichern mit diesen Items passieren?', { name: esc(c.orig), n: used })}
     </div>
     <div class="modal-foot">
@@ -601,19 +595,19 @@ function resetDesignColors() {
   const changedCount = preview.filter(p => p.changed).length;
   if (!changedCount) { toast(_t('Farben sind bereits aktuell'), 'ok'); return; }
 
-  _showDynModal(`<div class="modal" style="max-width:470px">
+  _showDynModal(`<div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">${_t('Design zurücksetzen')}</div></div>
-    <div class="modal-body" style="font-size:13px;color:var(--t2)">
-      <div style="margin-bottom:12px">
+    <div class="modal-body fs-md c-t2">
+      <div class="mb-12">
         ${_t('{n} von {total} Klassifizierungen bekommen die Standardfarbe der aktuellen Palette. Namen und Reihenfolge bleiben unverändert.', { n: changedCount, total: list.length })}
       </div>
-      <div style="display:flex;flex-direction:column;gap:5px">
+      <div class="flex col gap-5">
         ${preview.map(p => `
-          <div style="display:flex;align-items:center;gap:8px;padding:5px 9px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)${p.changed ? '' : ';opacity:.45'}">
-            <span style="font-family:var(--mono);font-size:13px;padding:1px 7px;border-radius:3px;background:${p.from}20;color:${p.from}">${esc(p.name)}</span>
-            <span style="color:var(--t4)">→</span>
-            <span style="font-family:var(--mono);font-size:13px;padding:1px 7px;border-radius:3px;background:${p.to}20;color:${p.to}">${esc(p.name)}</span>
-            ${p.changed ? '' : '<span style="font-size:11px;color:var(--t4);margin-left:auto">' + _t('unverändert') + '</span>'}
+          <div class="flex items-c gap-8 bg-2 bd" style="padding:5px 9px;border-radius:var(--r-sm)${p.changed ? '' : ';opacity:.45'}">
+            <span class="tag mono fs-md" style="background:${p.from}20;color:${p.from}">${esc(p.name)}</span>
+            <span class="c-t4">→</span>
+            <span class="tag mono fs-md" style="background:${p.to}20;color:${p.to}">${esc(p.name)}</span>
+            ${p.changed ? '' : '<span class="fs-xs c-t4 ml-auto">' + _t('unverändert') + '</span>'}
           </div>`).join('')}
       </div>
     </div>
@@ -685,23 +679,23 @@ async function _loadDelTab() {
   // Released items
   const itemsEl = document.getElementById('st-del-items');
   if (itemsEl) {
-    itemsEl.innerHTML = '<div style="font-size:13px;color:var(--t3)">' + _t('Lädt…') + '</div>';
+    itemsEl.innerHTML = '<div class="fs-md c-t3">' + _t('Lädt…') + '</div>';
     let relItems = [], loadErr = false;
     try { relItems = await api('/api/items-released'); }
     catch { loadErr = true; }
     if (loadErr) {
-      itemsEl.innerHTML = '<div style="font-size:13px;color:var(--amber)">' + _t('⚠ Endpunkt nicht verfügbar — Server neu starten') + '</div>';
+      itemsEl.innerHTML = '<div class="fs-md c-amber">' + _t('⚠ Endpunkt nicht verfügbar — Server neu starten') + '</div>';
     } else {
       itemsEl.innerHTML = relItems.length
-        ? relItems.map(i => `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
+        ? relItems.map(i => `<div class="flex items-c gap-8 box">
             ${_itemChip(i.item_type,15)}
-            <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}</span>
-            <span style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.name)}</span>
+            <span class="fs-md mono c-blue">${esc(i.item_number)}</span>
+            <span class="ellipsis fs-md grow">${esc(i.name)}</span>
             ${i.delivered ? '<span class="chip" title="' + _t('Wurde geliefert — der Nachweis in den Produktionsaufträgen verliert den Verweis') + '">' + _t('geliefert') + '</span>' : ''}
-            <span style="font-size:13px;color:var(--t3)">${esc(i.project_number||'')}</span>
+            <span class="fs-md c-t3">${esc(i.project_number||'')}</span>
             <button class="btn btn-red btn-sm" onclick="_forceDelItem(${i.id},'${esc(i.item_number)}')">${_t('Löschen')}</button>
           </div>`).join('')
-        : '<div style="font-size:13px;color:var(--t3)">' + _t('Keine freigegebenen oder gelieferten Items') + '</div>';
+        : '<div class="fs-md c-t3">' + _t('Keine freigegebenen oder gelieferten Items') + '</div>';
     }
   }
 
@@ -709,26 +703,26 @@ async function _loadDelTab() {
   if (pelEl) {
     const withContent = projects.filter(p => p.item_count > 0);
     pelEl.innerHTML = withContent.length
-      ? withContent.map(p => `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
-          <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(p.number)}</span>
-          <span style="flex:1;font-size:13px">${esc(p.name)}</span>
-          <span style="font-size:13px;color:var(--t3)">${_t('{n} Items', { n: p.item_count })}</span>
+      ? withContent.map(p => `<div class="flex items-c gap-10 box">
+          <span class="fs-md mono c-blue">${esc(p.number)}</span>
+          <span class="fs-md grow">${esc(p.name)}</span>
+          <span class="fs-md c-t3">${_t('{n} Items', { n: p.item_count })}</span>
           <button class="btn btn-red btn-sm" onclick="_forceDeleteProject(${p.id},'${esc(p.name)}')">${_t('Löschen')}</button>
         </div>`).join('')
-      : '<div style="font-size:13px;color:var(--t3)">' + _t('Keine Projekte mit Inhalten') + '</div>';
+      : '<div class="fs-md c-t3">' + _t('Keine Projekte mit Inhalten') + '</div>';
   }
 
   const ordEl = document.getElementById('st-del-orders');
   if (ordEl) {
     const locked = orders.filter(o => o.status !== 'DRAFT');
     ordEl.innerHTML = locked.length
-      ? locked.map(o => `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
-          <span class="status st-${ORDER_ST_MAP[o.status]?.replace('st-','')}" style="font-size:13px">${ORDER_ST_LABEL[o.status]||o.status}</span>
-          <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(o.number)}</span>
-          <span style="flex:1;font-size:13px">${esc(o.title)}</span>
+      ? locked.map(o => `<div class="flex items-c gap-10 box">
+          <span class="status st-${ORDER_ST_MAP[o.status]?.replace('st-','')} fs-md">${ORDER_ST_LABEL[o.status]||o.status}</span>
+          <span class="fs-md mono c-blue">${esc(o.number)}</span>
+          <span class="fs-md grow">${esc(o.title)}</span>
           <button class="btn btn-red btn-sm" onclick="_forceDelOrder(${o.id},'${esc(o.number)}')">${_t('Löschen')}</button>
         </div>`).join('')
-      : '<div style="font-size:13px;color:var(--t3)">' + _t('Keine gesperrten Aufträge') + '</div>';
+      : '<div class="fs-md c-t3">' + _t('Keine gesperrten Aufträge') + '</div>';
   }
 
 
@@ -737,13 +731,13 @@ async function _loadDelTab() {
     const DST = DELIVERY_ST_LABEL, DST_CLS = DELIVERY_ST_MAP;
     const locked = deliveries.filter(d => d.status !== 'DRAFT');
     delEl.innerHTML = locked.length
-      ? locked.map(d => `<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
-          <span class="status ${DST_CLS[d.status]||'st-DFT'}" style="font-size:13px">${DST[d.status]||d.status}</span>
-          <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(d.number)}</span>
-          <span style="flex:1;font-size:13px">${esc(d.title)}</span>
+      ? locked.map(d => `<div class="flex items-c gap-10 box">
+          <span class="status ${DST_CLS[d.status]||'st-DFT'} fs-md">${DST[d.status]||d.status}</span>
+          <span class="fs-md mono c-blue">${esc(d.number)}</span>
+          <span class="fs-md grow">${esc(d.title)}</span>
           <button class="btn btn-red btn-sm" onclick="_forceDelDelivery(${d.id},'${esc(d.number)}')">${_t('Löschen')}</button>
         </div>`).join('')
-      : '<div style="font-size:13px;color:var(--t3)">' + _t('Keine gesperrten Produktionsaufträge') + '</div>';
+      : '<div class="fs-md c-t3">' + _t('Keine gesperrten Produktionsaufträge') + '</div>';
   }
 }
 
@@ -778,15 +772,15 @@ async function openMoveItemModal(itemId) {
   const overlay = document.createElement('div');
   overlay.className = 'overlay open';
   overlay.id = 'moveItemOverlay';
-  overlay.innerHTML = `<div class="modal" style="max-width:400px">
+  overlay.innerHTML = `<div class="modal modal-xs">
     <div class="modal-header">
       <div class="modal-title">↪ ${_t('Verschieben: {number}', { number: esc(item.item_number) })}</div>
       <button class="btn btn-icon btn-ghost" onclick="document.getElementById('moveItemOverlay').remove()">✕</button>
     </div>
     <div class="modal-body">
-      <div style="font-size:13px;color:var(--t2);margin-bottom:14px">
-        ${_t('{name} in ein anderes Projekt verschieben.', { name: `<strong style="color:var(--t1)">${esc(item.name)}</strong>` })}<br>
-        <span style="font-size:13px;color:var(--t3);margin-top:4px;display:block">${_t('Die Item-Nummer wird automatisch neu vergeben. Untergeordnete Items (Kinder) werden mitgenommen.')}</span>
+      <div class="fs-md c-t2 mb-14">
+        ${_t('{name} in ein anderes Projekt verschieben.', { name: `<strong class="c-t1">${esc(item.name)}</strong>` })}<br>
+        <span class="fs-md c-t3 block mt-4">${_t('Die Item-Nummer wird automatisch neu vergeben. Untergeordnete Items (Kinder) werden mitgenommen.')}</span>
       </div>
       <div class="fg">
         <label class="fl">${_t('Zielprojekt')}</label>
@@ -853,7 +847,7 @@ function openWeightModal(itemId) {
   // Teil, das nur in einer Baugruppe vorkommt: „Gewicht ignorieren" speichert
   // 0 g — das gilt als hinterlegt (Freigabe), das Gewicht steht in der Baugruppe
   const isPRT = item.item_type === 'prt', ign = isPRT && w === 0;
-  _showDynModal(`<div class="modal" style="max-width:400px">
+  _showDynModal(`<div class="modal modal-xs">
     <div class="modal-head"><div class="modal-title">${_t('Gewicht: {number}', { number: esc(item.item_number) })}</div><button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">&#x2715;</button></div>
     <div class="modal-body">
       <div class="form-row">
@@ -861,11 +855,11 @@ function openWeightModal(itemId) {
           placeholder="${isASM && effW != null ? fmtN(effW, 1) + ' ' + _t('(aus Stückliste)') : _t('z.B. 45.5')}"
           value="${w != null && !ign ? w : ''}" ${ign ? 'disabled' : ''} onkeydown="if(event.key==='Enter')saveWeightModal(${item.id})"></div>
       </div>
-      ${isPRT ? `<label style="display:flex;align-items:flex-start;gap:8px;margin:2px 0 10px;font-size:13px;color:var(--t2);cursor:pointer">
-        <input type="checkbox" id="wm-ignore" ${ign ? 'checked' : ''} style="margin-top:2px" onchange="const i=document.getElementById('wm-weight');i.disabled=this.checked;if(this.checked)i.value='';else i.focus()">
-        <span>${_t('Gewicht ignorieren')}<br><span style="color:var(--t3)">${_t('Das Teil kommt nur in einer Baugruppe vor, das Gewicht steht dort. Zählt für die Freigabe als hinterlegt (0 g).')}</span></span>
+      ${isPRT ? `<label class="fs-md c-t2 flex items-s pointer gap-8" style="margin:2px 0 10px">
+        <input type="checkbox" id="wm-ignore" ${ign ? 'checked' : ''} class="mt-2" onchange="const i=document.getElementById('wm-weight');i.disabled=this.checked;if(this.checked)i.value='';else i.focus()">
+        <span>${_t('Gewicht ignorieren')}<br><span class="c-t3">${_t('Das Teil kommt nur in einer Baugruppe vor, das Gewicht steht dort. Zählt für die Freigabe als hinterlegt (0 g).')}</span></span>
       </label>` : ''}
-      <div style="font-size:13px;color:var(--t3)">${_t('Gilt für die geöffnete Revision.')}${isASM ? ' ' + _t('Leer lassen: Summe aus der Stückliste.') : ''}</div>
+      <div class="fs-md c-t3">${_t('Gilt für die geöffnete Revision.')}${isASM ? ' ' + _t('Leer lassen: Summe aus der Stückliste.') : ''}</div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -917,11 +911,11 @@ function openPriceModal(itemId) {
           <div class="li-grp">${_t('Druck')}</div>
           <div class="form-row cols2">
             <div class="fg"><label class="fl">${_t('Rohmaterial')}</label>
-              <div style="position:relative">
+              <div class="rel">
                 <input class="fi" id="pm-rawmat-search" placeholder="${_t('automatisch')}" autocomplete="off"
                   oninput="_rmSearch(this.value,'pm-rawmat-results','pm-rawmat')" onfocus="_rmSearch(this.value,'pm-rawmat-results','pm-rawmat')"
                   onblur="setTimeout(()=>{const r=document.getElementById('pm-rawmat-results');if(r)r.style.display='none'},200)">
-                <div id="pm-rawmat-results" style="display:none;position:absolute;z-index:400;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto"></div>
+                <div id="pm-rawmat-results" class="pick-results" style="display:none;z-index:400"></div>
               </div>
               <input type="hidden" id="pm-rawmat">
             </div>
@@ -938,7 +932,7 @@ function openPriceModal(itemId) {
             ${num('pm-setup-hours', _t('Rüsten (h, einmal)'), { title: _t('Drucker vorbereiten, Platten einrichten, Slicen — zählt einmal für die ganze Position, nicht pro Stück') })}
           </div>
           <div class="li-grp">${_t('Zuschläge')}</div>
-          <div class="form-row cols2" style="margin-bottom:0">
+          <div class="form-row cols2 mb-0">
             ${num('pm-external', _t('Fremdleistung (CHF/Stk)'), { step: 0.05, title: _t('Lackieren, Gewindeeinsätze, Zukauf … pro Stück') })}
             ${num('pm-markup', _t('Aufschlag (%)'), { step: 1, ph: 'auto', title: _t('Leer: Vorgabe aus den Einstellungen') })}
           </div>
@@ -957,7 +951,7 @@ function openPriceModal(itemId) {
           onkeydown="if(event.key==='Enter')savePriceModal(${item.id})"></div>
       </div>
       ${calcBlock}
-      <div style="font-size:13px;color:var(--t3);margin-top:${calc ? 12 : 0}px">${_t('Gilt für {rev} und braucht keine neue Revision. Die Änderung steht im Protokoll; bestehende Angebote und Aufträge behalten ihren Preis.', { rev: rev ? 'rev' + esc(rev.rev) : _t('die aktive Revision') })}</div>
+      <div class="fs-md c-t3" style="margin-top:${calc ? 12 : 0}px">${_t('Gilt für {rev} und braucht keine neue Revision. Die Änderung steht im Protokoll; bestehende Angebote und Aufträge behalten ihren Preis.', { rev: rev ? 'rev' + esc(rev.rev) : _t('die aktive Revision') })}</div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -1056,7 +1050,7 @@ function _pmChangedHtml(loaded, pos, c) {
     && n(f.estimated_hours) === pos.estimated_hours && n(f.setup_hours) === pos.setup_hours
     && n(o.grams) === pos.calc.grams && n(o.external) === pos.calc.external && n(o.markup_pct) === pos.calc.markup_pct;
   if (!same) return '';
-  return `<div style="font-size:12px;color:var(--amber);margin-bottom:8px">⚠ ${_t('Seit {date} geändert: Herstellkosten {old} → {new} pro Stk (Einkaufspreis, Druckparameter oder Sätze)',
+  return `<div class="fs-sm c-amber mb-8">⚠ ${_t('Seit {date} geändert: Herstellkosten {old} → {new} pro Stk (Einkaufspreis, Druckparameter oder Sätze)',
     { date: fmtD(String(loaded.created_at).slice(0, 10)), old: fmtCHF(loaded.per_piece), new: fmtCHF(per) })}</div>`;
 }
 // Baugruppe: Summe der Verkaufspreise der Teile als zweiter Anhaltspunkt — übernehmen
@@ -1069,10 +1063,10 @@ function _pmBomHtml(price) {
   if (!(sum > 0)) return '';
   const unpriced = rev.bom.filter(b => b.default_price == null).length;
   const same = Math.abs((parseFloat(price) || 0) - sum) < 0.005;
-  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line2);padding-top:6px;margin-top:6px;font-size:13px">
-    <span style="color:var(--t3)">${_t('Summe der Teilpreise')}${unpriced ? ` <span style="font-size:11px;color:var(--amber)">(${_t('{n} ohne Preis', { n: unpriced })})</span>` : ''}</span>
-    <div style="display:flex;align-items:center;gap:8px"><span style="font-family:var(--mono)">${fmtCHF(sum)}</span>
-      ${same ? '<span style="font-size:12px;color:var(--green)">✓</span>'
+  return `<div class="fs-md flex items-c jc-between gap-8 mt-6" style="border-top:1px solid var(--line2);padding-top:6px">
+    <span class="c-t3">${_t('Summe der Teilpreise')}${unpriced ? ` <span class="fs-xs c-amber">(${_t('{n} ohne Preis', { n: unpriced })})</span>` : ''}</span>
+    <div class="flex items-c gap-8"><span class="mono">${fmtCHF(sum)}</span>
+      ${same ? '<span class="fs-sm c-green">✓</span>'
         : `<button class="btn btn-ghost btn-sm" onclick="set('pm-price','${sum.toFixed(2)}');set('pm-reason',_t('Aus BOM übernommen'));_calcPmCost()">${_t('Übernehmen')}</button>`}</div>
   </div>`;
 }
@@ -1101,14 +1095,14 @@ async function _doCalcPmCost() {
 function openItemHintsModal(itemId) {
   const item = state.item;
   if (!item || item.id !== itemId) return;
-  _showDynModal(`<div class="modal" style="max-width:480px">
+  _showDynModal(`<div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">⚠ ${_t('Hinweise: {number}', { number: esc(item.item_number) })}</div><button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">&#x2715;</button></div>
     <div class="modal-body">
       ${HINT_KINDS.map(([k, label, where, ph]) => `<div class="form-row">
-        <div class="fg"><label class="fl" style="color:var(--red)">${label} <span class="important-note-sub">· ${where}</span></label>
+        <div class="fg"><label class="fl c-red">${label} <span class="important-note-sub">· ${where}</span></label>
           <textarea class="ft" id="ihm-${k}" rows="2" placeholder="${esc(ph)}">${esc(item[k] || '')}</textarea></div>
       </div>`).join('')}
-      <div style="font-size:13px;color:var(--t3)">${_t('Alle Hinweise stehen über den Tabs des Teils, auf Datenblatt und Prüfprotokoll. Leer lassen entfernt einen Hinweis.')}</div>
+      <div class="fs-md c-t3">${_t('Alle Hinweise stehen über den Tabs des Teils, auf Datenblatt und Prüfprotokoll. Leer lassen entfernt einen Hinweis.')}</div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -1137,13 +1131,13 @@ function openDescModal(itemId) {
   if (!item || item.id !== itemId) return;
   const rev = _selRev(itemId);
   if (!rev) return;
-  _showDynModal(`<div class="modal" style="max-width:520px">
+  _showDynModal(`<div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">${_t('Beschreibung: {number}', { number: esc(item.item_number) })}</div><button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">&#x2715;</button></div>
     <div class="modal-body">
       <div class="form-row">
         <div class="fg"><textarea class="ft" id="dm-desc" rows="6">${esc(revDesc(item, rev))}</textarea></div>
       </div>
-      <div style="font-size:13px;color:var(--t3)">${_t('Gilt nur für die geöffnete Revision und braucht keine neue. Die anderen Revisionen behalten ihren Text; die Änderung steht in der Historie.')}</div>
+      <div class="fs-md c-t3">${_t('Gilt nur für die geöffnete Revision und braucht keine neue. Die anderen Revisionen behalten ihren Text; die Änderung steht in der Historie.')}</div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -1234,9 +1228,9 @@ function _renderEditAttrs() {
   box.querySelectorAll('[data-attr]').forEach(i => { _eimAttrs[i.dataset.attr] = i.value; });
   const fields = classFieldsOf(document.getElementById('eim-classification').value);
   box.innerHTML = fields.length ? `<div class="form-row cols2">${fields.map(f => `<div class="fg">
-      <label class="fl">${esc(f.label)}${f.required ? ` <span style="color:var(--amber)" title="${_t('Pflicht für die Freigabe')}">*</span>` : ''}</label>
+      <label class="fl">${esc(f.label)}${f.required ? ` <span class="c-amber" title="${_t('Pflicht für die Freigabe')}">*</span>` : ''}</label>
       <input class="fi" data-attr="${esc(f.id)}" value="${esc(_eimAttrs[f.id] || '')}" maxlength="200"></div>`).join('')}</div>
-    ${fields.some(f => f.required) ? `<div style="font-size:12px;color:var(--t4);margin-top:-4px">* ${_t('Pflicht für die Freigabe')}</div>` : ''}` : '';
+    ${fields.some(f => f.required) ? `<div class="fs-sm c-t4" style="margin-top:-4px">* ${_t('Pflicht für die Freigabe')}</div>` : ''}` : '';
 }
 
 async function saveEditItem() {
@@ -1419,12 +1413,12 @@ function handleFiles(files) {
   document.getElementById('upPreview').innerHTML = upFiles.map((f,i) => {
     const newName = itemNumber ? buildUploadName(f.name, itemNumber, rev, i) : f.name;
     const renamed = itemNumber && newName !== f.name;
-    return `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);margin-top:5px;font-size:13px">
-      &#x1F4C4; <div style="flex:1;min-width:0">
-        ${renamed ? `<div style="color:var(--t3);text-decoration:line-through;font-size:13px">${esc(f.name)}</div>` : ''}
+    return `<div class="fs-md bg-0 bd r-md flex items-c gap-8 mt-6" style="padding:6px 8px">
+      &#x1F4C4; <div class="grow min-w-0">
+        ${renamed ? `<div class="fs-md c-t3" style="text-decoration:line-through">${esc(f.name)}</div>` : ''}
         <div style="color:${renamed?'var(--teal)':'var(--t1)'}">${esc(newName)}</div>
       </div>
-      <span style="color:var(--t3);font-size:13px;flex-shrink:0">${fmtSize(f.size)}</span>
+      <span class="fs-md c-t3 shrink-0">${fmtSize(f.size)}</span>
     </div>`;
   }).join('');
 }
@@ -1504,7 +1498,7 @@ async function _bomItemSearch(q) {
     const items = await api('/api/items-for-bom?q=' + encodeURIComponent(q)).catch(() => []);
     items.forEach(i => { window._bomSearchCache[i.id] = i; });
     if (!items.length) {
-      res.innerHTML = '<div style="padding:10px;font-size:13px;color:var(--t3)">' + _t('Keine Treffer') + '</div>';
+      res.innerHTML = '<div class="fs-md c-t3" style="padding:10px">' + _t('Keine Treffer') + '</div>';
       res.style.display = 'block'; return;
     }
     res.innerHTML = items.map(i => {
@@ -1512,14 +1506,14 @@ async function _bomItemSearch(q) {
       const sameProject = state.item && i.project_id === state.item.project_id;
       const inBasket = window._bomBasket.some(b => b.type === 'item' && b.id === i.id);
       return `<div onclick="_bomSelectItem(${i.id})"
-        style="padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);${inBasket?'opacity:.4;pointer-events:none':''}"
+        class="pointer flex items-c gap-8 bd-b" style="padding:8px 12px;${inBasket?'opacity:.4;pointer-events:none':''}"
         onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
         ${_itemChip(i.item_type, 16)}
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}</span>
-        <span style="flex:1;font-size:13px">${esc(i.name)}</span>
-        <span style="font-size:12px;color:${sameProject?'var(--t4)':'var(--teal)'};font-family:var(--mono)">${esc(i.project_number)}</span>
-        ${rev ? `<span class="status st-${rev.status}" style="font-size:11px">rev${rev.rev}</span>` : ''}
-        ${inBasket ? '<span style="font-size:11px;color:var(--green)">✓</span>' : ''}
+        <span class="fs-md mono c-blue">${esc(i.item_number)}</span>
+        <span class="fs-md grow">${esc(i.name)}</span>
+        <span class="fs-sm mono" style="color:${sameProject?'var(--t4)':'var(--teal)'}">${esc(i.project_number)}</span>
+        ${rev ? `<span class="status st-${rev.status} fs-xs">rev${rev.rev}</span>` : ''}
+        ${inBasket ? '<span class="fs-xs c-green">✓</span>' : ''}
       </div>`;
     }).join('');
     res.style.display = 'block';
@@ -1558,23 +1552,23 @@ function _renderBomBasket() {
   const n = window._bomBasket.length;
   if (btn) btn.textContent = n ? _t('Alle hinzufügen ({n})', { n }) : _t('Hinzufügen');
   if (!n) {
-    el.innerHTML = '<div style="font-size:13px;color:var(--t4);text-align:center;padding:12px 0;border:1px dashed var(--line2);border-radius:var(--r)">' + _t('Noch keine Positionen — oben suchen und auswählen') + '</div>';
+    el.innerHTML = '<div class="fs-md ta-c c-t4 r-md" style="padding:12px 0;border:1px dashed var(--line2)">' + _t('Noch keine Positionen — oben suchen und auswählen') + '</div>';
     return;
   }
   const units = ['pcs','set','m','mm','g','kg'];
-  el.innerHTML = '<div style="border:1px solid var(--line);border-radius:var(--r);overflow:hidden">' +
+  el.innerHTML = '<div class="bd r-md clip">' +
     window._bomBasket.map((b, i) => `
-      <div style="display:flex;align-items:center;gap:7px;padding:6px 10px;${i > 0 ? 'border-top:1px solid var(--line)' : ''}">
-        <button class="btn btn-icon btn-ghost btn-sm" onclick="_bomRemove(${i})" style="color:var(--red);flex-shrink:0">✕</button>
+      <div class="flex items-c gap-8" style="padding:6px 10px;${i > 0 ? 'border-top:1px solid var(--line)' : ''}">
+        <button class="btn btn-icon btn-ghost btn-sm c-red shrink-0" onclick="_bomRemove(${i})">✕</button>
         ${b.type === 'item'
-          ? `${_itemChip(b.item_type, 14)}<span style="font-family:var(--mono);font-size:13px;color:var(--blue);flex-shrink:0">${esc(b.item_number)}</span>`
-          : `<span style="font-size:10px;font-weight:700;background:rgba(157,180,255,.15);color:var(--blue);padding:1px 5px;border-radius:3px;flex-shrink:0">N</span>`}
-        <span style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t2)">${esc(b.name)}</span>
+          ? `${_itemChip(b.item_type, 14)}<span class="fs-md mono c-blue shrink-0">${esc(b.item_number)}</span>`
+          : `<span class="fs-2xs fw-bold c-blue shrink-0 tag" style="background:var(--blue-glow)">N</span>`}
+        <span class="ellipsis fs-md c-t2 grow">${esc(b.name)}</span>
         <input type="number" value="${b.quantity}" min="1" step="1"
-          style="width:52px;font-size:13px;font-family:var(--mono);text-align:right;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:2px 5px;color:var(--t1);flex-shrink:0"
+          class="mono ta-r shrink-0 fi-sm" style="width:52px"
           onkeydown="if(event.key==='.'||event.key===',')event.preventDefault()"
           onchange="_bomSetQty(${i},this.value)" oninput="_bomSetQty(${i},this.value)">
-        <select style="font-size:13px;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:2px 4px;color:var(--t1);flex-shrink:0" onchange="_bomSetUnit(${i},this.value)">
+        <select class="shrink-0 fi-sm" onchange="_bomSetUnit(${i},this.value)">
           ${units.map(u => `<option value="${u}"${u === b.unit ? ' selected' : ''}>${_unit(u)}</option>`).join('')}
         </select>
       </div>`).join('') +
@@ -1635,15 +1629,15 @@ function openStepBomImport(revId, projectId) {
   _showDynModal(`
     <div class="modal-head"><div class="modal-title">${_t('📐 BOM aus STEP-Datei importieren')}</div></div>
     <div class="modal-body">
-      <div style="font-size:13px;color:var(--t3);margin-bottom:14px">
+      <div class="fs-md c-t3 mb-14">
         ${_t('Baugruppe in Solid Edge als STEP exportieren ({menu}) und hier hochladen. PLM liest die Bauteilstruktur automatisch aus.', { menu: `<em>${_t('Datei → Exportieren → STEP AP214/AP242')}</em>` })}
       </div>
-      <div style="display:flex;gap:8px;align-items:center">
+      <div class="flex items-c gap-8">
         <input type="file" id="step-file-in" accept=".stp,.step"
-          style="flex:1;font-size:13px;color:var(--t2);background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 8px">
+          class="fs-md c-t2 bg-2 bd r-sm grow" style="padding:5px 8px">
         <button class="btn btn-primary btn-sm" onclick="doParseStep(${revId},${projectId})">${_t('📤 Analysieren')}</button>
       </div>
-      <div id="step-result" style="margin-top:16px"></div>
+      <div id="step-result" class="mt-16"></div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -1656,7 +1650,7 @@ async function doParseStep(revId, projectId) {
   const input = document.getElementById('step-file-in');
   if (!input?.files?.length) return toast(_t('Bitte STEP-Datei auswählen'), 'err');
   const el = document.getElementById('step-result');
-  el.innerHTML = '<div style="color:var(--t3);font-size:13px">' + _t('Analysiere …') + '</div>';
+  el.innerHTML = '<div class="fs-md c-t3">' + _t('Analysiere …') + '</div>';
   const fd = new FormData();
   fd.append('file', input.files[0]);
   let tree;
@@ -1665,12 +1659,12 @@ async function doParseStep(revId, projectId) {
     if (!r.ok) { const e = await r.json(); throw new Error(e.error); }
     tree = await r.json();
   } catch (e) {
-    el.innerHTML = `<div style="color:var(--red);font-size:13px">⚠ ${esc(e.message)}</div>`;
+    el.innerHTML = `<div class="fs-md c-red">⚠ ${esc(e.message)}</div>`;
     return;
   }
   const children = tree.children || [];
   if (!children.length) {
-    el.innerHTML = '<div style="color:var(--amber);font-size:13px">' + _t('⚠ Keine Unterbauteile gefunden — ist das eine Baugruppe?') + '</div>';
+    el.innerHTML = '<div class="fs-md c-amber">' + _t('⚠ Keine Unterbauteile gefunden — ist das eine Baugruppe?') + '</div>';
     return;
   }
   const items = await api(`/api/projects/${projectId}/items-for-bom`);
@@ -1678,28 +1672,28 @@ async function doParseStep(revId, projectId) {
   const rows = children.map((c, i) => {
     const match = items.find(it => it.name.toLowerCase() === c.name.toLowerCase());
     return `<tr>
-      <td style="font-size:13px">
+      <td class="fs-md">
         ${esc(c.name)}
-        ${c.children?.length ? `<span style="font-size:11px;color:var(--teal);margin-left:4px">[ASM · ${c.children.length}]</span>` : ''}
+        ${c.children?.length ? `<span class="fs-xs c-teal ml-4">[ASM · ${c.children.length}]</span>` : ''}
       </td>
       <td><input type="number" id="sq-${i}" value="${c.qty||1}" min="1" step="1"
-        style="width:58px;font-size:13px;background:var(--bg2);color:var(--t1);border:1px solid var(--line);border-radius:var(--r-sm);padding:2px 5px"></td>
+        class="fi-sm" style="width:58px"></td>
       <td>
-        <select id="sm-${i}" style="font-size:13px;background:var(--bg2);color:var(--t1);border:1px solid var(--line);border-radius:var(--r-sm);padding:3px 6px;width:100%">
+        <select id="sm-${i}" class="w-full fi-sm">
           <option value="">${_t('— überspringen —')}</option>
           ${items.map(it => `<option value="${it.id}" ${it.id===match?.id?'selected':''}>${it.item_number} · ${esc(it.name)}</option>`).join('')}
         </select>
       </td>
-      <td style="font-size:13px;width:20px">${match ? '<span style="color:var(--green)">✓</span>' : '<span style="color:var(--t4)">?</span>'}</td>
+      <td class="fs-md" style="width:20px">${match ? '<span class="c-green">✓</span>' : '<span class="c-t4">?</span>'}</td>
     </tr>`;
   }).join('');
   el.innerHTML = `
-    <div class="sep-label" style="margin-top:0">${_t(children.length === 1 ? '1 Position in „{name}"' : '{n} Positionen in „{name}"', { n: children.length, name: esc(tree.name) })}</div>
+    <div class="sep-label mt-0">${_t(children.length === 1 ? '1 Position in „{name}"' : '{n} Positionen in „{name}"', { n: children.length, name: esc(tree.name) })}</div>
     <div class="tbl-wrap"><table>
       <thead><tr><th>${_t('STEP-Name')}</th><th>${_t('Menge')}</th><th>${_t('PLM-Bauteil')}</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
-    <div style="font-size:11px;color:var(--t4);margin-top:6px">
+    <div class="fs-xs c-t4 mt-6">
       ${_t('✓ automatisch erkannt · ? bitte manuell zuordnen · „überspringen" = nicht importieren')}
     </div>`;
   document.getElementById('step-import-btn').style.display = '';
@@ -1767,20 +1761,20 @@ async function applyDimRawMat(val) {
     return;
   }
   // Multiple different prices → ask user
-  _showDynModal(`<div class="modal" style="max-width:380px">
+  _showDynModal(`<div class="modal modal-xs">
     <div class="modal-head"><div class="modal-title">${_t('Einkaufspreis wählen')}</div></div>
     <div class="modal-body">
-      <div style="font-size:13px;color:var(--t3);margin-bottom:12px">
+      <div class="fs-md c-t3 mb-12">
         ${_t('Mehrere Einkaufspreise für dieses Material vorhanden. Welchen möchtest du verwenden?')}
       </div>
-      <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="flex col gap-6">
         ${prices.map(p => `
-          <button class="btn btn-ghost" style="text-align:left;justify-content:space-between"
+          <button class="btn btn-ghost ta-l jc-between"
             onclick="set('dim-price','${p.unit_price}');_hideDynModal()">
-            <span style="font-family:var(--mono)">${fmtCHF(p.unit_price)} / ${esc(unit)}</span>
-            <span style="font-size:11px;color:var(--t4)">${fmtD(p.created_at,'')}${p.notes?' · '+esc(p.notes):''}</span>
+            <span class="mono">${fmtCHF(p.unit_price)} / ${esc(unit)}</span>
+            <span class="fs-xs c-t4">${fmtD(p.created_at,'')}${p.notes?' · '+esc(p.notes):''}</span>
           </button>`).join('')}
-        <button class="btn btn-ghost" style="text-align:left;color:var(--t4)"
+        <button class="btn btn-ghost ta-l c-t4"
           onclick="_hideDynModal()">${_t('— Kein Preis übernehmen')}</button>
       </div>
     </div>
@@ -1809,20 +1803,20 @@ function _rmSearch(q, resultsId, hiddenId) {
         || (m.brand||'').toLowerCase().includes(ql))
     : mats;
   if (!filtered.length) {
-    res.innerHTML = '<div style="padding:10px;font-size:13px;color:var(--t3)">' + _t('Keine Treffer') + '</div>';
+    res.innerHTML = '<div class="fs-md c-t3" style="padding:10px">' + _t('Keine Treffer') + '</div>';
     res.style.display = 'block';
     return;
   }
   res.innerHTML = [
-    '<div onclick="_rmSelectItem(\'\',\'\',\''+resultsId+'\',\''+hiddenId+'\')" style="padding:8px 12px;cursor:pointer;font-size:13px;color:var(--t4)" onmouseover="this.style.background=\'var(--bg3)\'" onmouseout="this.style.background=\'\'">' + _t('— kein Rohmaterial —') + '</div>',
+    '<div onclick="_rmSelectItem(\'\',\'\',\''+resultsId+'\',\''+hiddenId+'\')" style="padding:8px 12px;cursor:pointer;font-size:var(--fs-md);color:var(--t4)" onmouseover="this.style.background=\'var(--bg3)\'" onmouseout="this.style.background=\'\'">' + _t('— kein Rohmaterial —') + '</div>',
     ...filtered.map(m => {
       const label = [m.color, m.material_type, m.brand].filter(Boolean).join(' · ') || m.name;
       const stock = `${fmtN(m.stock_qty,0)} ${_unit(m.unit)}`;
       return `<div onclick="_rmSelectItem('${m.id}','${esc(label).replace(/'/g,"\\'")}','${resultsId}','${hiddenId}')"
-        style="padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)"
+        class="bd-b flex items-c pointer gap-8" style="padding:8px 12px"
         onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
-        <span style="flex:1;font-size:13px">${esc(label)}${m.weight_g?` <span style="color:var(--t4);font-size:12px">${fmtN(m.weight_g,0)}g</span>`:''}</span>
-        <span style="font-family:var(--mono);font-size:12px;color:var(--t3)">${stock}</span>
+        <span class="fs-md grow">${esc(label)}${m.weight_g?` <span class="fs-sm c-t4">${fmtN(m.weight_g,0)}g</span>`:''}</span>
+        <span class="fs-sm mono c-t3">${stock}</span>
       </div>`;
     })
   ].join('');
@@ -1870,24 +1864,24 @@ async function _onRmSelect(val) {
 }
 
 function _showLotPicker(mat, lots) {
-  _showDynModal(`<div class="modal" style="max-width:420px">
+  _showDynModal(`<div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">${_t('Lot wählen')}</div></div>
     <div class="modal-body">
-      <div style="font-size:13px;color:var(--t3);margin-bottom:12px">
+      <div class="fs-md c-t3 mb-12">
         ${_t('Mehrere aktive Lots für {name}. Welches Lot verwenden?', { name: `<strong>${esc(mat.name)}</strong>` })}
       </div>
-      <div style="display:flex;flex-direction:column;gap:6px">
+      <div class="flex col gap-6">
         ${lots.map(l => {
           const rem = fmtN(l.remaining_qty ?? l.qty ?? 0, 0);
           const price = l.unit_price != null ? fmtCHF(l.unit_price)+'/'+mat.unit : '—';
-          return `<button class="btn btn-ghost" style="text-align:left;justify-content:space-between;display:flex;gap:12px"
+          return `<button class="btn btn-ghost ta-l flex jc-between gap-12"
             onclick="_selectLot(${JSON.stringify(l).replace(/"/g,'&quot;')})">
-            <span style="font-family:var(--mono)">${esc(l.lot_number)}</span>
-            <span style="color:var(--t3);font-size:13px">${rem} ${_unit(mat.unit)}</span>
-            <span style="color:var(--teal);font-family:var(--mono)">${price}</span>
+            <span class="mono">${esc(l.lot_number)}</span>
+            <span class="fs-md c-t3">${rem} ${_unit(mat.unit)}</span>
+            <span class="mono c-teal">${price}</span>
           </button>`;
         }).join('')}
-        <button class="btn btn-ghost" style="color:var(--t4)" onclick="_selectLot(null)">${_t('— ohne Lot-Zuordnung')}</button>
+        <button class="btn btn-ghost c-t4" onclick="_selectLot(null)">${_t('— ohne Lot-Zuordnung')}</button>
       </div>
     </div>
   </div>`);
@@ -1934,21 +1928,21 @@ async function openItemCopyModal() {
   const rev = (item.revisions || []).find(r => r.id === state.activeRevId) || item.revisions?.[0];
   const projects = state.projects?.length ? state.projects : await api('/api/projects').catch(() => []);
   const files = (rev?.datasets || []).length;
-  _showDynModal(`<div class="modal" style="max-width:480px">
+  _showDynModal(`<div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">${_t('⧉ Kopieren — {number}', { number: esc(item.item_number) })}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+    <div class="modal-body flex col gap-10">
       <div class="fg"><label class="fl">${_t('Name des neuen Items')}</label>
         <input class="fi" id="cp-name" value="${esc(item.name)}"></div>
       <div class="fg"><label class="fl">${_t('Projekt')}</label>
         <select class="fs" id="cp-project">${projects.map(p => `<option value="${p.id}"${p.id === item.project_id ? ' selected' : ''}>${esc(p.number)} ${esc(p.name)}</option>`).join('')}</select></div>
-      <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:13px">
-        <input type="checkbox" id="cp-variant" checked style="margin-top:2px">
-        <span>${_t('Als Variante verknüpfen')}<div style="font-size:12px;color:var(--t3)">${_t('z. B. dasselbe Teil in einer anderen Grösse — beide erscheinen gegenseitig unter Varianten')}</div></span></label>
-      <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;font-size:13px${files ? '' : ';opacity:.5'}">
-        <input type="checkbox" id="cp-files" ${files ? '' : 'disabled'} style="margin-top:2px">
-        <span>${_t(files === 1 ? 'Datei mitkopieren (1)' : 'Dateien mitkopieren ({n})', { n: files })}<div style="font-size:12px;color:var(--t3)">${_t('Ohne: das neue Item startet ohne Dateien — meist sinnvoll, wenn die Geometrie anders wird')}</div></span></label>
-      <div style="font-size:12px;color:var(--t3);line-height:1.5">${_t('Übernommen aus rev{rev}: Gewicht, Preis, Beschreibung, Druckparameter, Stückliste, Klassifizierung, Eigenschaften und Hinweise. Das neue Item bekommt eine neue Nummer und einen neuen Kurzcode und startet als rev{first} im Entwurf.', { rev: esc(rev?.rev || ''), first: state.settings?.rev_format === 'letter' ? 'A' : '1' })}</div>
+      <label class="fs-md flex items-s pointer gap-8">
+        <input type="checkbox" id="cp-variant" checked class="mt-2">
+        <span>${_t('Als Variante verknüpfen')}<div class="fs-sm c-t3">${_t('z. B. dasselbe Teil in einer anderen Grösse — beide erscheinen gegenseitig unter Varianten')}</div></span></label>
+      <label class="flex gap-8 items-s pointer" style="font-size:var(--fs-md)${files ? '' : ';opacity:.5'}">
+        <input type="checkbox" id="cp-files" ${files ? '' : 'disabled'} class="mt-2">
+        <span>${_t(files === 1 ? 'Datei mitkopieren (1)' : 'Dateien mitkopieren ({n})', { n: files })}<div class="fs-sm c-t3">${_t('Ohne: das neue Item startet ohne Dateien — meist sinnvoll, wenn die Geometrie anders wird')}</div></span></label>
+      <div class="fs-sm c-t3 lh-relaxed">${_t('Übernommen aus rev{rev}: Gewicht, Preis, Beschreibung, Druckparameter, Stückliste, Klassifizierung, Eigenschaften und Hinweise. Das neue Item bekommt eine neue Nummer und einen neuen Kurzcode und startet als rev{first} im Entwurf.', { rev: esc(rev?.rev || ''), first: state.settings?.rev_format === 'letter' ? 'A' : '1' })}</div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>

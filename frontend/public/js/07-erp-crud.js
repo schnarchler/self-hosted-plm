@@ -81,7 +81,7 @@ function searchCustomerFor(pfx, q) {
     res.innerHTML = (matches.length
       ? matches.map(c => _pickRow(`selectCustomerFor('${pfx}',${c.id})`, `<span class="pick-num">${esc(c.number)}</span><span>${esc(c.name)}</span>`)).join('')
       : `<div class="pick-muted">${_t('Keine Treffer')}</div>`)
-      + _pickRow(`selectCustomerFreeFor('${pfx}',${qArg})`, `<span style="color:var(--t3)">✏ ${_t('"{q}" als Freitext verwenden', { q: esc(q) })}</span>`);
+      + _pickRow(`selectCustomerFreeFor('${pfx}',${qArg})`, `<span class="c-t3">✏ ${_t('"{q}" als Freitext verwenden', { q: esc(q) })}</span>`);
     res.style.display = 'block';
   }, 150);
 }
@@ -268,16 +268,17 @@ function _delOrderMsg(r) {
 function renderLineItems(items, orderId, discountPct) {
   const hasLineDiscount = items.some(i=>(i.discount_pct||0)>0);
   const showDiscount = hasLineDiscount || discountPct > 0;
-  if (!items.length) return `<div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Noch keine Positionen')}</div>`;
-  return `<div style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px">
-    <table style="width:100%">
+  if (!items.length) return `<div class="note">${_t('Noch keine Positionen')}</div>`;
+  return `<div class="bg-0 bd r-md mb-10">
+    <table class="w-full">
       <thead><tr>
-        <th style="text-align:left;padding:7px 8px;font-family:var(--mono);font-size:11px;color:var(--t3);border-bottom:1px solid var(--line)">${_t('Beschreibung')}</th>
-        <th style="text-align:right;padding:7px 8px;font-family:var(--mono);font-size:11px;color:var(--t3);border-bottom:1px solid var(--line);white-space:nowrap">${_t('Menge')}</th>
-        <th style="text-align:right;padding:7px 8px;font-family:var(--mono);font-size:11px;color:var(--t3);border-bottom:1px solid var(--line);white-space:nowrap">${_t('Preis')}</th>
-        ${showDiscount?`<th style="text-align:right;padding:7px 8px;font-family:var(--mono);font-size:11px;color:var(--t3);border-bottom:1px solid var(--line);white-space:nowrap">${_t('Rab.')}</th>`:''}
-        <th style="text-align:right;padding:7px 8px;font-family:var(--mono);font-size:11px;color:var(--t3);border-bottom:1px solid var(--line);white-space:nowrap">Total</th>
-        <th style="border-bottom:1px solid var(--line)"></th>
+        <th></th>
+        <th>${_t('Beschreibung')}</th>
+        <th class="ta-r">${_t('Menge')}</th>
+        <th class="ta-r">${_t('Preis')}</th>
+        ${showDiscount?`<th class="ta-r">${_t('Rab.')}</th>`:''}
+        <th class="ta-r">Total</th>
+        <th></th>
       </tr></thead>
       <tbody>
         ${items.map((i,idx)=>{
@@ -299,32 +300,32 @@ function renderLineItems(items, orderId, discountPct) {
           // Kommt der Preis aus dem Rechner? Sonst „manuell“ mit dem Vorschlag im Tooltip
           const ci = i.calc_info;
           const priceTag = ci?.suggested_price != null ? (Math.abs((i.unit_price || 0) - ci.suggested_price) < 0.005
-            ? `<span class="chip" style="font-size:10px;color:var(--green)" title="${_t('Preis aus dem Rechner')}">${_t('kalkuliert')}</span>`
-            : `<span class="chip" style="font-size:10px;color:var(--t3)" title="${_t('Vorschlag {price}', { price: fmtCHF(ci.suggested_price) })}">${_t('manuell')}</span>`) : '';
-          const costHint = mc ? `<div style="font-size:11px;margin-top:3px;color:var(--t3)">
-            ${_t('Herst./Stk.:')} <span style="font-family:var(--mono)">${fmtCHF(mc.total)}</span>${breakdown ? ` <span style="color:var(--t4)">(${breakdown})</span>` : ''}
-            ${i.quantity>1 ? ` · ${_t('Total:')} <span style="font-family:var(--mono)">${fmtCHF(costTotal)}</span>` : ''}
-            ${m ? ` · ${_t('Marge:')} <span style="font-family:var(--mono);font-weight:600;color:${_marginColor(m)}">${fmtCHF(m.margin * i.quantity)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</span>` : ''}
+            ? `<span class="chip fs-2xs c-green" title="${_t('Preis aus dem Rechner')}">${_t('kalkuliert')}</span>`
+            : `<span class="chip fs-2xs c-t3" title="${_t('Vorschlag {price}', { price: fmtCHF(ci.suggested_price) })}">${_t('manuell')}</span>`) : '';
+          const costHint = mc ? `<div class="fs-xs c-t3 mt-4">
+            ${_t('Herst./Stk.:')} <span class="mono">${fmtCHF(mc.total)}</span>${breakdown ? ` <span class="c-t4">(${breakdown})</span>` : ''}
+            ${i.quantity>1 ? ` · ${_t('Total:')} <span class="mono">${fmtCHF(costTotal)}</span>` : ''}
+            ${m ? ` · ${_t('Marge:')} <span class="mono fw-semi" style="color:${_marginColor(m)}">${fmtCHF(m.margin * i.quantity)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</span>` : ''}
             ${priceTag ? ' ' + priceTag : ''}${ci?.locked ? ` <span title="${_t('Kalkulation steht fest — Plan für die Nachkalkulation')}">🔒</span>` : ''}
           </div>` : '';
-          return `<tr style="border-bottom:1px solid var(--line)" onclick="openLineItemModal(${orderId},${i.id})">
+          return `<tr class="bd-b" onclick="openLineItemModal(${orderId},${i.id})">
             <td style="padding:3px 4px;width:28px" onclick="event.stopPropagation()">
-              <div style="display:flex;flex-direction:column;gap:1px">
-                <button class="btn btn-icon btn-ghost btn-sm" style="padding:0;height:14px;font-size:11px;opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'up')">▲</button>
-                <button class="btn btn-icon btn-ghost btn-sm" style="padding:0;height:14px;font-size:11px;opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'down')">▼</button>
+              <div class="flex col gap-2">
+                <button class="btn btn-icon btn-ghost btn-move" style="opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'up')">▲</button>
+                <button class="btn btn-icon btn-ghost btn-move" style="opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'down')">▼</button>
               </div>
             </td>
-            <td style="padding:7px 8px;font-size:13px;cursor:pointer">
+            <td class="fs-md pointer cell">
               ${esc(i.description)}
-              ${i.notes?`<div style="font-size:13px;color:var(--t3)">${esc(i.notes)}</div>`:''}
+              ${i.notes?`<div class="fs-md c-t3">${esc(i.notes)}</div>`:''}
               ${costHint}
             </td>
-            <td style="padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap">${i.quantity} ${_unit(i.unit)}</td>
-            <td style="padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap">${fmtCHF(i.unit_price)}</td>
-            ${showDiscount?`<td style="padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px;color:var(--amber)">${i.discount_pct||0}%</td>`:''}
-            <td style="padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px">${fmtCHF(lineTotal)}</td>
-            <td style="padding:7px 8px;white-space:nowrap">
-              ${i.item_id?`<button class="btn btn-ghost btn-sm" style="font-size:13px;padding:2px 6px;margin-right:2px" onclick="event.stopPropagation();openInventoryDeductModal(${i.id},${i.item_id},${i.quantity},'${orderId}')">📦</button>`:''}
+            <td class="fs-md mono ta-r nowrap cell">${i.quantity} ${_unit(i.unit)}</td>
+            <td class="fs-md mono ta-r nowrap cell">${fmtCHF(i.unit_price)}</td>
+            ${showDiscount?`<td class="fs-md mono ta-r c-amber cell">${i.discount_pct||0}%</td>`:''}
+            <td class="fs-md mono ta-r cell">${fmtCHF(lineTotal)}</td>
+            <td class="nowrap cell">
+              ${i.item_id?`<button class="btn btn-ghost btn-xs" style="margin-right:2px" onclick="event.stopPropagation();openInventoryDeductModal(${i.id},${i.item_id},${i.quantity},'${orderId}')">📦</button>`:''}
               <button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delLineItem(${i.id},${orderId})">✕</button>
             </td>
           </tr>`;
@@ -340,31 +341,31 @@ function renderLineItems(items, orderId, discountPct) {
 // Satz), in die Produktion geht sie nie. Abgehakt verschwindet sie aus dem Dashboard.
 function _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal) {
   const done = !!i.done_at;
-  const cell = 'padding:7px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap';
-  const muted = v => i.billable ? v : `<span style="color:var(--t4)">—</span>`;
-  return `<tr style="border-bottom:1px solid var(--line)" onclick="openDesignModal(${orderId},${i.id})">
+  const cell = 'padding:7px 8px;text-align:right;font-family:var(--mono);font-size:var(--fs-md);white-space:nowrap';
+  const muted = v => i.billable ? v : `<span class="c-t4">—</span>`;
+  return `<tr class="bd-b" onclick="openDesignModal(${orderId},${i.id})">
     <td style="padding:3px 4px;width:28px" onclick="event.stopPropagation()">
-      <div style="display:flex;flex-direction:column;gap:1px">
-        <button class="btn btn-icon btn-ghost btn-sm" style="padding:0;height:14px;font-size:11px;opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'up')">▲</button>
-        <button class="btn btn-icon btn-ghost btn-sm" style="padding:0;height:14px;font-size:11px;opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'down')">▼</button>
+      <div class="flex col gap-2">
+        <button class="btn btn-icon btn-ghost btn-move" style="opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'up')">▲</button>
+        <button class="btn btn-icon btn-ghost btn-move" style="opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'down')">▼</button>
       </div>
     </td>
-    <td class="design-pos${done ? ' done' : ''}" style="padding:7px 8px;font-size:13px;cursor:pointer">
-      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+    <td class="design-pos${done ? ' done' : ''} fs-md pointer" style="padding:7px 8px">
+      <div class="flex wrap items-c gap-8">
         <input type="checkbox" ${done ? 'checked' : ''} title="${done ? _t('Erledigt — klicken, um wieder zu öffnen') : _t('Als erledigt abhaken')}"
-          onclick="event.stopPropagation();_toggleDesignDone(${i.id},${orderId},this.checked)" style="width:15px;height:15px;cursor:pointer;accent-color:var(--green)">
-        <span class="chip" style="color:var(--purple);border-color:var(--purple)">📐 ${_t('Konstruktion')}</span>
+          onclick="event.stopPropagation();_toggleDesignDone(${i.id},${orderId},this.checked)" class="check" style="accent-color:var(--green)">
+        <span class="chip c-purple" style="border-color:var(--purple)">📐 ${_t('Konstruktion')}</span>
         <span class="design-title">${esc(i.description)}</span>
-        ${i.billable ? '' : `<span class="chip" style="color:var(--t3)" title="${_t('Nicht auf Angebot und Rechnung')}">${_t('nur intern')}</span>`}
+        ${i.billable ? '' : `<span class="chip c-t3" title="${_t('Nicht auf Angebot und Rechnung')}">${_t('nur intern')}</span>`}
       </div>
       ${i.brief ? `<div class="design-brief">${esc(i.brief)}</div>` : ''}
       ${_designSollIst(i, orderId)}
     </td>
     <td style="${cell}">${i.quantity} ${_unit(i.unit)}</td>
     <td style="${cell}">${muted(fmtCHF(i.unit_price))}</td>
-    ${showDiscount ? `<td style="${cell};color:var(--amber)">${muted((i.discount_pct||0) + '%')}</td>` : ''}
+    ${showDiscount ? `<td class="c-amber" style="${cell}">${muted((i.discount_pct||0) + '%')}</td>` : ''}
     <td style="${cell}">${muted(fmtCHF(lineTotal))}</td>
-    <td style="padding:7px 8px;white-space:nowrap">
+    <td class="nowrap cell">
       <button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delLineItem(${i.id},${orderId})">✕</button>
     </td>
   </tr>`;
@@ -374,7 +375,7 @@ function _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal) {
 // und gebuchte Stunden, Ist übernehmen bzw. zurück auf Soll
 function _designSollIst(i, orderId) {
   const l = i.design_link;
-  if (!l) return `<div class="design-si" style="color:var(--t4)">⏱ ${_t('Keine Zeit verknüpft — ✏ Bauteil oder Projekt wählen, um Soll und Ist zu vergleichen')}</div>`;
+  if (!l) return `<div class="design-si c-t4">⏱ ${_t('Keine Zeit verknüpft — ✏ Bauteil oder Projekt wählen, um Soll und Ist zu vergleichen')}</div>`;
   const soll = i.planned_hours ?? i.quantity, ist = l.hours || 0;
   const over = soll > 0 && ist > soll + 0.001;
   const pct = soll > 0 ? Math.min(100, Math.round(ist / soll * 100)) : 0;
@@ -384,9 +385,9 @@ function _designSollIst(i, orderId) {
   return `<div class="design-si">
     <span>⏱ ${_t('Zeit an')}</span>
     <span class="design-si-link" onclick="${stop}${open}" title="${l.type === 'item' ? _t('Item öffnen') : _t('Projekt öffnen')}">${
-      l.type === 'item' ? _itemChip(l.item_type, 14) : '📁'} <span style="font-family:var(--mono)">${esc(l.number)}</span> ${esc(l.name)}</span>
-    <span>· ${_t('Soll')} <strong style="font-family:var(--mono)">${_fmtDur(soll)}</strong></span>
-    <span>· ${_t('Ist')} <strong style="font-family:var(--mono);color:${over ? 'var(--amber)' : 'var(--green)'}">${_fmtDur(ist)}</strong></span>
+      l.type === 'item' ? _itemChip(l.item_type, 14) : '📁'} <span class="mono">${esc(l.number)}</span> ${esc(l.name)}</span>
+    <span>· ${_t('Soll')} <strong class="mono">${_fmtDur(soll)}</strong></span>
+    <span>· ${_t('Ist')} <strong class="mono" style="color:${over ? 'var(--amber)' : 'var(--green)'}">${_fmtDur(ist)}</strong></span>
     <span class="design-si-bar" title="${soll > 0 ? Math.round(ist / soll * 100) + '%' : ''}"><span style="width:${pct}%;background:${over ? 'var(--amber)' : 'var(--green)'}"></span></span>
     ${ist > 0 && diff ? `<button class="btn btn-ghost btn-sm" onclick="${stop}_designUseHours(${i.id},${orderId},'actual')" title="${_t('Stunden der Position auf das gebuchte Ist setzen — so kommt es auf die Rechnung')}">${_t('Ist übernehmen')}</button>` : ''}
     ${i.actual_taken_at && i.planned_hours != null ? `<button class="btn btn-ghost btn-sm" onclick="${stop}_designUseHours(${i.id},${orderId},'planned')" title="${_t('Wieder die offerierten Stunden verrechnen')}">${_t('Zurück auf Soll')}</button>` : ''}
@@ -434,7 +435,7 @@ async function openDesignModal(orderId, itemId) {
   const l = i ? i.design_link : o.project_id ? { type: 'project', id: o.project_id, number: o.project_number, name: o.project_name } : null;
   const rate = parseFloat(state.settings?.hourly_rate) || 0;
   const billable = i ? !!i.billable : true;
-  _showDynModal(`<div class="modal" style="max-width:560px">
+  _showDynModal(`<div class="modal">
     <div class="modal-head"><div class="modal-title">${i ? _t('Konstruktion bearbeiten') : _t('📐 Konstruktion hinzufügen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
     <div class="modal-body">
@@ -442,14 +443,14 @@ async function openDesignModal(orderId, itemId) {
         <input class="fi" id="dz-title" value="${esc(i?.description || '')}" placeholder="${_t('z.B. Konstruktion Bohrvorrichtung')}"></div></div>
       <div class="form-row"><div class="fg"><label class="fl">${_t('Was ist zu konstruieren?')}</label>
         <textarea class="ft" id="dz-brief" rows="7" placeholder="${_t('Anforderungen, Masse, Vorgaben des Kunden, offene Fragen …')}">${esc(i?.brief || '')}</textarea>
-        <div style="font-size:12px;color:var(--t3);margin-top:4px">${_t('Nur intern — erscheint nicht auf Angebot, Rechnung oder in der Produktion.')}</div></div></div>
+        <div class="fs-sm c-t3 mt-4">${_t('Nur intern — erscheint nicht auf Angebot, Rechnung oder in der Produktion.')}</div></div></div>
       <div class="form-row cols2">
         <div class="fg"><label class="fl">${i?.actual_taken_at ? _t('Stunden (verrechnet)') : _t('Stunden (geschätzt)')}</label>
           <input class="fi" id="dz-hours" type="number" step="0.25" min="0" value="${i ? i.quantity : ''}" placeholder="0">
-          ${i?.actual_taken_at && i.planned_hours != null ? `<div style="font-size:12px;color:var(--t3);margin-top:4px">${_t('Ist übernommen · offeriert (Soll): {time}', { time: _fmtDur(i.planned_hours) })}</div>` : ''}</div>
-        <div class="fg" style="display:flex;align-items:center;gap:8px;padding-top:20px">
-          <input type="checkbox" id="dz-billable" ${billable ? 'checked' : ''} onchange="document.getElementById('dz-rate-wrap').style.display=this.checked?'':'none'" style="width:16px;height:16px;cursor:pointer">
-          <label for="dz-billable" class="fl" style="cursor:pointer;margin:0">${_t('Verrechnen (auf Angebot und Rechnung)')}</label>
+          ${i?.actual_taken_at && i.planned_hours != null ? `<div class="fs-sm c-t3 mt-4">${_t('Ist übernommen · offeriert (Soll): {time}', { time: _fmtDur(i.planned_hours) })}</div>` : ''}</div>
+        <div class="fg flex items-c gap-8" style="padding-top:20px">
+          <input type="checkbox" id="dz-billable" ${billable ? 'checked' : ''} onchange="document.getElementById('dz-rate-wrap').style.display=this.checked?'':'none'" class="pointer" style="width:16px;height:16px">
+          <label for="dz-billable" class="fl pointer" style="margin:0">${_t('Verrechnen (auf Angebot und Rechnung)')}</label>
         </div>
       </div>
       <div class="form-row cols2" id="dz-rate-wrap" style="${billable ? '' : 'display:none'}">
@@ -457,7 +458,7 @@ async function openDesignModal(orderId, itemId) {
           <input class="fi" id="dz-rate" type="number" step="0.05" min="0" value="${i && i.billable ? i.unit_price : rate || ''}"></div>
       </div>
       <div class="form-row"><div class="fg"><label class="fl">${_t('Zeit gebucht an (für Soll/Ist)')}</label>
-        <div style="position:relative">
+        <div class="rel">
           <input class="fi" id="dz-link-search" placeholder="${_t('Bauteil, Baugruppe oder Projekt suchen…')}" oninput="_dzLinkSearch(this.value)" autocomplete="off">
           <div id="dz-link-results" class="pick-results" style="display:none"></div>
         </div>
@@ -466,7 +467,7 @@ async function openDesignModal(orderId, itemId) {
           <span id="dz-link-name"></span>
           <button type="button" class="btn btn-ghost btn-sm" onclick="_dzLinkSet(null,null,'')">✕</button>
         </div>
-        <div style="font-size:12px;color:var(--t3);margin-top:4px">${_t('Dort erfasst du deine Konstruktionszeit. Die Position zeigt sie als Ist neben den offerierten Stunden (Soll).')}</div>
+        <div class="fs-sm c-t3 mt-4">${_t('Dort erfasst du deine Konstruktionszeit. Die Position zeigt sie als Ist neben den offerierten Stunden (Soll).')}</div>
       </div></div>
     </div>
     <div class="modal-foot">
@@ -515,7 +516,7 @@ async function selectLinkedItem(itemId) {
   if (!item) return;
   set('li-linked-plm-id', item.id);
   const sel = document.getElementById('li-plm-selected');
-  document.getElementById('li-plm-badge').innerHTML = _itemChip(item.item_type, 15) + ' <span style="font-family:var(--mono)">' + esc(item.item_number) + '</span>';
+  document.getElementById('li-plm-badge').innerHTML = _itemChip(item.item_type, 15) + ' <span class="mono">' + esc(item.item_number) + '</span>';
   const dispWeight = item.effective_weight_g ?? item.weight_g;
   const extras = [];
   if (dispWeight != null) extras.push(`⚖ ${fmtN(dispWeight, 1)} g${item.effective_weight_g != null && item.weight_g == null ? ' ' + _t('(BOM)') : ''}`);
@@ -547,24 +548,24 @@ async function openBomImport(orderId) {
   if (!state.rawMaterials?.length) {
     state.rawMaterials = await api('/api/raw-materials').catch(() => []);
   }
-  _showDynModal(`<div class="modal" style="max-width:780px;width:96vw">
+  _showDynModal(`<div class="modal modal-lg">
     <div class="modal-head">
       <div class="modal-title">${_t('📦 Aus BOM kalkulieren')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
     </div>
     <div class="modal-body">
-      <div style="font-size:13px;color:var(--t3);margin-bottom:12px">
+      <div class="fs-md c-t3 mb-12">
         ${_t('Baugruppe wählen → alle BOM-Teile werden einzeln kalkuliert und als Positionen übernommen.')}
       </div>
-      <div style="position:relative;margin-bottom:14px">
+      <div class="rel mb-14">
         <input class="fi" id="bqm-search" placeholder="${_t('Baugruppe suchen (ASM)…')}" oninput="_bqmSearch(this.value)" autocomplete="off">
-        <div id="bqm-results" style="display:none;position:absolute;z-index:300;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:200px;overflow-y:auto"></div>
+        <div id="bqm-results" class="pick-results" style="display:none"></div>
       </div>
-      <div id="bqm-asm-badge" style="display:none;background:var(--bg3);border:1px solid var(--blue);border-radius:var(--r);padding:7px 12px;margin-bottom:14px;font-size:13px;align-items:center;gap:8px">
-        <span id="bqm-asm-label" style="font-family:var(--mono);color:var(--blue)"></span>
-        <span id="bqm-asm-name" style="flex:1"></span>
+      <div id="bqm-asm-badge" class="fs-md bg-3 r-md items-c gap-8 mb-14" style="display:none;border:1px solid var(--blue);padding:7px 12px">
+        <span id="bqm-asm-label" class="mono c-blue"></span>
+        <span id="bqm-asm-name" class="grow"></span>
       </div>
-      <div class="form-row" style="margin-bottom:12px">
+      <div class="form-row mb-12">
         <div class="fg"><label class="fl">${_t('Rohmaterial (für alle Teile, optional)')}</label>
           <select class="fs" id="bqm-rawmat" onchange="_bqmCalcAll()">
             <option value="">${_t('— kein Rohmaterial —')}</option>
@@ -573,9 +574,9 @@ async function openBomImport(orderId) {
         </div>
       </div>
       <div id="bqm-parts" style="display:none">
-        <div class="sep-label" style="margin-top:0">${_t('BOM-Teile')}</div>
-        <div id="bqm-parts-list" style="display:flex;flex-direction:column;gap:4px;max-height:340px;overflow-y:auto"></div>
-        <div id="bqm-total" style="margin-top:10px;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);font-size:13px"></div>
+        <div class="sep-label mt-0">${_t('BOM-Teile')}</div>
+        <div id="bqm-parts-list" class="flex col scroll-y gap-4" style="max-height:340px"></div>
+        <div id="bqm-total" class="fs-md mt-10 box"></div>
       </div>
     </div>
     <div class="modal-foot">
@@ -594,9 +595,9 @@ async function _bqmSelectAsm(itemId) {
   document.getElementById('bqm-results').style.display = 'none';
   document.getElementById('bqm-search').value = '';
   document.getElementById('bqm-parts').style.display = 'block';
-  document.getElementById('bqm-parts-list').innerHTML = '<div style="color:var(--t3);font-size:13px">' + _t('Lade BOM…') + '</div>';
+  document.getElementById('bqm-parts-list').innerHTML = '<div class="fs-md c-t3">' + _t('Lade BOM…') + '</div>';
   const item = await api('/api/items/' + itemId).catch(() => null);
-  if (!item) { document.getElementById('bqm-parts-list').innerHTML = '<div style="color:var(--red);font-size:13px">' + _t('Fehler beim Laden') + '</div>'; return; }
+  if (!item) { document.getElementById('bqm-parts-list').innerHTML = '<div class="fs-md c-red">' + _t('Fehler beim Laden') + '</div>'; return; }
   const badge = document.getElementById('bqm-asm-badge');
   document.getElementById('bqm-asm-label').textContent = item.item_number;
   document.getElementById('bqm-asm-name').textContent = item.name;
@@ -604,7 +605,7 @@ async function _bqmSelectAsm(itemId) {
 
   const bom = await api(`/api/items/${item.id}/bom-for-quote`);
   if (!bom.length) {
-    document.getElementById('bqm-parts-list').innerHTML = '<div style="color:var(--amber);font-size:13px">' + _t('⚠ Keine BOM-Teile gefunden') + '</div>';
+    document.getElementById('bqm-parts-list').innerHTML = '<div class="fs-md c-amber">' + _t('⚠ Keine BOM-Teile gefunden') + '</div>';
     return;
   }
   _bomQItems = bom;
@@ -616,20 +617,20 @@ async function _bqmSelectAsm(itemId) {
 function _bqmRenderParts() {
   const list = document.getElementById('bqm-parts-list');
   list.innerHTML = _bomQItems.map((b, i) => `
-    <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+    <div class="box">
+      <div class="flex items-c gap-8 mb-6">
         <span>${_itemChip(b.item_type, 15)}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(b.item_number)}</span>
-        <span style="flex:1;font-size:13px">${esc(b.name)}</span>
-        <span style="font-size:11px;color:var(--t4);font-family:var(--mono)">${fmtN(b.quantity,0)} ${_unit(b.unit)}</span>
-        ${b.weight_g!=null ? `<span style="font-size:11px;color:var(--t4)">⚖ ${fmtN(b.weight_g,1)}g</span>` : ''}
+        <span class="fs-md mono c-blue">${esc(b.item_number)}</span>
+        <span class="fs-md grow">${esc(b.name)}</span>
+        <span class="fs-xs mono c-t4">${fmtN(b.quantity,0)} ${_unit(b.unit)}</span>
+        ${b.weight_g!=null ? `<span class="fs-xs c-t4">⚖ ${fmtN(b.weight_g,1)}g</span>` : ''}
       </div>
-      <div style="display:flex;align-items:center;gap:8px">
-        <label style="font-size:11px;color:var(--t4);flex-shrink:0">${_t('Arbeitszeit/Stk (h):')}</label>
+      <div class="flex items-c gap-8">
+        <label class="fs-xs c-t4 shrink-0">${_t('Arbeitszeit/Stk (h):')}</label>
         <input type="number" id="bqm-h-${i}" value="" min="0" step="0.25" placeholder="0"
-          style="width:70px;font-size:13px;background:var(--bg3);border:1px solid var(--line);border-radius:var(--r-xs);padding:2px 6px"
+          class="fi-sm r-xs" style="width:70px"
           oninput="_bqmCalcAll()">
-        <span id="bqm-cost-${i}" style="font-size:13px;font-family:var(--mono);color:var(--t3);margin-left:auto"></span>
+        <span id="bqm-cost-${i}" class="fs-md mono c-t3 ml-auto"></span>
       </div>
     </div>`).join('');
 }
@@ -655,17 +656,17 @@ async function _bqmCalcAll() {
     priceTotal += b._calcPrice * qty;
     const el = document.getElementById(`bqm-cost-${i}`);
     if (el) el.innerHTML = c.result.per_piece > 0
-      ? `<span title="${_t('Herstellkosten / Stk')}">${fmtCHF(c.result.per_piece)}</span> → <strong style="color:var(--blue)" title="${_t('Vorschlag / Stk')}">${fmtCHF(b._calcPrice)}</strong>${qty > 1 ? ` × ${fmtN(qty, 0)}` : ''}`
+      ? `<span title="${_t('Herstellkosten / Stk')}">${fmtCHF(c.result.per_piece)}</span> → <strong class="c-blue" title="${_t('Vorschlag / Stk')}">${fmtCHF(b._calcPrice)}</strong>${qty > 1 ? ` × ${fmtN(qty, 0)}` : ''}`
       : '—';
   });
   const tot = document.getElementById('bqm-total');
-  if (tot) tot.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
-    <span style="color:var(--t3)">${_t('Herstellkosten (alle Teile):')}</span>
-    <span style="font-family:var(--mono)">${fmtCHF(costTotal)}</span>
+  if (tot) tot.innerHTML = `<div class="flex items-c jc-between">
+    <span class="c-t3">${_t('Herstellkosten (alle Teile):')}</span>
+    <span class="mono">${fmtCHF(costTotal)}</span>
   </div>
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
-    <span style="color:var(--t3)">${_t('Angebotspreis (Aufschlag {pct} %):', { pct: fmtN(r.params.markup_pct, 0) })}</span>
-    <strong style="font-family:var(--mono);font-size:15px;color:var(--blue)">${fmtCHF(priceTotal)}</strong>
+  <div class="flex items-c jc-between mt-4">
+    <span class="c-t3">${_t('Angebotspreis (Aufschlag {pct} %):', { pct: fmtN(r.params.markup_pct, 0) })}</span>
+    <strong class="mono c-blue fs-base">${fmtCHF(priceTotal)}</strong>
   </div>`;
 }
 
@@ -789,31 +790,31 @@ function _liCalcHtml(c, params, pos, orderDiscPct = 0, opt = {}) {
   if (!rows.length && !warns.length) return '';
   const per = res.per_piece || 0;
   const m = _liMargin(pos.unit_price, pos.discount_pct, per, orderDiscPct);
-  const line = (l, v, d) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-      <span style="color:var(--t4)">${l}${d ? ` <span style="font-size:11px">(${d})</span>` : ''}</span>
-      <span style="font-family:var(--mono)">${fmtCHF(v)}</span></div>`;
+  const line = (l, v, d) => `<div class="flex items-b jc-between gap-8">
+      <span class="c-t4">${l}${d ? ` <span class="fs-xs">(${d})</span>` : ''}</span>
+      <span class="mono">${fmtCHF(v)}</span></div>`;
   const price = parseFloat(pos.unit_price);
   const itemPrice = c.item_price;
-  return `<div style="display:flex;flex-direction:column;gap:4px">
-    ${c.locked ? `<div style="font-size:12px;color:var(--t3);padding-bottom:4px">🔒 ${_t('Kalkulation vom {date} steht fest — sie ist der Plan für die Nachkalkulation.', { date: fmtD(String(c.calc?.created_at || '').slice(0, 10)) })}</div>` : ''}
+  return `<div class="flex col gap-4">
+    ${c.locked ? `<div class="fs-sm c-t3" style="padding-bottom:4px">🔒 ${_t('Kalkulation vom {date} steht fest — sie ist der Plan für die Nachkalkulation.', { date: fmtD(String(c.calc?.created_at || '').slice(0, 10)) })}</div>` : ''}
     ${rows.map(r => line(r.label, r.val, r.detail)).join('')}
-    ${warns.map(w => `<div style="font-size:11px;color:var(--amber)">⚠ ${w}</div>`).join('')}
-    ${per > 0 ? `<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line2);padding-top:6px;margin-top:2px;gap:8px">
-      <span style="color:var(--t3)">${_t('Herstellkosten / Stk')}${qty > 1 ? ` (× ${fmtN(qty, 0)} = ${_t('{price} total', { price: fmtCHF(res.total) })})` : ''}</span>
-      <strong style="font-family:var(--mono)">${fmtCHF(per)}</strong></div>` : ''}
-    ${c.suggested_price != null ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span style="color:var(--t3)">${_t('Vorschlag / Stk')} <span style="font-size:11px;color:var(--t4)">(${_t('Aufschlag {pct} %', { pct: fmtN(I.markup_pct, 0) })}${(pos.discount_pct || orderDiscPct) ? ' · ' + _t('Rabatt eingerechnet') : ''})</span></span>
-      <div style="display:flex;align-items:center;gap:8px">
-        <strong style="font-family:var(--mono);color:var(--blue)">${fmtCHF(c.suggested_price)}</strong>
-        ${Math.abs(price - c.suggested_price) >= 0.005 || !Number.isFinite(price) ? `<button class="btn btn-primary btn-sm" onclick="set('${priceId}','${c.suggested_price.toFixed(2)}');${recalc}">${_t('Übernehmen')}</button>` : `<span style="font-size:12px;color:var(--green)">✓</span>`}
+    ${warns.map(w => `<div class="fs-xs c-amber">⚠ ${w}</div>`).join('')}
+    ${per > 0 ? `<div class="flex items-b jc-between gap-8 mt-2" style="border-top:1px solid var(--line2);padding-top:6px">
+      <span class="c-t3">${_t('Herstellkosten / Stk')}${qty > 1 ? ` (× ${fmtN(qty, 0)} = ${_t('{price} total', { price: fmtCHF(res.total) })})` : ''}</span>
+      <strong class="mono">${fmtCHF(per)}</strong></div>` : ''}
+    ${c.suggested_price != null ? `<div class="flex items-c jc-between gap-8">
+      <span class="c-t3">${_t('Vorschlag / Stk')} <span class="fs-xs c-t4">(${_t('Aufschlag {pct} %', { pct: fmtN(I.markup_pct, 0) })}${(pos.discount_pct || orderDiscPct) ? ' · ' + _t('Rabatt eingerechnet') : ''})</span></span>
+      <div class="flex items-c gap-8">
+        <strong class="mono c-blue">${fmtCHF(c.suggested_price)}</strong>
+        ${Math.abs(price - c.suggested_price) >= 0.005 || !Number.isFinite(price) ? `<button class="btn btn-primary btn-sm" onclick="set('${priceId}','${c.suggested_price.toFixed(2)}');${recalc}">${_t('Übernehmen')}</button>` : `<span class="fs-sm c-green">✓</span>`}
       </div></div>` : ''}
-    ${m ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-      <span style="color:var(--t3)">${_t('Marge / Stk')}${qty > 1 ? ` (× ${fmtN(qty, 0)} = ${_t('{price} total', { price: fmtCHF(m.margin * qty) })})` : ''}</span>
-      <strong style="font-family:var(--mono);color:${_marginColor(m)}">${fmtCHF(m.margin)}${m.pct != null ? ` (${m.pct.toFixed(0)} %)` : ''}</strong></div>` : ''}
-    ${pos.item_id && opt.itemRow !== false ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line2);padding-top:6px;margin-top:2px">
-      <span style="color:var(--t3)">${_t('Artikelpreis')}: <span style="font-family:var(--mono)">${itemPrice != null ? fmtCHF(itemPrice) : '—'}</span></span>
-      ${Number.isFinite(price) && price > 0 && (itemPrice == null || Math.abs(itemPrice - price) >= 0.005) ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
-        <input type="checkbox" id="li-save-item-price" style="width:14px;height:14px"> ${_t('Preis als Artikelpreis speichern')}</label>` : ''}
+    ${m ? `<div class="flex items-b jc-between gap-8">
+      <span class="c-t3">${_t('Marge / Stk')}${qty > 1 ? ` (× ${fmtN(qty, 0)} = ${_t('{price} total', { price: fmtCHF(m.margin * qty) })})` : ''}</span>
+      <strong class="mono" style="color:${_marginColor(m)}">${fmtCHF(m.margin)}${m.pct != null ? ` (${m.pct.toFixed(0)} %)` : ''}</strong></div>` : ''}
+    ${pos.item_id && opt.itemRow !== false ? `<div class="flex items-c jc-between gap-8 mt-2" style="border-top:1px solid var(--line2);padding-top:6px">
+      <span class="c-t3">${_t('Artikelpreis')}: <span class="mono">${itemPrice != null ? fmtCHF(itemPrice) : '—'}</span></span>
+      ${Number.isFinite(price) && price > 0 && (itemPrice == null || Math.abs(itemPrice - price) >= 0.005) ? `<label class="fs-sm flex items-c pointer gap-6">
+        <input type="checkbox" id="li-save-item-price" class="check"> ${_t('Preis als Artikelpreis speichern')}</label>` : ''}
     </div>` : ''}
   </div>`;
 }
@@ -875,7 +876,7 @@ function openLineItemModal(orderId, itemId) {
     document.getElementById('li-unit').value = li.unit||'pcs';
     if (li.item_id && li.item_number) {
       set('li-linked-plm-id', li.item_id);
-      document.getElementById('li-plm-badge').innerHTML = _itemChip(li.item_type, 18) + ' <span style="font-family:var(--mono)">' + esc(li.item_number) + '</span>';
+      document.getElementById('li-plm-badge').innerHTML = _itemChip(li.item_type, 18) + ' <span class="mono">' + esc(li.item_number) + '</span>';
       document.getElementById('li-plm-name').textContent = li.description;
       _liShowLinked(true);
     } else {

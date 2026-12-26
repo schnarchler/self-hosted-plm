@@ -35,7 +35,7 @@ async function renderInventory() {
     return renderRawMaterials();
   }
   if (!items.length) {
-    setLeftBody(`<div class="empty"><div class="empty-icon">📦</div><div class="empty-text">${_t('Noch keine Lagerartikel')}</div><div style="margin-top:10px"><button class="btn btn-primary" onclick="openInventoryModal()">${_t('Ersten Artikel anlegen')}</button></div></div>`);
+    setLeftBody(`<div class="empty"><div class="empty-icon">📦</div><div class="empty-text">${_t('Noch keine Lagerartikel')}</div><div class="mt-10"><button class="btn btn-primary" onclick="openInventoryModal()">${_t('Ersten Artikel anlegen')}</button></div></div>`);
     return;
   }
   _invRenderTable(items);
@@ -61,14 +61,14 @@ function _invRenderTable(items) {
 
   const critical = items.filter(i => _invStockState(i) === 'critical').length;
   const warn = items.filter(i => _invStockState(i) === 'warn').length;
-  const banner = (critical || warn) ? `<div style="background:rgba(255,142,142,.10);border:1px solid rgba(255,142,142,.30);border-radius:var(--r);padding:8px 12px;margin-bottom:12px;font-size:13px;display:flex;gap:12px">
-    ${critical?`<span style="color:var(--red)">● ${_t('{n} unter Mindestbestand', { n: critical })}</span>`:''}
-    ${warn?`<span style="color:var(--amber)">● ${_t('{n} auf Mindestbestand', { n: warn })}</span>`:''}
+  const banner = (critical || warn) ? `<div class="fs-md r-md flex gap-12 mb-12" style="background:var(--red-soft);border:1px solid var(--red-line);padding:8px 12px">
+    ${critical?`<span class="c-red">● ${_t('{n} unter Mindestbestand', { n: critical })}</span>`:''}
+    ${warn?`<span class="c-amber">● ${_t('{n} auf Mindestbestand', { n: warn })}</span>`:''}
   </div>` : '';
 
   const th = (c, label) => {
     const active = col === c;
-    return `<th style="cursor:pointer;user-select:none;white-space:nowrap${active?';color:var(--blue)':''}" onclick="_invSetSort('${c}')">${label}${active?(dir===1?' ▲':' ▼'):''}</th>`;
+    return `<th class="pointer" style="user-select:none;white-space:nowrap${active?';color:var(--blue)':''}" onclick="_invSetSort('${c}')">${label}${active?(dir===1?' ▲':' ▼'):''}</th>`;
   };
 
   const rows = Object.entries(byCategory).map(([cat, catItems]) => {
@@ -90,24 +90,24 @@ function _invRenderTable(items) {
         const stockIcon = state==='critical'?' ⚠':'';
         const borderBottom = isMulti && !isLast ? 'border-bottom:1px solid var(--bg3)' : '';
         const nameTd = isFirst
-          ? `<td style="font-weight:500;vertical-align:top;padding-top:8px" rowspan="${group.items.length}">${esc(i.name)}${isMulti?` <span style="font-size:11px;color:var(--t3);font-weight:400">${group.items.length}×</span>`:''}</td>`
+          ? `<td class="fw-medium" style="vertical-align:top;padding-top:8px" rowspan="${group.items.length}">${esc(i.name)}${isMulti?` <span class="fs-xs fw-normal c-t3">${group.items.length}×</span>`:''}</td>`
           : '';
         const colorTd = isMulti
-          ? `<td style="color:var(--t2);font-size:13px;${borderBottom}">${esc(i.color||'—')}</td>
-             <td style="color:var(--t2);font-size:13px;${borderBottom}">${esc(i.material||'—')}</td>`
-          : `<td style="color:var(--t2);font-size:13px">${esc(i.color||'—')}</td>
-             <td style="color:var(--t2);font-size:13px">${esc(i.material||'—')}</td>`;
+          ? `<td class="c-t2 fs-md" style="${borderBottom}">${esc(i.color||'—')}</td>
+             <td class="c-t2 fs-md" style="${borderBottom}">${esc(i.material||'—')}</td>`
+          : `<td class="fs-md c-t2">${esc(i.color||'—')}</td>
+             <td class="fs-md c-t2">${esc(i.material||'—')}</td>`;
         const planned = i.planned_qty || 0;
         const plannedTd = planned > 0
-          ? `<td style="font-family:var(--mono);font-size:13px;color:var(--amber);${isMulti&&!isLast?borderBottom:''}">${fmtN(planned,0)} ${_unit(i.unit)}</td>`
-          : `<td style="font-family:var(--mono);font-size:13px;color:var(--t4);${isMulti&&!isLast?borderBottom:''}">—</td>`;
-        return `<tr data-id="${i.id}" onclick="openInventoryDetail(${i.id})" style="cursor:pointer">
+          ? `<td class="mono fs-md c-amber" style="${isMulti&&!isLast?borderBottom:''}">${fmtN(planned,0)} ${_unit(i.unit)}</td>`
+          : `<td class="mono fs-md c-t4" style="${isMulti&&!isLast?borderBottom:''}">—</td>`;
+        return `<tr data-id="${i.id}" onclick="openInventoryDetail(${i.id})" class="pointer">
           ${nameTd}
           ${colorTd}
-          <td style="font-family:var(--mono);font-size:13px;color:${stockColor};font-weight:${state!=='ok'?600:400};${isMulti&&!isLast?borderBottom:''}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</td>
+          <td class="mono fs-md" style="color:${stockColor};font-weight:${state!=='ok'?600:400};${isMulti&&!isLast?borderBottom:''}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</td>
           ${plannedTd}
-          <td style="font-family:var(--mono);font-size:13px;color:var(--t3);${isMulti&&!isLast?borderBottom:''}">${i.min_qty>0?fmtN(i.min_qty,2)+' '+_unit(i.unit):'—'}</td>
-          <td style="display:flex;gap:4px;${isMulti&&!isLast?borderBottom:''}">
+          <td class="mono fs-md c-t3" style="${isMulti&&!isLast?borderBottom:''}">${i.min_qty>0?fmtN(i.min_qty,2)+' '+_unit(i.unit):'—'}</td>
+          <td class="flex gap-4" style="${isMulti&&!isLast?borderBottom:''}">
             <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMovementModal(${i.id},'in')">＋</button>
             <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMovementModal(${i.id},'out')">－</button>
             <button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delInventoryItem(${i.id})">✕</button>
@@ -116,7 +116,7 @@ function _invRenderTable(items) {
       }).join('');
     }).join('');
 
-    return `<tr style="background:var(--bg0)"><td colspan="6" style="font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--t3);padding:6px 10px">${esc(_invCat(cat))}</td></tr>
+    return `<tr class="bg-0"><td colspan="7" class="caps cell">${esc(_invCat(cat))}</td></tr>
     ${itemRows}`;
   }).join('');
 
@@ -141,21 +141,21 @@ async function openInventoryDetail(id) {
   document.getElementById('dp-tabs').innerHTML = `<button class="tab active" onclick="switchTab(this,'inv-info')">${_t('Details')}</button>`;
   document.getElementById('dp-body').innerHTML = `
     <div id="inv-info">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;margin-bottom:12px">
+      <div class="fs-md grid gap-8 mb-12" style="grid-template-columns:1fr 1fr">
         <div><div class="ps-label">${_t('Kategorie')}</div>${esc(_invCat(item.category))}</div>
         ${item.color?`<div><div class="ps-label">${_t('Farbe')}</div>${esc(item.color)}</div>`:''}
         ${item.material?`<div><div class="ps-label">${_t('Material')}</div>${esc(item.material)}</div>`:''}
-        ${item.rm_name?`<div><div class="ps-label">${_t('Rohmaterial')}</div><span style="color:var(--blue);cursor:pointer" onclick="gotoView('rawmaterials').then(()=>openRawMatDetail(${item.raw_material_id}))" title="${_t('Rohmaterial öffnen')}">🧵 ${esc(item.rm_name)}</span>${item.lot_number ? ` <span style="font-family:var(--mono);font-size:12px;color:var(--t3)">· ${_t('Lot')} ${esc(item.lot_number)}</span>` : ''}</div>`:''}
-        <div><div class="ps-label">${_t('Bestand')}</div><span style="font-family:var(--mono);font-weight:600;color:${stockColor}">${fmtN(item.stock_qty,2)} ${_unit(item.unit)}${stockIcon}</span></div>
+        ${item.rm_name?`<div><div class="ps-label">${_t('Rohmaterial')}</div><span class="c-blue pointer" onclick="gotoView('rawmaterials').then(()=>openRawMatDetail(${item.raw_material_id}))" title="${_t('Rohmaterial öffnen')}">🧵 ${esc(item.rm_name)}</span>${item.lot_number ? ` <span class="fs-sm mono c-t3">· ${_t('Lot')} ${esc(item.lot_number)}</span>` : ''}</div>`:''}
+        <div><div class="ps-label">${_t('Bestand')}</div><span class="mono fw-semi" style="color:${stockColor}">${fmtN(item.stock_qty,2)} ${_unit(item.unit)}${stockIcon}</span></div>
         <div><div class="ps-label">${_t('Mindestbestand')}</div>${item.min_qty>0?fmtN(item.min_qty,2)+' '+_unit(item.unit):'—'}</div>
-        ${item.unit_cost!=null?`<div><div class="ps-label">${_t('Wert / Einheit')}</div><span style="font-family:var(--mono)">${fmtCHF(item.unit_cost)}</span>
-          <span style="font-size:12px;color:var(--t3)">${item.cost_source === 'calc' ? _t('Herstellkosten') : _t('Einstandspreis')}</span></div>`:''}
-        ${item.linked_item_number?`<div style="grid-column:span 2"><div class="ps-label">${_t('PLM-Teil')}</div>
-          <span style="font-family:var(--mono);font-size:13px;color:var(--blue);cursor:pointer" onclick="gotoPlmItem(${item.item_id})">${esc(item.linked_item_number)} – ${esc(item.linked_item_name||'')}</span>
+        ${item.unit_cost!=null?`<div><div class="ps-label">${_t('Wert / Einheit')}</div><span class="mono">${fmtCHF(item.unit_cost)}</span>
+          <span class="fs-sm c-t3">${item.cost_source === 'calc' ? _t('Herstellkosten') : _t('Einstandspreis')}</span></div>`:''}
+        ${item.linked_item_number?`<div class="span-2"><div class="ps-label">${_t('PLM-Teil')}</div>
+          <span class="fs-md mono c-blue pointer" onclick="gotoPlmItem(${item.item_id})">${esc(item.linked_item_number)} – ${esc(item.linked_item_name||'')}</span>
         </div>`:''}
-        ${item.notes?`<div style="grid-column:span 2"><div class="ps-label">${_t('Notizen')}</div><span style="color:var(--t2)">${esc(item.notes)}</span></div>`:''}
+        ${item.notes?`<div class="span-2"><div class="ps-label">${_t('Notizen')}</div><span class="c-t2">${esc(item.notes)}</span></div>`:''}
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">
+      <div class="flex wrap gap-6 mb-16">
         <button class="btn btn-primary btn-sm" onclick="openMovementModal(${id},'in')">${_t('+ Zugang')}</button>
         <button class="btn btn-amber btn-sm" onclick="openMovementModal(${id},'out')">${_t('− Abgang')}</button>
         <button class="btn btn-ghost btn-sm" onclick="reorderArticles([{kind:'inv',id:${id}}])" title="${_t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung')}">${_t('🛒 Nachbestellen')}</button>
@@ -166,13 +166,13 @@ async function openInventoryDetail(id) {
       ${item.movements?.length ? `<div class="tbl-wrap"><table>
         <thead><tr><th>${_t('Datum')}</th><th>${_t('Typ')}</th><th>${_t('Menge')}</th><th>${_t('Referenz')}</th><th>${_t('Notiz')}</th></tr></thead>
         <tbody>${item.movements.map(m => `<tr>
-          <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtDT(m.created_at,'')}</td>
-          <td><span style="font-size:13px;padding:1px 6px;border-radius:10px;background:${m.qty>0?'rgba(110,222,156,.15)':'rgba(255,142,142,.15)'};color:${m.qty>0?'var(--green)':'var(--red)'}">${m.type==='adjust'?_t('Korrektur'):m.qty>0?_t('Zugang'):_t('Abgang')}</span></td>
-          <td style="font-family:var(--mono);font-size:13px;font-weight:600;color:${m.qty>0?'var(--green)':'var(--red)'}">${m.qty>0?'+':''}${fmtN(m.qty,2)} ${_unit(item.unit)}</td>
-          <td style="color:var(--t3);font-size:13px">${esc(m.reference||'—')}</td>
-          <td style="color:var(--t3);font-size:13px">${esc(m.notes||'')}</td>
+          <td class="fs-md mono c-t3">${fmtDT(m.created_at,'')}</td>
+          <td><span class="tag pill fs-md" style="background:${m.qty>0?'var(--green-soft)':'var(--red-soft)'};color:${m.qty>0?'var(--green)':'var(--red)'}">${m.type==='adjust'?_t('Korrektur'):m.qty>0?_t('Zugang'):_t('Abgang')}</span></td>
+          <td class="mono fs-md fw-semi" style="color:${m.qty>0?'var(--green)':'var(--red)'}">${m.qty>0?'+':''}${fmtN(m.qty,2)} ${_unit(item.unit)}</td>
+          <td class="fs-md c-t3">${esc(m.reference||'—')}</td>
+          <td class="fs-md c-t3">${esc(m.notes||'')}</td>
         </tr>`).join('')}</tbody>
-      </table></div>` : '<div style="color:var(--t3);font-size:13px">' + _t('Noch keine Bewegungen') + '</div>'}
+      </table></div>` : '<div class="fs-md c-t3">' + _t('Noch keine Bewegungen') + '</div>'}
     </div>`;
   _markActiveRow(id);
   showDetail();
@@ -181,17 +181,17 @@ async function openInventoryDetail(id) {
 async function openInventoryModal(id) {
   const item = id ? await api(`/api/inventory/${id}`) : null;
   const rawMats = state.rawMaterials = await api('/api/raw-materials').catch(() => state.rawMaterials || []);
-  _showDynModal(`<div class="modal" style="max-width:480px">
+  _showDynModal(`<div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">${item ? _t('Artikel bearbeiten') : _t('Neuer Lagerartikel')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+    <div class="modal-body flex col gap-10">
       <div class="fg"><label class="fl">${_t('Verknüpftes PLM-Teil')}</label>
-        <div style="position:relative">
+        <div class="rel">
           <input id="inv-plm-search" class="fi" placeholder="${_t('Teil suchen…')}" autocomplete="off"
             oninput="searchInvPlmItem(this.value)"
             value="${item?.linked_item_number ? item.linked_item_number+' – '+esc(item.linked_item_name||'') : ''}">
           <input type="hidden" id="inv-item-id" value="${item?.item_id||''}">
-          <div id="inv-plm-results" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--bg1);border:1px solid var(--line);border-radius:var(--r);z-index:200;max-height:160px;overflow-y:auto"></div>
+          <div id="inv-plm-results" class="bg-1 bd r-md abs scroll-y" style="display:none;top:100%;left:0;right:0;z-index:200;max-height:160px"></div>
         </div>
       </div>
       <div class="fg"><label class="fl">${_t('Name *')}</label><input id="inv-name" class="fi" value="${esc(item?.name||'')}"></div>
@@ -306,10 +306,10 @@ async function _orderRefDatalist(listId) {
 
 async function openMovementModal(itemId, defaultType) {
   const refList = await _orderRefDatalist('mov-ref-orders');
-  _showDynModal(`<div class="modal" style="max-width:360px">
+  _showDynModal(`<div class="modal modal-xs">
     <div class="modal-head"><div class="modal-title">${_t('Lagerbewegung')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+    <div class="modal-body flex col gap-10">
       <div class="fg"><label class="fl">${_t('Typ')}</label>
         <select id="mov-type" class="fi" onchange="document.getElementById('mov-qty-label').textContent=this.value==='adjust'?'Neuer Bestand':'Menge'">
           <option value="in"${defaultType==='in'?' selected':''}>${_t('Zugang (+)')}</option>
@@ -371,10 +371,10 @@ async function openInventoryDeductModal(orderItemId, plmItemId, qty, orderId) {
     return `<option value="${i.id}" data-stock="${i.stock_qty}" data-planned="${i.planned_qty||0}" data-unit="${esc(i.unit || 'pcs')}">${esc(i.name)}${variantLabel ? ` (${esc(variantLabel)})` : ''} — ${fmtN(i.stock_qty,2)} ${esc(_unit(i.unit))}</option>`;
   }).join('');
 
-  _showDynModal(`<div class="modal" style="max-width:420px">
+  _showDynModal(`<div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">${_t('Lager abbuchen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+    <div class="modal-body flex col gap-10">
       ${invItems.length > 1 ? `<div class="fg"><label class="fl">${_t('Lagerartikel')}</label>
         <select id="ded-inv-id" class="fi" onchange="_dedUpdateStock(this,${qty})">${options}</select></div>`
         : `<input type="hidden" id="ded-inv-id" value="${first.id}">`}
@@ -383,10 +383,10 @@ async function openInventoryDeductModal(orderItemId, plmItemId, qty, orderId) {
         <input id="ded-qty" type="number" min="0.01" step="0.01" class="fi" value="${qty}" oninput="_dedCheckQty(this)"></div>
       <div class="fg"><label class="fl">${_t('Referenz')}</label>
         <input id="ded-ref" class="fi" list="ded-ref-orders" value="${esc(refDefault)}" placeholder="${_t('Freitext oder Auftrag wählen')}">${refList}</div>
-      ${canSkip ? `<label id="ded-skip-row" style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r)">
-        <input type="checkbox" id="ded-skip-prod" checked style="width:15px;height:15px;margin-top:1px;accent-color:var(--blue);flex-shrink:0">
-        <div><div style="font-size:13px;font-weight:500;color:var(--t1)">${_t('Produktion überspringen')}</div>
-          <div id="ded-skip-hint" style="font-size:12px;color:var(--t3);margin-top:2px">${_t('Die Teile liegen fertig im Lager: Die Position steht gleich auf „Hergestellt“ und kann geliefert werden.')}</div></div>
+      ${canSkip ? `<label id="ded-skip-row" class="flex items-s pointer gap-10 box">
+        <input type="checkbox" id="ded-skip-prod" checked class="check mt-2">
+        <div><div class="fs-md fw-medium c-t1">${_t('Produktion überspringen')}</div>
+          <div id="ded-skip-hint" class="fs-sm c-t3 mt-2">${_t('Die Teile liegen fertig im Lager: Die Position steht gleich auf „Hergestellt“ und kann geliefert werden.')}</div></div>
       </label>` : ''}
     </div>
     <div class="modal-foot">
@@ -436,7 +436,7 @@ function _dedStockHtmlInline(inv, reqQty) {
   const color = inv.stock_qty <= 0 ? 'var(--red)' : !enough ? 'var(--red)' : avail < reqQty ? 'var(--amber)' : 'var(--green)';
   const bg = inv.stock_qty <= 0 || !enough ? 'var(--red-soft)' : avail < reqQty ? 'var(--amber-soft)' : 'var(--green-soft)';
   const border = inv.stock_qty <= 0 || !enough ? 'var(--red-line)' : avail < reqQty ? 'var(--amber-line)' : 'var(--green-line)';
-  return `<div style="font-size:13px;padding:7px 10px;border-radius:var(--r-sm);background:${bg};border:1px solid ${border};color:${color}">
+  return `<div class="fs-md r-sm" style="padding:7px 10px;background:${bg};border:1px solid ${border};color:${color}">
     <b>${_t('Bestand:')} ${fmtN(inv.stock_qty,2)} ${_unit(inv.unit)}</b>`
     + (planned > 0 ? ` · ${_t('{n} geplant', { n: fmtN(planned,0) })} · <b>${_t('Verfügbar:')} ${fmtN(avail,2)} ${_unit(inv.unit)}</b>` : '')
     + (!enough ? ` — <b>${_t('Zu wenig Bestand!')}</b>` : '')
@@ -494,18 +494,18 @@ let _rmQ = '';
 function _rmSetSearch(v) { _rmQ = v; _renderRawMaterialsTable(); }
 async function renderRawMaterials() {
   setLeftHeader(_t('Lager'), `
-    <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
-      <input class="fi" id="rm-search-input" placeholder="${_t('Suchen…')}" value="${esc(_rmQ)}"
+    <div class="flex wrap items-c gap-4">
+      <input class="fi fi-sm" id="rm-search-input" placeholder="${_t('Suchen…')}" value="${esc(_rmQ)}"
         oninput="_rmSetSearch(this.value)" autocomplete="off"
-        style="width:140px;height:28px;padding:2px 8px;font-size:13px">
-      <span style="font-size:11px;color:var(--t4)">${_t('Sortierung:')}</span>
+        style="width:140px;height:28px">
+      <span class="fs-xs c-t4">${_t('Sortierung:')}</span>
       ${['material','color','price'].map(s => `<button class="btn btn-sm ${_rmSort===s?'btn-primary':'btn-ghost'}" onclick="_rmSetSort('${s}')">${s==='material'?_t('Material'):s==='color'?_t('Farbe'):_t('Preis')}</button>`).join('')}
-      <button class="btn btn-sm ${_rmShowAll?'btn-primary':'btn-ghost'}" onclick="_rmShowAll=!_rmShowAll;renderRawMaterials()" title="${_t('Leere anzeigen/ausblenden')}" style="margin-left:4px">${_rmShowAll?_t('Alle'):_t('Aktive')}</button>
+      <button class="btn btn-sm ${_rmShowAll?'btn-primary':'btn-ghost'} ml-4" onclick="_rmShowAll=!_rmShowAll;renderRawMaterials()" title="${_t('Leere anzeigen/ausblenden')}">${_rmShowAll?_t('Alle'):_t('Aktive')}</button>
       <button class="btn btn-primary btn-sm" onclick="openRawMatModal()">${_t('+ Material')}</button>
     </div>`);
   setLeftTabs('inventory', 'rawmaterials');
   closeDetail();
-  setLeftBody(`<div class="empty"><div class="empty-icon" style="font-size:20px;opacity:.4">⏳</div><div class="empty-text" style="font-size:13px">${_t('Lade…')}</div></div>`);
+  setLeftBody(`<div class="empty"><div class="empty-icon fs-2xl" style="opacity:.4">⏳</div><div class="empty-text fs-md">${_t('Lade…')}</div></div>`);
   const items = await api('/api/raw-materials');
   state.rawMaterials = items;
 
@@ -516,7 +516,7 @@ async function renderRawMaterials() {
   else items.sort((a,b) => (a.material_type||'').localeCompare(b.material_type||'') || (a.color||'').localeCompare(b.color||''));
 
   if (!items.length) {
-    setLeftBody(`<div class="empty"><div class="empty-icon">🧵</div><div class="empty-text">${_t('Noch kein Rohmaterial erfasst')}</div><div style="margin-top:10px"><button class="btn btn-primary" onclick="openRawMatModal()">${_t('Erstes Material anlegen')}</button></div></div>`);
+    setLeftBody(`<div class="empty"><div class="empty-icon">🧵</div><div class="empty-text">${_t('Noch kein Rohmaterial erfasst')}</div><div class="mt-10"><button class="btn btn-primary" onclick="openRawMatModal()">${_t('Erstes Material anlegen')}</button></div></div>`);
     return;
   }
 
@@ -550,17 +550,17 @@ function _renderRawMaterialsTable() {
     const activeLotCount = activeLots.length;
     const artNrs = activeLots.map(l => l.article_number).filter(Boolean);
     const artNrHtml = artNrs.length
-      ? artNrs.map(a => `<span style="font-family:var(--mono);font-size:10px;color:var(--blue);background:rgba(157,180,255,.1);border-radius:3px;padding:1px 4px">${esc(a)}</span>`).join(' ')
+      ? artNrs.map(a => `<span class="fs-2xs mono c-blue tag" style="background:var(--blue-glow)">${esc(a)}</span>`).join(' ')
       : '';
-    return `<tr data-id="${i.id}" onclick="openRawMatDetail(${i.id})" style="cursor:pointer;${opacity}">
-      <td><span style="color:${dotCol};font-size:11px">●</span></td>
-      <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.material_type||'—')}</td>
-      <td style="font-size:13px">${esc(i.color||'—')}</td>
-      <td style="font-size:13px;color:var(--t3)">${esc(i.brand||'—')}</td>
-      <td style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${esc(i.name)}</td>
-      <td style="font-family:var(--mono);font-size:13px;text-align:right;color:${stockCol};font-weight:600">${fmtN(i.stock_qty,0)}</td>
-      <td style="font-size:11px;color:var(--t4)">${esc(_unit(i.unit))}</td>
-      <td style="font-size:11px;color:var(--t4)">${artNrHtml || (activeLotCount > 0 ? activeLotCount+' Lot'+(activeLotCount!==1?'s':'') : '')}</td>
+    return `<tr data-id="${i.id}" onclick="openRawMatDetail(${i.id})" class="pointer" style="${opacity}">
+      <td><span class="fs-xs" style="color:${dotCol}">●</span></td>
+      <td class="fs-md mono c-blue">${esc(i.material_type||'—')}</td>
+      <td class="fs-md">${esc(i.color||'—')}</td>
+      <td class="fs-md c-t3">${esc(i.brand||'—')}</td>
+      <td class="ellipsis fs-md" style="max-width:160px">${esc(i.name)}</td>
+      <td class="mono fs-md ta-r fw-semi" style="color:${stockCol}">${fmtN(i.stock_qty,0)}</td>
+      <td class="fs-xs c-t4">${esc(_unit(i.unit))}</td>
+      <td class="fs-xs c-t4">${artNrHtml || (activeLotCount > 0 ? activeLotCount+' Lot'+(activeLotCount!==1?'s':'') : '')}</td>
     </tr>`;
   }).join('');
 
@@ -569,17 +569,17 @@ function _renderRawMaterialsTable() {
   setLeftBody(`<div class="tbl-wrap"><table>
     <thead><tr>
       <th></th>
-      <th onclick="_rmSetSort('material')" style="cursor:pointer">${_t('Material')} ${_rmSort==='material'?'↑':''}</th>
-      <th onclick="_rmSetSort('color')" style="cursor:pointer">${_t('Farbe')} ${_rmSort==='color'?'↑':''}</th>
+      <th onclick="_rmSetSort('material')" class="pointer">${_t('Material')} ${_rmSort==='material'?'↑':''}</th>
+      <th onclick="_rmSetSort('color')" class="pointer">${_t('Farbe')} ${_rmSort==='color'?'↑':''}</th>
       <th>${_t('Marke')}</th>
       <th>Name</th>
-      <th onclick="_rmSetSort('price')" style="cursor:pointer;text-align:right">${_t('Bestand')} ${_rmSort==='price'?'↑':''}</th>
+      <th onclick="_rmSetSort('price')" class="ta-r pointer">${_t('Bestand')} ${_rmSort==='price'?'↑':''}</th>
       <th></th>
       <th>${_t('Lots')}</th>
     </tr></thead>
-    <tbody>${noMatch ? `<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--t4)">${_t('Keine Treffer')} ${_t('für „{q}"', { q: esc(q) })}</td></tr>` : rows}</tbody>
+    <tbody>${noMatch ? `<tr><td colspan="8" class="ta-c c-t4" style="padding:20px">${_t('Keine Treffer')} ${_t('für „{q}"', { q: esc(q) })}</td></tr>` : rows}</tbody>
   </table></div>
-  ${hiddenCount > 0 ? `<div style="padding:8px 4px;font-size:12px;color:var(--t4);text-align:center">${_t('{n} leere ausgeblendet', { n: hiddenCount })} — <button class="btn btn-ghost btn-sm" style="font-size:12px" onclick="_rmShowAll=true;renderRawMaterials()">${_t('alle anzeigen')}</button></div>` : ''}`);
+  ${hiddenCount > 0 ? `<div class="fs-sm ta-c c-t4" style="padding:8px 4px">${_t('{n} leere ausgeblendet', { n: hiddenCount })} — <button class="btn btn-ghost btn-sm fs-sm" onclick="_rmShowAll=true;renderRawMaterials()">${_t('alle anzeigen')}</button></div>` : ''}`);
   // restore focus to search input if it was active
   const si = document.getElementById('rm-search-input');
   if (si && document.activeElement === si) { const v = si.value; si.value = ''; si.value = v; }
@@ -599,7 +599,7 @@ async function openRawMatDetail(id) {
   const statusLabel = isEmpty ? _t('Leer') : isLow ? _t('Niedrig') : _t('OK');
 
   document.getElementById('dp-title').innerHTML =
-    `<span style="font-size:11px;color:var(--t4);font-family:var(--mono);display:block">${esc(item.material_type||'')}</span>${esc(item.name)}`;
+    `<span class="fs-xs mono c-t4 block">${esc(item.material_type||'')}</span>${esc(item.name)}`;
   document.getElementById('dp-tabs').innerHTML =
     `<button class="tab active" onclick="switchTab(this,'rm-info')">${_t('Details')}</button>
      <button class="tab" onclick="switchTab(this,'rm-moves')">${_t('Buchungen')}</button>
@@ -609,31 +609,31 @@ async function openRawMatDetail(id) {
     <div id="rm-trace" style="display:none"></div>
     <div id="rm-pos" style="display:none">${_poLinesHtml(poLines, _t('Dieses Rohmaterial wurde noch nicht über den Einkauf bestellt.'))}</div>
     <div id="rm-info">
-      <div style="display:flex;gap:6px;margin-bottom:14px">
+      <div class="flex gap-6 mb-14">
         <button class="btn btn-ghost btn-sm" onclick="openRawMatModal(${id})">${_t('✎ Bearbeiten')}</button>
         <button class="btn btn-ghost btn-sm" onclick="reorderArticles([{kind:'rm',id:${id}}])" title="${_t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung')}">${_t('🛒 Nachbestellen')}</button>
         <button class="btn btn-red btn-sm" onclick="delRawMat(${id})">🗑</button>
       </div>
-      <div style="display:flex;align-items:center;gap:16px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:14px">
-        <div style="text-align:center">
-          <div style="font-size:24px;font-weight:700;font-family:var(--mono);color:${statusColor}">${fmtN(item.stock_qty,0)}</div>
-          <div style="font-size:13px;color:var(--t3)">${_unit(item.unit)}</div>
+      <div class="flex items-c gap-16 mb-14 box">
+        <div class="ta-c">
+          <div class="fs-2xl fw-bold mono" style="color:${statusColor}">${fmtN(item.stock_qty,0)}</div>
+          <div class="fs-md c-t3">${_unit(item.unit)}</div>
         </div>
-        <div style="flex:1;display:flex;flex-direction:column;gap:3px">
-          ${item.color      ? `<div style="font-size:13px"><span style="color:var(--t4)">${_t('Farbe:')}</span> ${esc(item.color)}</div>` : ''}
-          ${item.dimensions ? `<div style="font-size:13px"><span style="color:var(--t4)">${_t('Abmessungen:')}</span> <span style="font-family:var(--mono)">${esc(item.dimensions)}</span></div>` : ''}
-          ${item.weight_g != null ? `<div style="font-size:13px"><span style="color:var(--t4)">${_t('Gewicht:')}</span> <span style="font-family:var(--mono)">${fmtN(item.weight_g,1)} g</span></div>` : ''}
-          ${item.print_temp ? `<div style="font-size:13px"><span style="color:var(--t4)">${_t('Düsentemperatur:')}</span> <span style="font-family:var(--mono)">${item.print_temp}°C</span></div>` : ''}
-          ${item.bed_temp   ? `<div style="font-size:13px"><span style="color:var(--t4)">${_t('Betttemperatur:')}</span> <span style="font-family:var(--mono)">${item.bed_temp}°C</span></div>` : ''}
-          ${item.min_qty > 0 ? `<div style="font-size:13px"><span style="color:var(--t4)">${_t('Mindestbestand:')}</span> ${fmtN(item.min_qty,0)} ${_unit(item.unit)}</div>` : ''}
-          <div style="font-size:13px;color:${statusColor}">● ${statusLabel}</div>
+        <div class="flex col grow gap-3">
+          ${item.color      ? `<div class="fs-md"><span class="c-t4">${_t('Farbe:')}</span> ${esc(item.color)}</div>` : ''}
+          ${item.dimensions ? `<div class="fs-md"><span class="c-t4">${_t('Abmessungen:')}</span> <span class="mono">${esc(item.dimensions)}</span></div>` : ''}
+          ${item.weight_g != null ? `<div class="fs-md"><span class="c-t4">${_t('Gewicht:')}</span> <span class="mono">${fmtN(item.weight_g,1)} g</span></div>` : ''}
+          ${item.print_temp ? `<div class="fs-md"><span class="c-t4">${_t('Düsentemperatur:')}</span> <span class="mono">${item.print_temp}°C</span></div>` : ''}
+          ${item.bed_temp   ? `<div class="fs-md"><span class="c-t4">${_t('Betttemperatur:')}</span> <span class="mono">${item.bed_temp}°C</span></div>` : ''}
+          ${item.min_qty > 0 ? `<div class="fs-md"><span class="c-t4">${_t('Mindestbestand:')}</span> ${fmtN(item.min_qty,0)} ${_unit(item.unit)}</div>` : ''}
+          <div class="fs-md" style="color:${statusColor}">● ${statusLabel}</div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px">
+        <div class="flex col gap-6">
           <button class="btn btn-primary btn-sm" onclick="openRawMatAdjust(${id},'in')">${_t('+ Einbuchen')}</button>
           <button class="btn btn-ghost btn-sm" onclick="openRawMatAdjust(${id},'out')">${_t('− Ausbuchen')}</button>
         </div>
       </div>
-      ${item.notes ? `<div style="font-size:13px;color:var(--t3);margin-bottom:10px">${esc(item.notes)}</div>` : ''}
+      ${item.notes ? `<div class="fs-md c-t3 mb-10">${esc(item.notes)}</div>` : ''}
       ${(() => {
         const lots = item.lots || [];
         if (!lots.length) return '';
@@ -645,32 +645,32 @@ async function openRawMatDetail(id) {
         });
         const activeCount   = sorted.filter(l => (l.remaining_qty ?? l.qty ?? 0) > 0).length;
         const depletedCount = sorted.length - activeCount;
-        return `<div class="sep-label" style="margin-top:4px">${_t('Lots')}
-          <span style="font-size:11px;color:var(--t4);font-weight:400;margin-left:6px">${_t('{n} aktiv', { n: activeCount })}${depletedCount ? ' · ' + _t('{n} leer', { n: depletedCount }) : ''} · ${_t('{stock} gesamt', { stock: `${fmtN(item.stock_qty,0)} ${_unit(item.unit)}` })}</span>
+        return `<div class="sep-label mt-4">${_t('Lots')}
+          <span class="fs-xs fw-normal c-t4 ml-6">${_t('{n} aktiv', { n: activeCount })}${depletedCount ? ' · ' + _t('{n} leer', { n: depletedCount }) : ''} · ${_t('{stock} gesamt', { stock: `${fmtN(item.stock_qty,0)} ${_unit(item.unit)}` })}</span>
         </div>
-        <div style="display:flex;flex-direction:column;gap:2px">
+        <div class="flex col gap-2">
           ${sorted.map((l, lotIdx) => {
             const rem      = l.remaining_qty ?? l.qty ?? 0;
             const depleted = rem <= 0;
             const label    = l.lot_number || (l.last_date ? fmtD(l.last_date) : '—');
-            const bg = depleted ? 'background:rgba(115,123,138,.18)' : 'background:var(--bg2)';
+            const bg = depleted ? 'background:var(--grey-soft)' : 'background:var(--bg2)';
             const artNr = l.article_number || '';
             // Daten sicher in globalem Objekt speichern — kein Encoding in onclick-Attributen
             const lotKey = `${item.id}_${lotIdx}`;
             window._rmLotMap = window._rmLotMap || {};
             window._rmLotMap[lotKey] = { rmId: item.id, lotNumber: l.lot_number || '', artNr };
-            return `<div style="display:grid;grid-template-columns:1fr auto auto auto auto auto;align-items:center;gap:6px;padding:7px 10px;${bg};border:1px solid var(--line);border-radius:var(--r-sm)">
+            return `<div class="grid items-c gap-6 bd r-sm" style="grid-template-columns:1fr auto auto auto auto auto;padding:7px 10px;${bg}">
               <span>
-                <span style="font-family:var(--mono);font-size:13px;${depleted?'color:var(--t4)':!l.lot_number?'color:var(--t4)':''}">
-                  ${depleted?'<span style="color:var(--red);font-size:11px;margin-right:4px">●</span>':'<span style="color:var(--green);font-size:11px;margin-right:4px">●</span>'}${esc(label)}
+                <span class="mono fs-md" style="${depleted?'color:var(--t4)':!l.lot_number?'color:var(--t4)':''}">
+                  ${depleted?'<span class="fs-xs c-red" style="margin-right:4px">●</span>':'<span class="fs-xs c-green" style="margin-right:4px">●</span>'}${esc(label)}
                 </span>
                 ${artNr
-                  ? `<span id="artnr-${lotKey}" style="font-family:var(--mono);font-size:11px;color:var(--blue);margin-left:8px">${esc(artNr)}</span>`
-                  : `<button id="artnr-${lotKey}" class="btn btn-ghost btn-sm" style="font-size:10px;padding:1px 5px;margin-left:6px;color:var(--t4)" onclick="assignRmArticleNr('${lotKey}')">${_t('+ Nr.')}</button>`}
+                  ? `<span id="artnr-${lotKey}" class="fs-xs mono c-blue" style="margin-left:8px">${esc(artNr)}</span>`
+                  : `<button id="artnr-${lotKey}" class="btn btn-ghost fs-2xs c-t4 btn-xs ml-6" onclick="assignRmArticleNr('${lotKey}')">${_t('+ Nr.')}</button>`}
               </span>
-              <span style="font-family:var(--mono);font-size:13px;${depleted?'color:var(--t4)':'color:var(--t3)'};text-align:right">${fmtN(rem,0)} ${_unit(item.unit)}</span>
-              <span style="font-family:var(--mono);font-size:13px;${depleted?'color:var(--t4)':'color:var(--teal)'};text-align:right">${l.unit_price!=null?fmtCHF(l.unit_price)+'/'+item.unit:'—'}</span>
-              <button class="btn btn-ghost btn-sm" style="font-size:11px;padding:2px 6px" onclick="openRmPrintModal('${lotKey}')" title="${_t('Etikett drucken')}">🖶</button>
+              <span class="mono fs-md ta-r" style="${depleted?'color:var(--t4)':'color:var(--t3)'}">${fmtN(rem,0)} ${_unit(item.unit)}</span>
+              <span class="mono fs-md ta-r" style="${depleted?'color:var(--t4)':'color:var(--teal)'}">${l.unit_price!=null?fmtCHF(l.unit_price)+'/'+item.unit:'—'}</span>
+              <button class="btn btn-ghost fs-xs btn-xs" onclick="openRmPrintModal('${lotKey}')" title="${_t('Etikett drucken')}">🖶</button>
               ${l.id ? `<button class="btn btn-ghost btn-sm btn-icon" onclick="editLotRow(${l.id},'${esc(l.lot_number||'')}',${l.qty},${l.unit_price??'null'},'${esc(_unit(item.unit))}',${item.id})" title="${_t('Bearbeiten')}">✎</button>` : '<span></span>'}
             </div>`;
           }).join('')}
@@ -679,30 +679,30 @@ async function openRawMatDetail(id) {
     </div>
     <div id="rm-moves" style="display:none">
       ${movements.length ? `<div class="tbl-wrap"><table>
-        <thead><tr><th>${_t('Datum')}</th><th>${_t('Typ')}</th><th style="text-align:right">${_t('Menge')}</th><th style="text-align:right">${_t('Saldo')}</th><th style="text-align:right">${_t('Preis/Stk')}</th><th>${_t('Lot')}</th><th>${_t('Notiz')}</th></tr></thead>
+        <thead><tr><th>${_t('Datum')}</th><th>${_t('Typ')}</th><th class="ta-r">${_t('Menge')}</th><th class="ta-r">${_t('Saldo')}</th><th class="ta-r">${_t('Preis/Stk')}</th><th>${_t('Lot')}</th><th>${_t('Notiz')}</th></tr></thead>
         <tbody>${movements.map(m => `<tr>
-          <td style="font-family:var(--mono);font-size:11px;color:var(--t4);white-space:nowrap">${fmtDT(m.created_at)}</td>
-          <td><span style="color:${m.type==='in'?'var(--green)':'var(--amber)'};font-size:13px;white-space:nowrap">${m.type==='in'?_t('↑ Eingang'):_t('↓ Ausgang')}</span></td>
-          <td style="font-family:var(--mono);font-size:13px;text-align:right;color:${m.type==='in'?'var(--green)':'var(--amber)'};white-space:nowrap">${m.type==='in'?'+':'−'}${fmtN(m.qty,0)} ${_unit(item.unit)}</td>
-          <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--t3);white-space:nowrap">${fmtN(m.balance??0,0)} ${_unit(item.unit)}</td>
-          <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--t3)">${m.unit_price!=null?fmtCHF(m.unit_price):'—'}</td>
-          <td style="font-family:var(--mono);font-size:11px;color:var(--t4)">${esc(m.lot_number||'—')}</td>
-          <td style="font-size:13px;color:var(--t3)">${m.po_id
-            ? `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();_gotoPo(${m.po_id})" title="${_t('Bestellung öffnen')}">${esc(m.notes)}</a>`
+          <td class="fs-xs mono nowrap c-t4">${fmtDT(m.created_at)}</td>
+          <td><span class="fs-md nowrap" style="color:${m.type==='in'?'var(--green)':'var(--amber)'}">${m.type==='in'?_t('↑ Eingang'):_t('↓ Ausgang')}</span></td>
+          <td class="mono fs-md ta-r nowrap" style="color:${m.type==='in'?'var(--green)':'var(--amber)'}">${m.type==='in'?'+':'−'}${fmtN(m.qty,0)} ${_unit(item.unit)}</td>
+          <td class="fs-md mono ta-r nowrap c-t3">${fmtN(m.balance??0,0)} ${_unit(item.unit)}</td>
+          <td class="fs-md mono ta-r c-t3">${m.unit_price!=null?fmtCHF(m.unit_price):'—'}</td>
+          <td class="fs-xs mono c-t4">${esc(m.lot_number||'—')}</td>
+          <td class="fs-md c-t3">${m.po_id
+            ? `<a href="#" class="c-blue" onclick="event.preventDefault();_gotoPo(${m.po_id})" title="${_t('Bestellung öffnen')}">${esc(m.notes)}</a>`
             : esc(m.notes||'')}</td>
         </tr>`).join('')}</tbody>
       </table></div>
-      <div style="font-size:11px;color:var(--t4);margin-top:6px">${_t(movements.length === 1 ? '1 Buchung total' : '{n} Buchungen total', { n: movements.length })}</div>`
-      : `<div style="color:var(--t3);font-size:13px">${_t('Noch keine Buchungen')}</div>`}
+      <div class="fs-xs c-t4 mt-6">${_t(movements.length === 1 ? '1 Buchung total' : '{n} Buchungen total', { n: movements.length })}</div>`
+      : `<div class="fs-md c-t3">${_t('Noch keine Buchungen')}</div>`}
     </div>`;
   _markActiveRow(id);   // Zeile in der Liste markieren, wie bei den Teilen
   showDetail();
 }
 
 function openRawMatModal(id) {
-  _showDynModal(`<div class="modal" style="max-width:560px">
+  _showDynModal(`<div class="modal">
     <div class="modal-head"><div class="modal-title">${id ? _t('Material bearbeiten') : _t('Neues Material')}</div><button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
-    <div class="modal-body" id="rawmat-modal-body"><div style="color:var(--t3);font-size:13px">${_t('Lädt…')}</div></div>
+    <div class="modal-body" id="rawmat-modal-body"><div class="fs-md c-t3">${_t('Lädt…')}</div></div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
       <button class="btn btn-primary" onclick="saveRawMat(${id||''})">${_t('Speichern')}</button>
@@ -716,7 +716,7 @@ async function _loadRawMatForm(id) {
   state.rawMaterials = all;
   const item = id ? (all.find(x => x.id === id) || {}) : {};
   document.getElementById('rawmat-modal-body').innerHTML = `
-    <div style="font-size:13px;color:var(--t3);margin-bottom:12px">
+    <div class="fs-md c-t3 mb-12">
       ${_t('Felder ausfüllen → Name wird automatisch vorgeschlagen (oder manuell überschreiben).')}
     </div>
     <div class="form-row cols2">
@@ -746,9 +746,9 @@ async function _loadRawMatForm(id) {
     </div>
     <div class="form-row">
       <div class="fg"><label class="fl">${_t('Abmessungen / Grösse')}</label>
-        <div style="display:flex;gap:6px;align-items:center">
-          <input class="fi" id="rm-dim" value="${esc(item.dimensions||'')}" placeholder="${_t('z.B. 2x20x200mm, 1000g, Ø12mm, 1m')}" style="flex:1" oninput="_rmAutoName()">
-          <button type="button" class="btn btn-ghost btn-sm" style="flex-shrink:0;font-size:15px" title="${_t('Durchmesserzeichen einfügen')}" onclick="const el=document.getElementById('rm-dim');const s=el.selectionStart,e=el.selectionEnd;el.value=el.value.slice(0,s)+'Ø'+el.value.slice(e);el.selectionStart=el.selectionEnd=s+1;el.focus()">Ø</button>
+        <div class="flex items-c gap-6">
+          <input class="fi grow" id="rm-dim" value="${esc(item.dimensions||'')}" placeholder="${_t('z.B. 2x20x200mm, 1000g, Ø12mm, 1m')}" oninput="_rmAutoName()">
+          <button type="button" class="btn btn-ghost btn-sm" style="flex-shrink:0;font-size:var(--fs-base)" title="${_t('Durchmesserzeichen einfügen')}" onclick="const el=document.getElementById('rm-dim');const s=el.selectionStart,e=el.selectionEnd;el.value=el.value.slice(0,s)+'Ø'+el.value.slice(e);el.selectionStart=el.selectionEnd=s+1;el.focus()">Ø</button>
         </div>
       </div>
     </div>
@@ -763,7 +763,7 @@ async function _loadRawMatForm(id) {
         <input class="fi" type="number" id="rm-weight" value="${item.weight_g!=null?item.weight_g:''}" placeholder="z.B. 250" min="0" step="0.1">
       </div>
     </div>
-    ${!id ? `<div class="sep-label" style="margin-top:4px">${_t('Anfangsbestand einbuchen')}</div>
+    ${!id ? `<div class="sep-label mt-4">${_t('Anfangsbestand einbuchen')}</div>
     <div class="form-row cols2">
       <div class="fg"><label class="fl">${_t('Menge')}</label>
         <input class="fi" type="number" id="rm-stock" value="" placeholder="0" min="0" step="any">
@@ -772,7 +772,7 @@ async function _loadRawMatForm(id) {
         <input class="fi" type="number" id="rm-init-price" placeholder="z.B. 24.90" min="0" step="0.01">
       </div>
     </div>` : ''}
-    <div class="sep-label" style="margin-top:4px">${_t('Druckparameter (optional)')}</div>
+    <div class="sep-label mt-4">${_t('Druckparameter (optional)')}</div>
     <div class="form-row cols2">
       <div class="fg"><label class="fl">${_t('Düsentemperatur (°C)')}</label>
         <input class="fi" type="number" id="rm-print-temp" value="${item.print_temp||''}" placeholder="z.B. 215" min="0" step="1"></div>
@@ -871,7 +871,7 @@ async function assignRmArticleNr(lotKey) {
       if (el) {
         const span = document.createElement('span');
         span.id = 'artnr-' + lotKey;
-        span.style.cssText = 'font-family:var(--mono);font-size:11px;color:var(--blue);margin-left:8px';
+        span.style.cssText = 'font-family:var(--mono);font-size:var(--fs-xs);color:var(--blue);margin-left:8px';
         span.textContent = r.article_number;
         el.replaceWith(span);
       }
@@ -920,7 +920,7 @@ async function openRmPrintModal(lotKey) {
 }
 
 function editLotRow(movId, lotNr, qty, price, unit, matId) {
-  _showDynModal(`<div class="modal" style="max-width:420px">
+  _showDynModal(`<div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">${_t('Lot bearbeiten')}</div><button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
     <div class="modal-body">
       <div class="form-row cols2">
@@ -979,7 +979,7 @@ async function openRawMatAdjust(id, type) {
       </div>`;
     }
   }
-  _showDynModal(`<div class="modal" style="max-width:420px">
+  _showDynModal(`<div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">${type==='in'?_t('+ Einbuchen'):_t('− Ausbuchen')}</div><button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
     <div class="modal-body">
       ${lotsHtml}

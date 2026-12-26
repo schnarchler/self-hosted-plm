@@ -155,7 +155,7 @@ test('Datenblatt: zeigt Beschreibung, Quelle und Kennzahlen', () => {
   global.state.item = item;
   const h = renderItemSheet(item, 31);
   assert.match(h, /Zweite Zeile/);
-  assert.match(h, /white-space:pre-wrap/, 'Zeilenumbrüche bleiben erhalten');
+  assert.match(h, /\bpre-wrap\b/, 'Zeilenumbrüche bleiben erhalten');
   assert.match(h, /href="https:\/\/www\.igus\.ch\/p\/1"/);
   assert.match(h, /CHF 59\.48/);
   assert.match(h, /184\.0 g/);
@@ -286,7 +286,7 @@ test('Datenblatt: Slicer-Knopf ist ausgegraut, solange keiner nutzbar ist', () =
     for (const [st, why] of cases) {
       global.state.slicer = st;
       const h = renderItemSheet(item, 31);
-      assert.match(h, new RegExp(`<span title="${why.source}[^"]*" style="display:inline-flex"><button class="btn btn-ghost btn-sm" disabled>🖨 Im Slicer öffnen`));
+      assert.match(h, new RegExp(`<span title="${why.source}[^"]*" class="inline-flex"><button class="btn btn-ghost btn-sm" disabled>🖨 Im Slicer öffnen`));
       assert.ok(!h.includes('openInSlicer('));
     }
     global.state.slicer = { local: true, active: 'prusa', slicers: [prusa(true)] };
@@ -341,7 +341,7 @@ test('Stückliste: fixierte und veraltete Position wird markiert', () => {
   assert.match(h, /🔒/);
   assert.match(h, /rev1/);
   assert.match(h, /↑rev2/, 'Hinweis auf die neuere Revision');
-  assert.match(h, /var\(--amber\)/);
+  assert.match(h, /c-amber/, 'veraltet: gelb');
   assert.ok(!_bomRevBadge(b, true, 3, 4).includes('openBomRevPicker('), 'gesperrt nicht klickbar');
 });
 
@@ -405,12 +405,12 @@ const _dashDue = evalPart('js/03-dashboard.js', 'function _dashDue(', 'async fun
 
 test('Dashboard: Fristen rot überfällig, gelb bald, sonst grau', () => {
   const tag = n => { const t = new Date(); t.setDate(t.getDate() + n); return t.toLocaleDateString('sv-SE'); };
-  assert.match(_dashDue(tag(-2), 'delivery'), /var\(--red\);[^>]*>2 T\. überfällig/);
-  assert.match(_dashDue(tag(0), 'delivery'), /var\(--amber\);[^>]*>heute fällig/);
-  assert.match(_dashDue(tag(2), 'delivery'), /var\(--amber\);[^>]*>fällig in 2 T\./);
-  assert.match(_dashDue(tag(10), 'order'), /var\(--t3\);[^>]*>fällig in 10 T\./);
+  assert.match(_dashDue(tag(-2), 'delivery'), /var\(--red\)[^>]*>2 T\. überfällig/);
+  assert.match(_dashDue(tag(0), 'delivery'), /var\(--amber\)[^>]*>heute fällig/);
+  assert.match(_dashDue(tag(2), 'delivery'), /var\(--amber\)[^>]*>fällig in 2 T\./);
+  assert.match(_dashDue(tag(10), 'order'), /var\(--t3\)[^>]*>fällig in 10 T\./);
   assert.match(_dashDue(tag(30), 'delivery'), new RegExp(`fällig ${tag(30)}`));
-  assert.match(_dashDue(tag(-1), 'quote'), /var\(--red\);[^>]*>abgelaufen/);
+  assert.match(_dashDue(tag(-1), 'quote'), /var\(--red\)[^>]*>abgelaufen/);
   assert.match(_dashDue(tag(3), 'quote'), /läuft in 3 T\. ab/);
   assert.match(_dashDue(tag(40), 'quote'), /gültig bis /);
   assert.strictEqual(_dashDue(null, 'quote'), '', 'ohne Datum kein Hinweis');

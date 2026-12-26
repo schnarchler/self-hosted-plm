@@ -79,12 +79,12 @@ async function prepareImageUploads(fileList) {
   const ov = document.createElement('div');
   ov.className = 'overlay open'; ov.id = 'imgUpModal';
   const btn = (key, label) => `<button class="btn ${pref === key ? 'btn-primary' : 'btn-ghost'}" data-choice="${key}">${label}</button>`;
-  ov.innerHTML = `<div class="modal" style="max-width:440px;width:95vw">
+  ov.innerHTML = `<div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">${_t('Bilder hochladen')}</div></div>
-    <div class="modal-body" style="font-size:13px;line-height:1.6;color:var(--t2)">
-      <div>${_t(imgs.length === 1 ? '1 Bild' : '{n} Bilder', { n: imgs.length })} · <strong style="color:var(--t1)">${fmtSize(origSize)}</strong></div>
-      <div id="img-up-est" style="color:var(--t3)">${_t('Komprimiert: wird berechnet …')}</div>
-      <div style="font-size:12px;color:var(--t4);margin-top:8px">${_t('Komprimieren: längste Kante höchstens {px} px, als JPG (mit Transparenz PNG). Kamera- und Ortsangaben im Foto fallen dabei weg.', { px: _IMG_MAX_EDGE })}</div>
+    <div class="modal-body fs-md c-t2 lh-relaxed">
+      <div>${_t(imgs.length === 1 ? '1 Bild' : '{n} Bilder', { n: imgs.length })} · <strong class="c-t1">${fmtSize(origSize)}</strong></div>
+      <div id="img-up-est" class="c-t3">${_t('Komprimiert: wird berechnet …')}</div>
+      <div class="fs-sm c-t4 mt-8">${_t('Komprimieren: längste Kante höchstens {px} px, als JPG (mit Transparenz PNG). Kamera- und Ortsangaben im Foto fallen dabei weg.', { px: _IMG_MAX_EDGE })}</div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" data-choice="cancel">${_t('Abbrechen')}</button>
@@ -105,7 +105,7 @@ async function prepareImageUploads(fileList) {
     if (!el) return;
     const size = [...m.values()].reduce((s, f) => s + f.size, 0);
     el.innerHTML = size < origSize
-      ? _t('Komprimiert: {size} ({pct} % kleiner)', { size: `<strong style="color:var(--t1)">${fmtSize(size)}</strong>`, pct: Math.round((1 - size / origSize) * 100) })
+      ? _t('Komprimiert: {size} ({pct} % kleiner)', { size: `<strong class="c-t1">${fmtSize(size)}</strong>`, pct: Math.round((1 - size / origSize) * 100) })
       : _t('Komprimiert: kaum kleiner — die Bilder sind schon klein.');
   });
 

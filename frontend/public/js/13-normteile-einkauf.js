@@ -8,16 +8,16 @@ async function renderNormteile() {
   setLeftHeader(_t('Normteile'), `
     <button class="btn btn-ghost btn-sm" onclick="checkoutNormteile()" title="${_t('Alle Normteil-Dateien in Checkout-Ordner kopieren')}">${_t('⬇ Auschecken')}</button>
     <button class="btn btn-ghost btn-sm" onclick="exportNormteile()" title="${_t('Alle Normteile als normteile.json exportieren')}">${_t('↓ Export')}</button>
-    <label class="btn btn-ghost btn-sm" title="${_t('normteile.json importieren')}" style="cursor:pointer">${_t('↑ Import')}<input type="file" accept=".json" style="display:none" onchange="importNormteileFile(this)"></label>
+    <label class="btn btn-ghost btn-sm pointer" title="${_t('normteile.json importieren')}">${_t('↑ Import')}<input type="file" accept=".json" style="display:none" onchange="importNormteileFile(this)"></label>
     <button class="btn btn-primary btn-sm" onclick="openNormteilModal()">${_t('+ Normteil')}</button>`);
   closeDetail();
-  setLeftBody(`<div class="empty"><div class="empty-icon" style="font-size:20px;opacity:.4">⏳</div><div class="empty-text" style="font-size:13px">${_t('Lade…')}</div></div>`);
+  setLeftBody(`<div class="empty"><div class="empty-icon fs-2xl" style="opacity:.4">⏳</div><div class="empty-text fs-md">${_t('Lade…')}</div></div>`);
   const parts = await api('/api/standard-parts');
   state._ntParts = parts;   // Hersteller als Vorschläge im Formular
   const badge = document.getElementById('badge-normteile');
   if (badge) badge.textContent = parts.length || '—';
   if (!parts.length) {
-    setLeftBody(`<div class="empty"><div class="empty-icon">⚙</div><div class="empty-text">${_t('Noch keine Normteile erfasst')}</div><div style="margin-top:10px"><button class="btn btn-primary" onclick="openNormteilModal()">${_t('Erstes Normteil anlegen')}</button></div></div>`);
+    setLeftBody(`<div class="empty"><div class="empty-icon">⚙</div><div class="empty-text">${_t('Noch keine Normteile erfasst')}</div><div class="mt-10"><button class="btn btn-primary" onclick="openNormteilModal()">${_t('Erstes Normteil anlegen')}</button></div></div>`);
     return;
   }
   // Group by standard + std_number
@@ -28,14 +28,14 @@ async function renderNormteile() {
     groups[key].push(p);
   }
   const html = Object.entries(groups).map(([grp, items]) => `
-    <div class="sep-label" style="margin-top:12px">${esc(grp)}</div>
+    <div class="sep-label mt-12">${esc(grp)}</div>
     ${items.map(p => `
-      <div onclick="openNormteilDetail(${p.id})" style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-sm);cursor:pointer;transition:background .12s" onmouseover="this.style.background='var(--bg2)'" onmouseout="this.style.background=''">
-        <span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:3px;font-size:10px;font-weight:700;background:rgba(157,180,255,.15);color:var(--blue);flex-shrink:0">N</span>
-        <span style="flex:1;font-size:13px">${esc(p.designation)}</span>
-        ${p.manufacturer ? `<span style="font-size:11px;color:var(--t4)">${esc(p.manufacturer)}</span>` : ''}
-        ${p.material ? `<span style="font-size:11px;color:var(--t4);font-family:var(--mono)">${esc(p.material)}</span>` : ''}
-        ${p.unit_price ? `<span style="font-size:11px;color:var(--t3);font-family:var(--mono)">${fmtCHF(p.unit_price)}</span>` : ''}
+      <div onclick="openNormteilDetail(${p.id})" class="r-sm flex items-c pointer gap-8" style="padding:6px 10px;transition:background .12s" onmouseover="this.style.background='var(--bg2)'" onmouseout="this.style.background=''">
+        <span class="fs-2xs fw-bold c-blue inline-flex items-c shrink-0 jc-center r-xs" style="width:18px;height:18px;background:var(--blue-glow)">N</span>
+        <span class="fs-md grow">${esc(p.designation)}</span>
+        ${p.manufacturer ? `<span class="fs-xs c-t4">${esc(p.manufacturer)}</span>` : ''}
+        ${p.material ? `<span class="fs-xs mono c-t4">${esc(p.material)}</span>` : ''}
+        ${p.unit_price ? `<span class="fs-xs mono c-t3">${fmtCHF(p.unit_price)}</span>` : ''}
       </div>`).join('')}`).join('');
   setLeftBody(html);
 }
@@ -53,51 +53,51 @@ async function openNormteilDetail(id) {
   const dsIcon = t => ({CAD:'📐',GCODE:'⚙',PDF:'📕',IMG:'🖼',DOC:'📄'}[t]||'📎');
 
   document.getElementById('dp-title').innerHTML =
-    `<span style="font-size:11px;color:var(--t4);font-family:var(--mono);display:block">${esc([_stdName(p.standard),p.std_number].filter(Boolean).join(' '))}</span>${esc(p.designation)}`;
+    `<span class="fs-xs mono c-t4 block">${esc([_stdName(p.standard),p.std_number].filter(Boolean).join(' '))}</span>${esc(p.designation)}`;
   // 3D-Vorschau wie im Datenblatt: STL zuerst, sonst die STEP (vernetzt der Server)
   const models = [...files.filter(f => _extOf(f) === 'stl'), ...files.filter(_isStep)];
   const preview = _stlPreview('nt' + id, models, '0', f => `${API}/api/standard-part-files/${f.id}/mesh`);
   document.getElementById('dp-tabs').innerHTML =
     `<button class="tab active" onclick="switchTab(this,'nt-info');_initVisibleStl()">${_t('Details')}</button>
-     <button class="tab" onclick="switchTab(this,'nt-files')">${_t('Dateien')} <span style="font-size:11px">${files.length||''}</span></button>
+     <button class="tab" onclick="switchTab(this,'nt-files')">${_t('Dateien')} <span class="fs-xs">${files.length||''}</span></button>
      <button class="tab" onclick="switchTab(this,'nt-pos')">${_t('Bestellungen')}</button>`;
   document.getElementById('dp-body').innerHTML = `
     <div id="nt-pos" style="display:none">${_poLinesHtml(poLines, _t('Dieses Normteil wurde noch nicht bestellt.'))}</div>
     <div id="nt-info">
-      <div style="display:flex;gap:6px;margin-bottom:14px">
+      <div class="flex gap-6 mb-14">
         <button class="btn btn-ghost btn-sm" onclick="openNormteilModal(${id})">${_t('✎ Bearbeiten')}</button>
         <button class="btn btn-ghost btn-sm" onclick="cloneNormteil(${id})">${_t('⧉ Duplizieren')}</button>
         <button class="btn btn-ghost btn-sm" onclick="reorderArticles([{kind:'std',id:${id}}])" title="${_t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung')}">${_t('🛒 Nachbestellen')}</button>
         ${isAdmin() ? `<button class="btn btn-red btn-sm" onclick="delNormteil(${id})" title="${_t('Normteil löschen (nur Admins)')}">🗑</button>` : ''}
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
-        ${p.size     ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Grösse')}</div><span style="font-family:var(--mono)">${esc(p.size)}</span></div>` : ''}
-        ${p.material ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Material')}</div>${esc(p.material)}</div>` : ''}
-        ${p.manufacturer ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Hersteller')}</div>${esc(p.manufacturer)}</div>` : ''}
-        ${p.unit_price!=null ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Stückpreis')}</div><span style="font-family:var(--mono)">${fmtCHF(p.unit_price)}</span></div>` : ''}
-        ${p.weight_g!=null ? `<div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 10px;font-size:13px"><div style="color:var(--t4);font-size:11px">${_t('Gewicht')}</div><span style="font-family:var(--mono)">${fmtN(p.weight_g, 2)} g</span></div>` : ''}
+      <div class="flex wrap gap-8 mb-14">
+        ${p.size     ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Grösse')}</div><span class="mono">${esc(p.size)}</span></div>` : ''}
+        ${p.material ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Material')}</div>${esc(p.material)}</div>` : ''}
+        ${p.manufacturer ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Hersteller')}</div>${esc(p.manufacturer)}</div>` : ''}
+        ${p.unit_price!=null ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Stückpreis')}</div><span class="mono">${fmtCHF(p.unit_price)}</span></div>` : ''}
+        ${p.weight_g!=null ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Gewicht')}</div><span class="mono">${fmtN(p.weight_g, 2)} g</span></div>` : ''}
       </div>
-      ${p.name  ? `<div style="font-size:13px;color:var(--t3);margin-bottom:6px">${esc(p.name)}</div>` : ''}
-      ${p.notes ? `<div style="font-size:13px;color:var(--t3)">${esc(p.notes)}</div>` : ''}
+      ${p.name  ? `<div class="fs-md c-t3 mb-6">${esc(p.name)}</div>` : ''}
+      ${p.notes ? `<div class="fs-md c-t3">${esc(p.notes)}</div>` : ''}
       ${preview ? `<div style="margin-top:14px">${preview}</div>` : ''}
     </div>
     <div id="nt-files" style="display:none">
-      <div style="margin-bottom:12px">
-        <label class="btn btn-ghost btn-sm" style="cursor:pointer">
+      <div class="mb-12">
+        <label class="btn btn-ghost btn-sm pointer">
           ${_t('📎 Datei hochladen')}
           <input type="file" style="display:none" multiple onchange="uploadNtFiles(${id}, this)">
         </label>
       </div>
-      ${files.length ? `<div style="display:flex;flex-direction:column;gap:4px">
+      ${files.length ? `<div class="flex col gap-4">
         ${files.map(f => `
-          <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
-            <span style="font-size:15px">${dsIcon(f.ds_type)}</span>
-            <span style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.original_name)}</span>
-            <span style="font-size:11px;color:var(--t4);font-family:var(--mono)">${fmtSize(f.file_size||0)}</span>
+          <div class="flex items-c gap-8 box">
+            <span class="fs-base">${dsIcon(f.ds_type)}</span>
+            <span class="ellipsis fs-md grow">${esc(f.original_name)}</span>
+            <span class="fs-xs mono c-t4">${fmtSize(f.file_size||0)}</span>
             <a class="btn btn-ghost btn-sm btn-icon" href="/api/standard-part-files/${f.id}/download" title="${_t('Herunterladen')}">⬇</a>
             <button class="btn btn-red btn-sm btn-icon" onclick="delNtFile(${f.id},${id})">✕</button>
           </div>`).join('')}
-      </div>` : `<div style="color:var(--t3);font-size:13px">${_t('Noch keine Dateien')}</div>`}
+      </div>` : `<div class="fs-md c-t3">${_t('Noch keine Dateien')}</div>`}
     </div>`;
   showDetail();
   setTimeout(_initVisibleStl, 0);   // wie im Datenblatt: erst wenn das Panel Breite hat
@@ -124,9 +124,9 @@ async function delNtFile(fileId, stdPartId) {
 }
 
 function openNormteilModal(id) {
-  _showDynModal(`<div class="modal" style="max-width:560px">
+  _showDynModal(`<div class="modal">
     <div class="modal-head"><div class="modal-title">${id ? _t('Normteil bearbeiten') : _t('Neues Normteil')}</div><button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
-    <div class="modal-body" id="nt-modal-body"><div style="color:var(--t3);font-size:13px">${_t('Lädt…')}</div></div>
+    <div class="modal-body" id="nt-modal-body"><div class="fs-md c-t3">${_t('Lädt…')}</div></div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
       <button class="btn btn-primary" onclick="saveNormteil(${id||''})">${_t('Speichern')}</button>
@@ -141,7 +141,7 @@ async function _loadNormteilForm(id) {
   const stdOpts = ['DIN','ISO','EN','ASME','ÖNORM','SN','other'].map(s =>
     `<option value="${s}"${(p.standard||'')=== s?' selected':''}>${esc(_stdName(s))}</option>`).join('');
   document.getElementById('nt-modal-body').innerHTML = `
-    <div style="font-size:13px;color:var(--t3);margin-bottom:12px">
+    <div class="fs-md c-t3 mb-12">
       ${_t('Felder ausfüllen → Bezeichnung wird automatisch generiert (oder manuell überschreiben).')}
     </div>
     <div class="form-row cols3">
@@ -254,23 +254,23 @@ async function checkoutNormteile() {
     if (!byDesig[f.designation]) byDesig[f.designation] = [];
     byDesig[f.designation].push(f.name);
   }
-  _showDynModal(`<div class="modal" style="max-width:560px">
+  _showDynModal(`<div class="modal">
     <div class="modal-head">
       <div class="modal-title">${_t('✓ Normteile ausgecheckt')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
     </div>
     <div class="modal-body">
-      <div style="font-size:13px;color:var(--t3);margin-bottom:12px">
-        ${_t(r.copied.length === 1 ? '1 Datei nach {dir} kopiert.' : '{n} Dateien nach {dir} kopiert.', { n: r.copied.length, dir: `<span style="font-family:var(--mono);color:var(--t2)">${esc(r.dir)}/</span>` })}
-        ${_t('Der Ordner heisst immer {name} — Solid Edge findet die Dateien über den konfigurierten Suchpfad.', { name: '<span style="font-family:var(--mono);color:var(--blue)">normteile</span>' })}
+      <div class="fs-md c-t3 mb-12">
+        ${_t(r.copied.length === 1 ? '1 Datei nach {dir} kopiert.' : '{n} Dateien nach {dir} kopiert.', { n: r.copied.length, dir: `<span class="mono c-t2">${esc(r.dir)}/</span>` })}
+        ${_t('Der Ordner heisst immer {name} — Solid Edge findet die Dateien über den konfigurierten Suchpfad.', { name: '<span class="mono c-blue">normteile</span>' })}
       </div>
-      <div style="display:flex;flex-direction:column;gap:4px;max-height:320px;overflow-y:auto">
+      <div class="flex col scroll-y gap-4" style="max-height:320px">
         ${Object.entries(byDesig).map(([desig, names]) => `
-          <div style="padding:7px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
-            <div style="font-size:13px;font-weight:500;margin-bottom:3px">${esc(desig)}</div>
-            <div style="font-family:var(--mono);font-size:11px;color:var(--t4)">${names.map(n=>esc(n)).join(' · ')}</div>
+          <div class="box">
+            <div class="fs-md fw-medium mb-4">${esc(desig)}</div>
+            <div class="fs-xs mono c-t4">${names.map(n=>esc(n)).join(' · ')}</div>
           </div>`).join('')}
-        ${r.errors.length ? `<div style="font-size:13px;color:var(--red);padding:7px 10px;background:var(--red-soft);border:1px solid var(--red-line);border-radius:var(--r-sm)">
+        ${r.errors.length ? `<div class="fs-md c-red r-sm" style="padding:7px 10px;background:var(--red-soft);border:1px solid var(--red-line)">
           ⚠ ${_t('Fehler bei:')} ${r.errors.map(e=>esc(e)).join(', ')}</div>` : ''}
       </div>
     </div>
@@ -405,23 +405,23 @@ function _gotoPo(id) {
   gotoView('purchasing').then(() => openPoDetail(id));
 }
 function _poLinesHtml(lines, empty) {
-  if (!lines.length) return `<div style="color:var(--t3);font-size:13px">${empty}</div>`;
+  if (!lines.length) return `<div class="fs-md c-t3">${empty}</div>`;
   const sum = lines.filter(l => l.unit_price != null && l.status !== 'CANCELLED' && l.status !== 'DRAFT')
     .reduce((s, l) => s + l.quantity * l.unit_price, 0);
-  return `<div style="display:flex;flex-direction:column;gap:4px">
+  return `<div class="flex col gap-4">
     ${lines.map(l => `<div class="partner-row" onclick="_gotoPo(${l.po_id})" title="${_t('Bestellung öffnen')}">
-      <span class="status ${PO_ST_CLS[l.status] || 'st-DFT'}" style="font-size:11px">${PO_ST[l.status] || l.status}</span>
-      <div style="min-width:0">
-        <div class="partner-row-title"><span style="font-family:var(--mono);color:var(--blue)">${esc(l.number)}</span> · ${esc(l.supplier_name || _t('Ohne Lieferant'))}</div>
+      <span class="status ${PO_ST_CLS[l.status] || 'st-DFT'} fs-xs">${PO_ST[l.status] || l.status}</span>
+      <div class="min-w-0">
+        <div class="partner-row-title"><span class="mono c-blue">${esc(l.number)}</span> · ${esc(l.supplier_name || _t('Ohne Lieferant'))}</div>
         <div class="partner-row-meta">${fmtD(l.date)} · ${esc(l.description || '')}</div>
       </div>
-      <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px">
-        <div style="font-family:var(--mono);font-size:13px">${fmtN(l.quantity, 2).replace(/\.00$/, '')} ${esc(_unit(l.unit))}${l.unit_price != null ? ` × ${fmtCHF(l.unit_price)}` : ''}</div>
+      <div class="ta-r flex col gap-2 items-e">
+        <div class="fs-md mono">${fmtN(l.quantity, 2).replace(/\.00$/, '')} ${esc(_unit(l.unit))}${l.unit_price != null ? ` × ${fmtCHF(l.unit_price)}` : ''}</div>
         ${l.status === 'ORDERED' || l.status === 'RECEIVED' ? _payBadge(l) : ''}
       </div>
     </div>`).join('')}
     </div>
-    ${sum > 0 ? `<div style="font-size:12px;color:var(--t3);margin-top:8px">${_t('Bestellt und erhalten: {amount}', { amount: fmtCHF(sum) })}</div>` : ''}`;
+    ${sum > 0 ? `<div class="fs-sm c-t3 mt-8">${_t('Bestellt und erhalten: {amount}', { amount: fmtCHF(sum) })}</div>` : ''}`;
 }
 
 // ── EINKAUF / BESTELLWESEN ────────────────────────────────────
@@ -437,13 +437,13 @@ function _setPurchasingTab(tab, render = true) {
 function _purchasingTitle() {
   const seg = (key, label) =>
     `<button class="${_purchasingTab() === key ? 'active' : ''}" onclick="_setPurchasingTab('${key}')">${label}</button>`;
-  return `<strong>${_t('Einkauf')}</strong><div class="partner-seg" style="margin-left:6px">${seg('orders', _t('Bestellungen'))}${seg('suppliers', _t('Lieferanten'))}${seg('costs', _t('Ausgaben'))}</div>`;
+  return `<strong>${_t('Einkauf')}</strong><div class="partner-seg ml-6">${seg('orders', _t('Bestellungen'))}${seg('suppliers', _t('Lieferanten'))}${seg('costs', _t('Ausgaben'))}</div>`;
 }
 function _purchasingActions() {
   if (_purchasingTab() === 'costs')
     return `<button class="btn btn-ghost btn-sm" onclick="_exportCostsCsv()" title="${_t('Alle Ausgaben im Zeitraum als Tabelle, z. B. für die Buchhaltung')}">${_t('⬇ CSV')}</button>`;
   return _purchasingTab() === 'suppliers'
-    ? `<div style="display:flex;gap:8px;align-items:center">${_partnerViewToggle('supplier')}
+    ? `<div class="flex items-c gap-8">${_partnerViewToggle('supplier')}
         <button class="btn btn-primary btn-sm" onclick="openSupplierModal()">${_t('+ Lieferant')}</button></div>`
     : `<button class="btn btn-primary btn-sm" onclick="openPoModal()">${_t('+ Bestellung')}</button>`;
 }
@@ -458,14 +458,14 @@ async function renderPurchasing() {
 
   state._pos = pos;
   setLeftBody(`
-    <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center;max-width:860px">
-      <input class="fi" style="flex:1;min-width:150px" placeholder="${_t('Suchen…')}" value="${esc(_poFilter.text)}" oninput="_poFilter.text=this.value;_renderPoRows()">
+    <div class="flex wrap items-c gap-6 mb-10" style="max-width:860px">
+      <input class="fi grow" style="min-width:150px" placeholder="${_t('Suchen…')}" value="${esc(_poFilter.text)}" oninput="_poFilter.text=this.value;_renderPoRows()">
       <select class="fs" style="width:130px" onchange="_poFilter.status=this.value;_renderPoRows()">
         <option value="">${_t('Alle Status')}</option>${_selOpts(Object.entries(PO_ST), _poFilter.status)}</select>
       ${_paySelect('_poFilter.pay=this.value;_renderPoRows()', _poFilter.pay)}
       ${_poFilter.text || _poFilter.status || _poFilter.pay ? `<button class="btn btn-ghost btn-sm" onclick="_poFilter={text:'',status:'',pay:''};renderPurchasing()" title="${_t('Filter zurücksetzen')}">✕</button>` : ''}
     </div>
-    <div id="po-rows" style="display:flex;flex-direction:column;gap:4px;max-width:860px"></div>`);
+    <div id="po-rows" class="flex col gap-4" style="max-width:860px"></div>`);
   _renderPoRows();
 }
 
@@ -480,24 +480,24 @@ function _renderPoRows() {
     (!_poFilter.status || po.status === _poFilter.status) &&
     _payMatches(_poFilter.pay, _payState(po, po.status === 'ORDERED' || po.status === 'RECEIVED')));
   const poRows = pos.map(po => {
-    const total = po.total > 0 ? `<span style="font-family:var(--mono);font-size:13px;color:var(--t2)">${fmtCHF(po.total)}</span>` : '';
-    return `<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background='var(--bg2)'">
-      <div onclick="openPoDetail(${po.id})" style="display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;min-width:0">
-        <span class="status ${PO_ST_CLS[po.status]||'st-DFT'}" style="font-size:11px;flex-shrink:0">${PO_ST[po.status]||po.status}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue);flex-shrink:0">${esc(po.number)}</span>
-        <span style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(po.supplier_name||'—')}</span>
-        <span style="font-size:12px;color:var(--t4)">${_t('{n} Pos.', { n: po.item_count })}</span>
-        ${po.status === 'ORDERED' && po.received_qty > 0 ? `<span class="chip" style="color:var(--amber)" title="${_t('Ein Teil ist eingegangen, der Rest ist offen')}">${_t('teilweise erhalten')}</span>` : ''}
+    const total = po.total > 0 ? `<span class="fs-md mono c-t2">${fmtCHF(po.total)}</span>` : '';
+    return `<div class="flex items-c gap-10 box" style="transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background='var(--bg2)'">
+      <div onclick="openPoDetail(${po.id})" class="flex items-c grow min-w-0 pointer gap-10">
+        <span class="status ${PO_ST_CLS[po.status]||'st-DFT'} fs-xs shrink-0">${PO_ST[po.status]||po.status}</span>
+        <span class="fs-md mono c-blue shrink-0">${esc(po.number)}</span>
+        <span class="ellipsis fs-md grow">${esc(po.supplier_name||'—')}</span>
+        <span class="fs-sm c-t4">${_t('{n} Pos.', { n: po.item_count })}</span>
+        ${po.status === 'ORDERED' && po.received_qty > 0 ? `<span class="chip c-amber" title="${_t('Ein Teil ist eingegangen, der Rest ist offen')}">${_t('teilweise erhalten')}</span>` : ''}
         ${po.status === 'ORDERED' || po.status === 'RECEIVED' ? _payBadge(po) : ''}
-        ${po.file_count ? `<span style="font-size:12px;color:var(--t4)" title="${_t('Belege')}">📎${po.file_count}</span>` : ''}
+        ${po.file_count ? `<span class="fs-sm c-t4" title="${_t('Belege')}">📎${po.file_count}</span>` : ''}
         ${total}
-        <span style="font-size:12px;color:var(--t4)">${fmtD(po.order_date,'')}</span>
+        <span class="fs-sm c-t4">${fmtD(po.order_date,'')}</span>
       </div>
-      <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();generatePoDoc(${po.id})" title="PDF" style="flex-shrink:0;padding:2px 6px">&#128196;</button>
+      <button class="btn btn-ghost shrink-0 btn-xs" onclick="event.stopPropagation();generatePoDoc(${po.id})" title="PDF">&#128196;</button>
     </div>`;
   }).join('');
 
-  el.innerHTML = poRows || '<div style="color:var(--t3);font-size:13px">'
+  el.innerHTML = poRows || '<div class="fs-md c-t3">'
     + ((state._pos || []).length ? _t('Keine Treffer') : _t('Noch keine Bestellungen')) + '</div>';
 }
 
@@ -542,19 +542,19 @@ function _costMonths(d) {
 function _costShare(title, rows, label, onclick) {
   if (!rows.length) return '';
   const total = rows.reduce((s, r) => s + r.amount, 0);
-  return `<div style="flex:1;min-width:280px">
-    <div class="sep-label" style="margin-top:0">${title}</div>
+  return `<div class="grow" style="min-width:280px">
+    <div class="sep-label mt-0">${title}</div>
     <div class="tbl-wrap"><table>
-      <thead><tr><th></th><th style="text-align:right">${_t('Betrag')}</th><th>${_t('Anteil')}</th></tr></thead>
+      <thead><tr><th></th><th class="ta-r">${_t('Betrag')}</th><th>${_t('Anteil')}</th></tr></thead>
       <tbody>${rows.map(r => {
         const pct = total > 0 ? Math.round(r.amount / total * 100) : 0;
         const click = onclick?.(r);
         return `<tr${click ? ` style="cursor:pointer" onclick="${click}"` : ''}>
-          <td style="font-size:13px">${label(r)}</td>
-          <td style="font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap">${fmtCHF(r.amount)}</td>
-          <td><div style="display:flex;align-items:center;gap:8px;min-width:110px" title="${_t('{n} Positionen', { n: r.lines })}">
-            <div style="flex:1;height:6px;border-radius:3px;background:var(--bg3);overflow:hidden"><div style="width:${pct}%;height:100%;background:var(--blue);border-radius:3px"></div></div>
-            <span style="font-size:12px;color:var(--t3);width:34px;text-align:right">${pct}%</span></div></td>
+          <td class="fs-md">${label(r)}</td>
+          <td class="fs-md mono ta-r nowrap">${fmtCHF(r.amount)}</td>
+          <td><div class="flex items-c gap-8" style="min-width:110px" title="${_t('{n} Positionen', { n: r.lines })}">
+            <div class="bg-3 grow r-xs clip" style="height:6px"><div class="h-full r-xs" style="width:${pct}%;background:var(--blue)"></div></div>
+            <span class="fs-sm ta-r c-t3" style="width:34px">${pct}%</span></div></td>
         </tr>`;
       }).join('')}</tbody>
     </table></div></div>`;
@@ -577,33 +577,33 @@ async function _renderCostsTab() {
   const unpaidPos = new Set(unpaid.map(l => l.po_id)).size;
 
   const bars = months.length > 1 ? `<div class="sep-label">${_t('Verlauf')}</div>
-    <div style="display:flex;align-items:flex-end;gap:2px;height:96px;overflow-x:auto;padding-bottom:2px">
-      ${months.map(m => `<div style="flex:1;min-width:26px;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;cursor:default"
+    <div class="flex gap-2 items-e" style="height:96px;overflow-x:auto;padding-bottom:2px">
+      ${months.map(m => `<div class="flex col items-c grow gap-3 h-full jc-end" style="min-width:26px;cursor:default"
           title="${esc(m.month.slice(5) + '.' + m.month.slice(0, 4))}: ${fmtCHF(m.amount)}">
-        <div style="width:100%;max-width:28px;height:${maxM > 0 && m.amount > 0 ? Math.max(2, Math.round(m.amount / maxM * 70)) : 0}px;background:var(--blue);border-radius:4px 4px 0 0"></div>
-        <div style="width:100%;max-width:28px;height:1px;background:var(--line)"></div>
-        <span style="font-size:10px;color:var(--t4)">${esc(m.month.slice(5))}.${esc(m.month.slice(2, 4))}</span></div>`).join('')}
+        <div class="w-full" style="max-width:28px;height:${maxM > 0 && m.amount > 0 ? Math.max(2, Math.round(m.amount / maxM * 70)) : 0}px;background:var(--blue);border-radius:4px 4px 0 0"></div>
+        <div class="w-full" style="max-width:28px;height:1px;background:var(--line)"></div>
+        <span class="fs-2xs c-t4">${esc(m.month.slice(5))}.${esc(m.month.slice(2, 4))}</span></div>`).join('')}
     </div>` : '';
 
-  const num = 'font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap';
+  const num = 'font-family:var(--mono);font-size:var(--fs-md);text-align:right;white-space:nowrap';
   const lineRows = d.lines.map(l => `<tr${l.po_id ? ` style="cursor:pointer" onclick="openPoDetail(${l.po_id})" title="${_t('Bestellung öffnen')}"` : ''}>
-      <td style="font-family:var(--mono);font-size:13px;white-space:nowrap">${fmtD(l.date)}</td>
-      <td style="white-space:nowrap">${l.po_number ? `<span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(l.po_number)}</span>${l.status === 'ORDERED' ? ` <span class="status st-REV" style="font-size:10px">${_t('offen')}</span>` : ''} ${_payBadge(l)}` : `<span style="font-size:12px;color:var(--t3)">${_t('Lager')}</span>`}</td>
-      <td style="font-size:13px">${esc(l.supplier_name || (l.source === 'stock' ? '—' : _t('Ohne Lieferant')))}</td>
-      <td style="font-size:13px">${esc(l.description || '')}${l.note ? `<div style="font-size:12px;color:var(--t4)">${esc(l.note)}</div>` : ''}</td>
-      <td style="font-size:12px;color:var(--t3)">${esc(_costCat(l.category))}</td>
+      <td class="fs-md mono nowrap">${fmtD(l.date)}</td>
+      <td class="nowrap">${l.po_number ? `<span class="fs-md mono c-blue">${esc(l.po_number)}</span>${l.status === 'ORDERED' ? ` <span class="status st-REV fs-2xs">${_t('offen')}</span>` : ''} ${_payBadge(l)}` : `<span class="fs-sm c-t3">${_t('Lager')}</span>`}</td>
+      <td class="fs-md">${esc(l.supplier_name || (l.source === 'stock' ? '—' : _t('Ohne Lieferant')))}</td>
+      <td class="fs-md">${esc(l.description || '')}${l.note ? `<div class="fs-sm c-t4">${esc(l.note)}</div>` : ''}</td>
+      <td class="fs-sm c-t3">${esc(_costCat(l.category))}</td>
       <td style="${num}">${fmtN(l.qty, 2)} ${esc(_unit(l.unit))}</td>
       <td style="${num}">${l.unit_price != null ? fmtN(l.unit_price, 2) : '—'}</td>
-      <td style="${num};font-weight:600">${l.amount != null ? fmtN(l.amount, 2) : '<span style="color:var(--amber)" title="' + _t('Ohne Preis — zählt nicht mit') + '">—</span>'}</td>
+      <td class="fw-semi" style="${num}">${l.amount != null ? fmtN(l.amount, 2) : '<span style="color:var(--amber)" title="' + _t('Ohne Preis — zählt nicht mit') + '">—</span>'}</td>
     </tr>`).join('');
 
-  setLeftBody(`<div style="display:flex;flex-direction:column;gap:12px;max-width:1000px">
-    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+  setLeftBody(`<div class="flex col gap-12" style="max-width:1000px">
+    <div class="flex wrap items-c gap-6">
       ${presets.map(([k, l]) => `<button class="btn btn-sm ${_costs.preset === k ? 'btn-primary' : 'btn-ghost'}" onclick="_costPreset('${k}')">${l}</button>`).join('')}
-      <span style="display:inline-flex;align-items:center;gap:4px;margin-left:auto">
-        <input type="date" id="co-from" class="fi" style="width:auto" value="${esc(_costs.from)}" onchange="_costDates()" aria-label="${_t('Von')}">
-        <span style="color:var(--t4)">–</span>
-        <input type="date" id="co-to" class="fi" style="width:auto" value="${esc(_costs.to)}" onchange="_costDates()" aria-label="${_t('Bis')}">
+      <span class="inline-flex items-c ml-auto gap-4">
+        <input type="date" id="co-from" class="fi w-auto" value="${esc(_costs.from)}" onchange="_costDates()" aria-label="${_t('Von')}">
+        <span class="c-t4">–</span>
+        <input type="date" id="co-to" class="fi w-auto" value="${esc(_costs.to)}" onchange="_costDates()" aria-label="${_t('Bis')}">
       </span>
     </div>
     ${_partnerKpis([
@@ -614,25 +614,25 @@ async function _renderCostsTab() {
       [_t('Vorjahr'), d.previous != null ? fmtCHF(d.previous) : '—',
         d.previous == null ? _t('nur mit Zeitraum') : delta == null ? _t('gleicher Zeitraum') : _t('{pct} % gegenüber Vorjahr', { pct: (delta > 0 ? '+' : '') + delta }), ''],
     ])}
-    ${unpaidSum > 0 ? `<div style="font-size:13px;color:var(--t2)">💳 ${_t(unpaidPos === 1 ? 'Noch nicht bezahlt: {amount} (1 Bestellung)' : 'Noch nicht bezahlt: {amount} ({n} Bestellungen)', { amount: fmtCHF(unpaidSum), n: unpaidPos })}${
-      lateSum > 0 ? ` · <span style="color:var(--red)">${_t('davon {amount} überfällig', { amount: fmtCHF(lateSum) })}</span>` : ''}</div>` : ''}
-    ${d.unpriced || d.drafts.count ? `<div style="font-size:12.5px;color:var(--t3);line-height:1.6">
-      ${d.unpriced ? `<span style="color:var(--amber)">⚠ ${_t(d.unpriced === 1 ? '1 Position ohne Preis zählt nicht mit.' : '{n} Positionen ohne Preis zählen nicht mit.', { n: d.unpriced })}</span> ` : ''}
+    ${unpaidSum > 0 ? `<div class="fs-md c-t2">💳 ${_t(unpaidPos === 1 ? 'Noch nicht bezahlt: {amount} (1 Bestellung)' : 'Noch nicht bezahlt: {amount} ({n} Bestellungen)', { amount: fmtCHF(unpaidSum), n: unpaidPos })}${
+      lateSum > 0 ? ` · <span class="c-red">${_t('davon {amount} überfällig', { amount: fmtCHF(lateSum) })}</span>` : ''}</div>` : ''}
+    ${d.unpriced || d.drafts.count ? `<div class="c-t3 fs-md lh-relaxed">
+      ${d.unpriced ? `<span class="c-amber">⚠ ${_t(d.unpriced === 1 ? '1 Position ohne Preis zählt nicht mit.' : '{n} Positionen ohne Preis zählen nicht mit.', { n: d.unpriced })}</span> ` : ''}
       ${d.drafts.count ? _t(d.drafts.count === 1 ? '1 Bestellung im Entwurf ({amount}) ist noch nicht eingerechnet.' : '{n} Bestellungen im Entwurf ({amount}) sind noch nicht eingerechnet.', { n: d.drafts.count, amount: fmtCHF(d.drafts.amount) }) : ''}
     </div>` : ''}
     ${bars}
-    ${d.lines.length ? `<div style="display:flex;flex-wrap:wrap;gap:16px">
+    ${d.lines.length ? `<div class="flex wrap gap-16">
       ${_costShare(_t('Nach Kategorie'), d.categories, r => esc(_costCat(r.category)))}
       ${_costShare(_t('Nach Lieferant'), d.suppliers, r => esc(_costSupplier(r)), r => r.id ? `_setPurchasingTab('suppliers',false);renderPurchasing().then(()=>openSupplierDetail(${r.id}))` : '')}
     </div>
-    ${_costShare(_t('Grösste Posten'), d.top, r => `${esc(r.description || '—')} <span style="font-size:12px;color:var(--t4)">· ${esc(_costCat(r.category))}</span>`)}
-    <div class="sep-label">${_t('Alle Ausgaben')} <span style="font-weight:400;color:var(--t4)">${d.lines.length}</span></div>
+    ${_costShare(_t('Grösste Posten'), d.top, r => `${esc(r.description || '—')} <span class="fs-sm c-t4">· ${esc(_costCat(r.category))}</span>`)}
+    <div class="sep-label">${_t('Alle Ausgaben')} <span class="fw-normal c-t4">${d.lines.length}</span></div>
     <div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Datum')}</th><th>${_t('Beleg')}</th><th>${_t('Lieferant')}</th><th>${_t('Beschreibung')}</th><th>${_t('Kategorie')}</th>
-        <th style="text-align:right">${_t('Menge')}</th><th style="text-align:right">${_t('Preis')}</th><th style="text-align:right">${_t('Betrag')}</th></tr></thead>
+        <th class="ta-r">${_t('Menge')}</th><th class="ta-r">${_t('Preis')}</th><th class="ta-r">${_t('Betrag')}</th></tr></thead>
       <tbody>${lineRows}</tbody>
-    </table></div>` : `<div style="color:var(--t3);font-size:13px;padding:12px 0">${_t('Keine Ausgaben in diesem Zeitraum')}</div>`}
-    <div style="font-size:12px;color:var(--t4);line-height:1.5">${_t('Gezählt werden Bestellungen ab „Bestellt“ am Bestelldatum (Entwürfe und stornierte nicht) und Rohmaterial, das mit Preis direkt im Lager gebucht wurde. Beträge wie in der Bestellung erfasst.')}</div>
+    </table></div>` : `<div class="fs-md c-t3" style="padding:12px 0">${_t('Keine Ausgaben in diesem Zeitraum')}</div>`}
+    <div class="fs-sm c-t4 lh-relaxed">${_t('Gezählt werden Bestellungen ab „Bestellt“ am Bestelldatum (Entwürfe und stornierte nicht) und Rohmaterial, das mit Preis direkt im Lager gebucht wurde. Beträge wie in der Bestellung erfasst.')}</div>
   </div>`);
 }
 
@@ -668,21 +668,21 @@ async function openPoDetail(id) {
 
   const itemRows = (po.items||[]).map(i => `
     <tr>
-      <td style="padding:5px 8px;border:1px solid var(--line);font-size:13px">${esc(i.description)}</td>
-      <td style="padding:5px 8px;border:1px solid var(--line);font-size:13px;font-family:var(--mono);text-align:right">${fmtN(i.quantity,2).replace(/\.00$/, '')} ${esc(_unit(i.unit))}${
-        po.status === 'ORDERED' && i.received_qty > 0 ? `<div style="font-size:11px;color:${i.received_qty >= i.quantity ? 'var(--green)' : 'var(--amber)'}">${_t('erhalten {qty}', { qty: fmtN(i.received_qty,2).replace(/\.00$/, '') })}</div>` : ''}</td>
-      <td style="padding:5px 8px;border:1px solid var(--line);font-size:13px;font-family:var(--mono);text-align:right">${i.unit_price != null ? fmtCHF(i.unit_price) : '—'}</td>
-      <td style="padding:5px 8px;border:1px solid var(--line);font-size:13px;font-family:var(--mono);text-align:right">${i.unit_price != null ? fmtCHF(i.quantity * i.unit_price) : '—'}</td>
-      <td style="padding:5px 8px;border:1px solid var(--line);font-size:12px;color:var(--t3)">${_poLink(i)}</td>
-      ${rowEdit ? `<td style="padding:4px 6px;border:1px solid var(--line);white-space:nowrap">
-        <button class="btn btn-ghost btn-sm" style="padding:1px 5px" onclick="openPoItemEditModal(${po.id},${i.id})" title="${_t('Bearbeiten')}">✏</button>
-        ${editable ? `<button class="btn btn-ghost btn-sm" style="color:var(--red);padding:1px 5px" onclick="deletePoItem(${po.id},${i.id})">✕</button>` : ''}
-      </td>` : '<td style="border:1px solid var(--line)"></td>'}
+      <td class="fs-md bd cell">${esc(i.description)}</td>
+      <td class="fs-md mono ta-r bd cell">${fmtN(i.quantity,2).replace(/\.00$/, '')} ${esc(_unit(i.unit))}${
+        po.status === 'ORDERED' && i.received_qty > 0 ? `<div class="fs-xs" style="color:${i.received_qty >= i.quantity ? 'var(--green)' : 'var(--amber)'}">${_t('erhalten {qty}', { qty: fmtN(i.received_qty,2).replace(/\.00$/, '') })}</div>` : ''}</td>
+      <td class="fs-md mono ta-r bd cell">${i.unit_price != null ? fmtCHF(i.unit_price) : '—'}</td>
+      <td class="fs-md mono ta-r bd cell">${i.unit_price != null ? fmtCHF(i.quantity * i.unit_price) : '—'}</td>
+      <td class="fs-sm c-t3 bd cell">${_poLink(i)}</td>
+      ${rowEdit ? `<td class="nowrap bd cell">
+        <button class="btn btn-ghost btn-xs" onclick="openPoItemEditModal(${po.id},${i.id})" title="${_t('Bearbeiten')}">✏</button>
+        ${editable ? `<button class="btn btn-ghost c-red btn-xs" onclick="deletePoItem(${po.id},${i.id})">✕</button>` : ''}
+      </td>` : '<td class="bd"></td>'}
     </tr>`).join('');
 
   document.getElementById('dp-title').innerHTML =
-    `<span class="status ${PO_ST_CLS[po.status]||'st-DFT'}" style="font-size:11px">${PO_ST[po.status]||po.status}</span>`
-    + `<span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(po.number)}</span>`
+    `<span class="status ${PO_ST_CLS[po.status]||'st-DFT'} fs-xs">${PO_ST[po.status]||po.status}</span>`
+    + `<span class="fs-md mono c-blue">${esc(po.number)}</span>`
     + `<strong>${esc(po.supplier_name||_t('Kein Lieferant'))}</strong>`;
 
   document.getElementById('dp-tabs').innerHTML = `
@@ -691,36 +691,36 @@ async function openPoDetail(id) {
   document.getElementById('dp-body').innerHTML = `
     <div id="po-log" style="display:none">${renderChangelogList(po.changelog)}</div>
     <div id="po-main">
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+    <div class="flex wrap gap-8 mb-14">
       <button class="btn btn-ghost btn-sm" onclick="openPoModal(${po.id})">${_t('✏ Bearbeiten')}</button>
       ${canOrder ? `<button class="btn btn-primary btn-sm" onclick="setPoStatus(${po.id},'ORDERED')">${_t('Bestellen →')}</button>` : ''}
       ${canReceive ? `<button class="btn btn-green btn-sm" onclick="openPoReceive(${po.id})" title="${_t('Lieferschein kontrollieren: Mengen, Lager, Lot-Nr.')}">${_t('📦 Wareneingang')}</button>` : ''}
-      ${po.status !== 'CANCELLED' && po.status !== 'RECEIVED' ? `<button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="setPoStatus(${po.id},'CANCELLED')">${_t('Stornieren')}</button>` : ''}
+      ${po.status !== 'CANCELLED' && po.status !== 'RECEIVED' ? `<button class="btn btn-ghost btn-sm c-red" onclick="setPoStatus(${po.id},'CANCELLED')">${_t('Stornieren')}</button>` : ''}
       <button class="btn btn-ghost btn-sm" onclick="generatePoDoc(${po.id})" title="PDF">&#128196; PDF</button>
-      <button class="btn btn-ghost btn-sm" style="color:var(--red);margin-left:auto" onclick="deletePo(${po.id})">${_t('Löschen')}</button>
+      <button class="btn btn-ghost btn-sm c-red ml-auto" onclick="deletePo(${po.id})">${_t('Löschen')}</button>
     </div>
-    <div style="display:flex;gap:20px;flex-wrap:wrap;font-size:13px;color:var(--t3);margin-bottom:14px">
-      ${po.order_date ? `<span>${_t('Bestellt:')} <strong style="color:var(--t1)">${fmtD(po.order_date)}</strong></span>` : ''}
-      ${po.expected_date ? `<span>${_t('Erwartet:')} <strong style="color:var(--t1)">${po.expected_date}</strong></span>` : ''}
+    <div class="fs-md c-t3 flex wrap mb-14" style="gap:20px">
+      ${po.order_date ? `<span>${_t('Bestellt:')} <strong class="c-t1">${fmtD(po.order_date)}</strong></span>` : ''}
+      ${po.expected_date ? `<span>${_t('Erwartet:')} <strong class="c-t1">${po.expected_date}</strong></span>` : ''}
       ${po.supplier_email ? `<span>${esc(po.supplier_email)}</span>` : ''}
       ${po.supplier_phone ? `<span>${esc(po.supplier_phone)}</span>` : ''}
     </div>
-    ${po.notes ? `<div style="font-size:13px;color:var(--t3);margin-bottom:14px;padding:8px 10px;background:var(--bg2);border-radius:var(--r-sm)">${esc(po.notes)}</div>` : ''}
+    ${po.notes ? `<div class="fs-md c-t3 bg-2 r-sm mb-14" style="padding:8px 10px">${esc(po.notes)}</div>` : ''}
     ${po.status === 'ORDERED' || po.status === 'RECEIVED' || po.paid_at ? _payBox('po', po, total) : ''}
-    <table style="width:100%;border-collapse:collapse;margin-bottom:8px">
+    <table class="w-full mb-8" style="border-collapse:collapse">
       <thead><tr>
-        <th style="padding:5px 8px;background:var(--bg2);border:1px solid var(--line);font-size:11px;text-align:left;color:var(--t3)">${_t('Bezeichnung')}</th>
-        <th style="padding:5px 8px;background:var(--bg2);border:1px solid var(--line);font-size:11px;text-align:right;color:var(--t3)">${_t('Menge')}</th>
-        <th style="padding:5px 8px;background:var(--bg2);border:1px solid var(--line);font-size:11px;text-align:right;color:var(--t3)">${_t('EP')}</th>
-        <th style="padding:5px 8px;background:var(--bg2);border:1px solid var(--line);font-size:11px;text-align:right;color:var(--t3)">${_t('Total')}</th>
-        <th style="padding:5px 8px;background:var(--bg2);border:1px solid var(--line);font-size:11px;text-align:left;color:var(--t3)">${_t('Verknüpfung')}</th>
-        <th style="padding:5px 8px;background:var(--bg2);border:1px solid var(--line);font-size:11px"></th>
+        <th class="fs-xs ta-l c-t3 bg-2 bd cell">${_t('Bezeichnung')}</th>
+        <th class="fs-xs ta-r c-t3 bg-2 bd cell">${_t('Menge')}</th>
+        <th class="fs-xs ta-r c-t3 bg-2 bd cell">${_t('EP')}</th>
+        <th class="fs-xs ta-r c-t3 bg-2 bd cell">${_t('Total')}</th>
+        <th class="fs-xs ta-l c-t3 bg-2 bd cell">${_t('Verknüpfung')}</th>
+        <th class="fs-xs bg-2 bd cell"></th>
       </tr></thead>
       <tbody>${itemRows}</tbody>
       ${total > 0 ? `<tfoot><tr>
-        <td colspan="3" style="padding:5px 8px;border:1px solid var(--line);text-align:right;font-size:13px;font-weight:600;color:var(--t3)">${_t('Total')}</td>
-        <td style="padding:5px 8px;border:1px solid var(--line);font-family:var(--mono);font-weight:700;text-align:right">${fmtCHF(total)}</td>
-        <td colspan="2" style="border:1px solid var(--line)"></td>
+        <td colspan="3" class="fs-md fw-semi ta-r c-t3 bd cell">${_t('Total')}</td>
+        <td class="mono fw-bold ta-r bd cell">${fmtCHF(total)}</td>
+        <td colspan="2" class="bd"></td>
       </tr></tfoot>` : ''}
     </table>
     ${editable ? `<button class="btn btn-ghost btn-sm" onclick="openPoItemModal(${po.id})">${_t('+ Position')}</button>` : ''}
@@ -736,17 +736,17 @@ function _poFilesHtml(po) {
   const files = po.files || [];
   const size = b => b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
   const icon = n => /\.pdf$/i.test(n) ? '📕' : /\.(png|jpe?g|gif|webp|heic)$/i.test(n) ? '🖼' : '📎';
-  return `<div class="sep-label" style="margin-top:18px">${_t('Belege')} <span style="font-weight:400;color:var(--t4)">${files.length || ''}</span></div>
-    <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px">
-      ${files.map(f => `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
-        <span style="font-size:15px">${icon(f.original_name)}</span>
-        <a href="${API}/api/purchase-order-files/${f.id}/view" target="_blank" rel="noopener" style="flex:1;min-width:0;font-size:13px;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${_t('Im Browser ansehen')}">${esc(f.original_name)}</a>
-        <span style="font-size:11px;color:var(--t4);font-family:var(--mono)">${size(f.file_size || 0)} · ${fmtD(f.uploaded_at)}</span>
+  return `<div class="sep-label" style="margin-top:18px">${_t('Belege')} <span class="fw-normal c-t4">${files.length || ''}</span></div>
+    <div class="flex col gap-4 mb-8">
+      ${files.map(f => `<div class="flex items-c gap-8 box box-sm">
+        <span class="fs-base">${icon(f.original_name)}</span>
+        <a href="${API}/api/purchase-order-files/${f.id}/view" target="_blank" rel="noopener" class="ellipsis fs-md c-t1 grow min-w-0" title="${_t('Im Browser ansehen')}">${esc(f.original_name)}</a>
+        <span class="fs-xs mono c-t4">${size(f.file_size || 0)} · ${fmtD(f.uploaded_at)}</span>
         <a class="btn btn-ghost btn-sm btn-icon" href="${API}/api/purchase-order-files/${f.id}/download" title="${_t('Herunterladen')}">⬇</a>
         <button class="btn btn-red btn-sm btn-icon" onclick="delPoFile(${f.id},${po.id})" title="${_t('Löschen')}">✕</button>
-      </div>`).join('') || `<div style="font-size:13px;color:var(--t3)">${_t('Noch keine Belege — z. B. die Rechnung des Lieferanten als PDF oder Foto.')}</div>`}
+      </div>`).join('') || `<div class="fs-md c-t3">${_t('Noch keine Belege — z. B. die Rechnung des Lieferanten als PDF oder Foto.')}</div>`}
     </div>
-    <label class="btn btn-ghost btn-sm" style="cursor:pointer">${_t('📎 Beleg anhängen')}
+    <label class="btn btn-ghost btn-sm pointer">${_t('📎 Beleg anhängen')}
       <input type="file" style="display:none" multiple accept=".pdf,image/*,.doc,.docx,.xls,.xlsx,.txt,.eml,.msg" onchange="uploadPoFiles(${po.id}, this)"></label>`;
 }
 async function uploadPoFiles(poId, input) {
@@ -771,7 +771,7 @@ async function delPoFile(fileId, poId) {
 
 // Verknüpfung einer Position als Link: Normteil, Rohmaterial oder Lagerartikel
 function _poLink(i) {
-  const a = (go, icon, name) => `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();${go}" title="${_t('Öffnen')}">${icon} ${esc(name)}</a>`;
+  const a = (go, icon, name) => `<a href="#" class="c-blue" onclick="event.preventDefault();${go}" title="${_t('Öffnen')}">${icon} ${esc(name)}</a>`;
   if (i.std_part_id && i.sp_name) return a(`gotoView('normteile').then(()=>openNormteilDetail(${i.std_part_id}))`, '⚙', i.sp_name);
   if (i.raw_material_id && i.rm_name) return a(`gotoView('rawmaterials').then(()=>openRawMatDetail(${i.raw_material_id}))`, '🧵', i.rm_name);
   if (i.inventory_item_id && i.inv_name) return a(`gotoView('inventory').then(()=>openInventoryDetail(${i.inventory_item_id}))`, '📦', i.inv_name);
@@ -975,11 +975,11 @@ async function openPoReceive(poId) {
         name: i.description, material_type: '', color: '', category: 'other', lots: [{ qty: open, lot: '' }] };
     }).filter(l => l.open > 0) };
   if (!_rcv.lines.length) return toast(_t('Alles ist schon eingegangen'), 'ok');
-  _showDynModal(`<div class="modal" style="max-width:760px;width:96vw">
+  _showDynModal(`<div class="modal modal-lg">
     <div class="modal-head"><div class="modal-title">${_t('Wareneingang — {number}', { number: esc(po.number) })}
-      <span style="font-weight:400;color:var(--t3);font-size:13px;margin-left:6px">${esc(po.supplier_name || '')}</span></div>
+      <span class="fs-md fw-normal c-t3 ml-6">${esc(po.supplier_name || '')}</span></div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
-    <div class="modal-body" id="rcv-body" style="max-height:70vh;overflow-y:auto"></div>
+    <div class="modal-body scroll-y" id="rcv-body" style="max-height:70vh"></div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
       <button class="btn btn-green" onclick="confirmPoReceive()">${_t('✓ Wareneingang buchen')}</button>
@@ -992,64 +992,64 @@ function _rcvRender() {
   const partial = r.lines.some(l => l.qty < l.open - 1e-9);
   const catOpts = Object.entries(INV_CAT_LABEL).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   el.innerHTML = `
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
-      <label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--t3)">${_t('Lieferschein-Nr.')}
-        <input class="fi" id="rcv-ls" style="width:180px;font-family:var(--mono)" value="${esc(r.ls)}" oninput="_rcv.ls=this.value" placeholder="${_t('optional')}"></label>
-      <label class="btn btn-ghost btn-sm" style="cursor:pointer">${_t('📎 Lieferschein anhängen')}
+    <div class="flex wrap gap-10 mb-12 items-e">
+      <label class="fs-sm c-t3 flex col gap-3">${_t('Lieferschein-Nr.')}
+        <input class="fi mono" id="rcv-ls" style="width:180px" value="${esc(r.ls)}" oninput="_rcv.ls=this.value" placeholder="${_t('optional')}"></label>
+      <label class="btn btn-ghost btn-sm pointer">${_t('📎 Lieferschein anhängen')}
         <input type="file" id="rcv-files" multiple accept=".pdf,image/*" style="display:none" onchange="document.getElementById('rcv-files-n').textContent=this.files.length?'${_t('{n} Datei(en)')}'.replace('{n}',this.files.length):''"></label>
-      <span id="rcv-files-n" style="font-size:12px;color:var(--t3)"></span>
+      <span id="rcv-files-n" class="fs-sm c-t3"></span>
     </div>
     ${r.lines.map((l, i) => {
       const it = l.item;
       const unit = esc(_unit(it.unit));
       const rmLot = _isRmLink(l.link);
-      const lotRows = rmLot ? `<div style="display:flex;flex-direction:column;gap:4px;margin-top:8px">
-          ${l.lots.map((x, k) => `<div style="display:flex;gap:6px;align-items:center">
-            <span style="font-size:12px;color:var(--t3);width:52px">${_t('Lot-Nr.')}</span>
-            <input class="fi" style="flex:1;font-family:var(--mono)" value="${esc(x.lot)}" placeholder="${_t('vom Etikett der Spule / Packung')}" oninput="_rcv.lines[${i}].lots[${k}].lot=this.value">
+      const lotRows = rmLot ? `<div class="flex col gap-4 mt-8">
+          ${l.lots.map((x, k) => `<div class="flex items-c gap-6">
+            <span class="fs-sm c-t3" style="width:52px">${_t('Lot-Nr.')}</span>
+            <input class="fi mono grow" value="${esc(x.lot)}" placeholder="${_t('vom Etikett der Spule / Packung')}" oninput="_rcv.lines[${i}].lots[${k}].lot=this.value">
             ${l.lots.length > 1 ? `<input class="fi" type="number" min="0" step="any" style="width:90px" value="${x.qty}" oninput="_rcv.lines[${i}].lots[${k}].qty=parseFloat(this.value)||0" title="${_t('Menge mit dieser Lot-Nr.')}">
-              <span style="font-size:12px;color:var(--t3)">${unit}</span>
+              <span class="fs-sm c-t3">${unit}</span>
               <button class="btn btn-ghost btn-sm btn-icon" onclick="_rcvLot(${i},${k})" title="${_t('Entfernen')}">✕</button>` : ''}
           </div>`).join('')}
           <button class="btn btn-ghost btn-sm" style="align-self:flex-start" onclick="_rcvLot(${i})">${_t('+ weitere Lot-Nr.')}</button>
         </div>` : '';
-      const newFields = l.link === 'new_rm' ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+      const newFields = l.link === 'new_rm' ? `<div class="flex wrap gap-6 mt-8">
           <input class="fi" style="flex:2;min-width:160px" value="${esc(l.name)}" placeholder="${_t('Name')}" oninput="_rcv.lines[${i}].name=this.value">
-          <input class="fi" style="flex:1;min-width:90px" value="${esc(l.material_type)}" placeholder="${_t('Material, z.B. PLA')}" oninput="_rcv.lines[${i}].material_type=this.value">
-          <input class="fi" style="flex:1;min-width:90px" value="${esc(l.color)}" placeholder="${_t('Farbe')}" oninput="_rcv.lines[${i}].color=this.value">
-        </div>` : l.link === 'new_inv' ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+          <input class="fi grow" style="min-width:90px" value="${esc(l.material_type)}" placeholder="${_t('Material, z.B. PLA')}" oninput="_rcv.lines[${i}].material_type=this.value">
+          <input class="fi grow" style="min-width:90px" value="${esc(l.color)}" placeholder="${_t('Farbe')}" oninput="_rcv.lines[${i}].color=this.value">
+        </div>` : l.link === 'new_inv' ? `<div class="flex wrap gap-6 mt-8">
           <input class="fi" style="flex:2;min-width:160px" value="${esc(l.name)}" placeholder="${_t('Name')}" oninput="_rcv.lines[${i}].name=this.value">
-          <select class="fs" style="flex:1;min-width:130px" onchange="_rcv.lines[${i}].category=this.value">${catOpts.replace(`value="${l.category}"`, `value="${l.category}" selected`)}</select>
+          <select class="fs grow" style="min-width:130px" onchange="_rcv.lines[${i}].category=this.value">${catOpts.replace(`value="${l.category}"`, `value="${l.category}" selected`)}</select>
         </div>` : '';
-      return `<div style="padding:10px 12px;background:var(--bg2);border:1px solid ${l.link === 'none' && !l.locked ? 'var(--amber-line)' : 'var(--line)'};border-radius:var(--r-sm);margin-bottom:8px">
-        <div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap">
-          <span style="font-size:13px;font-weight:600;flex:1;min-width:160px">${esc(it.description)}</span>
-          <span style="font-size:12px;color:var(--t3)">${_t('bestellt {qty}', { qty: `${fmtN(it.quantity, 2).replace(/\.00$/, '')} ${unit}` })}${it.received_qty > 0 ? ' · ' + _t('schon erhalten {qty}', { qty: fmtN(it.received_qty, 2).replace(/\.00$/, '') }) : ''}</span>
+      return `<div class="bg-2 r-sm mb-8" style="padding:10px 12px;border:1px solid ${l.link === 'none' && !l.locked ? 'var(--amber-line)' : 'var(--line)'}">
+        <div class="flex wrap items-b gap-10">
+          <span class="fs-md fw-semi grow" style="min-width:160px">${esc(it.description)}</span>
+          <span class="fs-sm c-t3">${_t('bestellt {qty}', { qty: `${fmtN(it.quantity, 2).replace(/\.00$/, '')} ${unit}` })}${it.received_qty > 0 ? ' · ' + _t('schon erhalten {qty}', { qty: fmtN(it.received_qty, 2).replace(/\.00$/, '') }) : ''}</span>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
-          <span style="font-size:12px;color:var(--t3)">${_t('Erhalten')}</span>
+        <div class="flex wrap items-c gap-8 mt-8">
+          <span class="fs-sm c-t3">${_t('Erhalten')}</span>
           <input class="fi" type="number" min="0" step="any" style="width:100px" value="${l.qty}" oninput="_rcvQty(${i},this.value)">
-          <span style="font-size:12px;color:var(--t3)">${unit}</span>
-          <span style="font-size:12px;color:var(--t3);margin-left:10px">${_t('Ins Lager als')}</span>
-          <select class="fs" style="flex:1;min-width:220px" ${l.locked ? 'disabled' : ''} onchange="_rcvLink(${i},this.value)">
+          <span class="fs-sm c-t3">${unit}</span>
+          <span class="fs-sm c-t3" style="margin-left:10px">${_t('Ins Lager als')}</span>
+          <select class="fs grow" style="min-width:220px" ${l.locked ? 'disabled' : ''} onchange="_rcvLink(${i},this.value)">
             <option value="none"${l.link === 'none' ? ' selected' : ''}>${_t('— nicht ins Lager (z. B. Versand) —')}</option>
             <option value="new_rm"${l.link === 'new_rm' ? ' selected' : ''}>${_t('+ Neues Rohmaterial anlegen')}</option>
             <option value="new_inv"${l.link === 'new_inv' ? ' selected' : ''}>${_t('+ Neuen Lagerartikel anlegen')}</option>
             ${_poLinkOptions(r.invItems, r.rawMats, r.stdParts, l.link)}
           </select>
         </div>
-        ${l.link === 'none' && !l.locked ? `<div style="font-size:12px;color:var(--amber);margin-top:4px">${_t('Nicht verknüpft — wird nicht ins Lager gebucht.')}</div>` : ''}
-        ${(() => { const p = _rcvPriceChange(l); return p ? `<label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--t2);margin-top:6px;cursor:pointer">
+        ${l.link === 'none' && !l.locked ? `<div class="fs-sm c-amber mt-4">${_t('Nicht verknüpft — wird nicht ins Lager gebucht.')}</div>` : ''}
+        ${(() => { const p = _rcvPriceChange(l); return p ? `<label class="fs-sm c-t2 flex items-c pointer gap-6 mt-6">
           <input type="checkbox" ${l.update_price !== false ? 'checked' : ''} onchange="_rcv.lines[${i}].update_price=this.checked">
           ${_t('Stückpreis im {what} von {old} auf {new} aktualisieren', { what: p.what, old: fmtCHF(p.old), new: fmtCHF(p.price) })}</label>` : ''; })()}
         ${newFields}${lotRows}
       </div>`;
     }).join('')}
-    ${partial ? `<div style="padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:13px;display:flex;flex-direction:column;gap:6px">
+    ${partial ? `<div class="fs-md bd r-sm flex col gap-6" style="padding:10px 12px">
       <strong>${_t('Weniger erhalten als bestellt')}</strong>
-      <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="radio" name="rcv-rest" ${!r.complete ? 'checked' : ''} onchange="_rcv.complete=false">
+      <label class="flex items-c pointer gap-8"><input type="radio" name="rcv-rest" ${!r.complete ? 'checked' : ''} onchange="_rcv.complete=false">
         ${_t('Teillieferung — der Rest bleibt offen und kommt später')}</label>
-      <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="radio" name="rcv-rest" ${r.complete ? 'checked' : ''} onchange="_rcv.complete=true">
+      <label class="flex items-c pointer gap-8"><input type="radio" name="rcv-rest" ${r.complete ? 'checked' : ''} onchange="_rcv.complete=true">
         ${_t('Bestellung abschliessen — der Rest kommt nicht mehr')}</label>
     </div>` : ''}`;
 }
@@ -1181,7 +1181,7 @@ _registerPartnerKind('supplier', {
 function _renderSupplierTab() {
   if (!(state.suppliers || []).length) {
     setLeftBody(`<div class="empty"><div class="empty-icon">🏭</div><div class="empty-text">${_t('Noch keine Lieferanten')}</div>
-      <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="openSupplierModal()">${_t('+ Ersten Lieferanten anlegen')}</button></div>`);
+      <button class="btn btn-primary btn-sm mt-12" onclick="openSupplierModal()">${_t('+ Ersten Lieferanten anlegen')}</button></div>`);
     return;
   }
   setLeftBody(_partnerBody('supplier'));
@@ -1207,12 +1207,12 @@ function _invRowForSupplier(i) {
   const low = i.min_qty != null && i.stock_qty <= i.min_qty;
   return `<div class="partner-row" onclick="gotoView('inventory').then(()=>openInventoryDetail(${i.id}))">
     <span class="status ${low ? 'st-OBS' : 'st-REL'}">${low ? _t('KNAPP') : _t('LAGER')}</span>
-    <div style="min-width:0">
+    <div class="min-w-0">
       <div class="partner-row-title">${esc(i.name)}</div>
       <div class="partner-row-meta">${[i.sku ? esc(i.sku) : '', i.category ? esc(_invCat(i.category)) : ''].filter(Boolean).join(' · ') || '—'}</div>
     </div>
-    <div style="text-align:right">
-      <div style="font-family:var(--mono);font-size:13px">${fmtN(i.stock_qty || 0, 1)} ${esc(_unit(i.unit))}</div>
+    <div class="ta-r">
+      <div class="fs-md mono">${fmtN(i.stock_qty || 0, 1)} ${esc(_unit(i.unit))}</div>
       <div class="partner-row-meta">${i.price_per_unit != null ? fmtCHF(i.price_per_unit) + '/' + esc(_unit(i.unit)) : ''}</div>
     </div>
   </div>`;
@@ -1242,7 +1242,7 @@ async function openSupplierDetail(id) {
     <div id="sd-overview">
       <div class="partner-actions">
         <button class="btn btn-primary btn-sm" onclick="openPoModal(null,{supplierId:${s.id}})">${_t('+ Bestellung')}</button>
-        <span style="flex:1"></span>
+        <span class="grow"></span>
         <button class="btn btn-ghost btn-sm" onclick="openSupplierModal(${s.id})">${_t('✏️ Bearbeiten')}</button>
         <button class="btn btn-red btn-sm" onclick="deleteSupplier(${s.id})">${_t('🗑 Löschen')}</button>
       </div>
@@ -1254,14 +1254,14 @@ async function openSupplierDetail(id) {
       ])}
       ${_partnerInfo(s, `_copySupplierAddress(${s.id})`,
         [[_t('Kontaktperson'), s.contact_person ? esc(s.contact_person) : '<span class="partner-muted">—</span>']],
-        [[_t('Website'), s.website ? `<span style="color:var(--blue)">${_webLink(s.website, false)}</span>` : '<span class="partner-muted">—</span>']])}
+        [[_t('Website'), s.website ? `<span class="c-blue">${_webLink(s.website, false)}</span>` : '<span class="partner-muted">—</span>']])}
       <div class="sep-label">${_t('Offene Bestellungen')}</div>
       ${open.length ? _partnerList(open.map(_poRowForSupplier))
         : _partnerEmpty(pos.length ? _t('Nichts offen — alle Bestellungen sind erhalten oder storniert.') : _t('Noch keine Bestellungen bei diesem Lieferanten.'))}
     </div>
     <div id="sd-orders" style="display:none">
       ${pos.length ? `<div class="partner-sum"><span>${_t(pos.length === 1 ? '1 Bestellung' : '{n} Bestellungen', { n: pos.length })}</span>
-        <span>${_t('Volumen')} <b style="font-family:var(--mono);color:var(--t1)">${fmtCHF(s.volume || 0)}</b></span></div>
+        <span>${_t('Volumen')} <b class="mono c-t1">${fmtCHF(s.volume || 0)}</b></span></div>
         ${_partnerGroups(_PO_GROUPS, pos, _poRowForSupplier)}`
         : _partnerEmpty(_t('Noch keine Bestellungen bei diesem Lieferanten.'))}
     </div>

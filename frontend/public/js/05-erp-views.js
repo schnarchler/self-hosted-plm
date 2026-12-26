@@ -129,9 +129,9 @@ async function _dpSetHpw(v) {
 }
 function _dpEstimateHtml(s, hpw) {
   const h = parseFloat(_dpEstimate);
-  if (!(h > 0)) return `<span style="color:var(--t4)">${_t('Stunden eingeben')}</span>`;
-  return `${_t('fertig ca.')} <strong style="color:var(--t1)">${fmtD(_dpFinish(s.ordersH + h, hpw))}</strong> ${_t('nach den laufenden Aufträgen')}${
-    s.quotesH > 0 ? ` · <strong style="color:var(--t2)">${fmtD(_dpFinish(s.ordersH + s.quotesH + h, hpw))}</strong> ${_t('wenn auch alle offenen Angebote kommen')}` : ''}`;
+  if (!(h > 0)) return `<span class="c-t4">${_t('Stunden eingeben')}</span>`;
+  return `${_t('fertig ca.')} <strong class="c-t1">${fmtD(_dpFinish(s.ordersH + h, hpw))}</strong> ${_t('nach den laufenden Aufträgen')}${
+    s.quotesH > 0 ? ` · <strong class="c-t2">${fmtD(_dpFinish(s.ordersH + s.quotesH + h, hpw))}</strong> ${_t('wenn auch alle offenen Angebote kommen')}` : ''}`;
 }
 function _dpEstimateInput(v) {
   _dpEstimate = v;
@@ -139,25 +139,25 @@ function _dpEstimateInput(v) {
   document.getElementById('dp-est-out').innerHTML = _dpEstimateHtml(_dpSchedule(_dpData.items, hpw), hpw);
 }
 function _dpTable(rows, isQuote) {
-  const num = 'font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap';
-  return `<div class="tbl-wrap" style="margin-bottom:14px"><table>
+  const num = 'font-family:var(--mono);font-size:var(--fs-md);text-align:right;white-space:nowrap';
+  return `<div class="tbl-wrap mb-14"><table>
     <thead><tr><th>${isQuote ? _t('Angebot') : _t('Auftrag')}</th><th>${_t('Konstruktion')}</th>
-      <th style="text-align:right">${_t('Soll')}</th><th style="text-align:right">${_t('Ist')}</th><th style="text-align:right">${_t('Rest')}</th>
+      <th class="ta-r">${_t('Soll')}</th><th class="ta-r">${_t('Ist')}</th><th class="ta-r">${_t('Rest')}</th>
       <th>${isQuote ? _t('Gültig bis') : _t('Liefertermin')}</th><th>${_t('Fertig ca.')}</th></tr></thead>
     <tbody>${rows.map(i => {
       const over = i.design_link && i.actual > i.planned + 0.001;
       const late = !isQuote && i.finish && i.delivery_date && i.finish > i.delivery_date;
       const l = i.design_link;
-      return `<tr style="cursor:pointer" onclick="openOrderDetail(${i.order_id})">
-        <td><span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.order_number)}</span> ${esc(i.order_title || '')}
-          <div style="font-size:12px;color:var(--t3)">${[i.customer_name && esc(i.customer_name), i.project_number && '📁 ' + esc(i.project_number + ' ' + i.project_name)].filter(Boolean).join(' · ') || '—'}</div></td>
-        <td style="font-size:13px">📐 ${esc(i.description)}${i.billable ? '' : ` <span class="chip" style="color:var(--t3)">${_t('nur intern')}</span>`}
-          <div style="font-size:12px;color:var(--t4)">${l ? `⏱ ${l.type === 'project' ? '📁 ' : ''}${esc(l.number)} ${esc(l.name)}` : _t('ohne Verknüpfung — Ist unbekannt')}</div></td>
-        <td style="${num};color:var(--t3)">${_fmtDur(i.planned)}</td>
+      return `<tr class="pointer" onclick="openOrderDetail(${i.order_id})">
+        <td><span class="fs-md mono c-blue">${esc(i.order_number)}</span> ${esc(i.order_title || '')}
+          <div class="fs-sm c-t3">${[i.customer_name && esc(i.customer_name), i.project_number && '📁 ' + esc(i.project_number + ' ' + i.project_name)].filter(Boolean).join(' · ') || '—'}</div></td>
+        <td class="fs-md">📐 ${esc(i.description)}${i.billable ? '' : ` <span class="chip c-t3">${_t('nur intern')}</span>`}
+          <div class="fs-sm c-t4">${l ? `⏱ ${l.type === 'project' ? '📁 ' : ''}${esc(l.number)} ${esc(l.name)}` : _t('ohne Verknüpfung — Ist unbekannt')}</div></td>
+        <td class="c-t3" style="${num}">${_fmtDur(i.planned)}</td>
         <td style="${num};color:${over ? 'var(--amber)' : 'var(--t3)'}">${l ? _fmtDur(i.actual) : '—'}</td>
-        <td style="${num};font-weight:600">${i.remaining > 0 ? _fmtDur(i.remaining) : `<span style="color:var(--amber);font-weight:400" title="${_t('Ist hat das Soll erreicht, die Position ist aber noch nicht abgehakt')}">${_t('über Soll')}</span>`}</td>
-        <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(isQuote ? i.valid_until : i.delivery_date) || '—'}</td>
-        <td style="font-family:var(--mono);font-size:13px;white-space:nowrap;color:${late ? 'var(--red)' : 'var(--t2)'}"${late ? ` title="${_t('Nach dem Liefertermin')}"` : ''}>${i.finish ? (late ? '⚠ ' : '') + fmtD(i.finish) : '—'}</td>
+        <td class="fw-semi" style="${num}">${i.remaining > 0 ? _fmtDur(i.remaining) : `<span class="fw-normal c-amber" title="${_t('Ist hat das Soll erreicht, die Position ist aber noch nicht abgehakt')}">${_t('über Soll')}</span>`}</td>
+        <td class="fs-md mono c-t3">${fmtD(isQuote ? i.valid_until : i.delivery_date) || '—'}</td>
+        <td class="mono fs-md nowrap" style="color:${late ? 'var(--red)' : 'var(--t2)'}"${late ? ` title="${_t('Nach dem Liefertermin')}"` : ''}>${i.finish ? (late ? '⚠ ' : '') + fmtD(i.finish) : '—'}</td>
       </tr>`; }).join('')}</tbody></table></div>`;
 }
 function _dpRender() {
@@ -165,19 +165,19 @@ function _dpRender() {
   const s = _dpSchedule(_dpData.items, hpw);
   const late = s.orders.filter(i => i.finish && i.delivery_date && i.finish > i.delivery_date).length;
   const kpi = (label, val, sub, color = 'var(--t1)') =>
-    `<div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);padding:10px 16px;min-width:150px;flex:1">
-      <div style="font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">${label}</div>
-      <div style="font-size:20px;font-weight:600;color:${color}">${val}</div>
-      ${sub ? `<div style="font-size:12px;color:var(--t4);margin-top:3px">${sub}</div>` : ''}</div>`;
+    `<div class="grow box" style="min-width:150px">
+      <div class="caps mb-4">${label}</div>
+      <div class="fs-2xl fw-semi" style="color:${color}">${val}</div>
+      ${sub ? `<div class="fs-sm c-t4 mt-4">${sub}</div>` : ''}</div>`;
   const weeks = h => _t('{n} Wochen', { n: fmtN(h / hpw, 1) });
   setLeftBody(`<div style="padding:4px 0;max-width:1200px">
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;font-size:13px;color:var(--t2)">
+    <div class="fs-md c-t2 flex wrap items-c gap-8 mb-14">
       ${_t('Zeit für Konstruktion pro Woche:')}
       <input class="fi" type="number" min="1" max="80" step="1" style="width:80px" value="${hpw}" ${isAdmin() ? '' : 'disabled'}
         onchange="_dpSetHpw(this.value)" aria-label="${_t('Stunden pro Woche')}"> h
-      <span style="color:var(--t4)">${_dpData.hours_per_week ? '' : _t('(Vorschlag — anpassen, dann wird gerechnet)')}</span>
+      <span class="c-t4">${_dpData.hours_per_week ? '' : _t('(Vorschlag — anpassen, dann wird gerechnet)')}</span>
     </div>
-    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+    <div class="flex wrap gap-10 mb-16">
       ${kpi(_t('Offen in Aufträgen'), _fmtDur(s.ordersH), `${_t('{n} Positionen', { n: s.orders.length })} · ${weeks(s.ordersH)}`)}
       ${kpi(_t('Ausgelastet bis'), s.ordersH > 0 ? fmtD(_dpFinish(s.ordersH, hpw)) : _t('frei'),
         late ? _t('{n} nach dem Liefertermin', { n: late }) : _t('alle Liefertermine haltbar'), late ? 'var(--red)' : 'var(--green)')}
@@ -185,24 +185,24 @@ function _dpRender() {
         ? _t('mit allen Angeboten ausgelastet bis {date}', { date: fmtD(_dpFinish(s.ordersH + s.quotesH, hpw)) }) : _t('abgelaufene nicht gezählt'), 'var(--t2)')}
       ${kpi(_t('Neues frühestens ab'), fmtD(_dpFreeFrom(s.ordersH, hpw)), _t('nach den laufenden Aufträgen'), 'var(--blue)')}
     </div>
-    <div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);padding:12px 16px;margin-bottom:18px;font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <div class="fs-md flex wrap items-c gap-10 box" style="margin-bottom:18px">
       <strong>${_t('Neue Offerte abschätzen:')}</strong>
       <input class="fi" type="number" min="0" step="0.5" style="width:90px" value="${esc(_dpEstimate)}" placeholder="h"
         oninput="_dpEstimateInput(this.value)" aria-label="${_t('Geschätzte Stunden')}"> h
-      <span id="dp-est-out" style="color:var(--t3)">${_dpEstimateHtml(s, hpw)}</span>
+      <span id="dp-est-out" class="c-t3">${_dpEstimateHtml(s, hpw)}</span>
     </div>
     ${s.orders.length ? `<div class="sep-label">${_t('Aufträge')} · ${_fmtDur(s.ordersH)} ${_t('offen')}</div>${_dpTable(s.orders, false)}` : ''}
     ${s.quotes.length ? `<div class="sep-label">${_t('Offene Angebote — falls sie kommen')} · ${_fmtDur(s.quotesH)}</div>${_dpTable(s.quotes, true)}` : ''}
     ${s.expired.length ? `<div class="sep-label">${_t('Abgelaufene Angebote — nicht eingeplant')}</div>${_dpTable(s.expired, true)}` : ''}
     ${_dpData.items.length ? '' : `<div class="empty"><div class="empty-icon">📐</div><div class="empty-text">${_t('Keine offenen Konstruktionspositionen. Im Auftrag: 📐 + Konstruktion.')}</div></div>`}
-    <div style="font-size:12px;color:var(--t4);line-height:1.6;margin-top:6px">
+    <div class="fs-sm c-t4 mt-6 lh-relaxed">
       ${_t('Rest = Soll minus Ist der offenen Konstruktionspositionen (ohne verknüpftes Bauteil oder Projekt: das ganze Soll). Eingeplant werden zuerst die Aufträge nach Liefertermin, danach die offenen Angebote; Montag bis Freitag, die Wochenstunden gleichmässig verteilt. Abgehakte Positionen zählen nicht mehr.')}
     </div>
   </div>`);
 }
 
 async function renderProfitOverview() {
-  setLeftHeader(_t('Aufträge'), `<div style="display:flex;gap:6px">
+  setLeftHeader(_t('Aufträge'), `<div class="flex gap-6">
     <button class="btn btn-ghost btn-sm" onclick="_exportProfitCsv()">${_t('↓ CSV')}</button>
     <button class="btn btn-ghost btn-sm" onclick="renderProfitOverview()">↺</button>
   </div>`);
@@ -222,14 +222,14 @@ async function renderProfitOverview() {
   const projects = [...new Set(_profitData.map(i => i.project_number))].sort();
 
   const kpi = (label, val, sub, color='var(--t1)') =>
-    `<div style="background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);padding:10px 16px;min-width:130px;flex:1">
-      <div style="font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">${label}</div>
-      <div style="font-size:20px;font-weight:600;color:${color}">${val}</div>
-      ${sub ? `<div style="font-size:11px;color:var(--t4);margin-top:3px">${sub}</div>` : ''}
+    `<div class="grow box" style="min-width:130px">
+      <div class="caps mb-4">${label}</div>
+      <div class="fs-2xl fw-semi" style="color:${color}">${val}</div>
+      ${sub ? `<div class="fs-xs c-t4 mt-4">${sub}</div>` : ''}
     </div>`;
 
   setLeftBody(`<div style="padding:4px 0">
-    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+    <div class="flex wrap gap-10 mb-16">
       ${kpi(_t('Teile gesamt'), _profitData.length, _t('{n} mit VP', { n: withPrice.length }))}
       ${kpi(_t('Kalkulierbar'), withBoth.length, _t('Ø Herst.-kosten + Ø VP vorhanden'))}
       ${kpi(_t('Ø Marge'), avgMargPct != null ? avgMargPct.toFixed(0)+'%' : '—', _t('VP vs. Ø Herst.-kosten'), mc(avgMargPct))}
@@ -238,37 +238,37 @@ async function renderProfitOverview() {
       ${kpi(_t('Theor. Marge'), withBoth.filter(i=>i.theor_gain!=null).length ? fmtCHF(totalTheor) : '—', _t('Marge × Stk. verk.'), mc(totalTheor > 0 ? 20 : totalTheor < 0 ? -1 : null))}
     </div>
 
-    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
-      <input class="fi" id="profit-search" placeholder="${_t('Nummer, Name, Projekt …')}"
+    <div class="flex wrap items-c gap-8 mb-12">
+      <input class="fi fs-md" id="profit-search" placeholder="${_t('Nummer, Name, Projekt …')}"
         oninput="_profitState.text=this.value;_renderProfitRows()"
-        style="max-width:240px;font-size:13px">
-      <select class="fs" id="profit-project-filter" onchange="_profitState.project=this.value;_renderProfitRows()" style="font-size:13px;width:auto">
+        style="max-width:240px">
+      <select class="fs fs-md w-auto" id="profit-project-filter" onchange="_profitState.project=this.value;_renderProfitRows()">
         <option value="">${_t('Alle Projekte')}</option>
         ${projects.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join('')}
       </select>
-      <select class="fs" id="profit-type-filter" onchange="_profitState.type=this.value;_renderProfitRows()" style="font-size:13px;width:auto">
+      <select class="fs fs-md w-auto" id="profit-type-filter" onchange="_profitState.type=this.value;_renderProfitRows()">
         <option value="">${_t('Alle Typen')}</option>
         <option value="prt">Parts</option>
         <option value="asm">${_t('Baugruppen')}</option>
       </select>
-      <select class="fs" id="profit-margin-filter" onchange="_profitState.margin=this.value;_renderProfitRows()" style="font-size:13px;width:auto">
+      <select class="fs fs-md w-auto" id="profit-margin-filter" onchange="_profitState.margin=this.value;_renderProfitRows()">
         <option value="">${_t('Alle Marge')}</option>
         <option value="pos">${_t('Positiv (≥ 0)')}</option>
         <option value="neg">${_t('Negativ')}</option>
         <option value="missing">${_t('Unvollständig')}</option>
       </select>
-      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;color:var(--t2)">
-        <input type="checkbox" id="profit-sold-filter" onchange="_profitState.sold=this.checked;_renderProfitRows()" style="accent-color:var(--blue)">
+      <label class="fs-md c-t2 flex items-c pointer gap-6">
+        <input type="checkbox" id="profit-sold-filter" onchange="_profitState.sold=this.checked;_renderProfitRows()" class="accent">
         ${_t('Nur verkaufte')}
       </label>
     </div>
 
-    <div class="tbl-wrap" style="overflow:auto;max-height:max(320px, calc(100vh - 330px))"><table style="width:100%;border-collapse:collapse;font-size:13px">
-      <thead style="position:sticky;top:0;z-index:2;background:var(--bg1)"><tr style="border-bottom:2px solid var(--line)" id="profit-thead"></tr></thead>
+    <div class="tbl-wrap" style="overflow:auto;max-height:max(320px, calc(100vh - 330px))"><table class="fs-md w-full" style="border-collapse:collapse">
+      <thead class="bg-1" style="position:sticky;top:0;z-index:2"><tr style="border-bottom:2px solid var(--line)" id="profit-thead"></tr></thead>
       <tbody id="profit-tbody"></tbody>
       <tfoot id="profit-tfoot"></tfoot>
     </table></div>
-    <div style="font-size:12px;color:var(--t4);line-height:1.6;margin-top:8px">
+    <div class="fs-sm c-t4 mt-8 lh-relaxed">
       ${_t('Entwicklung = erfasste Zeit am Teil zum Stundensatz der Person, bei Baugruppen samt allen Teilen der Stückliste. Sie wird auf den Absatz verteilt: den geplanten, sonst die verkauften Stück. Kosten/Stk. = Herstellkosten + Entwicklung pro Stück. „Geht auf ab“ = ab so vielen Stück deckt der Verkaufspreis auch die Entwicklung. Ohne Aufträge rechnen die Herstellkosten aus den Druckeinstellungen (ohne Arbeit) und der Verkaufspreis des Artikels.')}
     </div>
   </div>`);
@@ -285,13 +285,13 @@ function _profitSortBy(col) {
 function _renderProfitRows() {
   const { sort, dir } = _profitState;
   const mc  = m => m == null ? 'var(--t3)' : m < 0 ? 'var(--red)' : m < 20 ? 'var(--amber)' : 'var(--green)';
-  const mbg = m => m == null ? '' : m < 0 ? 'background:rgba(255,142,142,.06)' : m < 20 ? 'background:rgba(245,192,97,.06)' : '';
+  const mbg = m => m == null ? '' : m < 0 ? 'background:var(--red-tint)' : m < 20 ? 'background:var(--amber-tint)' : '';
 
   const rows = _profitRows();
 
   const arrow = col => sort === col ? (dir === 1 ? ' ▲' : ' ▼') : '';
   const th = (label, col, align='left', title='') =>
-    `<th style="text-align:${align};padding:6px 8px;color:${sort===col?'var(--t1)':'var(--t3)'};font-weight:600;cursor:pointer;user-select:none;white-space:nowrap"
+    `<th class="cell fw-semi pointer nowrap" style="text-align:${align};color:${sort===col?'var(--t1)':'var(--t3)'};user-select:none"
       onclick="_profitSortBy('${col}')"${title?` title="${title}"`:''}>${label}${arrow(col)}</th>`;
 
   document.getElementById('profit-thead').innerHTML =
@@ -315,50 +315,50 @@ function _renderProfitRows() {
   const hasTheor = rows.some(i => i.theor_gain != null);
 
   document.getElementById('profit-tfoot').innerHTML = rows.length > 1 ? `
-    <tr style="border-top:2px solid var(--line);background:var(--bg2);font-size:13px;font-weight:600">
-      <td colspan="7" style="padding:6px 8px;color:var(--t3)">${_t('Total ({n} Einträge)', { n: rows.length })}</td>
-      <td style="padding:6px 8px;text-align:right;font-family:var(--mono)">${sumQty > 0 ? fmtN(sumQty,0) : '—'}</td>
-      <td style="padding:6px 8px;text-align:right;font-family:var(--mono)">${sumRev > 0 ? fmtCHF(sumRev) : '—'}</td>
-      <td style="padding:6px 8px;text-align:right;font-family:var(--mono);color:${mc(sumTheor > 0 ? 20 : sumTheor < 0 ? -1 : null)}">${hasTheor ? fmtCHF(sumTheor) : '—'}</td>
+    <tr class="fs-md fw-semi bg-2" style="border-top:2px solid var(--line)">
+      <td colspan="7" class="c-t3 cell">${_t('Total ({n} Einträge)', { n: rows.length })}</td>
+      <td class="mono ta-r cell">${sumQty > 0 ? fmtN(sumQty,0) : '—'}</td>
+      <td class="mono ta-r cell">${sumRev > 0 ? fmtCHF(sumRev) : '—'}</td>
+      <td class="cell ta-r mono" style="color:${mc(sumTheor > 0 ? 20 : sumTheor < 0 ? -1 : null)}">${hasTheor ? fmtCHF(sumTheor) : '—'}</td>
       <td colspan="4"></td>
     </tr>` : '';
 
   document.getElementById('profit-tbody').innerHTML = rows.length ? rows.map(i => {
     const pct     = i.margin_pct;
-    const pctBar  = pct != null ? `<div style="height:3px;border-radius:2px;margin-top:3px;width:${Math.min(Math.abs(pct),100)}%;background:${mc(pct)}"></div>` : '';
+    const pctBar  = pct != null ? `<div class="mt-4" style="height:3px;border-radius:2px;width:${Math.min(Math.abs(pct),100)}%;background:${mc(pct)}"></div>` : '';
     const tgColor = i.theor_gain == null ? 'var(--t3)' : i.theor_gain < 0 ? 'var(--red)' : i.theor_gain > 0 ? 'var(--green)' : 'var(--t3)';
-    const classChip = i.classification ? `<span style="font-size:10px;padding:1px 5px;border-radius:3px;background:var(--bg3);color:var(--t3);border:1px solid var(--line2);margin-left:4px">${esc(i.classification)}</span>` : '';
-    const orderCount = i.order_qty > 0 ? `<span style="font-size:10px;color:var(--t4)" title="${i.order_qty} Stk. aus Aufträgen (gewichteter Ø)"> n=${fmtN(i.order_qty,0)}</span>` : '';
-    return `<tr style="border-bottom:1px solid var(--line);cursor:pointer;${mbg(pct)}" onclick="openProjectAndItem(${i.project_db_id},${i.id})" title="${_t('Im PLM öffnen')}">
-      <td style="padding:5px 8px;font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.project_number)}</td>
-      <td style="padding:5px 8px;font-size:13px;white-space:nowrap">${_itemChip(i.item_type,15)} <span style="font-family:var(--mono)">${esc(i.item_number)}</span></td>
-      <td style="padding:5px 8px;max-width:200px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.name)}${classChip}</div></td>
-      <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;color:var(--t3)">${i.weight_g != null ? fmtN(i.weight_g,1) : '—'}</td>
-      <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px">${i.avg_calc_cost != null ? fmtCHF(i.avg_calc_cost)+(i.cost_source === 'actual'
-        ? ` <span style="font-size:10px;color:var(--green)" title="${esc(_t('Effektiv aus {n} Stk. in der Produktion', { n: fmtN(i.actual_qty, 0) }) + (i.plan_calc_cost != null ? ' · ' + _t('Plan') + ' ' + fmtCHF(i.plan_calc_cost) : ''))}">${_t('Ist')}</span>`
-        : orderCount) : '<span style="color:var(--t4)">—</span>'}</td>
-      <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px">${i.avg_unit_price != null ? fmtCHF(i.avg_unit_price) : '<span style="color:var(--t4)">—</span>'}</td>
-      <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;font-weight:600;color:${mc(pct)};min-width:70px">${pct != null ? pct.toFixed(0)+'%' : '—'}${pctBar}</td>
-      <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;color:${i.order_qty ? 'var(--t2)' : 'var(--t4)'}">${i.order_qty || '—'}</td>
-      <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;color:${i.order_revenue ? 'var(--t2)' : 'var(--t4)'}">${i.order_revenue ? fmtCHF(i.order_revenue) : '—'}</td>
-      <td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;font-weight:${i.theor_gain != null ? 600 : 400};color:${tgColor}">${i.theor_gain != null ? fmtCHF(i.theor_gain) : '—'}</td>
+    const classChip = i.classification ? `<span class="fs-2xs c-t3 bg-3 bd-2 tag ml-4">${esc(i.classification)}</span>` : '';
+    const orderCount = i.order_qty > 0 ? `<span class="fs-2xs c-t4" title="${i.order_qty} Stk. aus Aufträgen (gewichteter Ø)"> n=${fmtN(i.order_qty,0)}</span>` : '';
+    return `<tr class="bd-b pointer" style="${mbg(pct)}" onclick="openProjectAndItem(${i.project_db_id},${i.id})" title="${_t('Im PLM öffnen')}">
+      <td class="fs-md mono c-blue cell">${esc(i.project_number)}</td>
+      <td class="fs-md nowrap cell">${_itemChip(i.item_type,15)} <span class="mono">${esc(i.item_number)}</span></td>
+      <td class="cell" style="max-width:200px"><div class="ellipsis">${esc(i.name)}${classChip}</div></td>
+      <td class="fs-md mono ta-r c-t3 cell">${i.weight_g != null ? fmtN(i.weight_g,1) : '—'}</td>
+      <td class="fs-md mono ta-r cell">${i.avg_calc_cost != null ? fmtCHF(i.avg_calc_cost)+(i.cost_source === 'actual'
+        ? ` <span class="fs-2xs c-green" title="${esc(_t('Effektiv aus {n} Stk. in der Produktion', { n: fmtN(i.actual_qty, 0) }) + (i.plan_calc_cost != null ? ' · ' + _t('Plan') + ' ' + fmtCHF(i.plan_calc_cost) : ''))}">${_t('Ist')}</span>`
+        : orderCount) : '<span class="c-t4">—</span>'}</td>
+      <td class="fs-md mono ta-r cell">${i.avg_unit_price != null ? fmtCHF(i.avg_unit_price) : '<span class="c-t4">—</span>'}</td>
+      <td class="cell ta-r mono fs-md fw-semi" style="color:${mc(pct)};min-width:70px">${pct != null ? pct.toFixed(0)+'%' : '—'}${pctBar}</td>
+      <td class="cell ta-r mono fs-md" style="color:${i.order_qty ? 'var(--t2)' : 'var(--t4)'}">${i.order_qty || '—'}</td>
+      <td class="cell ta-r mono fs-md" style="color:${i.order_revenue ? 'var(--t2)' : 'var(--t4)'}">${i.order_revenue ? fmtCHF(i.order_revenue) : '—'}</td>
+      <td class="cell ta-r mono fs-md" style="font-weight:${i.theor_gain != null ? 600 : 400};color:${tgColor}">${i.theor_gain != null ? fmtCHF(i.theor_gain) : '—'}</td>
       ${_profitUnitCells(i)}
     </tr>`;
-  }).join('') : `<tr><td colspan="14" style="padding:24px;text-align:center;color:var(--t3)">${_t('Keine Einträge')}</td></tr>`;
+  }).join('') : `<tr><td colspan="14" class="ta-c c-t3" style="padding:24px">${_t('Keine Einträge')}</td></tr>`;
 }
 
 // Spalten „Was ein Stück kostet“: Entwicklung, Absatz (eingebbar), pro Stück,
 // Kosten pro Stück und ab welcher Stückzahl der Verkaufspreis aufgeht
 function _profitUnitCells(i) {
   const td = (html, extra = '', title = '') =>
-    `<td style="padding:5px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap;${extra}"${title ? ` title="${esc(title)}"` : ''}>${html}</td>`;
-  const none = '<span style="color:var(--t4)">—</span>';
-  const sub = t => `<div style="font-size:11px;color:var(--t4)">${t}</div>`;
+    `<td class="cell ta-r mono fs-md nowrap" style="${extra}"${title ? ` title="${esc(title)}"` : ''}>${html}</td>`;
+  const none = '<span class="c-t4">—</span>';
+  const sub = t => `<div class="fs-xs c-t4">${t}</div>`;
   const dev = i.dev_cost != null ? fmtCHF(i.dev_cost) + sub(_fmtDur(i.dev_hours))
-    : i.dev_hours > 0 ? `<span style="color:var(--amber)">${_fmtDur(i.dev_hours)}</span>` + sub(_t('ohne Stundensatz'))
+    : i.dev_hours > 0 ? `<span class="c-amber">${_fmtDur(i.dev_hours)}</span>` + sub(_t('ohne Stundensatz'))
     : none;
   const absatz = `<input class="fi" type="number" min="1" step="1" value="${i.planned_qty > 0 ? i.planned_qty : ''}"
-    placeholder="${i.order_qty > 0 ? i.order_qty : ''}" style="width:64px;text-align:right;font-size:13px;padding:2px 6px"
+    placeholder="${i.order_qty > 0 ? i.order_qty : ''}" style="width:64px;text-align:right;font-size:var(--fs-md);padding:2px 6px"
     onclick="event.stopPropagation()" onchange="_profitSetPlanned(${i.id}, this.value)" aria-label="${_t('Geplanter Absatz')}"
     title="${i.planned_qty > 0 ? _t('Geplanter Absatz') : _t('Leer: die verkauften Stück zählen ({n})', { n: i.order_qty || 0 })}">`;
   const price = i.unit_price;
@@ -476,11 +476,11 @@ function _partnerViewToggle(kind) {
 function _partnerBody(kind) {
   const { cfg, filter, prefs } = _partner[kind];
   return `<div class="partner-toolbar">
-      <input class="fi" style="flex:1;min-width:200px" placeholder="${esc(cfg.searchHint)}" value="${esc(filter.text)}"
+      <input class="fi grow" style="min-width:200px" placeholder="${esc(cfg.searchHint)}" value="${esc(filter.text)}"
         oninput="_partnerSetFilter('${kind}','text',this.value)">
-      <select class="fs" style="width:auto" title="${_t('Filter')}" onchange="_partnerSetFilter('${kind}','show',this.value)">
+      <select class="fs w-auto" title="${_t('Filter')}" onchange="_partnerSetFilter('${kind}','show',this.value)">
         ${_selOpts(cfg.filters, filter.show)}</select>
-      <select class="fs" style="width:auto" title="${_t('Sortierung')}" onchange="_partnerSetSort('${kind}',this.value)">
+      <select class="fs w-auto" title="${_t('Sortierung')}" onchange="_partnerSetSort('${kind}',this.value)">
         ${_selOpts(cfg.sorts, prefs.sort)}</select>
     </div>
     <div class="partner-count" id="_${kind}-count"></div>
@@ -535,7 +535,7 @@ function _partnerCard(kind, p) {
       onclick="event.stopPropagation();${s.quick.onclick}">${s.quick.label}</button>` : ''}
     <div class="partner-head">
       ${_avatar(p.name)}
-      <div style="min-width:0">
+      <div class="min-w-0">
         <div class="partner-name" title="${esc(p.name)}">${esc(p.name)}</div>
         <div class="partner-sub">${_partnerSub(p)}</div>
       </div>
@@ -552,18 +552,18 @@ function _partnerCard(kind, p) {
 function _partnerTable(kind, rows) {
   const { cfg } = _partner[kind];
   return `<div class="tbl-wrap"><table class="partner-table">
-    <thead><tr><th>${cfg.noun[0]}</th><th>${_t('Kontakt')}</th><th>${_t('Offen')}</th><th style="text-align:right">${cfg.valueLabel}</th></tr></thead>
+    <thead><tr><th>${cfg.noun[0]}</th><th>${_t('Kontakt')}</th><th>${_t('Offen')}</th><th class="ta-r">${cfg.valueLabel}</th></tr></thead>
     <tbody>${rows.map(p => {
       const s = cfg.card(p, true);
       return `<tr data-id="${p.id}" onclick="${cfg.openFn}(${p.id})">
       <td><div class="partner-head" style="max-width:240px">${_avatar(p.name, 28)}
-        <div style="min-width:0"><div class="partner-name" style="font-size:13px;font-weight:500" title="${esc(p.name)}">${esc(p.name)}</div>
+        <div class="min-w-0"><div class="partner-name fs-md fw-medium" title="${esc(p.name)}">${esc(p.name)}</div>
         <div class="partner-sub">${_partnerSub(p)}</div></div></div></td>
       <td><div class="partner-contact" style="max-width:180px">${s.contact.join('') || '<span class="partner-muted">—</span>'}</div></td>
       <td><div class="partner-pills" style="flex-wrap:nowrap">${s.pills || '<span class="partner-muted">—</span>'}</div></td>
-      <td style="text-align:right;white-space:nowrap;font-family:var(--mono)">
+      <td class="mono ta-r nowrap">
         <div style="color:${s.value > 0 ? 'var(--green)' : 'var(--t4)'}">${s.value > 0 ? fmtCHF(s.value) : '—'}</div>
-        ${p.last_activity ? `<div style="font-size:12px;color:var(--t3);margin-top:2px">${fmtD(p.last_activity)}</div>` : ''}</td>
+        ${p.last_activity ? `<div class="fs-sm c-t3 mt-2">${fmtD(p.last_activity)}</div>` : ''}</td>
     </tr>`;
     }).join('')}</tbody>
   </table></div>`;
@@ -571,10 +571,10 @@ function _partnerTable(kind, rows) {
 
 // ── Detail-Bausteine ──
 const _partnerTitle = p => `${_avatar(p.name, 26)} <strong>${esc(p.name)}</strong>
-  <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(p.number || '')}</span>`;
+  <span class="fs-md mono c-blue">${esc(p.number || '')}</span>`;
 const _partnerTabCount = n => ` <span class="chip" style="margin-left:5px">${n}</span>`;
 const _partnerList = rows => `<div class="partner-list">${rows.join('')}</div>`;
-const _partnerEmpty = msg => `<div class="partner-muted" style="font-size:13px;padding:10px 2px">${msg}</div>`;
+const _partnerEmpty = msg => `<div class="partner-muted fs-md" style="padding:10px 2px">${msg}</div>`;
 const _partnerKpis = kpis => `<div class="partner-kpis">${kpis.map(([label, val, sub, color]) => `<div class="partner-kpi">
     <div class="ps-label">${label}</div>
     <div class="partner-kpi-val"${color ? ` style="color:${color}"` : ''}>${val}</div>
@@ -584,12 +584,12 @@ const _partnerKpis = kpis => `<div class="partner-kpis">${kpis.map(([label, val,
 function _partnerDocRow(onclick, badge, title, meta, total, count) {
   return `<div class="partner-row" onclick="${onclick}">
     ${badge}
-    <div style="min-width:0">
+    <div class="min-w-0">
       <div class="partner-row-title">${esc(title)}</div>
       <div class="partner-row-meta">${meta}</div>
     </div>
-    <div style="text-align:right">
-      <div style="font-family:var(--mono);font-size:13px">${total}</div>
+    <div class="ta-r">
+      <div class="fs-md mono">${total}</div>
       <div class="partner-row-meta">${_t('{n} Pos.', { n: count })}</div>
     </div>
   </div>`;
@@ -610,19 +610,19 @@ function _partnerInfo(p, copyCall, extra = [], after = []) {
   const field = (label, html, first) => `<div class="ps-label"${first ? '' : ' style="margin-top:10px"'}>${label}</div><div class="ps-val">${html}</div>`;
   const dash = '<span class="partner-muted">—</span>';
   const contact = [...extra,
-    ['E-Mail', p.email ? `<a href="mailto:${esc(p.email)}" style="color:var(--blue)">${esc(p.email)}</a>` : dash],
-    [_t('Telefon'), p.phone ? `<a href="tel:${esc(_telHref(p.phone))}" style="color:var(--blue)">${esc(p.phone)}</a>` : dash], ...after];
+    ['E-Mail', p.email ? `<a href="mailto:${esc(p.email)}" class="c-blue">${esc(p.email)}</a>` : dash],
+    [_t('Telefon'), p.phone ? `<a href="tel:${esc(_telHref(p.phone))}" class="c-blue">${esc(p.phone)}</a>` : dash], ...after];
   return `<div class="partner-info">
     <div>
       <div class="ps-label">${_t('Adresse')}</div>
       ${addr.length
-        ? `<div class="ps-val" style="line-height:1.5">${addr.map(esc).join('<br>')}</div>
-           <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="${copyCall}">${_t('⧉ Adresse kopieren')}</button>`
+        ? `<div class="ps-val lh-relaxed">${addr.map(esc).join('<br>')}</div>
+           <button class="btn btn-ghost btn-sm mt-8" onclick="${copyCall}">${_t('⧉ Adresse kopieren')}</button>`
         : `<div class="partner-muted">—</div>`}
     </div>
     <div>${contact.map(([l, h], i) => field(l, h, i === 0)).join('')}</div>
-    ${p.notes ? `<div style="grid-column:span 2"><div class="ps-label">${_t('Notizen')}</div>
-      <div class="ps-val" style="white-space:pre-wrap;color:var(--t2);font-weight:400">${esc(p.notes)}</div></div>` : ''}
+    ${p.notes ? `<div class="span-2"><div class="ps-label">${_t('Notizen')}</div>
+      <div class="ps-val fw-normal pre-wrap c-t2">${esc(p.notes)}</div></div>` : ''}
   </div>`;
 }
 const _partnerAddressText = p => [p.name, ..._addrLines(p)].join('\n');
@@ -662,7 +662,7 @@ _registerPartnerKind('customer', {
 });
 
 function _customerHeaderActions() {
-  return `<div style="display:flex;gap:8px;align-items:center">
+  return `<div class="flex items-c gap-8">
     ${_partnerViewToggle('customer')}
     <button class="btn btn-primary btn-sm" onclick="openCustomerModal()">${_t('+ Kunde')}</button>
   </div>`;
@@ -673,7 +673,7 @@ async function renderCustomers() {
   state.customers = await api('/api/customers');
   if (!state.customers.length) {
     setLeftBody(`<div class="empty"><div class="empty-icon">👤</div><div class="empty-text">${_t('Noch keine Kunden')}</div>
-      <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="openCustomerModal()">${_t('+ Ersten Kunden anlegen')}</button></div>`);
+      <button class="btn btn-primary btn-sm mt-12" onclick="openCustomerModal()">${_t('+ Ersten Kunden anlegen')}</button></div>`);
     return;
   }
   setLeftBody(_partnerBody('customer'));
@@ -701,7 +701,7 @@ const _custOrderRow = o => _orderDocRow(o);
 function _orderDocRow(o, extra = []) {
   const today = new Date().toISOString().slice(0, 10);
   const validity = o.status === 'QUOTE' && o.valid_until
-    ? (o.valid_until < today ? `<span style="color:var(--red)">${_t('abgelaufen {date}', { date: fmtD(o.valid_until) })}</span>` : _t('gültig bis {date}', { date: fmtD(o.valid_until) }))
+    ? (o.valid_until < today ? `<span class="c-red">${_t('abgelaufen {date}', { date: fmtD(o.valid_until) })}</span>` : _t('gültig bis {date}', { date: fmtD(o.valid_until) }))
     : '';
   const meta = [esc(o.number), o.order_date ? fmtD(o.order_date) : '', validity,
     o.status !== 'QUOTE' && o.delivery_date ? '📅 ' + fmtD(o.delivery_date) : '', ...extra].filter(Boolean).join(' · ');
@@ -718,7 +718,7 @@ function _custDeliveryRow(d) {
 function _custProjectRow(p) {
   return `<div class="partner-row" onclick="_gotoRecord('projects',${p.id})">
     ${_pjNum(p)}
-    <div style="min-width:0">
+    <div class="min-w-0">
       <div class="partner-row-title">${esc(p.name)}</div>
       <div class="partner-row-meta">${_t(p.item_count === 1 ? '1 Item' : '{n} Items', { n: p.item_count })}</div>
     </div>
@@ -757,7 +757,7 @@ async function openCustomerDetail(id) {
         <button class="btn btn-primary btn-sm" onclick="openOrderModal(null,{customerId:${c.id}})">${_t('+ Auftrag')}</button>
         <button class="btn btn-ghost btn-sm" onclick="openOrderModal(null,{customerId:${c.id},status:'QUOTE'})">${_t('+ Angebot')}</button>
         <button class="btn btn-ghost btn-sm" onclick="openNewProjectModal({customerId:${c.id}})">${_t('+ Projekt')}</button>
-        <span style="flex:1"></span>
+        <span class="grow"></span>
         <button class="btn btn-ghost btn-sm" onclick="openCustomerModal(${c.id})">${_t('✏️ Bearbeiten')}</button>
         <button class="btn btn-red btn-sm" onclick="delCustomer(${c.id})">${_t('🗑 Löschen')}</button>
       </div>
@@ -774,7 +774,7 @@ async function openCustomerDetail(id) {
     </div>
     <div id="cd-orders" style="display:none">
       ${c.orders.length ? `<div class="partner-sum"><span>${_t('{n} Aufträge und Angebote', { n: c.orders.length })}</span>
-        <span>${_t('Umsatz')} <b style="font-family:var(--mono);color:var(--t1)">${fmtCHF(c.revenue || 0)}</b></span></div>
+        <span>${_t('Umsatz')} <b class="mono c-t1">${fmtCHF(c.revenue || 0)}</b></span></div>
         ${_partnerGroups(_CUST_ORDER_GROUPS, c.orders, _custOrderRow)}`
         : _partnerEmpty(_t('Noch keine Aufträge für diesen Kunden.'))}
     </div>
@@ -796,8 +796,8 @@ function _selOpts(pairs, cur) {
 // withPay: zusätzlich die Auswahl Zahlung (offen / überfällig / bezahlt)
 function _filterBar(filterObj, stOpts, clearFn, idPrefix, withPay = false) {
   const hasFilter = filterObj.text||filterObj.status||filterObj.dateFrom||filterObj.dateTo||filterObj.pay;
-  return `<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
-    <input class="fi" style="flex:1;min-width:150px" placeholder="${_t('Suchen…')}" value="${esc(filterObj.text||'')}"
+  return `<div class="flex wrap items-c gap-6 mb-10">
+    <input class="fi grow" style="min-width:150px" placeholder="${_t('Suchen…')}" value="${esc(filterObj.text||'')}"
       oninput="${idPrefix}Filter.text=this.value;_render${idPrefix}Rows()">
     <select class="fs" style="width:130px" onchange="${idPrefix}Filter.status=this.value;_render${idPrefix}Rows()">
       <option value="">${_t('Alle Status')}</option>${_selOpts(stOpts,filterObj.status||'')}
@@ -888,7 +888,7 @@ function _toggleOrderGroup(key) {
 
 async function renderOrders() {
   const seg = (v, label, title) => `<button class="${_orderView() === v ? 'active' : ''}" onclick="_setOrderView('${v}')" title="${title}">${label}</button>`;
-  setLeftHeader(_t('Aufträge'), `<div style="display:flex;gap:8px;align-items:center">
+  setLeftHeader(_t('Aufträge'), `<div class="flex items-c gap-8">
     <div class="partner-seg">${seg('groups', _t('▤ Nach Stand'), _t('Gegliedert nach dem, was als Nächstes zu tun ist'))}${seg('list', _t('☰ Liste'), _t('Alle in einer Tabelle, sortierbar'))}</div>
     <button class="btn btn-primary btn-sm" onclick="openOrderModal()">${_t('+ Auftrag')}</button></div>`);
   setLeftTabs('orders', 'orders');
@@ -904,24 +904,24 @@ async function renderOrders() {
 }
 function _orderDeadlineHtml(o, today) {
   const d = _orderDeadline(o);
-  if (!d) return '<span style="color:var(--t4)">—</span>';
+  if (!d) return '<span class="c-t4">—</span>';
   const late = d.kind !== 'paid' && d.date < today;
   const label = { delivery: _t('Liefertermin'), valid: _t('gültig bis'), due: _t('fällig'), paid: _t('bezahlt') }[d.kind];
   const color = late ? 'var(--red)' : d.kind === 'paid' ? 'var(--green)' : 'var(--t2)';
-  return `<span style="color:${color}" title="${esc(label)}">${late ? '⚠ ' : ''}${fmtD(d.date)}</span><div style="font-size:11px;color:var(--t4)">${esc(late ? (d.kind === 'valid' ? _t('abgelaufen') : _t('überfällig')) : label)}</div>`;
+  return `<span style="color:${color}" title="${esc(label)}">${late ? '⚠ ' : ''}${fmtD(d.date)}</span><div class="fs-xs c-t4">${esc(late ? (d.kind === 'valid' ? _t('abgelaufen') : _t('überfällig')) : label)}</div>`;
 }
 function _orderRowHtml(o, today) {
   return `<tr data-id="${o.id}" onclick="openOrderDetail(${o.id})">
-    <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${o.number}</td>
-    <td style="font-weight:500">${esc(o.title)}${o.project_number ? `<div style="font-size:12px;font-weight:400;color:var(--t3);margin-top:2px">📁 ${esc(o.project_number)} ${esc(o.project_name)}</div>` : ''}</td>
-    <td style="color:var(--t2)">${esc(o.customer_name)||'—'}</td>
-    <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${o.items ? o.items.length : o.item_count || 0}</td>
-    <td><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${_stSel('order',o.id,o.status)}${o.status === 'INVOICED' ? _payBadge(o) : ''}</div></td>
-    <td style="font-size:13px">${_orderNextHtml(o, today)}</td>
-    <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(o.order_date)}</td>
-    <td style="font-family:var(--mono);font-size:13px;white-space:nowrap">${_orderDeadlineHtml(o, today)}</td>
-    <td style="font-family:var(--mono);font-size:13px;text-align:right;color:var(--green)">${o.computed_total != null ? fmtPay(o.computed_total) : '—'}</td>
-    <td style="display:flex;gap:4px">
+    <td class="fs-md mono c-blue">${o.number}</td>
+    <td class="fw-medium">${esc(o.title)}${o.project_number ? `<div class="fs-sm fw-normal c-t3 mt-2">📁 ${esc(o.project_number)} ${esc(o.project_name)}</div>` : ''}</td>
+    <td class="c-t2">${esc(o.customer_name)||'—'}</td>
+    <td class="fs-md mono c-t3">${o.items ? o.items.length : o.item_count || 0}</td>
+    <td><div class="flex wrap items-c gap-4">${_stSel('order',o.id,o.status)}${o.status === 'INVOICED' ? _payBadge(o) : ''}</div></td>
+    <td class="fs-md">${_orderNextHtml(o, today)}</td>
+    <td class="fs-md mono c-t3">${fmtD(o.order_date)}</td>
+    <td class="fs-md mono nowrap">${_orderDeadlineHtml(o, today)}</td>
+    <td class="fs-md mono ta-r c-green">${o.computed_total != null ? fmtPay(o.computed_total) : '—'}</td>
+    <td class="flex gap-4">
       <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();generateDoc(${o.id},'invoice')" title="${_t('Rechnung PDF')}">&#128196;</button>
       ${o.status==='DRAFT' ? `<button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delOrder(${o.id})">&#x2715;</button>` : ''}
     </td>
@@ -943,9 +943,9 @@ function _render_orderRows() {
   const grouped = _orderView() !== 'list';
   const sort = _orderSortState();
   const th = (label, col, align = 'left') => grouped || !col ? `<th style="text-align:${align}">${label}</th>`
-    : `<th style="text-align:${align};cursor:pointer;user-select:none;white-space:nowrap;${sort.col === col ? 'color:var(--t1)' : ''}" onclick="_sortOrdersBy('${col}')">${label}${sort.col === col ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</th>`;
+    : `<th class="pointer nowrap" style="text-align:${align};user-select:none;${sort.col === col ? 'color:var(--t1)' : ''}" onclick="_sortOrdersBy('${col}')">${label}${sort.col === col ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</th>`;
   document.getElementById('_order-thead').innerHTML = `<tr>${th(_t('Nummer'), 'number')}${th(_t('Bezeichnung'), 'title')}${th(_t('Kunde'), 'customer')}${th(_t('Pos.'))}${th('Status', 'status')}${th(_t('Als Nächstes'), 'next')}${th(_t('Datum'), 'date')}${th(_t('Termin'), 'deadline')}${th('Total', 'total', 'right')}<th></th></tr>`;
-  if (!rows.length) { el.innerHTML = '<tr><td colspan="10" style="padding:20px;text-align:center;color:var(--t3)">' + _t('Keine Treffer') + '</td></tr>'; return; }
+  if (!rows.length) { el.innerHTML = '<tr><td colspan="10" class="ta-c c-t3" style="padding:20px">' + _t('Keine Treffer') + '</td></tr>'; return; }
 
   if (!grouped) {
     const val = _ORDER_SORT_COLS[sort.col];
@@ -996,7 +996,7 @@ function _paySelect(onchange, value) {
 
 // Kurz für Listen: bezahlt / überfällig / fällig — leer, solange nichts zu zahlen ist
 function _payBadge(x) {
-  if (x.paid_at) return `<span class="chip" style="color:var(--green);border-color:var(--green-line)" title="${_t('Bezahlt am {date}', { date: fmtD(x.paid_at) })}">✓ ${_t('bezahlt')}</span>`;
+  if (x.paid_at) return `<span class="chip c-green" style="border-color:var(--green-line)" title="${_t('Bezahlt am {date}', { date: fmtD(x.paid_at) })}">✓ ${_t('bezahlt')}</span>`;
   if (!x.due_date) return '';
   const late = x.due_date < _todayIso();
   return `<span class="chip" style="${late ? 'color:var(--red);border-color:var(--red)' : 'color:var(--t3)'}" title="${_t('Fällig am {date}', { date: fmtD(x.due_date) })}">${late ? _t('überfällig') : _t('fällig {date}', { date: fmtD(x.due_date) })}</span>`;
@@ -1004,18 +1004,18 @@ function _payBadge(x) {
 // Block im Detail: Datumsfelder zum Ändern, „Bezahlt“ mit einem Klick
 function _payBox(kind, x, total) {
   const late = !x.paid_at && x.due_date && x.due_date < _todayIso();
-  const f = (field, label, val, type = 'date') => `<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--t3)">${label}
-    <input type="${type}" class="fi" style="width:auto;min-width:140px" value="${esc(val || '')}" onchange="_savePayment('${kind}',${x.id},'${field}',this.value)"></label>`;
+  const f = (field, label, val, type = 'date') => `<label class="fs-sm c-t3 flex col gap-3">${label}
+    <input type="${type}" class="fi w-auto" style="min-width:140px" value="${esc(val || '')}" onchange="_savePayment('${kind}',${x.id},'${field}',this.value)"></label>`;
   const state_ = x.paid_at
-    ? `<span style="color:var(--green);font-weight:600">${_t('✓ Bezahlt am {date}', { date: fmtD(x.paid_at) })}</span>
+    ? `<span class="fw-semi c-green">${_t('✓ Bezahlt am {date}', { date: fmtD(x.paid_at) })}</span>
        <button class="btn btn-ghost btn-sm" onclick="_savePayment('${kind}',${x.id},'paid_at','')">${_t('Doch nicht bezahlt')}</button>`
-    : `<span style="color:${late ? 'var(--red)' : 'var(--amber)'};font-weight:600">${late ? _t('Überfällig') : _t('Offen')}${total != null ? ' · ' + (kind === 'order' ? fmtPay(total) : fmtCHF(total)) : ''}</span>
+    : `<span class="fw-semi" style="color:${late ? 'var(--red)' : 'var(--amber)'}">${late ? _t('Überfällig') : _t('Offen')}${total != null ? ' · ' + (kind === 'order' ? fmtPay(total) : fmtCHF(total)) : ''}</span>
        <button class="btn btn-primary btn-sm" onclick="_savePayment('${kind}',${x.id},'paid_at','${_todayIso()}')">${_t('✓ Heute bezahlt')}</button>`;
-  return `<div style="padding:10px 12px;background:var(--bg2);border:1px solid ${late ? 'var(--red)' : 'var(--line)'};border-radius:var(--r-sm);margin-bottom:12px">
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:13px">
-      <span style="font-weight:600">${kind === 'order' ? _t('Rechnung an Kunde') : _t('Rechnung vom Lieferanten')}</span>${state_}
+  return `<div class="bg-2 r-sm mb-12" style="padding:10px 12px;border:1px solid ${late ? 'var(--red)' : 'var(--line)'}">
+    <div class="fs-md flex wrap items-c gap-10 mb-8">
+      <span class="fw-semi">${kind === 'order' ? _t('Rechnung an Kunde') : _t('Rechnung vom Lieferanten')}</span>${state_}
     </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <div class="flex wrap gap-10">
       ${kind === 'order' ? f('invoice_date', _t('Rechnungsdatum'), x.invoice_date) : f('supplier_invoice_no', _t('Rechnungs-Nr.'), x.supplier_invoice_no, 'text')}
       ${f('due_date', _t('Fällig am'), x.due_date)}
       ${f('paid_at', _t('Bezahlt am'), x.paid_at)}
@@ -1036,21 +1036,21 @@ async function _savePayment(kind, id, field, value) {
 function _renderBillableTimeSection(timeEntries, isQuote) {
   const billable = timeEntries.filter(e => e.billable);
   if (!billable.length) return '';
-  return `<div style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px">
-    <div style="padding:6px 8px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.5px">${_t('Arbeitszeit (verrechenbar)')}${
-      isQuote ? ` <span style="text-transform:none;letter-spacing:0;color:var(--amber)">· ${_t('im Angebot noch nicht verrechnet')}</span>` : ''}</div>
-    <table style="width:100%"><tbody>
+  return `<div class="bg-0 bd r-md mb-10">
+    <div class="caps bd-b" style="padding:6px 8px">${_t('Arbeitszeit (verrechenbar)')}${
+      isQuote ? ` <span class="c-amber normal-case">· ${_t('im Angebot noch nicht verrechnet')}</span>` : ''}</div>
+    <table class="w-full"><tbody>
       ${billable.map(e => {
         const rate = e.bill_rate > 0 ? e.bill_rate : 0;
         const cost = e.hours * rate;
-        return `<tr style="border-bottom:1px solid var(--line)">
-          <td style="padding:6px 8px;width:28px"></td>
-          <td style="padding:6px 8px;font-size:13px">${esc(e.description||_t('Arbeitszeit'))}
-            <div style="font-size:13px;color:var(--t3)">${fmtD(e.date,'')}</div></td>
-          <td style="padding:6px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap">${_fmtDur(e.hours)}</td>
-          <td style="padding:6px 8px;text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap">${rate ? fmtCHF(rate) + '/h' : `<span style="color:var(--amber)">${_t('ohne Satz')}</span>`}</td>
-          <td style="padding:6px 8px;text-align:right;font-family:var(--mono);font-size:13px">${rate ? fmtCHF(cost) : '—'}</td>
-          <td style="padding:6px 8px"></td>
+        return `<tr class="bd-b">
+          <td class="cell" style="width:28px"></td>
+          <td class="fs-md cell">${esc(e.description||_t('Arbeitszeit'))}
+            <div class="fs-md c-t3">${fmtD(e.date,'')}</div></td>
+          <td class="fs-md mono ta-r nowrap cell">${_fmtDur(e.hours)}</td>
+          <td class="fs-md mono ta-r nowrap cell">${rate ? fmtCHF(rate) + '/h' : `<span class="c-amber">${_t('ohne Satz')}</span>`}</td>
+          <td class="fs-md mono ta-r cell">${rate ? fmtCHF(cost) : '—'}</td>
+          <td class="cell"></td>
         </tr>`;
       }).join('')}
     </tbody></table>
@@ -1061,8 +1061,8 @@ function _renderBillableTimeSection(timeEntries, isQuote) {
 // Rechnung (orderAmounts): Positionen, Arbeitszeit, Rabatt über alles, MwSt.
 function _orderTotalsHtml(a) {
   if (!a) return '';
-  const row = (label, v, style = 'color:var(--t3)') => `<div style="display:flex;justify-content:space-between;gap:24px;${style}">
-      <span>${label}</span><span style="font-family:var(--mono)">${v}</span></div>`;
+  const row = (label, v, style = 'color:var(--t3)') => `<div class="flex jc-between" style="gap:24px;${style}">
+      <span>${label}</span><span class="mono">${v}</span></div>`;
   const est = a.work.filter(w => w.kind === 'estimated');
   const time = a.work.filter(w => w.kind === 'time');
   const sum = list => list.reduce((s, w) => s + w.total, 0);
@@ -1090,16 +1090,16 @@ function _orderPosHtml(o, timeEntries) {
   const hoursNet = hoursCost * (1 - (o.discount_pct||0) / 100);
   // Nur die Angabe; eingerechnet steht sie im Total darunter
   const hoursSection = estHours > 0 ? (() => {
-    return `<div style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:10px;font-size:13px">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-        <span style="font-weight:600;color:var(--t2)">${_t('Arbeitszeit')}</span>
-        <button class="btn btn-ghost btn-sm" style="font-size:13px" onclick="openOrderModal(${id})">${_t('✏️ Ändern')}</button>
+    return `<div class="fs-md bg-0 bd r-md mb-10" style="padding:10px 12px">
+      <div class="flex items-c jc-between mb-6">
+        <span class="fw-semi c-t2">${_t('Arbeitszeit')}</span>
+        <button class="btn btn-ghost btn-sm fs-md" onclick="openOrderModal(${id})">${_t('✏️ Ändern')}</button>
       </div>
-      <div style="display:flex;gap:16px;align-items:baseline;flex-wrap:wrap">
-        <span style="color:var(--t3)">${fmtN(estHours,2)} h × ${fmtCHF(hourlyRate)}/h</span>
-        <span style="font-family:var(--mono);font-weight:600;color:${o.include_hours?'var(--green)':'var(--t3)'}">${fmtCHF(hoursCost)}</span>
-        ${(o.discount_pct||0) > 0 ? `<span style="color:var(--amber)">− ${o.discount_pct}% ${_t('Rabatt')} = <span style="font-family:var(--mono)">${fmtCHF(hoursNet)}</span></span>` : ''}
-        <span style="font-size:13px;padding:1px 7px;border-radius:10px;background:${o.include_hours?'rgba(110,222,156,.12)':'var(--bg2)'};color:${o.include_hours?'var(--green)':'var(--t3)'}">${o.include_hours?'eingerechnet':_t('nicht eingerechnet')}</span>
+      <div class="flex wrap items-b gap-16">
+        <span class="c-t3">${fmtN(estHours,2)} h × ${fmtCHF(hourlyRate)}/h</span>
+        <span class="mono fw-semi" style="color:${o.include_hours?'var(--green)':'var(--t3)'}">${fmtCHF(hoursCost)}</span>
+        ${(o.discount_pct||0) > 0 ? `<span class="c-amber">− ${o.discount_pct}% ${_t('Rabatt')} = <span class="mono">${fmtCHF(hoursNet)}</span></span>` : ''}
+        <span class="tag pill fs-md" style="background:${o.include_hours?'var(--green-soft)':'var(--bg2)'};color:${o.include_hours?'var(--green)':'var(--t3)'}">${o.include_hours?'eingerechnet':_t('nicht eingerechnet')}</span>
       </div>
     </div>`;
   })() : '';
@@ -1109,7 +1109,7 @@ function _orderPosHtml(o, timeEntries) {
     ${hoursSection}
     ${_renderBillableTimeSection(timeEntries, o.status === 'QUOTE')}
     ${_orderTotalsHtml(o.amounts)}
-    <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
+    <div class="flex wrap gap-6 mt-4">
       <button class="btn btn-ghost btn-sm" onclick="openLineItemModal(${id})">${_t('+ Position')}</button>
       <button class="btn btn-ghost btn-sm" onclick="openDesignModal(${id})" title="${_t('Was zu konstruieren ist, direkt im Auftrag — wenn es kein eigenes Projekt gibt')}">${_t('📐 + Konstruktion')}</button>
       <button class="btn btn-ghost btn-sm" onclick="openBomImport(${id})" title="${_t('Alle Teile einer Baugruppe einzeln kalkulieren und als Positionen übernehmen')}">${_t('📦 Aus BOM kalkulieren')}</button>
@@ -1125,14 +1125,14 @@ function _calcSummaryHtml(c) {
     c.below_min > 0 && _t(c.below_min === 1 ? '1 Position unter {pct} % Marge' : '{n} Positionen unter {pct} % Marge', { n: c.below_min, pct: fmtN(c.min_margin_pct, 0) }),
     c.missing > 0 && _t(c.missing === 1 ? '1 Position ohne Kosten' : '{n} Positionen ohne Kosten', { n: c.missing }),
   ].filter(Boolean);
-  return `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;padding:8px 12px;margin-bottom:10px;font-size:13px;background:var(--bg0);border:1px dashed var(--line2);border-radius:var(--r)"
+  return `<div class="fs-md bg-0 r-md flex wrap items-b gap-16 mb-10" style="padding:8px 12px;border:1px dashed var(--line2)"
       title="${_t('Nur intern — erscheint auf keinem Beleg')}">
-    <span style="color:var(--t3)">${_t('Kalkulation (intern)')}</span>
-    <span>${_t('Kosten')} <span style="font-family:var(--mono)">${fmtCHF(c.cost)}</span></span>
-    <span>${_t('Erlös')} <span style="font-family:var(--mono)">${fmtCHF(c.revenue)}</span></span>
-    <span>${_t('Marge')} <strong style="font-family:var(--mono);color:${color}">${fmtCHF(c.margin)}${c.margin_pct != null ? ` (${fmtN(c.margin_pct, 0)} %)` : ''}</strong></span>
-    ${notes.length ? `<span style="color:var(--amber);font-size:12px">⚠ ${notes.join(' · ')}</span>` : ''}
-    ${c.locked ? `<span style="color:var(--t4);font-size:12px">🔒 ${_t('Plan festgehalten')}</span>` : ''}
+    <span class="c-t3">${_t('Kalkulation (intern)')}</span>
+    <span>${_t('Kosten')} <span class="mono">${fmtCHF(c.cost)}</span></span>
+    <span>${_t('Erlös')} <span class="mono">${fmtCHF(c.revenue)}</span></span>
+    <span>${_t('Marge')} <strong class="mono" style="color:${color}">${fmtCHF(c.margin)}${c.margin_pct != null ? ` (${fmtN(c.margin_pct, 0)} %)` : ''}</strong></span>
+    ${notes.length ? `<span class="fs-sm c-amber">⚠ ${notes.join(' · ')}</span>` : ''}
+    ${c.locked ? `<span class="fs-sm c-t4">🔒 ${_t('Plan festgehalten')}</span>` : ''}
   </div>`;
 }
 
@@ -1159,12 +1159,12 @@ async function openOrderDetail(id) {
   _trackRecent('order', o.id, o.title, o.number);
   _pushHistory({ view: 'orders', detailType: 'order', detailId: o.id });
   document.getElementById('dp-title').innerHTML = `<strong>${o.number}</strong>&nbsp;${esc(o.title)}`
-    + (o.status === 'QUOTE' ? ` <span class="chip" style="margin-left:6px">${_t('Angebot')}${
+    + (o.status === 'QUOTE' ? ` <span class="chip ml-6">${_t('Angebot')}${
       o.valid_until ? ' · ' + _t('gültig bis {date}', { date: fmtD(o.valid_until) }) : ''}</span>` : '')
-    + (o.project_id ? ` <span class="chip" style="margin-left:4px;cursor:pointer${o.project_color ? ';border-color:' + esc(o.project_color) + '66;color:' + esc(o.project_color) : ''}"
+    + (o.project_id ? ` <span class="chip ml-4" style="cursor:pointer${o.project_color ? ';border-color:' + esc(o.project_color) + '66;color:' + esc(o.project_color) : ''}"
         title="${_t('Projekt öffnen')}" onclick="_gotoRecord('projects',${o.project_id})">📁 ${esc(o.project_number)}</span>` : '')
     + (o.origin_quote_number && o.origin_quote_number !== o.number
-        ? ` <span class="chip" style="margin-left:4px" title="${_t('Ursprüngliche Angebotsnummer')}">${esc(o.origin_quote_number)}</span>` : '');
+        ? ` <span class="chip ml-4" title="${_t('Ursprüngliche Angebotsnummer')}">${esc(o.origin_quote_number)}</span>` : '');
   document.getElementById('dp-tabs').innerHTML = `
     <button class="tab active" onclick="switchTab(this,'od-pos')">${_t('Positionen')}</button>
     <button class="tab" onclick="switchTab(this,'od-fert');loadOrderProduction(${id})">${_t('Produktion')}${
@@ -1181,29 +1181,29 @@ async function openOrderDetail(id) {
     <div id="od-flow" data-keep="1">${_orderFlowHtml(o)}</div>
     <div id="od-pos"><div id="od-pay" data-order="${id}">${o.status === 'INVOICED' || o.paid_at ? _payBox('order', o, o.invoice_total) : ''}</div>${_orderPosHtml(o, timeEntries)}</div>
     <div id="od-fert" style="display:none">
-      <div id="od-fert-body"><div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Wird geladen…')}</div></div>
+      <div id="od-fert-body"><div class="note">${_t('Wird geladen…')}</div></div>
     </div>
     <div id="od-info" style="display:none">
       <div class="sep-label">${_t('Auftragsdaten')}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;margin-bottom:12px">
+      <div class="fs-md grid gap-8 mb-12" style="grid-template-columns:1fr 1fr">
         <div><div class="ps-label">Status</div>${_stSel('order',id,o.status)}</div>
         <div><div class="ps-label">${_t('Kunde')}</div>${o.customer_id
-          ? `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();_gotoRecord('customers',${o.customer_id})">${esc(o.customer_name)}</a>`
+          ? `<a href="#" class="c-blue" onclick="event.preventDefault();_gotoRecord('customers',${o.customer_id})">${esc(o.customer_name)}</a>`
           : esc(o.customer_name_free) || '—'}</div>
-        <div style="grid-column:span 2"><div class="ps-label">${_t('Projekt')}</div>${o.project_id
-          ? `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();_gotoRecord('projects',${o.project_id})">${esc(o.project_number)} ${esc(o.project_name)}</a>`
-          : `<span style="color:var(--t3)">${_t('keins')}</span>
+        <div class="span-2"><div class="ps-label">${_t('Projekt')}</div>${o.project_id
+          ? `<a href="#" class="c-blue" onclick="event.preventDefault();_gotoRecord('projects',${o.project_id})">${esc(o.project_number)} ${esc(o.project_name)}</a>`
+          : `<span class="c-t3">${_t('keins')}</span>
              <button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="_projectFromOrder(${id})" title="${_t('Neues Projekt mit Bezeichnung, Kunde und Notizen dieses Auftrags')}">${_t('📁 Projekt anlegen')}</button>`}</div>
-        ${o.contact_name ? `<div style="grid-column:span 2"><div class="ps-label">${_t('Ansprechpartner')}</div>${esc(o.contact_name)}</div>` : ''}
+        ${o.contact_name ? `<div class="span-2"><div class="ps-label">${_t('Ansprechpartner')}</div>${esc(o.contact_name)}</div>` : ''}
         <div><div class="ps-label">${_t('Datum')}</div>${fmtD(o.order_date)}</div>
         <div><div class="ps-label">${_t('Lieferdatum')}</div><span id="od-delivery-date">${fmtD(o.delivery_date)}</span></div>
-        <div><div class="ps-label">${_t('MwSt.')}</div>${o.tax_rate??0} % ${o.include_tax?'<span style="color:var(--green);font-size:13px">' + _t('(ausgewiesen)') + '</span>':'<span style="color:var(--t3);font-size:13px">' + _t('(ohne)') + '</span>'}</div>
-        ${estHours>0?`<div><div class="ps-label">${_t('Arbeitszeit')}</div>${fmtN(estHours,2)} h × ${fmtCHF(hourlyRate)}/h = <span style="font-family:var(--mono);color:${o.include_hours?'var(--green)':'var(--t3)'}">${fmtCHF(hoursCost)}</span>${o.include_hours?' <span style="color:var(--green);font-size:13px">' + _t('(eingerechnet)') + '</span>':' <span style="color:var(--t3);font-size:13px">' + _t('(nicht eingerechnet)') + '</span>'}</div>`:''}
+        <div><div class="ps-label">${_t('MwSt.')}</div>${o.tax_rate??0} % ${o.include_tax?'<span class="fs-md c-green">' + _t('(ausgewiesen)') + '</span>':'<span class="fs-md c-t3">' + _t('(ohne)') + '</span>'}</div>
+        ${estHours>0?`<div><div class="ps-label">${_t('Arbeitszeit')}</div>${fmtN(estHours,2)} h × ${fmtCHF(hourlyRate)}/h = <span class="mono" style="color:${o.include_hours?'var(--green)':'var(--t3)'}">${fmtCHF(hoursCost)}</span>${o.include_hours?' <span class="fs-md c-green">' + _t('(eingerechnet)') + '</span>':' <span class="fs-md c-t3">' + _t('(nicht eingerechnet)') + '</span>'}</div>`:''}
         ${(o.discount_pct||0)>0?`<div><div class="ps-label">${_t('Gesamtrabatt')}</div>${o.discount_pct} %</div>`:''}
-        ${o.payment_terms?`<div style="grid-column:span 2"><div class="ps-label">${_t('Zahlungsbedingungen')}</div>${esc(o.payment_terms)}</div>`:''}
-        ${o.notes?`<div style="grid-column:span 2"><div class="ps-label">${_t('Notizen')}</div><span style="color:var(--t2)">${esc(o.notes)}</span></div>`:''}
+        ${o.payment_terms?`<div class="span-2"><div class="ps-label">${_t('Zahlungsbedingungen')}</div>${esc(o.payment_terms)}</div>`:''}
+        ${o.notes?`<div class="span-2"><div class="ps-label">${_t('Notizen')}</div><span class="c-t2">${esc(o.notes)}</span></div>`:''}
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <div class="flex wrap gap-6">
         <button class="btn btn-ghost btn-sm" onclick="openOrderModal(${id})">${_t('✏️ Bearbeiten')}</button>
         ${o.status === 'QUOTE'
           ? `<button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'order-quote')">${_t('&#128196; Angebot PDF')}</button>`
@@ -1220,10 +1220,10 @@ async function openOrderDetail(id) {
       </div>
     </div>
     <div id="od-time" style="display:none">
-      <div id="time-entries-list"><div style="color:var(--t3);font-size:13px">${_t('Wird geladen…')}</div></div>
+      <div id="time-entries-list"><div class="fs-md c-t3">${_t('Wird geladen…')}</div></div>
     </div>
     <div id="od-calc" style="display:none">
-      <div id="od-calc-body"><div style="color:var(--t3);font-size:13px">${_t('Wird geladen…')}</div></div>
+      <div id="od-calc-body"><div class="fs-md c-t3">${_t('Wird geladen…')}</div></div>
     </div>`;
   _markActiveRow(o.id);
   showDetail();
@@ -1243,18 +1243,18 @@ async function orderToDelivery(orderId) {
   const billable = timeEntries.filter(e => e.billable);
   const billableH = billable.reduce((s,e)=>s+(e.hours||0),0);
   const billableAmt = billable.reduce((s,e)=>s+(e.hours||0)*(e.bill_rate||0),0);
-  _showDynModal(`<div class="modal" style="max-width:400px">
+  _showDynModal(`<div class="modal modal-xs">
     <div class="modal-head"><div class="modal-title">${_t('Produktionsauftrag anlegen')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
-      <div style="font-size:13px;color:var(--t2)">${stockLot ? _t('Alle Positionen des Auftrags werden übernommen — ohne die aus dem Lager.') : _t('Alle Positionen des Auftrags werden übernommen.')}</div>
-      ${billable.length ? `<label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r)">
-        <input type="checkbox" id="dtd-include-time" checked style="width:15px;height:15px;margin-top:1px;cursor:pointer;accent-color:var(--blue);flex-shrink:0">
+    <div class="modal-body flex col gap-12">
+      <div class="fs-md c-t2">${stockLot ? _t('Alle Positionen des Auftrags werden übernommen — ohne die aus dem Lager.') : _t('Alle Positionen des Auftrags werden übernommen.')}</div>
+      ${billable.length ? `<label class="flex items-s pointer gap-10 box">
+        <input type="checkbox" id="dtd-include-time" checked class="check mt-2">
         <div>
-          <div style="font-size:13px;font-weight:500;color:var(--t1)">${_t('Verrechenbare Zeiten übernehmen')}</div>
-          <div style="font-size:13px;color:var(--t3);margin-top:2px">${_t('{n} Einträge', { n: billable.length })} · ${_fmtDur(billableH)}${billableAmt>0?' · '+fmtCHF(billableAmt):''}</div>
+          <div class="fs-md fw-medium c-t1">${_t('Verrechenbare Zeiten übernehmen')}</div>
+          <div class="fs-md c-t3 mt-2">${_t('{n} Einträge', { n: billable.length })} · ${_fmtDur(billableH)}${billableAmt>0?' · '+fmtCHF(billableAmt):''}</div>
         </div>
-      </label>` : `<div style="font-size:13px;color:var(--t3);padding:8px 0">${_t('Keine verrechenbaren Zeiteinträge vorhanden.')}</div>`}
+      </label>` : `<div class="note">${_t('Keine verrechenbaren Zeiteinträge vorhanden.')}</div>`}
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -1365,39 +1365,39 @@ function _orderNext(o, today = _todayIso()) {
 }
 function _orderNextHtml(o, today) {
   const n = _orderNext(o, today);
-  if (!n) return '<span style="color:var(--t4)">—</span>';
+  if (!n) return '<span class="c-t4">—</span>';
   const col = { '': 'var(--blue)', wait: 'var(--t3)', warn: 'var(--amber)', late: 'var(--red)' }[n.tone];
-  return `<span style="color:${col};font-weight:${n.tone === 'wait' ? 400 : 500};white-space:nowrap">${esc(n.label)}</span>`
-    + (n.note ? `<div style="font-size:11px;color:var(--t4)">${esc(n.note)}</div>` : '')
-    + n.extra.map(x => `<div style="font-size:11px;color:var(--amber)">${esc(x)}</div>`).join('');
+  return `<span class="nowrap" style="color:${col};font-weight:${n.tone === 'wait' ? 400 : 500}">${esc(n.label)}</span>`
+    + (n.note ? `<div class="fs-xs c-t4">${esc(n.note)}</div>` : '')
+    + n.extra.map(x => `<div class="fs-xs c-amber">${esc(x)}</div>`).join('');
 }
 function _orderFlowHtml(o) {
   if (o.status === 'DECLINED' || o.status === 'CANCELLED') {
-    return `<div style="font-size:13px;color:var(--t3);padding:8px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:12px">
+    return `<div class="fs-md c-t3 mb-12 box">
       ${esc(ORDER_ST_LABEL[o.status])} — ${_t('dieser Auftrag läuft nicht weiter.')}</div>`;
   }
   const f = _orderFlow(o);
   const step = (label, i) => {
     const isSkip = f.skip.has(i), isDone = !isSkip && i <= f.done, isCur = i === f.cur;
     const col = isDone ? 'var(--green)' : isCur ? 'var(--blue)' : 'var(--t4)';
-    return `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12.5px;white-space:nowrap;color:${col};${isCur ? 'font-weight:600' : ''}${isSkip ? ';opacity:.5;text-decoration:line-through' : ''}"
+    return `<span class="inline-flex items-c gap-4 fs-md nowrap" style="color:${col};${isCur ? 'font-weight:600' : ''}${isSkip ? ';opacity:.5;text-decoration:line-through' : ''}"
         title="${isSkip ? _t('übersprungen') : isDone ? _t('erledigt') : isCur ? _t('jetzt') : ''}">
-      <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;font-size:10px;border:1.5px solid ${col};${isDone ? 'background:var(--green);color:var(--bg0)' : ''}">${isDone ? '✓' : i + 1}</span>
-      ${esc(label)}${isCur && f.note ? ` <span style="font-weight:400;color:var(--t3)">(${esc(f.note)})</span>` : ''}</span>`;
+      <span class="inline-flex items-c jc-center fs-2xs" style="width:16px;height:16px;border-radius:50%;border:1.5px solid ${col};${isDone ? 'background:var(--green);color:var(--bg0)' : ''}">${isDone ? '✓' : i + 1}</span>
+      ${esc(label)}${isCur && f.note ? ` <span class="fw-normal c-t3">(${esc(f.note)})</span>` : ''}</span>`;
   };
   const missing = o.missing_in_production || [];
   const qtyOff = o.quantity_mismatch || [];
-  return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:12px">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0">
-        ${_FLOW_STEPS.map((l, i) => step(l, i)).join('<span style="color:var(--t4);font-size:11px">›</span>')}
+  return `<div class="flex wrap items-c gap-10 mb-12 box">
+      <div class="flex wrap items-c grow min-w-0 gap-6">
+        ${_FLOW_STEPS.map((l, i) => step(l, i)).join('<span class="fs-xs c-t4">›</span>')}
       </div>
       ${f.next ? `<button class="btn btn-primary btn-sm" onclick="${f.next[1]}" title="${_t('Nächster Schritt')}">${f.next[0]}</button>`
-        : f.done >= 6 ? `<span style="font-size:13px;color:var(--green);font-weight:600">${_t('✓ Abgeschlossen')}</span>` : ''}
+        : f.done >= 6 ? `<span class="fs-md fw-semi c-green">${_t('✓ Abgeschlossen')}</span>` : ''}
     </div>
-    ${missing.length ? `<div style="font-size:12.5px;color:var(--amber);margin:-6px 0 12px 2px">⚠ ${_t(missing.length === 1 ? '1 Position fehlt in der Produktion' : '{n} Positionen fehlen in der Produktion', { n: missing.length })} —
-      <a href="#" style="color:var(--blue)" onclick="event.preventDefault();document.querySelector('#dp-tabs button[onclick*=&quot;od-fert&quot;]')?.click()">${_t('ansehen')}</a></div>` : ''}
-    ${qtyOff.length ? `<div style="font-size:12.5px;color:var(--amber);margin:-6px 0 12px 2px">⚠ ${_t(qtyOff.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: qtyOff.length })} —
-      <a href="#" style="color:var(--blue)" onclick="event.preventDefault();document.querySelector('#dp-tabs button[onclick*=&quot;od-fert&quot;]')?.click()">${_t('ansehen')}</a></div>` : ''}`;
+    ${missing.length ? `<div class="c-amber fs-md" style="margin:-6px 0 12px 2px">⚠ ${_t(missing.length === 1 ? '1 Position fehlt in der Produktion' : '{n} Positionen fehlen in der Produktion', { n: missing.length })} —
+      <a href="#" class="c-blue" onclick="event.preventDefault();document.querySelector('#dp-tabs button[onclick*=&quot;od-fert&quot;]')?.click()">${_t('ansehen')}</a></div>` : ''}
+    ${qtyOff.length ? `<div class="c-amber fs-md" style="margin:-6px 0 12px 2px">⚠ ${_t(qtyOff.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: qtyOff.length })} —
+      <a href="#" class="c-blue" onclick="event.preventDefault();document.querySelector('#dp-tabs button[onclick*=&quot;od-fert&quot;]')?.click()">${_t('ansehen')}</a></div>` : ''}`;
 }
 function _renderOrderFlow(o) {
   const el = document.getElementById('od-flow');
@@ -1468,9 +1468,9 @@ const _PC_SOURCE = {
   plan:       { label: _k('Plan'),            cls: 'pc-src-plan' },
   none:       { label: _k('keine Kosten'),    cls: 'pc-src-none' },
 };
-const _pcMoney = v => v == null ? '<span style="color:var(--t4)">—</span>' : fmtCHF(v);
+const _pcMoney = v => v == null ? '<span class="c-t4">—</span>' : fmtCHF(v);
 function _pcMarginHtml(rev, cost) {
-  if (cost == null || !(rev > 0)) return '<span style="color:var(--t4)">—</span>';
+  if (cost == null || !(rev > 0)) return '<span class="c-t4">—</span>';
   const m = rev - cost, pct = m / rev * 100;
   const cls = m < 0 ? 'pc-neg' : pct < 15 ? 'pc-low' : 'pc-ok';
   return `<span class="${cls}">${fmtCHF(m)}</span> <span class="pc-pct">${fmtN(pct, 0)}%</span>`;
@@ -1481,7 +1481,7 @@ async function loadOrderPostCalc(orderId) {
   if (!host) return;
   let c;
   try { c = await api(`/api/orders/${orderId}/post-calc`); }
-  catch { host.innerHTML = '<div style="color:var(--red);font-size:13px">' + _t('Konnte nicht geladen werden.') + '</div>'; return; }
+  catch { host.innerHTML = '<div class="fs-md c-red">' + _t('Konnte nicht geladen werden.') + '</div>'; return; }
   host.innerHTML = _postCalcHtml(c);
 }
 
@@ -1489,12 +1489,12 @@ function _postCalcHtml(c) {
   const src = k => { const s = _PC_SOURCE[k] || _PC_SOURCE.none; return `<span class="pc-src ${s.cls}">${_t(s.label)}</span>`; };
   const rows = [];
   for (const l of c.lines) {
-    const sub = [l.item_number && `<span style="font-family:var(--mono)">${esc(l.item_number)}</span>`,
+    const sub = [l.item_number && `<span class="mono">${esc(l.item_number)}</span>`,
       `${fmtN(l.quantity, 0)} ${_unit(l.unit)}`,
       l.deliveries.length && _t('Produktion {list}', { list: l.deliveries.map(esc).join(', ') }),
       l.extra && _t('nur in der Produktion')].filter(Boolean).join(' · ');
     rows.push(`<tr><td>${esc(l.description)}<div class="pc-sub">${sub}</div></td>
-      <td>${l.extra ? '<span style="color:var(--t4)">—</span>' : fmtCHF(l.revenue)}</td><td>${_pcMoney(l.plan)}</td>
+      <td>${l.extra ? '<span class="c-t4">—</span>' : fmtCHF(l.revenue)}</td><td>${_pcMoney(l.plan)}</td>
       <td>${_pcMoney(l.actual)}<div>${src(l.source)}</div></td><td>${l.extra ? '' : _pcMarginHtml(l.revenue, l.actual)}</td></tr>`);
   }
   for (const d of c.design) {
@@ -1502,7 +1502,7 @@ function _postCalcHtml(c) {
       d.actual_h != null ? _t('Ist {h} h', { h: fmtN(d.actual_h, 2) }) : _t('keine Zeit verknüpft'),
       !d.billable && _t('nicht verrechnet')].filter(Boolean).join(' · ');
     rows.push(`<tr><td>📐 ${esc(d.description)}<div class="pc-sub">${sub}</div></td>
-      <td>${d.billable ? fmtCHF(d.revenue) : '<span style="color:var(--t4)">—</span>'}</td><td>${_pcMoney(d.plan)}</td>
+      <td>${d.billable ? fmtCHF(d.revenue) : '<span class="c-t4">—</span>'}</td><td>${_pcMoney(d.plan)}</td>
       <td>${_pcMoney(d.actual)}<div>${src(d.source)}</div></td>
       <td>${d.billable ? _pcMarginHtml(d.revenue, d.actual) : ''}</td></tr>`);
   }
@@ -1510,7 +1510,7 @@ function _postCalcHtml(c) {
   if (t.plan_h > 0 || t.actual_h > 0 || c.revenue_work > 0) {
     const sub = [t.plan_h > 0 && _t('geschätzt {h} h', { h: fmtN(t.plan_h, 2) }), _t('gebucht {h} h', { h: fmtN(t.actual_h, 2) })].filter(Boolean).join(' · ');
     rows.push(`<tr><td>⏱ ${_t('Arbeitszeit am Auftrag')}<div class="pc-sub">${sub}</div></td>
-      <td>${c.revenue_work > 0 ? fmtCHF(c.revenue_work) : '<span style="color:var(--t4)">—</span>'}</td><td>${_pcMoney(t.plan)}</td>
+      <td>${c.revenue_work > 0 ? fmtCHF(c.revenue_work) : '<span class="c-t4">—</span>'}</td><td>${_pcMoney(t.plan)}</td>
       <td>${_pcMoney(t.actual)}<div>${src(t.actual_h > 0 ? 'actual' : 'none')}</div></td><td></td></tr>`);
   }
   const hints = [
@@ -1535,7 +1535,7 @@ function _postCalcHtml(c) {
       <tbody>${rows.join('')}</tbody>
       <tfoot><tr><td>${_t('Total')}</td><td>${fmtCHF(c.revenue)}</td><td>${fmtCHF(c.plan_cost)}</td><td>${fmtCHF(c.actual_cost)}</td>
         <td>${_pcMarginHtml(c.revenue, c.actual_cost)}</td></tr></tfoot>
-    </table>` : `<div style="color:var(--t3);font-size:13px">${_t('Noch keine Positionen')}</div>`}
+    </table>` : `<div class="fs-md c-t3">${_t('Noch keine Positionen')}</div>`}
     <div class="pc-foot">${_t('Marge in % vom Erlös. Material zum letzten Einkaufspreis, Zeit zum Satz der Person, sonst zum Standard-Stundensatz.')}</div>`;
 }
 
@@ -1544,7 +1544,7 @@ async function loadOrderProduction(orderId, losId) {
   if (!host) return;
   let o;
   try { o = await api(`/api/orders/${orderId}`); }
-  catch { host.innerHTML = '<div style="color:var(--red);font-size:13px">' + _t('Konnte nicht geladen werden.') + '</div>'; return; }
+  catch { host.innerHTML = '<div class="fs-md c-red">' + _t('Konnte nicht geladen werden.') + '</div>'; return; }
 
   const lose = o.deliveries || [];
   _renderOrderFlow(o);   // Fortschritt oben nachführen (Status der Produktion)
@@ -1557,7 +1557,7 @@ async function loadOrderProduction(orderId, losId) {
   if (!lose.length) {
     host.innerHTML = `<div class="empty" style="padding:28px 16px">
       <div class="empty-text">${_t('Noch kein Produktionsauftrag')}</div>
-      <div style="font-size:13px;color:var(--t3);margin:6px 0 14px">
+      <div class="fs-md c-t3" style="margin:6px 0 14px">
         ${_t('Die Positionen des Auftrags werden übernommen. Der Auftrag wird dabei bestätigt.')}
       </div>
       <button class="btn btn-primary btn-sm" onclick="orderToDelivery(${orderId})">${_t('🔧 Produktion starten')}</button>
@@ -1568,13 +1568,13 @@ async function loadOrderProduction(orderId, losId) {
   const current = lose.find(l => l.id === (losId || _fertLos[orderId])) || lose[0];
   _fertLos[orderId] = current.id;
   const d = await api(`/api/deliveries/${current.id}`).catch(() => null);
-  if (!d) { host.innerHTML = '<div style="color:var(--red);font-size:13px">' + _t('Produktionsauftrag konnte nicht geladen werden.') + '</div>'; return; }
+  if (!d) { host.innerHTML = '<div class="fs-md c-red">' + _t('Produktionsauftrag konnte nicht geladen werden.') + '</div>'; return; }
 
   const losTabs = lose.length > 1 ? `
-    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px">
+    <div class="flex wrap gap-5 mb-12">
       ${lose.map(l => `<button class="btn btn-sm ${l.id === current.id ? 'btn-primary' : 'btn-ghost'}"
         onclick="loadOrderProduction(${orderId},${l.id})">${esc(l.number)}
-        <span style="opacity:.7;margin-left:4px">${l.item_count || 0}</span></button>`).join('')}
+        <span class="ml-4" style="opacity:.7">${l.item_count || 0}</span></button>`).join('')}
       <button class="btn btn-ghost btn-sm" onclick="orderToDelivery(${orderId})" title="${_t('Weiterer Produktionsauftrag (Teillieferung)')}">＋</button>
     </div>` : '';
 
@@ -1582,13 +1582,13 @@ async function loadOrderProduction(orderId, losId) {
     ${losTabs}
     ${_missingInProductionHtml(o, d)}
     ${_qtyMismatchHtml(o)}
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:12px">
-      <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(d.number)}</span>
+    <div class="flex wrap items-c gap-10 mb-12 box">
+      <span class="fs-md mono c-blue">${esc(d.number)}</span>
       ${_stSel('delivery', d.id, d.status)}
-      ${d.delivery_date ? `<span style="font-size:13px;color:var(--t3)">${_t('Liefertermin {date}', { date: fmtD(d.delivery_date) })}</span>` : ''}
+      ${d.delivery_date ? `<span class="fs-md c-t3">${_t('Liefertermin {date}', { date: fmtD(d.delivery_date) })}</span>` : ''}
       ${d.from_stock ? '<span class="chip" title="' + _t('Aus dem Lager abgebucht, ohne Produktion') + '">' + _t('📦 Aus Lager') + '</span>'
-        : d.material_consumed ? '<span class="chip" style="color:var(--green);border-color:var(--green-line)">' + _t('Material abgebucht') + '</span>' : ''}
-      <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+        : d.material_consumed ? '<span class="chip c-green" style="border-color:var(--green-line)">' + _t('Material abgebucht') + '</span>' : ''}
+      <div class="flex wrap ml-auto gap-6">
         <button class="btn btn-ghost btn-sm" onclick="generateDeliveryDoc(${d.id})">${_t('&#128196; Lieferschein')}</button>
         <button class="btn btn-ghost btn-sm" onclick="openPrintFiles(${d.id})" title="${_t('Dateien aller Teile zum Drucken in einen Ordner kopieren')}">${_t('📂 Druckdateien')}</button>
         <button class="btn btn-ghost btn-sm" onclick="openDeliveryModal(${d.id})">${_t('✏️ Kopfdaten')}</button>
@@ -1597,7 +1597,7 @@ async function loadOrderProduction(orderId, losId) {
     </div>
     <div id="dd-pos">
       ${renderDeliveryItems(d.items || [], d.id, d.status === 'DELIVERED')}
-      <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="openDeliveryItemModal(${d.id})">${_t('+ Position')}</button>
+      <button class="btn btn-ghost btn-sm mt-8" onclick="openDeliveryItemModal(${d.id})">${_t('+ Position')}</button>
     </div>`;
 }
 
@@ -1610,10 +1610,10 @@ function _missingInProductionHtml(o, d) {
   if (!m.length) return '';
   const ids = JSON.stringify(m.map(x => x.id));
   const open = d.status !== 'DELIVERED';
-  return `<div style="padding:10px 12px;background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:var(--r-sm);margin-bottom:12px;font-size:13px">
-    <div style="font-weight:600;color:var(--amber);margin-bottom:4px">⚠ ${_t(m.length === 1 ? '1 Position des Auftrags fehlt in der Produktion' : '{n} Positionen des Auftrags fehlen in der Produktion', { n: m.length })}</div>
-    <div style="color:var(--t2);margin-bottom:8px">${m.map(x => `${esc(x.description)} <span style="color:var(--t3)">· ${fmtN(x.quantity, 2).replace(/\.00$/, '')} ${esc(_unit(x.unit))}</span>`).join('<br>')}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">
+  return `<div class="fs-md r-sm mb-12" style="padding:10px 12px;background:var(--amber-soft);border:1px solid var(--amber-line)">
+    <div class="fw-semi c-amber mb-4">⚠ ${_t(m.length === 1 ? '1 Position des Auftrags fehlt in der Produktion' : '{n} Positionen des Auftrags fehlen in der Produktion', { n: m.length })}</div>
+    <div class="c-t2 mb-8">${m.map(x => `${esc(x.description)} <span class="c-t3">· ${fmtN(x.quantity, 2).replace(/\.00$/, '')} ${esc(_unit(x.unit))}</span>`).join('<br>')}</div>
+    <div class="flex wrap gap-6">
       ${open ? `<button class="btn btn-primary btn-sm" onclick='_takeMissing(${o.id},${d.id},${ids})'>${_t('⬇ In {number} übernehmen', { number: esc(d.number) })}</button>` : ''}
       <button class="btn btn-ghost btn-sm" onclick='_missingAsNewDelivery(${o.id},${ids})'>${_t('＋ Als eigener Produktionsauftrag')}</button>
       <button class="btn btn-ghost btn-sm" onclick='_skipMissing(${o.id},${ids})' title="${_t('Z. B. Versand oder Montage — der Hinweis erscheint für diese Positionen nicht mehr')}">${_t('Nicht in die Produktion')}</button>
@@ -1635,10 +1635,10 @@ function _qtyMismatchHtml(o) {
   if (!m.length) return '';
   const ids = JSON.stringify(m.filter(x => x.can_sync).map(x => x.id));
   const num = v => fmtN(v, 2).replace(/\.00$/, '');
-  return `<div style="padding:10px 12px;background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:var(--r-sm);margin-bottom:12px;font-size:13px">
-    <div style="font-weight:600;color:var(--amber);margin-bottom:4px">⚠ ${_t(m.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: m.length })}</div>
-    <div style="color:var(--t2);margin-bottom:8px;line-height:1.6">${m.map(x => `${esc(x.description)} <span style="color:var(--t3)">· ${_t('Auftrag')} ${num(x.quantity)} · ${_t('Produktion')} ${num(x.in_production)} ${esc(_unit(x.unit))}</span>${
-      x.can_sync ? '' : ` <span style="color:var(--t4)">— ${esc(_qtyBlockedText(x.blocked))}</span>`}`).join('<br>')}</div>
+  return `<div class="fs-md r-sm mb-12" style="padding:10px 12px;background:var(--amber-soft);border:1px solid var(--amber-line)">
+    <div class="fw-semi c-amber mb-4">⚠ ${_t(m.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: m.length })}</div>
+    <div class="c-t2 mb-8 lh-relaxed">${m.map(x => `${esc(x.description)} <span class="c-t3">· ${_t('Auftrag')} ${num(x.quantity)} · ${_t('Produktion')} ${num(x.in_production)} ${esc(_unit(x.unit))}</span>${
+      x.can_sync ? '' : ` <span class="c-t4">— ${esc(_qtyBlockedText(x.blocked))}</span>`}`).join('<br>')}</div>
     ${m.some(x => x.can_sync) ? `<button class="btn btn-primary btn-sm" onclick='_syncQuantities(${o.id},${ids})'>${_t('Menge übernehmen')}</button>` : ''}
   </div>`;
 }
@@ -1688,8 +1688,8 @@ let _searchSeq = 0;
 function renderSearchView() {
   setLeftHeader(_t('Suche'), '');
   setLeftBody(`
-    <div id="search-chips" style="padding:12px 0 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:1px solid var(--line);margin-bottom:12px"></div>
-    <div id="search-results"><div style="padding:20px;text-align:center;color:var(--t3)">${_t('Suchbegriff oben eingeben oder eine Klassifizierung wählen …')}</div></div>`);
+    <div id="search-chips" class="bd-b flex wrap items-c gap-6 mb-12" style="padding:12px 0 8px"></div>
+    <div id="search-results"><div class="ta-c c-t3" style="padding:20px">${_t('Suchbegriff oben eingeben oder eine Klassifizierung wählen …')}</div></div>`);
   _runSearch(document.getElementById('globalSearch')?.value || '');
 }
 
@@ -1730,21 +1730,21 @@ function _renderCodeMatch(m) {
   const it = m.item, rev = m.revision, latest = m.latest_revision;
   const shown = it.short_code + (m.rev_requested ? '-' + (rev?.rev || m.rev_requested) : '');
   const note = m.rev_requested && !rev
-    ? `<span style="color:var(--red)">${_t('Revision {rev} gibt es nicht', { rev: esc(m.rev_requested) })}${latest ? ' — ' + _t('neueste ist rev{rev}', { rev: esc(latest.rev) }) : ''}</span>`
+    ? `<span class="c-red">${_t('Revision {rev} gibt es nicht', { rev: esc(m.rev_requested) })}${latest ? ' — ' + _t('neueste ist rev{rev}', { rev: esc(latest.rev) }) : ''}</span>`
     : rev && latest && latest.id !== rev.id
-      ? `<span style="color:var(--amber)">${_t('Neuere Revision vorhanden: rev{rev}', { rev: esc(latest.rev) })}</span>`
-      : rev ? '<span style="color:var(--green)">' + _t('Aktueller Stand') + '</span>' : '';
+      ? `<span class="c-amber">${_t('Neuere Revision vorhanden: rev{rev}', { rev: esc(latest.rev) })}</span>`
+      : rev ? '<span class="c-green">' + _t('Aktueller Stand') + '</span>' : '';
   const revBadge = r => r ? `<span class="status st-${r.status}" title="${esc(PLM_ST_LABEL[r.status] || '')}">rev${esc(r.rev)} · ${r.status}</span>` : '';
-  return `<div class="sep-label" style="margin-top:4px">${_t('Kurzcode-Treffer')}</div>
+  return `<div class="sep-label mt-4">${_t('Kurzcode-Treffer')}</div>
     <div class="code-hit" onclick="_openCodeMatch(_lastCodeMatch)" title="${_t('Öffnen (Enter)')}">
       <div class="print-code-val">${esc(shown)}</div>
-      <div style="min-width:0;flex:1">
-        <div style="font-weight:600">${esc(it.name)}</div>
-        <div style="font-size:12px;color:var(--t3);margin-top:2px">
-          <span style="font-family:var(--mono);color:var(--blue)">${esc(it.item_number)}</span> · ${esc(it.project_name || '')}</div>
-        <div style="font-size:12px;margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${revBadge(rev || latest)} ${note}</div>
+      <div class="grow min-w-0">
+        <div class="fw-semi">${esc(it.name)}</div>
+        <div class="fs-sm c-t3 mt-2">
+          <span class="mono c-blue">${esc(it.item_number)}</span> · ${esc(it.project_name || '')}</div>
+        <div class="fs-sm flex wrap items-c gap-8 mt-4">${revBadge(rev || latest)} ${note}</div>
       </div>
-      <span class="chip" style="flex-shrink:0" title="${_t('Klick oder Enter öffnet das Teil in dieser Revision')}">${_t('Teil öffnen ↵')}</span>
+      <span class="chip shrink-0" title="${_t('Klick oder Enter öffnet das Teil in dieser Revision')}">${_t('Teil öffnen ↵')}</span>
     </div>`;
 }
 
@@ -1764,18 +1764,16 @@ function _renderSearchChips(counts) {
   const chip = (value, label, color, count, title, dashed) => {
     const active = !!_searchClass && _searchClass.toLowerCase() === value.toLowerCase();
     return `<button type="button" data-cls="${esc(value)}" onclick="setSearchClass(this.dataset.cls)" title="${esc(title)}"
-      style="font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:12px;cursor:pointer;transition:opacity .12s;
-        background:${active ? color : color + '20'};color:${active ? (document.documentElement.dataset.theme === 'hell' ? 'var(--t1)' : 'var(--bg0)') : _ink(color)};
-        border:1px ${dashed ? 'dashed' : 'solid'} ${color}66;opacity:${count || active ? 1 : .45}">
+      class="mono fs-xs pointer" style="padding:3px 9px;border-radius:12px;transition:opacity .12s;background:${active ? color : color + '20'};color:${active ? (document.documentElement.dataset.theme === 'hell' ? 'var(--t1)' : 'var(--bg0)') : _ink(color)};border:1px ${dashed ? 'dashed' : 'solid'} ${color}66;opacity:${count || active ? 1 : .45}">
       ${esc(label)} <span style="opacity:.75">${count || 0}</span></button>`;
   };
-  el.innerHTML = `<span style="font-size:13px;color:var(--t4);margin-right:4px">${_t('Klassifizierung:')}</span>`
+  el.innerHTML = `<span class="fs-md c-t4" style="margin-right:4px">${_t('Klassifizierung:')}</span>`
     + list.map(c => chip(c.name, c.name, c.color || '#9aa3b2', countOf.get(c.name.toLowerCase()),
         _searchClass.toLowerCase() === c.name.toLowerCase() ? _t('Filter aufheben') : _t('Nur Items mit „{name}"', { name: c.name }))).join('')
     + orphans.map(c => chip(c.name, c.name, '#9aa3b2', c.count,
         _t('„{name}" steht nicht in der Liste (Einstellungen → Klassifizierungen)', { name: c.name }), true)).join('')
     + chip('__none__', _t('ohne'), '#939cab', countOf.get(''), _t('Items ohne Klassifizierung'), true)
-    + (_searchClass ? `<button class="btn btn-ghost btn-sm" style="margin-left:4px" onclick="setSearchClass(_searchClass)">${_t('✕ Filter aufheben')}</button>` : '');
+    + (_searchClass ? `<button class="btn btn-ghost btn-sm ml-4" onclick="setSearchClass(_searchClass)">${_t('✕ Filter aufheben')}</button>` : '');
 }
 
 async function _runSearch(q) {
@@ -1791,7 +1789,7 @@ async function _runSearch(q) {
   _renderSearchChips(r.class_counts);
   if (!resEl) return;
   if (!_searchClass && q.length < 2) {
-    resEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--t3)">' + _t('Suchbegriff oben eingeben oder eine Klassifizierung wählen …') + '</div>';
+    resEl.innerHTML = '<div class="ta-c c-t3" style="padding:20px">' + _t('Suchbegriff oben eingeben oder eine Klassifizierung wählen …') + '</div>';
     return;
   }
   resEl.innerHTML = `<div style="padding-bottom:20px">${_renderSearchResults(r, q)}</div>`;
@@ -1800,10 +1798,10 @@ async function _runSearch(q) {
 function _renderSearchResults(r, q) {
   const fmtSz = b => !b?'—':b<1024?b+'B':b<1048576?(b/1024).toFixed(0)+'KB':(b/1048576).toFixed(1)+'MB';
   const dsIcon = t => ({CAD:'📐',GCODE:'⚙',PDF:'📕',IMAGE:'🖼',DOC:'📄'}[t]||'📎');
-  const section = (label, count, total) => `<div class="sep-label" style="margin-top:16px">${label}${count ? ` <span style="color:var(--t4);font-weight:400">(${total && total > count ? _t('{n} von {total}', { n: count, total }) : count})</span>` : ''}</div>`;
+  const section = (label, count, total) => `<div class="sep-label mt-16">${label}${count ? ` <span class="fw-normal c-t4">(${total && total > count ? _t('{n} von {total}', { n: count, total }) : count})</span>` : ''}</div>`;
   // Welche Positionen eines Auftrags zur Suche passen — unter dem Titel
-  const hits = x => x.hits?.length ? `<div style="font-size:12px;color:var(--t3);margin-top:2px">${_t('enthält')} ${x.hits.slice(0, 3).map(h =>
-      `${h.item_number ? `<span style="font-family:var(--mono);color:var(--blue)">${esc(h.item_number)}</span> ` : ''}${esc(h.label || '')} × ${fmtN(h.quantity, 0)}`).join(' · ')}${
+  const hits = x => x.hits?.length ? `<div class="fs-sm c-t3 mt-2">${_t('enthält')} ${x.hits.slice(0, 3).map(h =>
+      `${h.item_number ? `<span class="mono c-blue">${esc(h.item_number)}</span> ` : ''}${esc(h.label || '')} × ${fmtN(h.quantity, 0)}`).join(' · ')}${
       x.hits.length > 3 ? ` · +${x.hits.length - 3}` : ''}</div>` : '';
   const filterLabel = _searchClass === '__none__' ? _t('ohne Klassifizierung') : _t('Klassifizierung „{name}"', { name: esc(_searchClass) });
   const noHits = `<div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">${_t('Keine Treffer')}${q ? ' ' + _t('für „{q}"', { q: esc(q) }) : ''}${_searchClass ? ' ' + _t('mit {filter}', { filter: filterLabel }) : ''}</div></div>`;
@@ -1817,60 +1815,60 @@ function _renderSearchResults(r, q) {
     .sort((a, b) => (typeOrder[a.item_type] ?? 9) - (typeOrder[b.item_type] ?? 9) || a._i - b._i);
 
   return `${codeHit}
-    ${_searchClass ? `<div style="font-size:13px;color:var(--t3);margin-bottom:4px">${_t('Gefiltert nach {filter}', { filter: filterLabel })}${q ? ' · ' + _t('Suchwort „{q}"', { q: esc(q) }) : ''}</div>` : ''}
+    ${_searchClass ? `<div class="fs-md c-t3 mb-4">${_t('Gefiltert nach {filter}', { filter: filterLabel })}${q ? ' · ' + _t('Suchwort „{q}"', { q: esc(q) }) : ''}</div>` : ''}
     ${items.length ? section('Items', items.length, r.items_total) + `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Nummer')}</th><th>Name</th><th>${_t('Typ')}</th><th>${_t('Klassifizierung')}</th><th>${_t('Projekt')}</th><th>Revision</th><th>Status</th></tr></thead>
-      <tbody>${items.map(i=>`<tr style="cursor:pointer" onclick="openProjectAndItem(${i.project_id},${i.id})"${_thumbAttr(i.thumb_id)}>
-        <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(i.item_number)}${i.short_code && i.item_type !== 'doc' ? ` <span class="chip" title="${_t('Kurzcode')}">${esc(i.short_code)}</span>` : ''}</td>
+      <tbody>${items.map(i=>`<tr class="pointer" onclick="openProjectAndItem(${i.project_id},${i.id})"${_thumbAttr(i.thumb_id)}>
+        <td class="fs-md mono c-blue">${esc(i.item_number)}${i.short_code && i.item_type !== 'doc' ? ` <span class="chip" title="${_t('Kurzcode')}">${esc(i.short_code)}</span>` : ''}</td>
         <td>${esc(i.name)}</td>
-        <td style="font-family:var(--mono);font-size:11px;color:var(--t3)">${(i.item_type||'—').toUpperCase()}</td>
-        <td>${i.classification ? _classChip(i.classification, 10) : '<span style="color:var(--t4)">—</span>'}</td>
-        <td style="color:var(--t3)">${esc(i.project_name)}</td>
-        <td style="font-family:var(--mono);font-size:13px">${i.latest_revision ? 'rev' + esc(i.latest_revision.rev) : '—'}</td>
+        <td class="fs-xs mono c-t3">${(i.item_type||'—').toUpperCase()}</td>
+        <td>${i.classification ? _classChip(i.classification, 10) : '<span class="c-t4">—</span>'}</td>
+        <td class="c-t3">${esc(i.project_name)}</td>
+        <td class="fs-md mono">${i.latest_revision ? 'rev' + esc(i.latest_revision.rev) : '—'}</td>
         <td>${i.latest_revision?`<span class="status st-${i.latest_revision.status}" title="${esc(PLM_ST_LABEL[i.latest_revision.status]||'')}">${i.latest_revision.status}</span>`:''}</td>
       </tr>`).join('')}</tbody></table></div>` : ''}
     ${r.orders?.length ? section(_t('Aufträge und Angebote'), r.orders.length) + `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Nr.')}</th><th>${_t('Bezeichnung')}</th><th>${_t('Kunde')}</th><th>Status</th><th>${_t('Datum')}</th></tr></thead>
-      <tbody>${r.orders.map(o=>`<tr style="cursor:pointer" onclick="gotoView('orders');openOrderDetail(${o.id})">
-        <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(o.number)}</td>
-        <td>${esc(o.title)}${hits(o)}</td><td style="color:var(--t3)">${esc(o.customer_name||'—')}</td>
+      <tbody>${r.orders.map(o=>`<tr class="pointer" onclick="gotoView('orders');openOrderDetail(${o.id})">
+        <td class="fs-md mono c-blue">${esc(o.number)}</td>
+        <td>${esc(o.title)}${hits(o)}</td><td class="c-t3">${esc(o.customer_name||'—')}</td>
         <td>${stBadge('order', o.status)}</td>
-        <td style="font-family:var(--mono);font-size:13px;color:var(--t3)" title="${o.status === 'QUOTE' ? _t('gültig bis') : _t('Liefertermin')}">${fmtD(o.status === 'QUOTE' ? o.valid_until : o.delivery_date)}</td>
+        <td class="fs-md mono c-t3" title="${o.status === 'QUOTE' ? _t('gültig bis') : _t('Liefertermin')}">${fmtD(o.status === 'QUOTE' ? o.valid_until : o.delivery_date)}</td>
       </tr>`).join('')}</tbody></table></div>` : ''}
     ${r.deliveries?.length ? section(_t('Produktionsaufträge'), r.deliveries.length) + `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Nr.')}</th><th>${_t('Bezeichnung')}</th><th>${_t('Kunde')}</th><th>Status</th><th>${_t('Lieferdatum')}</th></tr></thead>
-      <tbody>${r.deliveries.map(d=>`<tr style="cursor:pointer" onclick="${d.order_id ? `openOrderFromProduction(${d.order_id})` : `gotoView('deliveries');openDeliveryDetail(${d.id})`}">
-        <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(d.number)}</td>
-        <td>${esc(d.title)}${hits(d)}</td><td style="color:var(--t3)">${esc(d.customer_name||'—')}</td>
+      <tbody>${r.deliveries.map(d=>`<tr class="pointer" onclick="${d.order_id ? `openOrderFromProduction(${d.order_id})` : `gotoView('deliveries');openDeliveryDetail(${d.id})`}">
+        <td class="fs-md mono c-blue">${esc(d.number)}</td>
+        <td>${esc(d.title)}${hits(d)}</td><td class="c-t3">${esc(d.customer_name||'—')}</td>
         <td>${stBadge('delivery', d.status)}</td>
-        <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtD(d.delivery_date)}</td>
+        <td class="fs-md mono c-t3">${fmtD(d.delivery_date)}</td>
       </tr>`).join('')}</tbody></table></div>` : ''}
     ${r.customers?.length ? section(_t('Kunden'), r.customers.length) + `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Nr.')}</th><th>Name</th><th>E-Mail</th><th>${_t('Ort')}</th></tr></thead>
-      <tbody>${r.customers.map(c=>`<tr style="cursor:pointer" onclick="gotoView('customers');openCustomerDetail(${c.id})">
-        <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(c.number)}</td>
-        <td>${esc(c.name)}</td><td style="color:var(--t3)">${esc(c.email||'—')}</td>
-        <td style="color:var(--t3)">${esc(c.city||'—')}</td>
+      <tbody>${r.customers.map(c=>`<tr class="pointer" onclick="gotoView('customers');openCustomerDetail(${c.id})">
+        <td class="fs-md mono c-blue">${esc(c.number)}</td>
+        <td>${esc(c.name)}</td><td class="c-t3">${esc(c.email||'—')}</td>
+        <td class="c-t3">${esc(c.city||'—')}</td>
       </tr>`).join('')}</tbody></table></div>` : ''}
     ${r.rawMaterials?.length ? section(_t('Rohmaterial'), r.rawMaterials.length) + `<div class="tbl-wrap"><table>
-      <thead><tr><th>${_t('Artikel-Nr.')}</th><th>Name</th><th>Lot</th><th style="text-align:right">${_t('Bestand')}</th></tr></thead>
-      <tbody>${r.rawMaterials.map(m=>`<tr style="cursor:pointer" onclick="gotoView('rawmaterials');openRawMatDetail(${m.id})">
-        <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(m.article_number||'—')}</td>
+      <thead><tr><th>${_t('Artikel-Nr.')}</th><th>Name</th><th>Lot</th><th class="ta-r">${_t('Bestand')}</th></tr></thead>
+      <tbody>${r.rawMaterials.map(m=>`<tr class="pointer" onclick="gotoView('rawmaterials');openRawMatDetail(${m.id})">
+        <td class="fs-md mono c-blue">${esc(m.article_number||'—')}</td>
         <td>${esc(m.name)}</td>
-        <td style="font-family:var(--mono);font-size:12px;color:var(--t3)">${esc(m.lot_number||'—')}</td>
-        <td style="font-family:var(--mono);font-size:13px;text-align:right">${fmtN(m.stock_qty,0)} ${esc(_unit(m.unit))}</td>
+        <td class="fs-sm mono c-t3">${esc(m.lot_number||'—')}</td>
+        <td class="fs-md mono ta-r">${fmtN(m.stock_qty,0)} ${esc(_unit(m.unit))}</td>
       </tr>`).join('')}</tbody></table></div>` : ''}
     ${r.projects?.length ? section(_t('Projekte'), r.projects.length) + `<div class="card-grid">${r.projects.map(p=>`
       <div class="card" onclick="openProject(${p.id})"><div class="card-accent"></div>
       <div class="card-num">${esc(p.number)}</div><div class="card-name">${esc(p.name)}</div></div>`).join('')}</div>` : ''}
     ${r.datasets?.length ? section(_t('Dateien'), r.datasets.length) + `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Datei')}</th><th>Item</th><th>${_t('Projekt')}</th><th>${_t('Revision')}</th><th>${_t('Grösse')}</th><th></th></tr></thead>
-      <tbody>${r.datasets.map(d=>`<tr style="cursor:pointer" onclick="openProjectAndItem(${d.project_id},${d.item_id})">
+      <tbody>${r.datasets.map(d=>`<tr class="pointer" onclick="openProjectAndItem(${d.project_id},${d.item_id})">
         <td><span style="margin-right:5px">${dsIcon(d.ds_type)}</span>${esc(d.original_name)}</td>
-        <td style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(d.item_number)}</td>
-        <td style="color:var(--t3)">${esc(d.project_name)}</td>
-        <td style="font-family:var(--mono);font-size:13px">${d.rev ? 'rev' + esc(d.rev) : '—'}</td>
-        <td style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtSz(d.file_size)}</td>
+        <td class="fs-md mono c-blue">${esc(d.item_number)}</td>
+        <td class="c-t3">${esc(d.project_name)}</td>
+        <td class="fs-md mono">${d.rev ? 'rev' + esc(d.rev) : '—'}</td>
+        <td class="fs-md mono c-t3">${fmtSz(d.file_size)}</td>
         <td onclick="event.stopPropagation()"><a href="/api/datasets/${d.id}/download" class="btn btn-icon btn-ghost btn-sm" title="${_t('Herunterladen')}" download>&#x2B07;</a></td>
       </tr>`).join('')}</tbody></table></div>` : ''}`;
 }

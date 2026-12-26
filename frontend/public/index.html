@@ -14,7 +14,7 @@
 <!-- TOPBAR -->
 <div id="topbar">
   <div class="tb-logo">
-    <img src="/favicon.png" alt="PLM" style="width:28px;height:28px;border-radius:6px;object-fit:cover;flex-shrink:0">
+    <img src="/favicon.png" alt="PLM" class="shrink-0" style="width:28px;height:28px;border-radius:6px;object-fit:cover">
     <span class="tb-name">PLM <span class="tb-sep">·</span> ERP</span>
   </div>
   <div class="tb-search">
@@ -31,8 +31,8 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
     </button>
     <button id="tb-user" class="tb-user" onclick="onUserChip()" style="display:none"></button>
-    <button id="tb-cad-btn" class="btn btn-ghost btn-sm" onclick="launchCad()" title="CAD-Programm starten" style="font-size:11px">🖥 CAD</button>
-    <button id="tb-checkout-btn" class="btn btn-ghost btn-sm" onclick="showCheckoutList()" title="Aktive Checkouts anzeigen" style="font-size:11px">⬆ Checkouts</button>
+    <button id="tb-cad-btn" class="btn btn-ghost btn-sm fs-xs" onclick="launchCad()" title="CAD-Programm starten">🖥 CAD</button>
+    <button id="tb-checkout-btn" class="btn btn-ghost btn-sm fs-xs" onclick="showCheckoutList()" title="Aktive Checkouts anzeigen">⬆ Checkouts</button>
     <button class="btn btn-red btn-sm" onclick="shutdownServer()" title="Server beenden">■ Beenden</button>
   </div>
 </div>
@@ -99,7 +99,7 @@
       <span class="badge" id="badge-purchasing">—</span>
     </button>
   </div>
-  <div style="flex:1"></div>
+  <div class="grow"></div>
   <div id="nav-recent" style="display:none">
     <div class="nav-sep"></div>
     <div class="nav-section">
@@ -168,19 +168,19 @@
       <div class="form-row cols2">
         <div class="fg"><label class="fl">Bezeichnung *</label><input class="fi" id="pm-name" placeholder="z.B. Roboterarm Delta v3"></div>
         <div class="fg"><label class="fl">Kunde</label>
-          <div style="position:relative">
+          <div class="rel">
             <input class="fi" id="pm-customer-search" placeholder="Name oder Nummer suchen…" oninput="searchCustomerFor('pm',this.value)" autocomplete="off">
             <div id="pm-customer-results" class="pick-results" style="display:none"></div>
           </div>
           <input type="hidden" id="pm-customer">
-          <input class="fi" id="pm-customer-free" placeholder="Kundenname (Freitext)" style="display:none;margin-top:4px">
+          <input class="fi mt-4" id="pm-customer-free" placeholder="Kundenname (Freitext)" style="display:none">
           <div id="pm-customer-selected" class="pick-selected" style="display:none">
             <span id="pm-customer-name"></span>
             <button type="button" class="btn btn-ghost btn-sm" onclick="clearCustomerFor('pm')">✕</button>
           </div>
         </div>
       <div class="fg"><label class="fl">Farbe</label>
-        <div id="pm-color-row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div>
+        <div id="pm-color-row" class="flex wrap items-c gap-6"></div>
         <input type="hidden" id="pm-color" value="">
       </div>
       </div>
@@ -219,16 +219,16 @@
       </div>
       <!-- Nur bei Baugruppen und nur beim Anlegen: später nicht mehr umschaltbar -->
       <div class="form-row" id="im-phantom-row" style="display:none">
-        <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:13px">
-          <input type="checkbox" id="im-phantom" style="width:15px;height:15px;margin-top:2px;cursor:pointer;accent-color:var(--blue)">
-          <span><span style="color:var(--t1)">Virtuelle Baugruppe (Phantom)</span>
-            <span style="display:block;font-size:12px;color:var(--t4);margin-top:2px">Ordnet nur die Stückliste. Wird nicht gefertigt, gelagert oder geliefert; kein Kurzcode. Lässt sich später nicht mehr ändern.</span></span>
+        <label class="fs-md flex items-s pointer gap-8">
+          <input type="checkbox" id="im-phantom" class="mt-2 check">
+          <span><span class="c-t1">Virtuelle Baugruppe (Phantom)</span>
+            <span class="fs-sm c-t4 block mt-2">Ordnet nur die Stückliste. Wird nicht gefertigt, gelagert oder geliefert; kein Kurzcode. Lässt sich später nicht mehr ändern.</span></span>
         </label>
       </div>
       <!-- Nur beim Anlegen aus „Teile“: das Projekt bestimmt die Nummer -->
       <div class="form-row" id="im-project-row" style="display:none">
         <div class="fg"><label class="fl">Projekt *</label><select class="fs" id="im-project-sel"></select>
-          <div style="font-size:12px;color:var(--t4);margin-top:4px">Die Nummer des Teils hängt am Projekt, z. B. 0001-prt-001.</div></div>
+          <div class="fs-sm c-t4 mt-4">Die Nummer des Teils hängt am Projekt, z. B. 0001-prt-001.</div></div>
       </div>
       <input type="hidden" id="im-project-id">
       <input type="hidden" id="im-parent-id">
@@ -242,10 +242,10 @@
 
 <!-- Status Change Modal -->
 <div class="overlay" id="statusModal">
-  <div class="modal" style="max-width:440px">
+  <div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title" id="sm-title">Status ändern</div><button class="btn btn-icon btn-ghost" onclick="closeModal('statusModal')">✕</button></div>
     <div class="modal-body">
-      <div id="sm-hint" style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);padding:10px;margin-bottom:14px;font-size:12px;color:var(--t2)"></div>
+      <div id="sm-hint" class="fs-sm c-t2 bg-0 bd r-md mb-14" style="padding:10px"></div>
       <div class="form-row">
         <div class="fg"><label class="fl">Beschreibung / Kommentar</label><textarea class="ft" id="sm-desc" placeholder="Was hat sich geändert?"></textarea></div>
       </div>
@@ -264,18 +264,18 @@
 
 <!-- Upload Modal -->
 <div class="overlay" id="uploadModal">
-  <div class="modal" style="max-width:440px">
+  <div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">Datei hochladen</div><button class="btn btn-icon btn-ghost" onclick="closeModal('uploadModal')">✕</button></div>
     <div class="modal-body">
       <label class="upload-zone" id="upZone" for="upInput">
-        <div style="font-size:28px;margin-bottom:8px">📁</div>
-        <div style="font-size:12px;color:var(--t2)">CAD · GCODE · PDF · Bilder · Dokumente</div>
-        <div style="font-size:11px;color:var(--t3);margin-top:4px">Klicken oder Datei hierher ziehen</div>
+        <div class="mb-8" style="font-size:28px">📁</div>
+        <div class="fs-sm c-t2">CAD · GCODE · PDF · Bilder · Dokumente</div>
+        <div class="fs-xs c-t3 mt-4">Klicken oder Datei hierher ziehen</div>
         <input type="file" id="upInput" multiple>
       </label>
       <div id="upPreview"></div>
-      <div id="up-rename-hint" style="font-size:11px;color:var(--teal);font-family:var(--mono);margin-top:6px;min-height:16px"></div>
-      <div class="form-row cols2" style="margin-top:10px">
+      <div id="up-rename-hint" class="fs-xs mono c-teal mt-6" style="min-height:16px"></div>
+      <div class="form-row cols2 mt-10">
         <div class="fg"><label class="fl">Version</label><input class="fi" id="up-ver" value="1" placeholder="1"></div>
         <div class="fg"><label class="fl">Notizen</label><input class="fi" id="up-notes" placeholder="optional"></div>
       </div>
@@ -290,7 +290,7 @@
 
 <!-- BOM Add Modal -->
 <div class="overlay" id="poModal">
-  <div class="modal" style="max-width:520px">
+  <div class="modal modal-md">
     <div class="modal-head"><div class="modal-title" id="po-modal-title">Bestellung anlegen</div><button class="btn btn-icon btn-ghost" onclick="closeModal('poModal')">✕</button></div>
     <div class="modal-body">
       <input type="hidden" id="po-edit-id">
@@ -304,7 +304,7 @@
       <div class="form-row" id="po-supplier-free">
         <div class="fg"><label class="fl">Lieferant (freie Eingabe)</label><input class="fi" id="po-supplier-name" placeholder="Lieferantenname"></div>
       </div>
-      <div class="form-row" style="display:flex;gap:10px">
+      <div class="form-row flex gap-10">
         <div class="fg"><label class="fl">Bestelldatum</label><input class="fi" type="date" id="po-order-date"></div>
         <div class="fg"><label class="fl">Erwartetes Lieferdatum</label><input class="fi" type="date" id="po-expected-date"></div>
       </div>
@@ -317,7 +317,7 @@
 </div>
 
 <div class="overlay" id="poItemEditModal">
-  <div class="modal" style="max-width:480px">
+  <div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">Position bearbeiten</div><button class="btn btn-icon btn-ghost" onclick="closeModal('poItemEditModal')">✕</button></div>
     <div class="modal-body">
       <input type="hidden" id="poie-po-id">
@@ -325,10 +325,10 @@
       <div class="form-row">
         <div class="fg"><label class="fl">Bezeichnung *</label><input class="fi" id="poie-desc"></div>
       </div>
-      <div class="form-row" style="display:flex;gap:10px">
-        <div class="fg" style="flex:1"><label class="fl">Menge</label><input class="fi" id="poie-qty" type="number" min="0" step="any"></div>
-        <div class="fg" style="flex:1"><label class="fl">Einheit</label><input class="fi" id="poie-unit"></div>
-        <div class="fg" style="flex:1"><label class="fl">Preis / Einheit</label><input class="fi" id="poie-price" type="number" min="0" step="0.01" placeholder="—"></div>
+      <div class="form-row flex gap-10">
+        <div class="fg grow"><label class="fl">Menge</label><input class="fi" id="poie-qty" type="number" min="0" step="any"></div>
+        <div class="fg grow"><label class="fl">Einheit</label><input class="fi" id="poie-unit"></div>
+        <div class="fg grow"><label class="fl">Preis / Einheit</label><input class="fi" id="poie-price" type="number" min="0" step="0.01" placeholder="—"></div>
       </div>
       <div class="form-row">
         <div class="fg"><label class="fl">Ins Lager als</label><select class="fs" id="poie-link-id"></select></div>
@@ -342,17 +342,17 @@
 </div>
 
 <div class="overlay" id="poItemModal">
-  <div class="modal" style="max-width:480px">
+  <div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">Position hinzufügen</div><button class="btn btn-icon btn-ghost" onclick="closeModal('poItemModal')">✕</button></div>
     <div class="modal-body">
       <input type="hidden" id="poi-po-id">
       <div class="form-row">
         <div class="fg"><label class="fl">Bezeichnung *</label><input class="fi" id="poi-desc" placeholder="Was wird bestellt?"></div>
       </div>
-      <div class="form-row" style="display:flex;gap:10px">
-        <div class="fg" style="flex:1"><label class="fl">Menge</label><input class="fi" id="poi-qty" type="number" min="0" step="any" value="1"></div>
-        <div class="fg" style="flex:1"><label class="fl">Einheit</label><input class="fi" id="poi-unit" value="Stk"></div>
-        <div class="fg" style="flex:1"><label class="fl">Preis / Einheit</label><input class="fi" id="poi-price" type="number" min="0" step="0.01" placeholder="—"></div>
+      <div class="form-row flex gap-10">
+        <div class="fg grow"><label class="fl">Menge</label><input class="fi" id="poi-qty" type="number" min="0" step="any" value="1"></div>
+        <div class="fg grow"><label class="fl">Einheit</label><input class="fi" id="poi-unit" value="Stk"></div>
+        <div class="fg grow"><label class="fl">Preis / Einheit</label><input class="fi" id="poi-price" type="number" min="0" step="0.01" placeholder="—"></div>
       </div>
       <div class="form-row">
         <div class="fg"><label class="fl">Verknüpfen mit Lager / Rohmaterial / Normteil (optional)</label>
@@ -392,9 +392,9 @@
         <div class="fg"><label class="fl">Land</label><input class="fi" id="sup-country" placeholder="Schweiz"></div>
       </div>
       <div class="form-row" id="sup-legacy" style="display:none">
-        <div style="font-size:13px;color:var(--t3);background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px">
+        <div class="fs-md c-t3 box">
           Bisherige Adresse (bitte in die Felder oben übernehmen):
-          <div id="sup-legacy-text" style="white-space:pre-wrap;color:var(--t2);margin-top:4px"></div>
+          <div id="sup-legacy-text" class="pre-wrap c-t2 mt-4"></div>
         </div>
       </div>
       <div class="form-row">
@@ -409,70 +409,70 @@
 </div>
 
 <div class="overlay" id="itemCompareModal">
-  <div class="modal" style="max-width:480px">
+  <div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">Vergleichen mit…</div><button class="btn btn-icon btn-ghost" onclick="closeModal('itemCompareModal')">✕</button></div>
     <div class="modal-body">
-      <div style="font-size:13px;color:var(--t3);margin-bottom:10px">Zweites Item suchen für den Vergleich.</div>
+      <div class="fs-md c-t3 mb-10">Zweites Item suchen für den Vergleich.</div>
       <input class="fi" id="cmp-search" placeholder="Item-Nummer oder Name…" autocomplete="off"
         oninput="_compareSearch(this.value)"
         onkeydown="if(event.key==='Escape')closeModal('itemCompareModal')">
-      <div id="cmp-results" style="margin-top:8px;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden;max-height:320px;overflow-y:auto"></div>
+      <div id="cmp-results" class="bd-2 r-md scroll-y mt-8 clip" style="max-height:320px"></div>
     </div>
   </div>
 </div>
 
 <div class="overlay" id="docTemplateModal">
-  <div class="modal" style="max-width:440px">
+  <div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">Dokument erstellen</div><button class="btn btn-icon btn-ghost" onclick="closeModal('docTemplateModal')">✕</button></div>
     <div class="modal-body">
-      <div id="dtpl-cards" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div id="dtpl-cards" class="flex col gap-8"></div>
     </div>
   </div>
 </div>
 
 <div class="overlay" id="linkVariantModal">
-  <div class="modal" style="max-width:480px">
+  <div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">Variante verknüpfen</div><button class="btn btn-icon btn-ghost" onclick="closeModal('linkVariantModal')">✕</button></div>
     <div class="modal-body">
-      <div style="font-size:13px;color:var(--t3);margin-bottom:10px">Item suchen und als Variante verknüpfen. Beide Items werden Teil derselben Variantengruppe.</div>
-      <div style="position:relative">
+      <div class="fs-md c-t3 mb-10">Item suchen und als Variante verknüpfen. Beide Items werden Teil derselben Variantengruppe.</div>
+      <div class="rel">
         <input class="fi" id="lv-search" placeholder="Item-Nummer oder Name…" autocomplete="off"
           oninput="_variantSearch(this.value)"
           onkeydown="if(event.key==='Escape')closeModal('linkVariantModal')">
       </div>
-      <div id="lv-results" style="margin-top:8px;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden;max-height:300px;overflow-y:auto"></div>
+      <div id="lv-results" class="bd-2 r-md scroll-y mt-8 clip" style="max-height:300px"></div>
     </div>
   </div>
 </div>
 
 <div class="overlay" id="bomModal">
-  <div class="modal" style="max-width:520px">
+  <div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">Stückliste – Positionen hinzufügen</div><button class="btn btn-icon btn-ghost" onclick="closeModal('bomModal')">✕</button></div>
     <div class="modal-body">
-      <div style="display:flex;gap:4px;margin-bottom:12px;background:var(--bg1);border-radius:var(--r-sm);padding:3px">
-        <button id="bom-tab-item" onclick="setBomTab('item')" class="btn btn-sm btn-primary" style="flex:1">PLM-Item</button>
-        <button id="bom-tab-std"  onclick="setBomTab('std')"  class="btn btn-sm btn-ghost"   style="flex:1">⚙ Normteil</button>
+      <div class="bg-1 r-sm flex gap-4 mb-12" style="padding:3px">
+        <button id="bom-tab-item" onclick="setBomTab('item')" class="btn btn-sm btn-primary grow">PLM-Item</button>
+        <button id="bom-tab-std"  onclick="setBomTab('std')"  class="btn btn-sm btn-ghost grow">⚙ Normteil</button>
       </div>
       <div id="bom-pane-item">
-        <div class="form-row" style="margin-bottom:0">
+        <div class="form-row mb-0">
           <div class="fg">
-            <div style="position:relative">
+            <div class="rel">
               <input class="fi" id="bom-child-search" placeholder="Item-Nummer oder Name suchen — Enter oder anklicken zum Hinzufügen…" autocomplete="off"
                 oninput="_bomItemSearch(this.value)"
                 onkeydown="if(event.key==='Escape'){document.getElementById('bom-child-results').style.display='none'}"
                 onblur="setTimeout(()=>{const r=document.getElementById('bom-child-results');if(r)r.style.display='none'},200)">
-              <div id="bom-child-results" style="display:none;position:absolute;z-index:400;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto"></div>
+              <div id="bom-child-results" class="pick-results" style="display:none;z-index:400"></div>
             </div>
           </div>
         </div>
       </div>
       <div id="bom-pane-std" style="display:none">
-        <div style="display:flex;gap:8px;align-items:flex-end">
-          <div class="fg" style="flex:1"><select class="fs" id="bom-std-id"><option value="">— Normteil wählen —</option></select></div>
-          <button class="btn btn-ghost btn-sm" style="flex-shrink:0;margin-bottom:1px" onclick="_bomAddStdToBasket()">+ Zur Liste</button>
+        <div class="flex gap-8 items-e">
+          <div class="fg grow"><select class="fs" id="bom-std-id"><option value="">— Normteil wählen —</option></select></div>
+          <button class="btn btn-ghost btn-sm shrink-0" style="margin-bottom:1px" onclick="_bomAddStdToBasket()">+ Zur Liste</button>
         </div>
       </div>
-      <div id="bom-basket-area" style="margin-top:12px"></div>
+      <div id="bom-basket-area" class="mt-12"></div>
       <input type="hidden" id="bom-rev-id">
     </div>
     <div class="modal-foot">
@@ -520,7 +520,7 @@
       <div class="form-row cols2">
         <div class="fg"><label class="fl">Bezeichnung *</label><input class="fi" id="om-title-f" placeholder="z.B. 3x Roboterarm – Muster"></div>
         <div class="fg"><label class="fl">Projekt</label>
-          <div style="position:relative">
+          <div class="rel">
             <input class="fi" id="om-project-search" placeholder="Projekt suchen…" oninput="searchProjectForOrder(this.value)" autocomplete="off">
             <div id="om-project-results" class="pick-results" style="display:none"></div>
           </div>
@@ -533,12 +533,12 @@
       </div>
       <div class="form-row cols2">
         <div class="fg"><label class="fl">Kunde</label>
-          <div style="position:relative">
+          <div class="rel">
             <input class="fi" id="om-customer-search" placeholder="Name oder Nummer suchen…" oninput="searchCustomerFor('om',this.value)" autocomplete="off">
             <div id="om-customer-results" class="pick-results" style="display:none"></div>
           </div>
           <input type="hidden" id="om-customer">
-          <input class="fi" id="om-customer-free" placeholder="Kundenname (Freitext)" style="display:none;margin-top:4px">
+          <input class="fi mt-4" id="om-customer-free" placeholder="Kundenname (Freitext)" style="display:none">
           <div id="om-customer-selected" class="pick-selected" style="display:none">
             <span id="om-customer-name"></span>
             <button type="button" class="btn btn-ghost btn-sm" onclick="clearCustomerFor('om')">✕</button>
@@ -564,16 +564,16 @@
       </div>
       <div class="form-row cols2">
         <div class="fg"><label class="fl">MwSt. (%)</label><input class="fi" id="om-tax" type="number" step="0.1" value="8.1"></div>
-        <div class="fg" style="display:flex;align-items:center;gap:8px;padding-top:20px">
-          <input type="checkbox" id="om-include-tax" style="width:16px;height:16px;cursor:pointer">
-          <label for="om-include-tax" class="fl" style="cursor:pointer;margin:0">MwSt. ausweisen</label>
+        <div class="fg flex items-c gap-8" style="padding-top:20px">
+          <input type="checkbox" id="om-include-tax" class="pointer" style="width:16px;height:16px">
+          <label for="om-include-tax" class="fl pointer" style="margin:0">MwSt. ausweisen</label>
         </div>
       </div>
       <div class="form-row cols2">
         <div class="fg"><label class="fl">Geschätzte Stunden</label><input class="fi" id="om-hours" type="number" step="0.25" min="0" placeholder="0"></div>
-        <div class="fg" style="display:flex;align-items:center;gap:8px;padding-top:20px">
-          <input type="checkbox" id="om-include-hours" style="width:16px;height:16px;cursor:pointer">
-          <label for="om-include-hours" class="fl" style="cursor:pointer;margin:0">Stunden einrechnen</label>
+        <div class="fg flex items-c gap-8" style="padding-top:20px">
+          <input type="checkbox" id="om-include-hours" class="pointer" style="width:16px;height:16px">
+          <label for="om-include-hours" class="fl pointer" style="margin:0">Stunden einrechnen</label>
         </div>
       </div>
       <div class="form-row" id="om-contact-wrap">
@@ -601,14 +601,14 @@
       <div class="form-row">
         <div class="fg">
           <label class="fl">PLM-Item verknüpfen</label>
-          <div id="li-plm-selected" style="display:none;background:var(--bg3);border:1px solid var(--blue);border-radius:var(--r);padding:7px 10px;align-items:center;gap:8px">
-            <span id="li-plm-badge" style="font-family:var(--mono);font-size:10px;color:var(--blue)"></span>
-            <span id="li-plm-name" style="font-size:12px;flex:1"></span>
+          <div id="li-plm-selected" class="bg-3 r-md items-c gap-8" style="display:none;border:1px solid var(--blue);padding:7px 10px">
+            <span id="li-plm-badge" class="fs-2xs mono c-blue"></span>
+            <span id="li-plm-name" class="fs-sm grow"></span>
             <button class="btn btn-icon btn-ghost btn-sm" onclick="clearLinkedItem()" title="Verknüpfung aufheben">✕</button>
           </div>
-          <div style="position:relative" id="li-plm-search-wrap">
+          <div class="rel" id="li-plm-search-wrap">
             <input class="fi" id="li-plm-search" placeholder="Item-Nummer oder Name suchen…" oninput="searchItemsForLine(this.value)" autocomplete="off">
-            <div id="li-plm-results" style="display:none;position:absolute;z-index:300;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto"></div>
+            <div id="li-plm-results" class="pick-results" style="display:none"></div>
           </div>
         </div>
       </div>
@@ -623,7 +623,7 @@
         <div class="fg"><label class="fl">Einzelpreis (CHF)</label><input class="fi" id="li-price" type="number" step="0.01" value="0" oninput="_calcLiCost()"></div>
         <div class="fg"><label class="fl">Rabatt (%)</label><input class="fi" id="li-disc" type="number" step="0.1" value="0" min="0" max="100" oninput="_calcLiCost()"></div>
       </div>
-      <div class="form-row" style="margin-bottom:4px">
+      <div class="form-row mb-4">
         <div class="fg"><label class="fl">Notizen</label><input class="fi" id="li-notes" placeholder="optional"></div>
       </div>
 
@@ -635,12 +635,12 @@
             <div class="li-grp">Druck</div>
             <div class="form-row cols2">
               <div class="fg"><label class="fl">Rohmaterial</label>
-                <div style="position:relative">
+                <div class="rel">
                   <input class="fi" id="li-rawmat-search" placeholder="Farbe, Material oder Name…" autocomplete="off"
                     oninput="_rmSearch(this.value,'li-rawmat-results','li-rawmat')"
                     onfocus="_rmSearch(this.value,'li-rawmat-results','li-rawmat')"
                     onblur="setTimeout(()=>document.getElementById('li-rawmat-results').style.display='none',200)">
-                  <div id="li-rawmat-results" style="display:none;position:absolute;z-index:400;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:220px;overflow-y:auto"></div>
+                  <div id="li-rawmat-results" class="pick-results" style="display:none;z-index:400"></div>
                 </div>
                 <input type="hidden" id="li-rawmat">
               </div>
@@ -676,7 +676,7 @@
                 <input class="fi" type="number" id="li-markup" min="0" step="1" placeholder="auto" oninput="_calcLiCost()">
               </div>
             </div>
-            <div class="form-row" id="li-design-row" style="display:none;margin-bottom:0">
+            <div class="form-row mb-0" id="li-design-row" style="display:none">
               <div class="fg"><label class="fl" title="Wird als eigene Konstruktionsposition angelegt, zum Standard-Stundensatz — nicht im Stückpreis">Konstruktion (h) → eigene Position</label>
                 <input class="fi" type="number" id="li-design-h" min="0" step="0.25" placeholder="0">
               </div>
@@ -698,7 +698,7 @@
 
 <!-- Document Edit Modal -->
 <div class="overlay" id="docEditModal">
-  <div class="modal" style="max-width:420px">
+  <div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">Dokument bearbeiten</div><button class="btn btn-icon btn-ghost" onclick="closeModal('docEditModal')">✕</button></div>
     <div class="modal-body">
       <div class="form-row">
@@ -719,7 +719,7 @@
 
 <!-- Dataset Edit Modal -->
 <div class="overlay" id="datasetEditModal">
-  <div class="modal" style="max-width:420px">
+  <div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">Datei-Info bearbeiten</div><button class="btn btn-icon btn-ghost" onclick="closeModal('datasetEditModal')">✕</button></div>
     <div class="modal-body">
       <div class="form-row">
@@ -740,7 +740,7 @@
 
 <!-- Edit Item Modal -->
 <div class="overlay" id="editItemModal">
-  <div class="modal" style="max-width:440px">
+  <div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title" id="eim-title">Item umbenennen</div><button class="btn btn-icon btn-ghost" onclick="closeModal('editItemModal')">&#x2715;</button></div>
     <div class="modal-body">
       <div class="form-row">
@@ -786,7 +786,7 @@
       <div class="form-row cols2">
         <div class="fg"><label class="fl">Kunde</label>
           <select class="fs" id="dm-customer" onchange="onCustChange('dm')"><option value="">— keiner —</option><option value="__free__">✏ Name eingeben...</option></select>
-          <input class="fi" id="dm-customer-free" placeholder="Kundenname (Freitext)" style="display:none;margin-top:4px">
+          <input class="fi mt-4" id="dm-customer-free" placeholder="Kundenname (Freitext)" style="display:none">
         </div>
         <div class="fg"><label class="fl">Verknüpfter Auftrag</label>
           <select class="fs" id="dm-order"><option value="">— keiner —</option></select>
@@ -818,23 +818,23 @@
 
 <!-- Delivery Item Modal -->
 <div class="overlay" id="deliveryItemModal">
-  <div class="modal" style="max-width:600px">
+  <div class="modal">
     <div class="modal-head"><div class="modal-title" id="dim-title">Position hinzufügen</div><button class="btn btn-icon btn-ghost" onclick="closeModal('deliveryItemModal')">✕</button></div>
     <div class="modal-body">
       <!-- PLM Item link -->
-      <div class="form-row" style="margin-bottom:6px">
+      <div class="form-row mb-6">
         <div class="fg">
-          <label class="fl">PLM-Item verknüpfen <span style="color:var(--t3)">(optional)</span></label>
-          <div id="dim-plm-selected" style="display:none;background:var(--bg3);border:1px solid var(--blue);border-radius:var(--r);padding:7px 10px;margin-bottom:6px;align-items:center;gap:8px">
-            <span id="dim-plm-badge" style="font-family:var(--mono);font-size:10px;color:var(--blue)"></span>
-            <span id="dim-plm-name" style="font-size:12px;flex:1"></span>
+          <label class="fl">PLM-Item verknüpfen <span class="c-t3">(optional)</span></label>
+          <div id="dim-plm-selected" class="bg-3 r-md items-c gap-8 mb-6" style="display:none;border:1px solid var(--blue);padding:7px 10px">
+            <span id="dim-plm-badge" class="fs-2xs mono c-blue"></span>
+            <span id="dim-plm-name" class="fs-sm grow"></span>
             <button class="btn btn-icon btn-ghost btn-sm" onclick="clearDimLinkedItem()">✕</button>
           </div>
-          <div style="position:relative">
+          <div class="rel">
             <input class="fi" id="dim-plm-search" placeholder="Item-Nummer oder Name suchen…" oninput="searchItemsForDim(this.value)" autocomplete="off">
-            <div id="dim-plm-results" style="display:none;position:absolute;z-index:300;left:0;right:0;top:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:180px;overflow-y:auto"></div>
+            <div id="dim-plm-results" class="pick-results" style="display:none"></div>
           </div>
-          <div id="dim-stock-info" style="display:none;margin-top:6px;font-size:11px;padding:6px 10px;border-radius:var(--r-sm);border:1px solid var(--line2)"></div>
+          <div id="dim-stock-info" class="fs-xs bd-2 r-sm mt-6" style="display:none;padding:6px 10px"></div>
         </div>
       </div>
       <div class="form-row">
@@ -851,7 +851,7 @@
         <div class="fg"><label class="fl">Notizen</label><input class="fi" id="dim-notes" placeholder="optional"></div>
       </div>
       <!-- Material des Teils: Rohmaterial und Lot-Nr. (Rückverfolgung, Materialabzug) -->
-      <div class="form-row cols2" style="margin-bottom:0">
+      <div class="form-row cols2 mb-0">
         <div class="fg"><label class="fl">Rohmaterial</label>
           <select class="fs" id="dim-rawmat" onchange="_dimRawMatChanged(this.value)">
             <option value="">— kein Rohmaterial zuweisen —</option>
@@ -861,35 +861,35 @@
           <select class="fs" id="dim-lot"><option value="">— beim Liefern wählen —</option></select>
         </div>
       </div>
-      <div id="dim-rm-hint" style="font-size:12px;color:var(--t4);margin-top:4px"></div>
+      <div id="dim-rm-hint" class="fs-sm c-t4 mt-4"></div>
       <!-- Effektive Herstellung: Total für alle Stück der Position -->
-      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-        <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:6px">
+      <div class="bd-t mt-12" style="padding-top:12px">
+        <div class="flex items-b gap-8 mb-6">
           <span class="fl" style="margin:0">Effektive Herstellung</span>
-          <span id="dim-act-for" style="font-size:12px;color:var(--t4)"></span>
+          <span id="dim-act-for" class="fs-sm c-t4"></span>
         </div>
         <div class="form-row cols3">
           <div class="fg"><label class="fl">Druckzeit (h)</label><input class="fi" id="dim-act-print" type="number" min="0" step="0.01" oninput="_dimActEdited('print')"></div>
           <div class="fg"><label class="fl">Filament (g)</label><input class="fi" id="dim-act-fil" type="number" min="0" step="0.1" oninput="_dimActEdited('fil')"></div>
           <div class="fg"><label class="fl">Arbeitszeit (h)</label><input class="fi" id="dim-act-work" type="number" min="0" step="0.05" oninput="_dimActEdited('work')" title="Rüsten, Entfernen, Nacharbeit — für alle Stück zusammen"></div>
         </div>
-        <div id="dim-act-hint" style="font-size:12px;color:var(--t4);line-height:1.5"></div>
+        <div id="dim-act-hint" class="fs-sm c-t4 lh-relaxed"></div>
       </div>
       <!-- Print settings: 3MF or Manual -->
-      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-        <div style="display:flex;gap:4px;margin-bottom:10px">
+      <div class="bd-t mt-12" style="padding-top:12px">
+        <div class="flex gap-4 mb-10">
           <button class="btn btn-sm active" id="dim-tab-3mf" onclick="dimTab('3mf')">3MF Import</button>
           <button class="btn btn-sm btn-ghost" id="dim-tab-manual" onclick="dimTab('manual')">Manuelle Eingabe</button>
         </div>
         <!-- 3MF section -->
         <div id="dim-section-3mf">
           <label class="upload-zone" style="padding:14px" for="dim-3mf-input">
-            <div style="font-size:20px;margin-bottom:4px">📐</div>
-            <div style="font-size:12px;color:var(--t2)">3MF-Datei hier ablegen oder klicken</div>
+            <div class="mb-4 fs-2xl">📐</div>
+            <div class="fs-sm c-t2">3MF-Datei hier ablegen oder klicken</div>
             <input type="file" id="dim-3mf-input" accept=".3mf" style="display:none" onchange="handle3mfUpload(this.files[0])">
           </label>
-          <div id="dim-3mf-status" style="margin-top:6px;font-size:11px;font-family:var(--mono);color:var(--t3);min-height:16px"></div>
-          <div id="dim-3mf-preview" style="display:none;margin-top:10px"></div>
+          <div id="dim-3mf-status" class="fs-xs mono c-t3 mt-6" style="min-height:16px"></div>
+          <div id="dim-3mf-preview" class="mt-10" style="display:none"></div>
         </div>
         <!-- Manual entry section -->
         <div id="dim-section-manual" style="display:none">

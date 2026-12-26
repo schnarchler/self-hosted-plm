@@ -54,32 +54,32 @@ function _kpiChart(months) {
   const max = Math.max(...months.map(m => Math.max(m.revenue, m.purchases)), 0);
   const h = v => max > 0 && v > 0 ? Math.max(2, Math.round(v / max * 110)) : 0;
   const label = m => `${m.month.slice(5)}.${m.month.slice(2, 4)}`;
-  const bar = (v, color) => `<div style="flex:1;max-width:14px;height:${h(v)}px;background:${color};border-radius:4px 4px 0 0"></div>`;
-  const legend = (color, text) => `<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:${color}"></span>${text}</span>`;
-  return `<div style="display:flex;gap:16px;font-size:12.5px;color:var(--t3);margin-bottom:8px">
-      ${legend('var(--blue)', _t('Umsatz'))}${legend('var(--kpi-buy)', _t('Einkauf'))}<span style="margin-left:auto">${_t('max. {amount}', { amount: _kpiChf(max) })}</span></div>
+  const bar = (v, color) => `<div class="grow" style="max-width:14px;height:${h(v)}px;background:${color};border-radius:4px 4px 0 0"></div>`;
+  const legend = (color, text) => `<span class="inline-flex items-c gap-6"><span class="r-xs" style="width:10px;height:10px;background:${color}"></span>${text}</span>`;
+  return `<div class="c-t3 flex gap-16 mb-8 fs-md">
+      ${legend('var(--blue)', _t('Umsatz'))}${legend('var(--kpi-buy)', _t('Einkauf'))}<span class="ml-auto">${_t('max. {amount}', { amount: _kpiChf(max) })}</span></div>
     <div class="kpi-chart" role="img" aria-label="${_t('Umsatz und Einkauf pro Monat')}">
       ${months.map(m => `<div class="kpi-month" title="${esc(label(m))} · ${_t('Umsatz')} ${_kpiChf(m.revenue)} · ${_t('Einkauf')} ${_kpiChf(m.purchases)}">
         <div class="kpi-bars">${bar(m.revenue, 'var(--blue)')}${bar(m.purchases, 'var(--kpi-buy)')}</div>
         <span>${esc(label(m))}</span></div>`).join('')}
     </div>
     <details class="kpi-table"><summary>${_t('Als Tabelle')}</summary>
-      <div class="tbl-wrap"><table><thead><tr><th>${_t('Monat')}</th><th style="text-align:right">${_t('Umsatz')}</th><th style="text-align:right">${_t('Einkauf')}</th><th style="text-align:right">${_t('Differenz')}</th></tr></thead>
+      <div class="tbl-wrap"><table><thead><tr><th>${_t('Monat')}</th><th class="ta-r">${_t('Umsatz')}</th><th class="ta-r">${_t('Einkauf')}</th><th class="ta-r">${_t('Differenz')}</th></tr></thead>
       <tbody>${months.slice().reverse().map(m => `<tr><td class="db-mono">${esc(m.month)}</td>
-        <td class="db-mono" style="text-align:right">${_kpiChf(m.revenue)}</td><td class="db-mono" style="text-align:right">${_kpiChf(m.purchases)}</td>
-        <td class="db-mono" style="text-align:right;color:${m.revenue - m.purchases < 0 ? 'var(--red)' : 'var(--t1)'}">${_kpiChf(m.revenue - m.purchases)}</td></tr>`).join('')}</tbody></table></div>
+        <td class="db-mono ta-r">${_kpiChf(m.revenue)}</td><td class="db-mono ta-r">${_kpiChf(m.purchases)}</td>
+        <td class="db-mono ta-r" style="color:${m.revenue - m.purchases < 0 ? 'var(--red)' : 'var(--t1)'}">${_kpiChf(m.revenue - m.purchases)}</td></tr>`).join('')}</tbody></table></div>
     </details>`;
 }
 
 // Zeile in einer Karte: Bezeichnung links, Wert rechts, Zusatz klein darunter
 function _kpiLine(label, value, { sub = '', color = '', onclick = '' } = {}) {
-  return `<div class="db-line${onclick ? ' db-click' : ''}"${onclick ? ` onclick="${onclick}"` : ''}><span>${label}${sub ? `<span class="db-sub" style="display:block;white-space:normal">${sub}</span>` : ''}</span>
+  return `<div class="db-line${onclick ? ' db-click' : ''}"${onclick ? ` onclick="${onclick}"` : ''}><span>${label}${sub ? `<span class="db-sub block" style="white-space:normal">${sub}</span>` : ''}</span>
     <span class="db-mono" style="white-space:nowrap${color ? ';color:' + color : ''}">${value}</span></div>`;
 }
 // Anteil als schmaler Balken mit Zahl daneben
-const _kpiShare = pct => `<span style="display:inline-flex;align-items:center;gap:6px;min-width:90px">
-  <span style="flex:1;height:6px;border-radius:3px;background:var(--bg3);overflow:hidden"><span style="display:block;width:${Math.max(0, Math.min(100, pct))}%;height:100%;background:var(--blue)"></span></span>
-  <span style="font-size:12px;color:var(--t3);width:34px;text-align:right">${Math.round(pct)}%</span></span>`;
+const _kpiShare = pct => `<span class="inline-flex items-c gap-6" style="min-width:90px">
+  <span class="bg-3 grow r-xs clip" style="height:6px"><span class="block h-full" style="width:${Math.max(0, Math.min(100, pct))}%;background:var(--blue)"></span></span>
+  <span class="fs-sm ta-r c-t3" style="width:34px">${Math.round(pct)}%</span></span>`;
 
 async function renderKpi() {
   setLeftHeader(_t('Kennzahlen'), `<button class="btn btn-ghost btn-sm" onclick="renderKpi()" title="${_t('Aktualisieren')}">↺</button>`);
@@ -140,17 +140,17 @@ async function renderKpi() {
   ].join(''));
 
   const kunden = _dbCard(_t('Kunden'), `
-    <div class="db-sub" style="margin-bottom:6px">${_t('{n} mit Umsatz im Zeitraum · {neu} neu erfasst', { n: c.active, neu: c.new_count })}</div>
+    <div class="db-sub mb-6">${_t('{n} mit Umsatz im Zeitraum · {neu} neu erfasst', { n: c.active, neu: c.new_count })}</div>
     ${c.top.length ? c.top.map(k => `<div class="db-line${k.id ? ' db-click' : ''}"${k.id ? ` onclick="_gotoRecord('customers',${k.id})"` : ''}>
         <span>${esc(k.name || _t('Ohne Kunde'))}</span>
-        <span style="display:flex;align-items:center;gap:10px"><span class="db-mono">${_kpiChf(k.revenue)}</span>${r.revenue > 0 ? _kpiShare(k.revenue / r.revenue * 100) : ''}</span></div>`).join('')
+        <span class="flex items-c gap-10"><span class="db-mono">${_kpiChf(k.revenue)}</span>${r.revenue > 0 ? _kpiShare(k.revenue / r.revenue * 100) : ''}</span></div>`).join('')
       : `<div class="db-sub">${_t('Kein Umsatz im Zeitraum')}</div>`}`, { sub: _t('nach Umsatz') });
 
   const zeit = _dbCard(_t('Arbeitszeit'), [
     _kpiLine(_t('Erfasst'), _t('{n} h', { n: fmtN(t.hours, 1) }), { sub: t.billable_pct != null ? _t('{pct} verrechenbar', { pct: _kpiPct(t.billable_pct) }) : '' }),
     _kpiLine(_t('Umsatz pro Stunde'), t.revenue_per_hour != null ? _kpiChf(t.revenue_per_hour) : '—', { sub: _t('Umsatz ÷ alle erfassten Stunden') }),
     _kpiLine(_t('Kosten (kalkulatorisch)'), _kpiChf(r.labor), { sub: t.unpriced_hours > 0 ? _t('{n} h ohne Stundensatz zählen nicht mit', { n: fmtN(t.unpriced_hours, 1) }) : _t('Stunden × Satz der Person') }),
-    t.by_user.length > 1 ? `<div class="db-label" style="margin-top:10px">${_t('Nach Person')}</div>` + t.by_user.slice(0, 6).map(u =>
+    t.by_user.length > 1 ? `<div class="db-label mt-10">${_t('Nach Person')}</div>` + t.by_user.slice(0, 6).map(u =>
       _kpiLine(esc(u.name || _t('Ohne Person')), _t('{n} h', { n: fmtN(u.hours, 1) }), { sub: u.hours > 0 ? _t('{pct} verrechenbar', { pct: _kpiPct(u.billable / u.hours * 100) }) : '' })).join('') : '',
   ].join(''));
 
@@ -162,12 +162,12 @@ async function renderKpi() {
   ].join(''));
 
   setLeftBody(`<div class="db-wrap kpi">
-    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+    <div class="flex wrap items-c gap-6">
       ${presets.map(([k, l]) => `<button class="btn btn-sm ${_kpi.preset === k ? 'btn-primary' : 'btn-ghost'}" onclick="_kpiPreset('${k}')">${l}</button>`).join('')}
-      <span style="display:inline-flex;align-items:center;gap:4px;margin-left:auto">
-        <input type="date" id="kpi-from" class="fi" style="width:auto" value="${esc(_kpi.from)}" onchange="_kpiDates()" aria-label="${_t('Von')}">
-        <span style="color:var(--t4)">–</span>
-        <input type="date" id="kpi-to" class="fi" style="width:auto" value="${esc(_kpi.to)}" onchange="_kpiDates()" aria-label="${_t('Bis')}">
+      <span class="inline-flex items-c ml-auto gap-4">
+        <input type="date" id="kpi-from" class="fi w-auto" value="${esc(_kpi.from)}" onchange="_kpiDates()" aria-label="${_t('Von')}">
+        <span class="c-t4">–</span>
+        <input type="date" id="kpi-to" class="fi w-auto" value="${esc(_kpi.to)}" onchange="_kpiDates()" aria-label="${_t('Bis')}">
       </span>
     </div>
     ${glance}
@@ -175,7 +175,7 @@ async function renderKpi() {
     ${verlauf}
     <div class="db-row3">${vertrieb}${geld}${kunden}</div>
     <div class="db-row3">${zeit}${lager}</div>
-    <div class="db-sub" style="line-height:1.6">${_t('Umsatz: fakturierte Aufträge am Rechnungsdatum, netto ohne MwSt., mit verrechneter Arbeitszeit. Einkauf: wie unter Einkauf → Ausgaben. Arbeitszeit: erfasste Stunden zum Satz der Person, sonst zum Standard-Stundensatz. Offene Posten, Angebote, Auftragsbestand und Lager gelten für heute. Eine vereinfachte Sicht — keine Buchhaltung.')}</div>
+    <div class="db-sub lh-relaxed">${_t('Umsatz: fakturierte Aufträge am Rechnungsdatum, netto ohne MwSt., mit verrechneter Arbeitszeit. Einkauf: wie unter Einkauf → Ausgaben. Arbeitszeit: erfasste Stunden zum Satz der Person, sonst zum Standard-Stundensatz. Offene Posten, Angebote, Auftragsbestand und Lager gelten für heute. Eine vereinfachte Sicht — keine Buchhaltung.')}</div>
   </div>`);
 }
 function _kpiPreset(k) { _kpi.preset = k; [_kpi.from, _kpi.to] = _costRange(k); renderKpi(); }

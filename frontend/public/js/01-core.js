@@ -212,31 +212,31 @@ function showUpdateDialog() {
   const u = state.update;
   if (!u?.available) return;
   const more = u.behind - u.commits.length;
-  _showDynModal(`<div class="modal" style="max-width:580px;width:95vw">
-    <div class="modal-head"><div class="modal-title" style="color:var(--blue)">${_t('Neue Version verfügbar: v{v}', { v: esc(u.version) })}</div></div>
-    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;font-size:13px;color:var(--t2)">
+  _showDynModal(`<div class="modal">
+    <div class="modal-head"><div class="modal-title c-blue">${_t('Neue Version verfügbar: v{v}', { v: esc(u.version) })}</div></div>
+    <div class="modal-body fs-md c-t2 flex col gap-12">
       <div>${_t(u.behind === 1 ? 'Auf {upstream} gibt es einen neuen Commit seit dem laufenden Stand:' : 'Auf {upstream} gibt es {n} neue Commits seit dem laufenden Stand:',
-        { upstream: `<span style="font-family:var(--mono)">${esc(u.upstream)}</span>`, n: u.behind })}</div>
-      <div style="display:flex;flex-direction:column;gap:5px;max-height:240px;overflow-y:auto">
-        ${u.commits.map(c => `<div style="display:flex;gap:10px;align-items:baseline">
-          <span style="font-family:var(--mono);font-size:12px;color:var(--blue);flex-shrink:0">${esc(c.commit)}</span>
-          <span style="flex:1;min-width:0">${esc(c.subject)}</span>
-          <span style="font-family:var(--mono);font-size:11px;color:var(--t4);flex-shrink:0">${c.date ? new Date(c.date).toLocaleDateString(LOCALE) : ''}</span>
+        { upstream: `<span class="mono">${esc(u.upstream)}</span>`, n: u.behind })}</div>
+      <div class="flex col scroll-y gap-5" style="max-height:240px">
+        ${u.commits.map(c => `<div class="flex items-b gap-10">
+          <span class="fs-sm mono c-blue shrink-0">${esc(c.commit)}</span>
+          <span class="grow min-w-0">${esc(c.subject)}</span>
+          <span class="fs-xs mono c-t4 shrink-0">${c.date ? new Date(c.date).toLocaleDateString(LOCALE) : ''}</span>
         </div>`).join('')}
-        ${more > 0 ? `<div style="color:var(--t4)">${_t('… und {n} weitere', { n: more })}</div>` : ''}
+        ${more > 0 ? `<div class="c-t4">${_t('… und {n} weitere', { n: more })}</div>` : ''}
       </div>
-      <div style="color:var(--t3);line-height:1.6">${u.installable
+      <div class="c-t3 lh-relaxed">${u.installable
         ? _t('„Jetzt installieren" lädt den neuen Stand herunter und startet PLM neu — das dauert meist nur ein paar Sekunden.')
-          + ' ' + _t('Daten und {file} bleiben dabei erhalten.', { file: '<code style="font-family:var(--mono)">plm.config</code>' })
+          + ' ' + _t('Daten und {file} bleiben dabei erhalten.', { file: '<code class="mono">plm.config</code>' })
         : u.download
         ? _t('Zum Aktualisieren PLM beenden, die {link} herunterladen, den Inhalt des entpackten Ordners über den bisherigen PLM-Ordner kopieren (Dateien ersetzen) und neu starten.',
             { link: `<a href="${esc(u.download)}" target="_blank" rel="noopener noreferrer">${_t('neue Version als ZIP')}</a>` })
-          + ' ' + _t('Daten und {file} bleiben dabei erhalten.', { file: '<code style="font-family:var(--mono)">plm.config</code>' })
-        : _t('Zum Aktualisieren PLM beenden, im PLM-Ordner {cmd} ausführen und neu starten.', { cmd: '<code style="font-family:var(--mono)">git pull</code>' })}
+          + ' ' + _t('Daten und {file} bleiben dabei erhalten.', { file: '<code class="mono">plm.config</code>' })
+        : _t('Zum Aktualisieren PLM beenden, im PLM-Ordner {cmd} ausführen und neu starten.', { cmd: '<code class="mono">git pull</code>' })}
         ${_t('Bis dahin läuft die bisherige Version ganz normal weiter.')}</div>
-      ${!u.installable && !u.local ? `<div style="color:var(--t4)">${_t('Installieren geht nur auf dem PC, auf dem das PLM läuft.')}</div>` : ''}
-      ${u.fetched ? '' : `<div style="color:var(--t4)">${_t('Das Remote war gerade nicht erreichbar — Stand vom letzten Abruf.')}</div>`}
-      <div id="upd-msg" style="display:none;line-height:1.6"></div>
+      ${!u.installable && !u.local ? `<div class="c-t4">${_t('Installieren geht nur auf dem PC, auf dem das PLM läuft.')}</div>` : ''}
+      ${u.fetched ? '' : `<div class="c-t4">${_t('Das Remote war gerade nicht erreichbar — Stand vom letzten Abruf.')}</div>`}
+      <div id="upd-msg" class="lh-relaxed" style="display:none"></div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal();shutdownServer()">${_t('PLM beenden')}</button>
@@ -319,8 +319,8 @@ function _updateCheckoutBadge() {
   const btn = document.getElementById('tb-checkout-btn');
   if (!btn) return;
   let badges = '';
-  if (total > 0) badges += `<span style="background:var(--teal);color:var(--bg0);border-radius:8px;font-family:var(--mono);font-size:11px;padding:1px 6px;margin-left:3px">${total}</span>`;
-  if (newCount > 0) badges += `<span style="background:var(--amber);color:var(--bg0);border-radius:8px;font-family:var(--mono);font-size:11px;padding:1px 6px;margin-left:3px">+${newCount} ${_t('neu')}</span>`;
+  if (total > 0) badges += `<span class="fs-xs mono tag" style="background:var(--teal);color:var(--bg0);margin-left:3px">${total}</span>`;
+  if (newCount > 0) badges += `<span class="fs-xs mono tag" style="background:var(--amber);color:var(--bg0);margin-left:3px">+${newCount} ${_t('neu')}</span>`;
   btn.innerHTML = `⬆ Checkouts${badges}`;
   btn.style.color = newCount > 0 ? 'var(--amber)' : total > 0 ? 'var(--teal)' : '';
   btn.style.borderColor = newCount > 0 ? 'var(--amber-line)' : total > 0 ? 'var(--teal-line)' : '';
@@ -418,7 +418,7 @@ const _thumbAttr = thumbId => thumbId ? ` data-thumb="${Number(thumbId)}"` : '';
 function _phantomTag(x) {
   return x?.phantom ? `<span class="phantom-tag" title="${_t('Virtuelle Baugruppe — ordnet nur die Stückliste, wird nicht gefertigt oder geliefert, kein Kurzcode')}">${_t('virtuell')}</span>` : '';
 }
-function _itemChip(t, sz=20) { return `<span style="font-size:${Math.round(sz*0.75)}px;line-height:1;flex-shrink:0">${_itemSvg(t)}</span>`; }
+function _itemChip(t, sz=20) { return `<span class="shrink-0" style="font-size:${Math.round(sz*0.75)}px;line-height:1">${_itemSvg(t)}</span>`; }
 
 function _classColor(cls) {
   const list = getClassifications();
@@ -435,7 +435,7 @@ function _classChip(cls, size) {
   if (!cls) return '';
   const [color, bg] = _classColor(cls);
   const fs = size || 11;
-  return `<span style="font-family:var(--mono);font-size:${fs}px;padding:1px 5px;border-radius:3px;background:${bg};color:${_ink(color)};flex-shrink:0">${esc(cls)}</span>`;
+  return `<span class="tag mono shrink-0" style="font-size:${fs}px;background:${bg};color:${_ink(color)}">${esc(cls)}</span>`;
 }
 
 // ── INIT ──────────────────────────────────────────────────────
@@ -465,10 +465,10 @@ function _renderRecent() {
   if (arrow) arrow.textContent = closed ? '▸' : '▾';
   list.innerHTML = _recentItems.map(r => {
     const icon = r.type === 'order' ? '📋' : r.type === 'delivery' ? '🚚' : r.type === 'customer' ? '👤' : r.type === 'project' ? '📁' : r.itemType ? _itemSvg(r.itemType) : '🔩';
-    return `<button class="nav-item" style="font-size:13px;padding:4px 12px 4px 16px;gap:6px" onclick="_openRecent(${JSON.stringify(r).replace(/"/g,'&quot;')})">
-      <span style="font-size:13px;flex-shrink:0">${icon}</span>
-      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left">${esc(r.label)}</span>
-      ${r.sub ? `<span style="font-size:13px;color:var(--t4);flex-shrink:0;font-family:var(--mono)">${esc(r.sub)}</span>` : ''}
+    return `<button class="nav-item fs-md gap-6" style="padding:4px 12px 4px 16px" onclick="_openRecent(${JSON.stringify(r).replace(/"/g,'&quot;')})">
+      <span class="fs-md shrink-0">${icon}</span>
+      <span class="ellipsis ta-l grow">${esc(r.label)}</span>
+      ${r.sub ? `<span class="fs-md mono c-t4 shrink-0">${esc(r.sub)}</span>` : ''}
     </button>`;
   }).join('');
 }

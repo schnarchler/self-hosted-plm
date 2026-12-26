@@ -164,24 +164,24 @@ async function openRevisionCompare(itemId, revA, revB) {
   _cmpState = { itemId, onlyChanges: _cmpState.onlyChanges, cache: {} };
   const opts = sel => revs.map(r => `<option value="${r.id}"${r.id === sel ? ' selected' : ''}>rev${esc(r.rev)} · ${r.status}${r.delivered?.length ? ' · ' + _t('geliefert') : ''}</option>`).join('');
 
-  _showDynModal(`<div class="modal" style="max-width:920px;width:96vw">
+  _showDynModal(`<div class="modal modal-xl">
     <div class="modal-head">
-      <div class="modal-title" style="display:flex;align-items:center;gap:8px;min-width:0">
+      <div class="modal-title flex items-c min-w-0 gap-8">
         <span>${_t('Revisionen vergleichen')}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--t3);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.item_number)} · ${esc(item.name)}</span>
+        <span class="ellipsis fs-md mono fw-normal c-t3">${esc(item.item_number)} · ${esc(item.name)}</span>
       </div>
     </div>
-    <div class="modal-body" style="max-height:72vh;overflow-y:auto">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+    <div class="modal-body scroll-y" style="max-height:72vh">
+      <div class="flex wrap items-c gap-8 mb-12">
         <select class="fs" id="cmp-rev-a" style="max-width:230px" onchange="_loadRevisionCompare()" aria-label="${_t('Revision A')}">${opts(aId)}</select>
         <button class="btn btn-ghost btn-sm" onclick="_swapRevisionCompare()" title="${_t('Seiten tauschen')}">⇄</button>
         <select class="fs" id="cmp-rev-b" style="max-width:230px" onchange="_loadRevisionCompare()" aria-label="${_t('Revision B')}">${opts(bId)}</select>
-        <label style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--t2);cursor:pointer">
-          <input type="checkbox" ${_cmpState.onlyChanges ? 'checked' : ''} style="accent-color:var(--blue)"
+        <label class="fs-md c-t2 flex items-c ml-auto pointer gap-6">
+          <input type="checkbox" ${_cmpState.onlyChanges ? 'checked' : ''} class="accent"
             onchange="_cmpState.onlyChanges=this.checked;_loadRevisionCompare()"> ${_t('Nur Änderungen')}
         </label>
       </div>
-      <div id="cmp-body"><div style="color:var(--t3);font-size:13px">${_t('Wird verglichen…')}</div></div>
+      <div id="cmp-body"><div class="fs-md c-t3">${_t('Wird verglichen…')}</div></div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Schliessen')}</button>
@@ -201,17 +201,17 @@ async function _loadRevisionCompare() {
   const a = document.getElementById('cmp-rev-a')?.value, b = document.getElementById('cmp-rev-b')?.value;
   const host = document.getElementById('cmp-body');
   if (!a || !b || !host) return;
-  if (a === b) { host.innerHTML = '<div style="color:var(--t3);font-size:13px">' + _t('Zweimal dieselbe Revision gewählt — bitte zwei verschiedene wählen.') + '</div>'; return; }
+  if (a === b) { host.innerHTML = '<div class="fs-md c-t3">' + _t('Zweimal dieselbe Revision gewählt — bitte zwei verschiedene wählen.') + '</div>'; return; }
   const key = a + ':' + b;
   try {
     _cmpState.cache[key] = _cmpState.cache[key] || await api(`/api/items/${_cmpState.itemId}/compare?a=${a}&b=${b}`);
-  } catch { host.innerHTML = '<div style="color:var(--red);font-size:13px">' + _t('Vergleich fehlgeschlagen.') + '</div>'; return; }
+  } catch { host.innerHTML = '<div class="fs-md c-red">' + _t('Vergleich fehlgeschlagen.') + '</div>'; return; }
   host.innerHTML = _renderRevisionCompare(_cmpState.cache[key], _cmpState.onlyChanges);
 }
 
 function _renderRevisionCompare(c, only) {
   const A = 'rev' + esc(c.a.rev), B = 'rev' + esc(c.b.rev);
-  const none = '<span style="color:var(--t4)">—</span>';
+  const none = '<span class="c-t4">—</span>';
   const val = v => (v === null || v === undefined || v === '') ? none : esc(v);
   const chip = ch => {
     const k = COMPARE_CHANGE[ch] || COMPARE_CHANGE.same;
@@ -221,52 +221,52 @@ function _renderRevisionCompare(c, only) {
   const table = (head, rows) => rows.length
     ? `<div class="tbl-wrap"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '';
   const section = (title, changes, total, body) => `
-    <div class="sep-label" style="margin-top:16px">${title}
-      <span style="margin-left:8px;font-family:var(--mono);font-size:11px;text-transform:none;letter-spacing:0;color:${changes ? 'var(--amber)' : 'var(--t4)'}">${changes ? _t(changes === 1 ? '1 Änderung' : '{n} Änderungen', { n: changes }) : _t('keine Änderung')}</span>
+    <div class="sep-label mt-16">${title}
+      <span class="normal-case mono fs-xs" style="margin-left:8px;color:${changes ? 'var(--amber)' : 'var(--t4)'}">${changes ? _t(changes === 1 ? '1 Änderung' : '{n} Änderungen', { n: changes }) : _t('keine Änderung')}</span>
     </div>
-    ${body || `<div style="font-size:13px;color:var(--t4);padding:2px 0 6px">${total ? _t('Keine Unterschiede.') : _t('In beiden Revisionen leer.')}</div>`}`;
+    ${body || `<div class="fs-md c-t4" style="padding:2px 0 6px">${total ? _t('Keine Unterschiede.') : _t('In beiden Revisionen leer.')}</div>`}`;
 
-  const head = r => `<div style="flex:1;min-width:210px;padding:9px 11px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm)">
-      <div style="display:flex;align-items:center;gap:6px">
+  const head = r => `<div class="grow box" style="min-width:210px">
+      <div class="flex items-c gap-6">
         <span class="status st-${r.status}">rev${esc(r.rev)}</span>
-        <span style="font-size:13px;color:var(--t3)">${esc(PLM_ST_LABEL[r.status] || r.status)}</span>
+        <span class="fs-md c-t3">${esc(PLM_ST_LABEL[r.status] || r.status)}</span>
         ${r.delivered?.length ? `<span title="Geliefert: ${esc(r.delivered.join(', '))}">🚚</span>` : ''}
       </div>
-      <div style="font-size:12px;color:var(--t3);margin-top:4px">${_t('angelegt {date}', { date: fmtDate(r.created_at) })}${r.released_at ? ' · ' + _t('freigegeben {date}', { date: fmtDate(r.released_at) }) : ''}</div>
-      ${r.description ? `<div style="font-size:12.5px;color:var(--t2);margin-top:3px">${esc(r.description)}</div>` : ''}
+      <div class="fs-sm c-t3 mt-4">${_t('angelegt {date}', { date: fmtDate(r.created_at) })}${r.released_at ? ' · ' + _t('freigegeben {date}', { date: fmtDate(r.released_at) }) : ''}</div>
+      ${r.description ? `<div class="c-t2 fs-md mt-4">${esc(r.description)}</div>` : ''}
     </div>`;
 
   const metaRows = c.meta.filter(m => !only || m.changed).map(m => {
     const show = v => m.field === 'weight_g' ? val(v != null ? fmtN(v, 1) + ' g' : null)
       : m.field === 'default_price' ? val(v != null ? fmtCHF(v) : null)
-      : m.field.endsWith('_at') ? val(v && fmtDate(v)) : m.field === 'status' && v ? `${esc(v)} <span style="color:var(--t3)">${esc(PLM_ST_LABEL[v] || '')}</span>` : val(v);
+      : m.field.endsWith('_at') ? val(v && fmtDate(v)) : m.field === 'status' && v ? `${esc(v)} <span class="c-t3">${esc(PLM_ST_LABEL[v] || '')}</span>` : val(v);
     return tr(m.changed ? 'changed' : 'same', [esc(COMPARE_META_LABEL[m.field] || m.field), show(m.a), show(m.b), chip(m.changed ? 'changed' : 'same')]);
   });
   const psRows = c.print_settings.filter(p => !only || p.changed).map(p =>
     tr(p.changed ? 'changed' : 'same', [esc(printParamLabel(p.field)), val(fmtPrintParam(p.field, p.a)), val(fmtPrintParam(p.field, p.b)), chip(p.changed ? 'changed' : 'same')]));
 
   const qty = s => !s ? none : `${fmtN(s.quantity, 0)} ${esc(_unit(s.unit))}`
-    + (s.pinned_rev ? ` <span style="font-size:11px;color:var(--t3)" title="${_t('fest auf diese Revision')}">🔒rev${esc(s.pinned_rev)}</span>` : '');
-  const note = r => r.change !== 'changed' ? '' : ' <span style="font-size:11px;color:var(--t3)">'
+    + (s.pinned_rev ? ` <span class="fs-xs c-t3" title="${_t('fest auf diese Revision')}">🔒rev${esc(s.pinned_rev)}</span>` : '');
+  const note = r => r.change !== 'changed' ? '' : ' <span class="fs-xs c-t3">'
     + [r.qty_changed ? _t('Menge') : '', r.rev_changed ? 'Revision' : ''].filter(Boolean).join(', ') + '</span>';
   const bomRows = c.bom.filter(r => !only || r.change !== 'same').map(r => tr(r.change, [
-    `${_itemChip(r.item_type, 14)} <span style="font-family:var(--mono);color:var(--blue);cursor:pointer" onclick="_hideDynModal();gotoPlmItem(${r.child_item_id})">${esc(r.item_number)}</span>`,
+    `${_itemChip(r.item_type, 14)} <span class="mono c-blue pointer" onclick="_hideDynModal();gotoPlmItem(${r.child_item_id})">${esc(r.item_number)}</span>`,
     esc(r.name), qty(r.a), qty(r.b), chip(r.change) + note(r)]));
   const stdRows = c.bom_std.filter(r => !only || r.change !== 'same').map(r => tr(r.change, [
-    `<span style="font-family:var(--mono)">${esc(r.designation)}</span>`, esc(r.name || ''), qty(r.a), qty(r.b), chip(r.change)]));
+    `<span class="mono">${esc(r.designation)}</span>`, esc(r.name || ''), qty(r.a), qty(r.b), chip(r.change)]));
 
-  const file = s => !s ? none : `${esc(_cleanDsName(s.original_name))} <span style="color:var(--t4);font-size:11px;white-space:nowrap">${fmtSize(s.file_size)} · v${esc(s.version || '1')}</span>`;
-  const content = r => r.content === 'identical' ? ' <span style="font-size:11px;color:var(--t4)">' + _t('Inhalt gleich') + '</span>'
-    : r.content === 'different' ? ' <span style="font-size:11px;color:var(--t3)">' + _t('Inhalt geändert') + '</span>'
-    : r.content === 'unknown' ? ' <span style="font-size:11px;color:var(--t4)">' + _t('Inhalt nicht geprüft') + '</span>' : '';
+  const file = s => !s ? none : `${esc(_cleanDsName(s.original_name))} <span class="fs-xs nowrap c-t4">${fmtSize(s.file_size)} · v${esc(s.version || '1')}</span>`;
+  const content = r => r.content === 'identical' ? ' <span class="fs-xs c-t4">' + _t('Inhalt gleich') + '</span>'
+    : r.content === 'different' ? ' <span class="fs-xs c-t3">' + _t('Inhalt geändert') + '</span>'
+    : r.content === 'unknown' ? ' <span class="fs-xs c-t4">' + _t('Inhalt nicht geprüft') + '</span>' : '';
   const dsRows = c.datasets.filter(r => !only || r.change !== 'same').map(r => tr(r.change, [
     `<span class="ds-type ${dtClass(r.name, r.ds_type)}">${fileLabel(r.name, r.ds_type)}</span>`, file(r.a), file(r.b), chip(r.change) + content(r)]));
 
   const total = Object.values(c.summary).reduce((s, n) => s + n, 0);
   const isAsm = c.item.item_type === 'asm';
   return `
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch">${head(c.a)}<div style="align-self:center;color:var(--t4)">→</div>${head(c.b)}</div>
-    <div style="font-size:13px;margin-top:10px;color:${total ? 'var(--t2)' : 'var(--green)'}">
+    <div class="flex wrap gap-8" style="align-items:stretch">${head(c.a)}<div class="c-t4" style="align-self:center">→</div>${head(c.b)}</div>
+    <div class="fs-md mt-10" style="color:${total ? 'var(--t2)' : 'var(--green)'}">
       ${total ? _t(total === 1 ? '1 Unterschied von {a} nach {b}' : '{n} Unterschiede von {a} nach {b}', { n: total, a: A, b: B }) : _t('{a} und {b} unterscheiden sich nicht.', { a: A, b: B })}
     </div>
     ${section(_t('Kopfdaten'), c.summary.meta, c.meta.length, table([_t('Feld'), A, B, ''], metaRows))}
@@ -274,7 +274,7 @@ function _renderRevisionCompare(c, only) {
     ${isAsm || c.bom.length ? section(_t('Stückliste'), c.summary.bom, c.bom.length, table(['Item', 'Name', A, B, ''], bomRows)) : ''}
     ${isAsm || c.bom_std.length ? section(_t('Normteile'), c.summary.bom_std, c.bom_std.length, table([_t('Normteil'), 'Name', A, B, ''], stdRows)) : ''}
     ${section(_t('Dateien'), c.summary.datasets, c.datasets.length, table([_t('Typ'), A, B, ''], dsRows))}
-    <div style="font-size:12px;color:var(--t4);margin-top:12px">
+    <div class="fs-sm c-t4 mt-12">
       ${_t('Dateien werden über den Namen ohne „_revN" zugeordnet; bei gleicher Grösse vergleicht PLM den Inhalt.')}
     </div>`;
 }
@@ -366,9 +366,9 @@ function openDocTemplateModal(itemId) {
     isASM ? { type:'stueckliste', label:_t('Stückliste'), desc:_t('Vollständige BOM-Tabelle mit Mengen, Preisen und Entwicklungszeit') } : null,
     { type:'pruefprotokoll', label:_t('Prüfprotokoll'), desc:_t('Prüfpunkte und Unterschriften nach der Vorlage in Einstellungen → Prüfprotokoll') },
   ].filter(Boolean).map(t => `
-    <div onclick="generateItemTemplate('${t.type}')" style="padding:14px 16px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);cursor:pointer;transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background='var(--bg2)'">
-      <div style="font-weight:600;font-size:14px;color:var(--t1);margin-bottom:3px">${t.label}</div>
-      <div style="font-size:13px;color:var(--t3)">${t.desc}</div>
+    <div onclick="generateItemTemplate('${t.type}')" class="pointer box" style="transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background='var(--bg2)'">
+      <div class="fs-lg fw-semi c-t1 mb-4">${t.label}</div>
+      <div class="fs-md c-t3">${t.desc}</div>
     </div>`).join('');
   openModal('docTemplateModal');
 }
@@ -663,17 +663,17 @@ function _renderPruefSettings(tpl = getPruefTemplate()) {
   if (!el) return;
   const n = tpl.points.length;
   el.innerHTML = `
-    <div id="st-pruef-points" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">
-      ${tpl.points.map((p, i) => `<div class="pruef-row" style="display:flex;align-items:center;gap:6px">
-        <span style="font-family:var(--mono);font-size:12px;color:var(--t4);width:18px;text-align:right;flex-shrink:0">${i + 1}</span>
-        <input class="fi pruef-label" value="${esc(p.label)}" placeholder="${_t('Prüfpunkt')}" style="flex:1;font-size:13px;padding:3px 7px;height:28px">
-        <input class="fi pruef-soll" value="${esc(p.soll)}" placeholder="${_t('Soll (optional)')}" style="width:160px;font-size:13px;padding:3px 7px;height:28px">
+    <div id="st-pruef-points" class="flex col gap-6 mb-8">
+      ${tpl.points.map((p, i) => `<div class="pruef-row flex items-c gap-6">
+        <span class="fs-sm mono ta-r c-t4 shrink-0" style="width:18px">${i + 1}</span>
+        <input class="fi pruef-label grow fi-sm" value="${esc(p.label)}" placeholder="${_t('Prüfpunkt')}" style="height:28px">
+        <input class="fi pruef-soll fi-sm" value="${esc(p.soll)}" placeholder="${_t('Soll (optional)')}" style="width:160px;height:28px">
         <button class="btn btn-ghost btn-icon btn-sm" onclick="_movePruefPoint(${i},-1)" title="${_t('Nach oben')}"${i === 0 ? ' disabled' : ''}>↑</button>
         <button class="btn btn-ghost btn-icon btn-sm" onclick="_movePruefPoint(${i},1)" title="${_t('Nach unten')}"${i === n - 1 ? ' disabled' : ''}>↓</button>
         <button class="btn btn-red btn-icon btn-sm" onclick="_removePruefPoint(${i})" title="${_t('Entfernen')}">✕</button>
-      </div>`).join('') || '<div style="font-size:13px;color:var(--t3)">' + _t('Keine Prüfpunkte — das Protokoll hat dann nur Leerzeilen.') + '</div>'}
+      </div>`).join('') || '<div class="fs-md c-t3">' + _t('Keine Prüfpunkte — das Protokoll hat dann nur Leerzeilen.') + '</div>'}
     </div>
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px">
+    <div class="flex items-c gap-8 mb-14">
       <input class="fi" id="st-pruef-new" placeholder="${_t('Neuer Prüfpunkt…')}" style="max-width:280px" onkeydown="if(event.key==='Enter')_addPruefPoint()">
       <button class="btn btn-ghost btn-sm" onclick="_addPruefPoint()">${_t('+ Hinzufügen')}</button>
     </div>
@@ -691,11 +691,11 @@ function _renderPruefSettings(tpl = getPruefTemplate()) {
       <div class="fg"><label class="fl">${_t('Hinweis über den Prüfpunkten (optional)')}</label>
         <textarea class="ft" id="st-pruef-note" rows="2" placeholder="${_t('z.B. Prüfmittel: Messschieber · Sichtprüfung bei Tageslicht')}">${esc(tpl.note)}</textarea></div>
     </div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
+    <div class="flex wrap items-c gap-8 mt-6">
       <button class="btn btn-primary btn-sm" onclick="_savePruefSettings()">${_t('Speichern')}</button>
       <button class="btn btn-ghost btn-sm" onclick="_previewPruef()">${_t('Vorschau')}</button>
       <button class="btn btn-ghost btn-sm" onclick="_resetPruefSettings()">${_t('Standard einsetzen')}</button>
-      <span id="st-pruef-msg" style="font-size:13px;color:var(--t3)"></span>
+      <span id="st-pruef-msg" class="fs-md c-t3"></span>
     </div>`;
 }
 
@@ -940,10 +940,10 @@ async function offerInvoicedStatus(orderId) {
     || await api(`/api/orders/${orderId}`).catch(() => null);
   if (!o || o.status === 'INVOICED' || o.status === 'CANCELLED') return;
 
-  _showDynModal(`<div class="modal" style="max-width:420px">
+  _showDynModal(`<div class="modal modal-sm">
     <div class="modal-head"><div class="modal-title">${_t('Rechnung erstellt')}</div></div>
-    <div class="modal-body" style="font-size:13px;color:var(--t2)">
-      ${_t('Auftrag {number} steht auf „{status}“.', { number: `<strong style="font-family:var(--mono);color:var(--t1)">${esc(o.number || '')}</strong>`, status: esc(ORDER_ST_LABEL[o.status] || o.status) })}<br><br>
+    <div class="modal-body fs-md c-t2">
+      ${_t('Auftrag {number} steht auf „{status}“.', { number: `<strong class="mono c-t1">${esc(o.number || '')}</strong>`, status: esc(ORDER_ST_LABEL[o.status] || o.status) })}<br><br>
       ${_t('Soll er als <strong>fakturiert</strong> markiert werden?')}
     </div>
     <div class="modal-foot">
@@ -976,13 +976,13 @@ function showPrinterError(msg) {
   const banner = document.createElement('div');
   banner.id = 'printer-err-banner';
   banner.style.cssText = 'position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:500;background:var(--bg2);border:1px solid var(--red);border-radius:var(--r);padding:12px 16px;max-width:520px;width:calc(100vw - 32px);box-shadow:var(--sh-2)';
-  banner.innerHTML = `<div style="display:flex;align-items:flex-start;gap:10px">
-    <span style="color:var(--red);font-size:16px;flex-shrink:0">🖶</span>
-    <div style="flex:1;min-width:0">
-      <div style="font-weight:600;color:var(--red);margin-bottom:4px;font-size:13px">${_t('Drucker nicht erreichbar')}</div>
-      <div style="font-size:13px;color:var(--t2);font-family:var(--mono);white-space:pre-wrap;word-break:break-word">${esc(String(msg))}</div>
+  banner.innerHTML = `<div class="flex items-s gap-10">
+    <span class="c-red shrink-0 fs-xl">🖶</span>
+    <div class="grow min-w-0">
+      <div class="fs-md fw-semi c-red mb-4">${_t('Drucker nicht erreichbar')}</div>
+      <div class="fs-md mono pre-wrap c-t2" style="word-break:break-word">${esc(String(msg))}</div>
     </div>
-    <button onclick="document.getElementById('printer-err-banner').remove()" style="background:none;border:none;color:var(--t3);cursor:pointer;font-size:16px;padding:0;flex-shrink:0;line-height:1">✕</button>
+    <button onclick="document.getElementById('printer-err-banner').remove()" class="c-t3 shrink-0 pointer fs-xl p-0" style="background:none;border:none;line-height:1">✕</button>
   </div>`;
   document.body.appendChild(banner);
   setTimeout(() => banner?.remove(), 12000);

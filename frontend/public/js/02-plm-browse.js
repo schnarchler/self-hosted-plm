@@ -58,12 +58,12 @@ async function renderPartsList() {
   state.project = null;
   _partsHeader();
   if (!document.getElementById('parts-rows')) {
-    setLeftBody(`<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
-        <input class="fi" id="parts-q" placeholder="${_t('Filtern: Nummer, Name, Kurzcode, Projekt …')}" value="${esc(_partsQ)}"
-          oninput="_partsQ=this.value;_renderPartsRows()" style="flex:1;min-width:160px">
-        <span id="parts-types" style="display:inline-flex;gap:4px"></span>
+    setLeftBody(`<div class="flex wrap items-c gap-6 mb-8">
+        <input class="fi grow" id="parts-q" placeholder="${_t('Filtern: Nummer, Name, Kurzcode, Projekt …')}" value="${esc(_partsQ)}"
+          oninput="_partsQ=this.value;_renderPartsRows()" style="min-width:160px">
+        <span id="parts-types" class="inline-flex gap-4"></span>
       </div>
-      <div id="parts-rows"><div class="empty"><div class="empty-text" style="font-size:13px">${_t('Lade…')}</div></div></div>`);
+      <div id="parts-rows"><div class="empty"><div class="empty-text fs-md">${_t('Lade…')}</div></div></div>`);
   }
   try { _partsAll = await api('/api/items'); } catch { return; }
   const badge = document.getElementById('badge-parts');
@@ -72,7 +72,7 @@ async function renderPartsList() {
 }
 
 function _partsHeader() {
-  setLeftHeader(_t('Teile'), `<span style="display:inline-flex;gap:4px;align-items:center">${_sortBtns('sort_parts', '_resortParts')}<span style="width:6px"></span>`
+  setLeftHeader(_t('Teile'), `<span class="inline-flex items-c gap-4">${_sortBtns('sort_parts', '_resortParts')}<span style="width:6px"></span>`
     + `<button class="btn btn-primary btn-sm" onclick="openItemModal(null,null,'prt')">${_t('+ Teil')}</button></span>`);
 }
 function _resortParts() { _partsHeader(); _renderPartsRows(); }
@@ -86,7 +86,7 @@ function _renderPartsRows() {
     `<button class="btn btn-sm ${_partsType === t ? 'btn-primary' : 'btn-ghost'}" onclick="_partsSetType('${t}')">${label}</button>`).join('');
   if (!_partsAll.length) {
     el.innerHTML = `<div class="empty"><div class="empty-icon">🔩</div><div class="empty-text">${_t('Noch keine Teile')}</div>
-      <div style="margin-top:10px"><button class="btn btn-primary btn-sm" onclick="openItemModal(null,null,'prt')">${_t('+ Teil')}</button></div></div>`;
+      <div class="mt-10"><button class="btn btn-primary btn-sm" onclick="openItemModal(null,null,'prt')">${_t('+ Teil')}</button></div></div>`;
     return;
   }
   const terms = _partsQ.toLowerCase().split(/\s+/).filter(Boolean);
@@ -96,7 +96,7 @@ function _renderPartsRows() {
   // Der Server liefert nach Nummer; nach Name über alle Typen hinweg
   if (_sortOf('sort_parts') === 'name') rows.sort((a, b) => _byName(a, b) || a.item_number.localeCompare(b.item_number));
   const sel = state.item?.id;
-  el.innerHTML = `<div style="font-size:12px;color:var(--t4);margin:0 0 4px 2px">${rows.length === _partsAll.length
+  el.innerHTML = `<div class="fs-sm c-t4" style="margin:0 0 4px 2px">${rows.length === _partsAll.length
       ? _t('{n} Teile', { n: rows.length }) : _t('{n} von {total} Teilen', { n: rows.length, total: _partsAll.length })}</div>`
     + (rows.length ? rows.map(i => {
       const code = printCodeOf(i, i.rev_id ? { rev: i.rev } : null);
@@ -108,12 +108,12 @@ function _renderPartsRows() {
           : i.rev ? `<span class="tree-revno">rev${esc(i.rev)}</span>` : ''}
         <span class="tree-name">${esc(i.name)}</span>
         <span class="tree-right">
-          <span style="font-family:var(--mono);font-size:12px;color:var(--t4)" title="Projekt ${esc(i.project_number)} · ${esc(i.project_name)}">${esc(i.project_number)}</span>
+          <span class="fs-sm mono c-t4" title="Projekt ${esc(i.project_number)} · ${esc(i.project_name)}">${esc(i.project_number)}</span>
           ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
           ${i.status ? `<span class="status st-${i.status} tree-rev" title="${esc(PLM_ST_LABEL[i.status] || '')}">${i.status}</span>` : ''}
         </span>
       </div>`;
-    }).join('') : '<div style="color:var(--t3);font-size:13px;padding:8px 2px">' + _t('Kein Teil passt zum Filter.') + '</div>');
+    }).join('') : '<div class="fs-md c-t3" style="padding:8px 2px">' + _t('Kein Teil passt zum Filter.') + '</div>');
 }
 
 // Suche und Filter über den Projekten (nur für diese Sitzung)
@@ -212,12 +212,12 @@ function setProjectSort(v) { _setPref('sort_projects', v); renderProjectsList();
 async function renderProjectsList() {
   const viewBtn = (v, icon, title) => `<button class="btn btn-sm ${_projectView() === v ? 'btn-primary' : 'btn-ghost'}" onclick="setProjectView('${v}')" title="${title}">${icon}</button>`;
   const sortBtn = (v, label, title) => `<button class="btn btn-sm ${_pjSort() === v ? 'btn-primary' : 'btn-ghost'}" onclick="setProjectSort('${v}')" title="${title}">${label}</button>`;
-  setLeftHeader(_t('Projekte'), `<span style="display:inline-flex;gap:4px;align-items:center">${sortBtn('changed', _t('Geändert'), _t('Zuletzt geänderte zuerst'))}${sortBtn('number', _t('Nr.'), _t('Nach Nummer sortieren'))}${sortBtn('name', 'A–Z', _t('Nach Name sortieren'))}<span style="width:6px"></span>${viewBtn('list', '☰', _t('Als Liste'))}${viewBtn('tiles', '▦', _t('Als Kacheln'))}
-    <button class="btn btn-primary btn-sm" style="margin-left:6px" onclick="openNewProjectModal()">${_t('+ Projekt')}</button></span>`);
+  setLeftHeader(_t('Projekte'), `<span class="inline-flex items-c gap-4">${sortBtn('changed', _t('Geändert'), _t('Zuletzt geänderte zuerst'))}${sortBtn('number', _t('Nr.'), _t('Nach Nummer sortieren'))}${sortBtn('name', 'A–Z', _t('Nach Name sortieren'))}<span style="width:6px"></span>${viewBtn('list', '☰', _t('Als Liste'))}${viewBtn('tiles', '▦', _t('Als Kacheln'))}
+    <button class="btn btn-primary btn-sm ml-6" onclick="openNewProjectModal()">${_t('+ Projekt')}</button></span>`);
   const projects = await api('/api/projects');
   state.projects = projects;
   if (!projects.length) {
-    setLeftBody(`<div class="empty"><div class="empty-icon">📂</div><div class="empty-text">${_t('Noch keine Projekte')}</div><div style="margin-top:10px"><button class="btn btn-primary" onclick="openNewProjectModal()">${_t('Erstes Projekt anlegen')}</button></div></div>`);
+    setLeftBody(`<div class="empty"><div class="empty-icon">📂</div><div class="empty-text">${_t('Noch keine Projekte')}</div><div class="mt-10"><button class="btn btn-primary" onclick="openNewProjectModal()">${_t('Erstes Projekt anlegen')}</button></div></div>`);
     return;
   }
   const chip = (f, label) => `<button class="pj-chip${_pjFilter === f ? ' on' : ''}" data-f="${f}" onclick="_pjSetFilter('${f}')">${label}</button>`;
@@ -255,7 +255,7 @@ async function openProject(id) {
 
   setLeftHeader(
     `<div class="breadcrumb"><span onclick="gotoView('projects')">${_t('Projekte')}</span><span class="sep">/</span>${
-      p.color ? `<span style="width:9px;height:9px;border-radius:50%;background:${esc(p.color)};display:inline-block;margin-right:2px;flex-shrink:0"></span>` : ''
+      p.color ? `<span class="shrink-0" style="width:9px;height:9px;border-radius:50%;background:${esc(p.color)};display:inline-block;margin-right:2px"></span>` : ''
     }<strong>${esc(p.name)}</strong><span class="chip" style="margin-left:6px${p.color ? ';border-color:'+esc(p.color)+'66;color:'+esc(p.color) : ''}">${p.number}</span></div>`,
     `<button class="btn btn-ghost btn-sm" onclick="openItemModal(${p.id},null,'asm')">${_t('+ Baugruppe')}</button>
      <button class="btn btn-ghost btn-sm" onclick="openItemModal(${p.id},null,'prt')">${_t('+ Part')}</button>
@@ -307,7 +307,7 @@ function renderProjectTree(p) {
   const items = p.items || [];
   if (!items.length) {
     setLeftBody(`<div class="empty" id="project-tree"><div class="empty-icon">🔩</div><div class="empty-text">${_t('Noch keine Items')}</div>
-      <div style="margin-top:10px;display:flex;gap:8px;justify-content:center">
+      <div class="flex gap-8 mt-10 jc-center">
         <button class="btn btn-ghost btn-sm" onclick="openItemModal(${p.id},null,'asm')">${_t('+ Baugruppe')}</button>
         <button class="btn btn-primary btn-sm" onclick="openItemModal(${p.id},null,'prt')">${_t('+ Part')}</button>
         <button class="btn btn-ghost btn-sm" onclick="openItemModal(${p.id},null,'doc')">${_t('+ Dokument')}</button>
@@ -325,12 +325,12 @@ function renderProjectTree(p) {
   const hiddenCount = rootItems.length - visibleRoots.length;
 
   setLeftBody(`
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)">
-      <span style="font-size:13px;color:var(--t4);font-family:var(--mono)">${_t('{n} Items', { n: items.length })}</span>
-      <button onclick="toggleBomFilter()" style="font-size:13px;padding:3px 9px;border-radius:var(--r-xs);cursor:pointer;font-family:var(--sans);border:1px solid ${filterOn?'rgba(157,180,255,.35)':'var(--line2)'};background:${filterOn?'rgba(157,180,255,.1)':'transparent'};color:${filterOn?'var(--blue)':'var(--t3)'}">
+    <div class="bd-b flex items-c gap-8 mb-10" style="padding-bottom:10px">
+      <span class="fs-md mono c-t4">${_t('{n} Items', { n: items.length })}</span>
+      <button onclick="toggleBomFilter()" class="fs-md r-xs pointer sans" style="padding:3px 9px;border:1px solid ${filterOn?'var(--blue-line)':'var(--line2)'};background:${filterOn?'var(--blue-glow)':'transparent'};color:${filterOn?'var(--blue)':'var(--t3)'}">
         ${filterOn ? _t('BOM ausgeblendet') : _t('BOM sichtbar')}${filterOn && hiddenCount ? ` (${hiddenCount})` : ''}
       </button>
-      <span style="margin-left:auto;display:inline-flex;gap:4px">${_sortBtns('sort_items', '_resortProject')}</span>
+      <span class="inline-flex ml-auto gap-4">${_sortBtns('sort_items', '_resortProject')}</span>
     </div>
     <div id="project-tree">${renderTreeNodes(visibleRoots, items)}</div>`);
   setLeftFooter(_statusLegend());
@@ -342,8 +342,8 @@ function renderProjectTree(p) {
 // unten in der linken Spalte, unabhängig vom Scrollen
 function _statusLegend() {
   return `<div class="status-legend">${Object.entries(PLM_ST_LABEL).map(([st, label]) =>
-    `<span style="display:inline-flex;align-items:center;gap:5px"><span class="status st-${st}">${st}</span>${esc(label)}</span>`).join('')}
-    <span style="display:inline-flex;align-items:center;gap:5px"><span class="tree-co">CO</span>${_t('Ausgecheckt')}</span></div>`;
+    `<span class="inline-flex items-c gap-5"><span class="status st-${st}">${st}</span>${esc(label)}</span>`).join('')}
+    <span class="inline-flex items-c gap-5"><span class="tree-co">CO</span>${_t('Ausgecheckt')}</span></div>`;
 }
 
 function toggleBomFilter() {
@@ -389,7 +389,7 @@ function _renderTreeNode(item, map, isRoot) {
   return `<div class="tree-node">
     <div class="tree-row" onclick="openItemDetail(${item.id})" ${isRoot ? `id="tr-${item.id}"` : ''}${_thumbAttr(item.thumb_id)}
       style="${co ? 'background:var(--amber-soft);box-shadow:inset 2px 0 0 var(--amber);' : ''}">
-      <span class="tree-tog" id="${tid}" onclick="event.stopPropagation();togN('${nid}','${tid}')" style="color:var(--t4)" title="${revKids.length && !bomKids.length ? _t('Revisionen') : ''}">${hasKids ? '▶' : ''}</span>
+      <span class="tree-tog c-t4" id="${tid}" onclick="event.stopPropagation();togN('${nid}','${tid}')" title="${revKids.length && !bomKids.length ? _t('Revisionen') : ''}">${hasKids ? '▶' : ''}</span>
       ${_itemChip(item.item_type, 22)}
       <span class="tree-num">${esc(item.item_number)}</span>${_phantomTag(item)}
       ${printCodeOf(item, rev) ? `<span class="tree-revno" title="Kurzcode · rev${esc(rev?.rev ?? '')}">${esc(printCodeOf(item, rev))}</span>`
@@ -454,11 +454,11 @@ function openProjectDetail(p) {
   const docCount = (p.documents||[]).length;
   const orderCount = (p.orders||[]).length;
   document.getElementById('dp-title').innerHTML =
-    `<span style="font-family:var(--mono);font-size:13px;color:var(--blue);margin-right:6px;flex-shrink:0">${p.number}</span><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0" title="${esc(p.name)}">${esc(p.name)}</strong>`;
+    `<span class="fs-md mono c-blue shrink-0" style="margin-right:6px">${p.number}</span><strong class="ellipsis min-w-0" title="${esc(p.name)}">${esc(p.name)}</strong>`;
   document.getElementById('dp-tabs').innerHTML = `
     <button class="tab active" onclick="switchTab(this,'pt-info')">Info</button>
     <button class="tab" onclick="switchTab(this,'pt-files')">${_t('Struktur')}</button>
-    <button class="tab" onclick="switchTab(this,'pt-docs')">${_t('Dokumente')}${docCount?` <span style="background:var(--blue);color:var(--bg0);border-radius:8px;font-size:11px;font-family:var(--mono);padding:1px 5px;margin-left:3px">${docCount}</span>`:''}</button>
+    <button class="tab" onclick="switchTab(this,'pt-docs')">${_t('Dokumente')}${docCount?` <span class="fs-xs mono tag" style="background:var(--blue);color:var(--bg0);margin-left:3px">${docCount}</span>`:''}</button>
     <button class="tab" onclick="switchTab(this,'pt-orders')">${_t('Aufträge')}${orderCount ? _partnerTabCount(orderCount) : ''}</button>
     <button class="tab" onclick="switchTab(this,'pt-time');loadProjectTimeEntries(${p.id})">${_t('Zeiten')}${p.time_hours > 0 ? _partnerTabCount(_fmtDur(p.time_hours)) : ''}</button>
     <button class="tab" onclick="switchTab(this,'pt-log')">Log</button>`;
@@ -481,22 +481,22 @@ function openProjectDetail(p) {
     const childHtml = hasKids ? bomKids.map(b => {
       const ci = dpMap[b.child_item_id];
       if (!ci) return '';
-      const qtyBadge = (b.quantity && b.quantity !== 1) ? ` <span style="font-family:var(--mono);font-size:11px;color:var(--t4);background:var(--bg3);padding:1px 5px;border-radius:3px">×${b.quantity}</span>` : '';
+      const qtyBadge = (b.quantity && b.quantity !== 1) ? ` <span class="fs-xs mono c-t4 bg-3 tag">×${b.quantity}</span>` : '';
       return renderItemFiles(ci, depth + 1) + (qtyBadge ? `<div style="padding:0 0 2px ${28 + depth*16}px">${qtyBadge}</div>` : '');
     }).join('') : '';
     return `<div>
-      <div style="display:flex;align-items:center;gap:7px;padding:5px ${depth>0?'6px':'4px'};border-radius:var(--r-xs);cursor:pointer;transition:background .1s;${co?'background:rgba(121,221,227,.07);box-shadow:inset 2px 0 0 var(--teal);':''}" onclick="openItemDetail(${item.id})"${_thumbAttr(item.thumb_id)} onmouseover="this.style.background='${co?'rgba(121,221,227,.12)':'var(--bg3)'}'" onmouseout="this.style.background='${co?'rgba(121,221,227,.07)':''}'" >
-        ${hasKids ? `<span onclick="event.stopPropagation();const e=document.getElementById('${nid}');const open=e.style.display!=='none';e.style.display=open?'none':'';this.style.transform=open?'':'rotate(90deg)'" style="color:var(--t4);font-size:11px;transition:transform .15s;flex-shrink:0;cursor:pointer">▶</span>` : '<span style="width:11px;flex-shrink:0"></span>'}
+      <div class="flex items-c gap-8 r-xs pointer" style="padding:5px ${depth>0?'6px':'4px'};transition:background .1s;${co?'background:var(--teal-tint);box-shadow:inset 2px 0 0 var(--teal);':''}" onclick="openItemDetail(${item.id})"${_thumbAttr(item.thumb_id)} onmouseover="this.style.background='${co?'var(--teal-soft)':'var(--bg3)'}'" onmouseout="this.style.background='${co?'var(--teal-tint)':''}'" >
+        ${hasKids ? `<span onclick="event.stopPropagation();const e=document.getElementById('${nid}');const open=e.style.display!=='none';e.style.display=open?'none':'';this.style.transform=open?'':'rotate(90deg)'" class="fs-xs c-t4 shrink-0 pointer" style="transition:transform .15s">▶</span>` : '<span class="shrink-0" style="width:11px"></span>'}
         ${_itemChip(item.item_type, 18)}
-        <span style="font-family:var(--mono);font-size:13px;color:var(--blue);flex-shrink:0">${item.item_number}</span>${_phantomTag(item)}
-        <span style="font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t1)">${esc(item.name)}</span>
-        ${co ? `<span style="font-family:var(--mono);font-size:11px;color:var(--teal);background:rgba(121,221,227,.12);border:1px solid rgba(121,221,227,.25);padding:1px 5px;border-radius:3px;flex-shrink:0" title="${_t('Ausgecheckt')}">CO</span>` : ''}
-        ${rev ? `<span class="status st-${rev.status}" style="font-size:11px;flex-shrink:0">rev${rev.rev}</span>` : ''}
+        <span class="fs-md mono c-blue shrink-0">${item.item_number}</span>${_phantomTag(item)}
+        <span class="ellipsis fs-md c-t1 grow">${esc(item.name)}</span>
+        ${co ? `<span class="fs-xs mono c-teal shrink-0 tag" style="background:var(--teal-soft);border:1px solid var(--teal-line)" title="${_t('Ausgecheckt')}">CO</span>` : ''}
+        ${rev ? `<span class="status st-${rev.status} fs-xs shrink-0">rev${rev.rev}</span>` : ''}
       </div>
-      ${datasets.length ? `<div style="padding:2px 6px 4px ${28 + depth*16}px;display:flex;flex-direction:column;gap:2px">
-        ${datasets.map(d => `<div style="display:flex;align-items:center;gap:6px;padding:3px 6px;background:var(--bg2);border-radius:3px">
-          <span class="ds-type ${dtClass(d.original_name,d.ds_type)}" style="font-size:11px">${fileLabel(d.original_name,d.ds_type)}</span>
-          <span style="font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t2)">${esc(d.original_name)}</span>
+      ${datasets.length ? `<div class="flex col gap-2" style="padding:2px 6px 4px ${28 + depth*16}px">
+        ${datasets.map(d => `<div class="bg-2 flex items-c gap-6 r-xs" style="padding:3px 6px">
+          <span class="ds-type ${dtClass(d.original_name,d.ds_type)} fs-xs">${fileLabel(d.original_name,d.ds_type)}</span>
+          <span class="ellipsis fs-md c-t2 grow">${esc(d.original_name)}</span>
           <a href="/api/datasets/${d.id}/download" class="btn btn-icon btn-ghost btn-sm" style="padding:3px" title="Download" download>↓</a>
         </div>`).join('')}
       </div>` : ''}
@@ -507,7 +507,7 @@ function openProjectDetail(p) {
   const roots = _sortItems(allItems.filter(i => !i.parent_id));
   const filesHtml = roots.length
     ? roots.map(i => renderItemFiles(i, 0)).join('')
-    : '<div style="color:var(--t3);font-size:13px;padding:8px 0">' + _t('Keine Items im Projekt') + '</div>';
+    : '<div class="note">' + _t('Keine Items im Projekt') + '</div>';
 
   const asmCount = allItems.filter(i=>i.item_type==='asm').length;
   const prtCount = allItems.filter(i=>i.item_type==='prt').length;
@@ -515,10 +515,10 @@ function openProjectDetail(p) {
 
   document.getElementById('dp-body').innerHTML = `
     <div id="pt-files" style="display:none">
-      <div style="display:flex;gap:10px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line)">
-        ${asmCount?`<span style="font-size:13px;color:var(--blue);font-family:var(--mono)">${asmCount} <span style="color:var(--t4);font-family:var(--sans)">asm</span></span>`:''}
-        ${prtCount?`<span style="font-size:13px;color:var(--teal);font-family:var(--mono)">${prtCount} <span style="color:var(--t4);font-family:var(--sans)">prt</span></span>`:''}
-        ${docCount2?`<span style="font-size:13px;color:var(--purple);font-family:var(--mono)">${docCount2} <span style="color:var(--t4);font-family:var(--sans)">doc</span></span>`:''}
+      <div class="bd-b flex gap-10 mb-10" style="padding-bottom:8px">
+        ${asmCount?`<span class="fs-md mono c-blue">${asmCount} <span class="sans c-t4">asm</span></span>`:''}
+        ${prtCount?`<span class="fs-md mono c-teal">${prtCount} <span class="sans c-t4">prt</span></span>`:''}
+        ${docCount2?`<span class="fs-md mono c-purple">${docCount2} <span class="sans c-t4">doc</span></span>`:''}
       </div>
       ${filesHtml}
     </div>
@@ -529,30 +529,30 @@ function openProjectDetail(p) {
       ${_projectOrdersHtml(p)}
     </div>
     <div id="pt-time" style="display:none">
-      <div id="project-time-list"><div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Wird geladen…')}</div></div>
+      <div id="project-time-list"><div class="note">${_t('Wird geladen…')}</div></div>
     </div>
     <div id="pt-info">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
-        <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px">
+      <div class="grid gap-8 mb-14" style="grid-template-columns:1fr 1fr">
+        <div class="box">
           <div class="ps-label">${_t('Nummer')}</div>
-          <div style="font-family:var(--mono);font-size:13px;color:var(--blue);margin-top:3px">${p.number}</div>
+          <div class="fs-md mono c-blue mt-4">${p.number}</div>
         </div>
-        <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px">
+        <div class="box">
           <div class="ps-label">${_t('Kunde')}</div>
-          <div style="font-size:13px;color:var(--t1);margin-top:3px">${p.customer_id
-            ? `<a href="#" style="color:var(--blue)" onclick="event.preventDefault();_gotoRecord('customers',${p.customer_id})">${esc(p.customer_name)}</a>`
+          <div class="fs-md c-t1 mt-4">${p.customer_id
+            ? `<a href="#" class="c-blue" onclick="event.preventDefault();_gotoRecord('customers',${p.customer_id})">${esc(p.customer_name)}</a>`
             : esc(p.customer_name) || '—'}</div>
         </div>
-        ${p.description?`<div style="grid-column:span 2;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px">
+        ${p.description?`<div class="box span-2">
           <div class="ps-label">${_t('Beschreibung')}</div>
-          <div style="font-size:13px;color:var(--t2);margin-top:4px;white-space:pre-wrap;line-height:1.6">${esc(p.description)}</div>
+          <div class="fs-md pre-wrap c-t2 mt-4 lh-relaxed">${esc(p.description)}</div>
         </div>`:''}
-        <div style="background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px">
+        <div class="box">
           <div class="ps-label">${_t('Angelegt')}</div>
-          <div style="font-size:13px;color:var(--t2);margin-top:3px">${fmtDate(p.created_at)}</div>
+          <div class="fs-md c-t2 mt-4">${fmtDate(p.created_at)}</div>
         </div>
       </div>
-      <div style="display:flex;gap:6px">
+      <div class="flex gap-6">
         <button class="btn btn-ghost btn-sm" onclick="editProject(${p.id})">${_t('Bearbeiten')}</button>
         ${!(p.items && p.items.length) ? `<button class="btn btn-red btn-sm" onclick="deleteProject(${p.id})">${_t('Löschen')}</button>` : ''}
       </div>
@@ -561,7 +561,7 @@ function openProjectDetail(p) {
       ${(p.changelog||[]).map(cl => `
         <div class="cl-row"><div class="cl-dot"></div>
         <div><div class="cl-action">${esc(_histAction(cl.action))}</div><div class="cl-detail">${esc(cl.details||'')}</div></div>
-        ${_clTime(cl)}</div>`).join('') || '<div style="color:var(--t3);font-size:13px">' + _t('Leer') + '</div>'}
+        ${_clTime(cl)}</div>`).join('') || '<div class="fs-md c-t3">' + _t('Leer') + '</div>'}
     </div>`;
   showDetail();
 }
@@ -573,7 +573,7 @@ function renderProjectDocs(p) {
   const rows = docs.map(d => `
     <div class="ds-row">
       <span class="ds-type dt-${d.doc_type}">${typeLabel[d.doc_type]||d.doc_type}</span>
-      <div class="ds-info" style="flex:1">
+      <div class="ds-info grow">
         <div class="ds-name">${esc(d.name)}</div>
         <div class="ds-meta">${fmtSize(d.file_size)} · ${fmtDate(d.uploaded_at)}${d.notes?' · <em>'+esc(d.notes)+'</em>':''}</div>
       </div>
@@ -584,13 +584,13 @@ function renderProjectDocs(p) {
     </div>`).join('');
 
   return `
-    <div style="margin-bottom:12px">
-      <label class="btn btn-ghost btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+    <div class="mb-12">
+      <label class="btn btn-ghost btn-sm inline-flex items-c pointer gap-6">
         ${_t('&#x1F4CE; Dokument hochladen')}
         <input type="file" multiple style="display:none" onchange="uploadDocs(this,${p.id})">
       </label>
     </div>
-    ${rows || '<div style="color:var(--t3);font-size:13px;padding:8px 0">' + _t('Noch keine Dokumente') + '</div>'}`;
+    ${rows || '<div class="note">' + _t('Noch keine Dokumente') + '</div>'}`;
 }
 
 async function uploadDocs(input, projectId) {
@@ -663,10 +663,10 @@ function _itemHintsBanner(item) {
   if (!hints.length) return '';
   return `<div class="important-note">
     <span class="important-note-icon">⚠</span>
-    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+    <div class="flex col grow min-w-0 gap-6">
       ${hints.map(_hintHtml).join('')}
     </div>
-    <button class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:12px;flex-shrink:0" onclick="openItemHintsModal(${item.id})" title="${_t('Hinweise ändern oder entfernen')}">✏</button>
+    <button class="btn btn-ghost shrink-0 btn-xs" onclick="openItemHintsModal(${item.id})" title="${_t('Hinweise ändern oder entfernen')}">✏</button>
   </div>`;
 }
 
@@ -680,7 +680,7 @@ function renderItemDetail(item, activeRevId) {
   const isDOC = item.item_type === 'doc';
   const typeLabel = isASM ? 'ASM' : isDOC ? 'DOC' : 'PRT';
   const typeColor = isASM ? 'var(--blue)' : isDOC ? 'var(--purple)' : 'var(--teal)';
-  const typeBg    = isASM ? 'rgba(157,180,255,.12)' : isDOC ? 'rgba(196,162,255,.12)' : 'rgba(121,221,227,.12)';
+  const typeBg    = isASM ? 'var(--blue-glow)' : isDOC ? 'var(--purple-soft)' : 'var(--teal-soft)';
   const editable = itemIsEditable(item);
   // Beim Neuzeichnen desselben Items (Revision gewechselt, Datei hochgeladen …)
   // im offenen Tab bleiben; ein neu geöffnetes Item beginnt mit dem Datenblatt.
@@ -688,17 +688,17 @@ function renderItemDetail(item, activeRevId) {
     ? document.querySelector('#dp-tabs .tab.active')?.dataset.pane : null;
   state._detailItemId = item.id;
   document.getElementById('dp-title').innerHTML =
-    `<span style="font-family:var(--mono);font-size:11px;font-weight:700;padding:2px 6px;border-radius:3px;background:${typeBg};color:${typeColor};flex-shrink:0">${typeLabel}</span>`
-    + `<span style="font-family:var(--mono);font-size:13px;color:${typeColor};flex-shrink:0">${item.item_number}</span>`
+    `<span class="tag mono fs-xs fw-bold shrink-0" style="background:${typeBg};color:${typeColor}">${typeLabel}</span>`
+    + `<span class="mono fs-md shrink-0" style="color:${typeColor}">${item.item_number}</span>`
     + _phantomTag(item)
     // Kurzcode steht im Datenblatt, mit Revision und Kopierknopf
     // Der Name steht gross über den Tabs (dp-subtitle); der Marker hält ihn sichtbar
     + `<span data-item-title hidden></span>`
     // Knöpfe rechtsbündig, der Name nimmt den Platz dazwischen
-    + `<span style="margin-left:auto;display:flex;align-items:center;gap:4px;flex-shrink:0">`
-    + (editable ? `<button class="btn btn-ghost btn-sm" style="font-size:13px;padding:2px 7px;flex-shrink:0" onclick="openEditItemModal(${item.id})" title="${_t('Bearbeiten')}">✏</button>` : '')
-    + `<button class="btn btn-ghost btn-sm" style="font-size:13px;padding:2px 7px;flex-shrink:0" onclick="openMoveItemModal(${item.id})" title="${_t('In anderes Projekt verschieben')}">↪</button>`
-    + `<button class="btn btn-ghost btn-sm" style="font-size:13px;padding:2px 7px;flex-shrink:0" onclick="openItemCompareSearch(${item.id})" title="${_t('Mit anderem Item vergleichen')}">⇄</button>`
+    + `<span class="flex items-c shrink-0 ml-auto gap-4">`
+    + (editable ? `<button class="btn btn-ghost shrink-0 btn-xs" onclick="openEditItemModal(${item.id})" title="${_t('Bearbeiten')}">✏</button>` : '')
+    + `<button class="btn btn-ghost shrink-0 btn-xs" onclick="openMoveItemModal(${item.id})" title="${_t('In anderes Projekt verschieben')}">↪</button>`
+    + `<button class="btn btn-ghost shrink-0 btn-xs" onclick="openItemCompareSearch(${item.id})" title="${_t('Mit anderem Item vergleichen')}">⇄</button>`
     + `</span>`;
   // Klassifizierung nur im Datenblatt unter „Allgemein“, Mindmap über den Knopf im Datenblatt
   const sub = document.getElementById('dp-subtitle');
@@ -717,8 +717,8 @@ function renderItemDetail(item, activeRevId) {
     if (activeCheckout) window._itemDetailCheckoutFolder = activeCheckout.folder;
     // Teil einer noch ausgecheckten Baugruppe: hochladen, der Ordner bleibt für die Baugruppe
     const coBtn = activeCheckout
-      ? `<button class="btn btn-amber btn-sm" style="font-size:13px;padding:2px 8px;flex-shrink:0;margin-left:4px" onclick="doCheckin(window._itemDetailCheckoutFolder,this)"${activeCheckout.with_active?.length ? ` title="${_t('Änderungen hochladen — der Ordner bleibt, solange die Baugruppe ausgecheckt ist')}"` : ''}>${activeCheckout.with_active?.length ? _t('⬆ Hochladen') : _t('⬆ Einchecken')}</button>`
-      : `<button class="btn btn-teal btn-sm" style="font-size:13px;padding:2px 8px;flex-shrink:0;margin-left:4px" onclick="openCheckoutModal(${item.id},'${esc(item.item_number)}','${item.item_type}',${(item.revisions||[]).some(r=>r.status==='REL')})">${_t('⬇ Auschecken')}</button>`;
+      ? `<button class="btn btn-amber shrink-0 btn-xs ml-4" onclick="doCheckin(window._itemDetailCheckoutFolder,this)"${activeCheckout.with_active?.length ? ` title="${_t('Änderungen hochladen — der Ordner bleibt, solange die Baugruppe ausgecheckt ist')}"` : ''}>${activeCheckout.with_active?.length ? _t('⬆ Hochladen') : _t('⬆ Einchecken')}</button>`
+      : `<button class="btn btn-teal shrink-0 btn-xs ml-4" onclick="openCheckoutModal(${item.id},'${esc(item.item_number)}','${item.item_type}',${(item.revisions||[]).some(r=>r.status==='REL')})">${_t('⬇ Auschecken')}</button>`;
     document.getElementById('dp-title').innerHTML += coBtn;
   }
 
@@ -728,31 +728,31 @@ function renderItemDetail(item, activeRevId) {
     ${_itemHintsBanner(item)}
     ${renderItemSheet(item, activeRevId)}
     <div id="it-revs" style="display:none">
-      <div class="sep-label" style="margin-top:0">${_t('Revisionen')}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px;align-items:center">
+      <div class="sep-label mt-0">${_t('Revisionen')}</div>
+      <div class="flex wrap items-c gap-5 mb-12">
         ${(item.revisions||[]).map(r => `
           <div class="rev-pill ${r.id === activeRevId ? 'active-rev' : ''}" onclick="switchRev(${item.id}, ${r.id})"
             title="${esc(PLM_ST_LABEL[r.status] || r.status)}${r.delivered?.length ? ' · ' + _t('geliefert:') + ' ' + esc(r.delivered.map(d => d.number).join(', ')) : ''}">
-            <span class="status st-${r.status}" style="font-size:11px">rev${r.rev}</span>
-            <span style="color:var(--t3);font-size:13px">${r.status}</span>
-            ${r.delivered?.length ? '<span style="font-size:12px" aria-label="geliefert">🚚</span>' : ''}
+            <span class="status st-${r.status} fs-xs">rev${r.rev}</span>
+            <span class="fs-md c-t3">${r.status}</span>
+            ${r.delivered?.length ? '<span class="fs-sm" aria-label="geliefert">🚚</span>' : ''}
           </div>`).join('')}
-        <div style="margin-left:auto;display:flex;gap:4px">
-          ${(item.revisions||[]).length > 1 ? `<button class="btn btn-ghost btn-sm" style="font-size:13px;padding:2px 7px" onclick="openRevisionCompare(${item.id})" title="${_t('Zwei Revisionen dieses Items gegenüberstellen')}">${_t('⇄ Revisionen vergleichen')}</button>` : ''}
-          ${isASM ? `<button class="btn btn-ghost btn-sm" style="font-size:13px;padding:2px 7px" onclick="openItemModal(${item.project_id},${item.id},'asm')">${_t('+ Unterbaugruppe')}</button>` : ''}
+        <div class="flex ml-auto gap-4">
+          ${(item.revisions||[]).length > 1 ? `<button class="btn btn-ghost btn-xs" onclick="openRevisionCompare(${item.id})" title="${_t('Zwei Revisionen dieses Items gegenüberstellen')}">${_t('⇄ Revisionen vergleichen')}</button>` : ''}
+          ${isASM ? `<button class="btn btn-ghost btn-xs" onclick="openItemModal(${item.project_id},${item.id},'asm')">${_t('+ Unterbaugruppe')}</button>` : ''}
         </div>
       </div>
-      ${rev ? renderRevDetail(rev, item) : '<div style="color:var(--t3)">' + _t('Keine Revision') + '</div>'}
+      ${rev ? renderRevDetail(rev, item) : '<div class="c-t3">' + _t('Keine Revision') + '</div>'}
     </div>
     <div id="it-log" style="display:none">${renderChangelogList(item.changelog)}</div>
     ${!isDOC ? `<div id="it-time" style="display:none">
-      <div id="item-time-list"><div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Wird geladen…')}</div></div>
+      <div id="item-time-list"><div class="note">${_t('Wird geladen…')}</div></div>
     </div>` : ''}
     <div id="it-whereused" style="display:none">
-      <div id="it-whereused-list"><div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Wird geladen…')}</div></div>
+      <div id="it-whereused-list"><div class="note">${_t('Wird geladen…')}</div></div>
     </div>
     <div id="it-erp" style="display:none">
-      <div id="it-erp-list"><div style="color:var(--t3);font-size:13px;padding:8px 0">${_t('Wird geladen…')}</div></div>
+      <div id="it-erp-list"><div class="note">${_t('Wird geladen…')}</div></div>
     </div>`;
   if (keepTab && keepTab !== 'it-sheet') document.querySelector(`#dp-tabs .tab[data-pane="${keepTab}"]`)?.click();
   setTimeout(_initVisibleStl, 0);
@@ -769,9 +769,9 @@ function printCodeOf(item, rev) {
 function _releaseMissingBox(rev) {
   const m = rev?.release_missing || [];
   if (!m.length) return '';
-  return `<div style="font-size:13px;padding:8px 11px;margin-bottom:12px;background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:var(--r-sm);color:var(--t2)">
-    <span style="color:var(--amber);font-weight:600">${_t('Für die Freigabe von rev{rev} fehlt noch:', { rev: esc(rev.rev) })}</span> ${m.map(x => esc(_t(x))).join(', ')}${
-      m.some(x => ['Gewicht', 'Beschreibung', 'Klassifizierung'].includes(x)) ? ` <span style="color:var(--t3)">${_t('(Gewicht, Beschreibung und Klassifizierung im Datenblatt)')}</span>` : ''}</div>`;
+  return `<div class="fs-md c-t2 r-sm mb-12" style="padding:8px 11px;background:var(--amber-soft);border:1px solid var(--amber-line)">
+    <span class="fw-semi c-amber">${_t('Für die Freigabe von rev{rev} fehlt noch:', { rev: esc(rev.rev) })}</span> ${m.map(x => esc(_t(x))).join(', ')}${
+      m.some(x => ['Gewicht', 'Beschreibung', 'Klassifizierung'].includes(x)) ? ` <span class="c-t3">${_t('(Gewicht, Beschreibung und Klassifizierung im Datenblatt)')}</span>` : ''}</div>`;
 }
 
 // Liest ausschliesslich Felder, die /api/items/:id schon mitliefert —
@@ -830,13 +830,13 @@ function _stlFiles(rev, item) {
 function _stlPreview(key, stls, top = '12px', url = d => `${API}/api/datasets/${d.id}/${_isStep(d) ? 'mesh' : 'download'}`) {
   if (!stls.length) return '';
   const sel = stls.length > 1
-    ? `<select style="margin-left:auto;font-size:13px;background:var(--bg1);color:var(--t1);border:1px solid var(--line);border-radius:var(--r);padding:2px 6px" onchange="switchSTLViewer('${key}', this.value)">
+    ? `<select class="ml-auto fi-sm" onchange="switchSTLViewer('${key}', this.value)">
         ${stls.map(d => `<option value="${url(d)}">${esc(d.original_name)}</option>`).join('')}</select>`
     : '';
   return `<div class="sep-label" style="margin-top:${top}">${_t('3D-Vorschau')}${sel}</div>
-    <div style="position:relative;width:100%;height:220px;border-radius:var(--r);overflow:hidden;margin-bottom:10px">
-      <canvas id="stl-c-${key}" data-stl-url="${url(stls[0])}" title="${_t('Ziehen: drehen · Mausrad: zoomen · Doppelklick: isometrische Ansicht')}" style="width:100%;height:100%;display:block;cursor:grab"></canvas>
-      <div id="stl-load-${key}" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--t3);font-size:13px;pointer-events:none">${_t('Lade…')}</div>
+    <div class="r-md w-full rel mb-10 clip" style="height:220px">
+      <canvas id="stl-c-${key}" data-stl-url="${url(stls[0])}" title="${_t('Ziehen: drehen · Mausrad: zoomen · Doppelklick: isometrische Ansicht')}" class="block w-full h-full grab"></canvas>
+      <div id="stl-load-${key}" class="fs-md c-t3 abs" style="top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none">${_t('Lade…')}</div>
     </div>`;
 }
 
@@ -846,11 +846,11 @@ const _pdfViewUrl = d => `${API}/api/datasets/${d.id}/view`;
 function _pdfPreview(key, pdfs, top = '0') {
   if (!pdfs.length) return '';
   const sel = pdfs.length > 1
-    ? `<select class="fs" style="width:auto;max-width:60%;font-size:13px;padding:2px 6px" onchange="_pdfSwitch('${key}', this.value)" aria-label="${_t('PDF wählen')}">
+    ? `<select class="fs w-auto fi-sm" style="max-width:60%" onchange="_pdfSwitch('${key}', this.value)" aria-label="${_t('PDF wählen')}">
         ${pdfs.map(d => `<option value="${_pdfViewUrl(d)}">${esc(d.original_name)}</option>`).join('')}</select>`
     : '';
-  return `<div class="sep-label" style="margin-top:${top};display:flex;align-items:center;gap:8px">${_t('Vorschau')}
-      <span style="margin-left:auto;display:inline-flex;gap:6px;align-items:center">${sel}
+  return `<div class="sep-label flex items-c gap-8" style="margin-top:${top}">${_t('Vorschau')}
+      <span class="inline-flex items-c ml-auto gap-6">${sel}
         <button class="btn btn-ghost btn-sm" onclick="window.open(document.getElementById('pdf-${key}').src, '_blank')" title="${_t('PDF in einem neuen Tab öffnen')}">${_t('↗ Gross öffnen')}</button></span></div>
     <iframe id="pdf-${key}" class="pdf-preview" src="${_pdfViewUrl(pdfs[0])}" title="${esc(pdfs[0].original_name)}"></iframe>`;
 }
@@ -884,7 +884,7 @@ function _slicerButton(ds, compact) {
   const cls = compact ? 'btn btn-icon btn-ghost btn-sm' : 'btn btn-ghost btn-sm';
   const label = compact ? '🖨' : why ? _t('🖨 Im Slicer öffnen') : _t('🖨 In {name} öffnen', { name: esc(sl.name) });
   // Deaktivierte Knöpfe zeigen nicht in jedem Browser ihren title — daher am Span
-  if (why) return `<span title="${esc(why)}" style="display:inline-flex"><button class="${cls}" disabled>${label}</button></span>`;
+  if (why) return `<span title="${esc(why)}" class="inline-flex"><button class="${cls}" disabled>${label}</button></span>`;
   return `<button class="${cls}" onclick="openInSlicer(${ds.id})" title="${esc(ds.original_name)} in ${esc(sl.name)} öffnen">${label}</button>`;
 }
 
@@ -901,12 +901,12 @@ async function openInSlicer(dsId) {
 function showItemQr() {
   const n = state.item?.item_number;
   if (!n || typeof qrSvg !== 'function') return;
-  _showDynModal(`<div class="modal" style="max-width:320px">
+  _showDynModal(`<div class="modal modal-xs">
     <div class="modal-head"><div class="modal-title">${_t('QR-Code')}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
-    <div class="modal-body" style="display:flex;flex-direction:column;align-items:center;gap:10px">
-      <div style="background:#f4f6f8;padding:10px;border-radius:var(--r-sm);line-height:0">${qrSvg(n, 240, { dark: '#0d0f14', light: '#f4f6f8' })}</div>
-      <div style="font-family:var(--mono);font-size:14px;color:var(--t2)">${esc(n)}</div>
+    <div class="modal-body flex col items-c gap-10">
+      <div class="r-sm" style="background:#f4f6f8;padding:10px;line-height:0">${qrSvg(n, 240, { dark: '#0d0f14', light: '#f4f6f8' })}</div>
+      <div class="fs-lg mono c-t2">${esc(n)}</div>
     </div>
   </div>`);
 }
@@ -915,7 +915,7 @@ function renderItemSheet(item, activeRevId) {
   const rev = (item.revisions || []).find(r => r.id === activeRevId) || (item.revisions || [])[0];
   const editable = itemIsEditable(item);
   const ergaenzen = feld => editable
-    ? ` <span style="color:var(--blue);cursor:pointer;text-decoration:underline" onclick="openEditItemModal(${item.id})">${_t('Jetzt ergänzen')}</span>`
+    ? ` <span class="c-blue pointer" style="text-decoration:underline" onclick="openEditItemModal(${item.id})">${_t('Jetzt ergänzen')}</span>`
     : '';
 
   // -- Kopfzeile: Checkout-Status und QR-Code
@@ -924,35 +924,35 @@ function renderItemSheet(item, activeRevId) {
   const elsewhere = (state.checkoutsElsewhere || []).filter(c => c.item_ids.includes(item.id));
   // Eingecheckt ist der Normalfall — der Knopf oben zeigt ihn schon
   const coBadge = (checkout
-    ? `<span class="status st-REV" style="background:var(--teal-soft);color:var(--teal)">ausgecheckt</span>`
-    : '') + elsewhere.map(c => `<span class="status st-REV" style="background:var(--amber-soft);color:var(--amber)"
+    ? `<span class="status st-REV c-teal" style="background:var(--teal-soft)">ausgecheckt</span>`
+    : '') + elsewhere.map(c => `<span class="status st-REV c-amber" style="background:var(--amber-soft)"
       title="${_t('seit {date}', { date: esc(fmtDate(c.checked_out)) })}${c.item_id !== item.id ? ' · ' + _t('mit {number}', { number: esc(c.item_number) }) : ''}">${_t('ausgecheckt auf {host}', { host: esc(c.host) })}</span>`).join(' ');
 
   // -- Beschreibung der gewählten Revision. In jeder Revision änderbar (✏),
   // auch wenn das Teil sonst gesperrt ist — die anderen Revisionen bleiben gleich.
   const desc = revDesc(item, rev);
   const descEdit = rev
-    ? ` <button class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:12px" onclick="openDescModal(${item.id})" title="${_t('Beschreibung ändern — andere Revisionen bleiben, wie sie sind')}">✏</button>`
+    ? ` <button class="btn btn-ghost btn-xs" onclick="openDescModal(${item.id})" title="${_t('Beschreibung ändern — andere Revisionen bleiben, wie sie sind')}">✏</button>`
     : '';
   const descBlock = desc
-    ? `<div style="font-size:13px;line-height:1.65;color:var(--t2);white-space:pre-wrap">${esc(desc)}${descEdit}</div>`
-    : `<div style="font-size:13px;color:var(--t3)">${_t('Keine Beschreibung hinterlegt.')}${descEdit || ergaenzen()}</div>`;
+    ? `<div class="fs-md pre-wrap c-t2" style="line-height:1.65">${esc(desc)}${descEdit}</div>`
+    : `<div class="fs-md c-t3">${_t('Keine Beschreibung hinterlegt.')}${descEdit || ergaenzen()}</div>`;
 
   // -- Quelle. Pruefung zentral in safeLinkHost (01-core.js).
   let srcBlock;
   if (item.source_url) {
     const host = safeLinkHost(item.source_url);
     srcBlock = host
-      ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      ? `<div class="flex wrap items-c gap-8">
           <a href="${esc(item.source_url)}" target="_blank" rel="noopener noreferrer"
-             style="font-size:13px;color:var(--blue);text-decoration:underline;word-break:break-all">${esc(item.source_url)}</a>
+             class="fs-md break-all c-blue" style="text-decoration:underline">${esc(item.source_url)}</a>
           <span class="chip">${esc(host)}</span>
         </div>`
-      : `<div style="font-size:13px;color:var(--t2);word-break:break-all;font-family:var(--mono)">${esc(item.source_url)}
-          <span class="chip" style="color:var(--amber);border-color:var(--amber-line)">${_t('kein Web-Link')}</span>
+      : `<div class="fs-md mono break-all c-t2">${esc(item.source_url)}
+          <span class="chip c-amber" style="border-color:var(--amber-line)">${_t('kein Web-Link')}</span>
         </div>`;
   } else {
-    srcBlock = `<div style="font-size:13px;color:var(--t3)">${_t('Keine Quelle hinterlegt.')}${ergaenzen()}</div>`;
+    srcBlock = `<div class="fs-md c-t3">${_t('Keine Quelle hinterlegt.')}${ergaenzen()}</div>`;
   }
 
   // -- Allgemein
@@ -968,21 +968,21 @@ function renderItemSheet(item, activeRevId) {
   const dimsN = new Set(dims.map(d => d.txt)).size;
   const dimsCell = dims.length
     ? `<span title="${esc(dims.map(d => d.name + ': ' + d.txt).join('\n'))}">${esc(dims[0].txt)}${
-        dimsN > 1 ? ` <span style="color:var(--t3)">+${dimsN - 1}</span>` : ''}</span>`
+        dimsN > 1 ? ` <span class="c-t3">+${dimsN - 1}</span>` : ''}</span>`
     : null;
 
   // Gewicht und Preis der gewählten Revision direkt hier eintragen (✏).
   // Das Gewicht nur in der offenen Revision, sonst 🔒 mit dem Grund.
-  const btnEdit = (fn, title) => ` <button class="btn btn-ghost btn-sm" style="padding:0 5px;font-size:12px" onclick="${fn}(${item.id})" title="${esc(title)}">✏</button>`;
+  const btnEdit = (fn, title) => ` <button class="btn btn-ghost btn-xs" onclick="${fn}(${item.id})" title="${esc(title)}">✏</button>`;
   const weightLock = rev ? revWeightLock(item, rev) : _t('Keine Revision');
   const weightAfter = item.item_type === 'doc' ? ''
-    : weightLock ? ` <span title="${esc(weightLock)}" style="font-size:12px">🔒</span>`
+    : weightLock ? ` <span title="${esc(weightLock)}" class="fs-sm">🔒</span>`
     : btnEdit('openWeightModal', _t('Gewicht dieser Revision eintragen'));
   // Baugruppe: die Summe der Teilpreise steht im Preisdialog neben der Kalkulation —
   // ein Weg zum Preis. Weicht der Preis ab, führt der Hinweis dorthin.
   const bomPriceTotal = item.item_type === 'asm' ? bomPriceSum(rev?.bom) : 0;
   const bomPriceBtn = bomPriceTotal > 0 && Math.abs(bomPriceTotal - (priceVal ?? 0)) > 0.005
-    ? ` <button class="btn btn-ghost btn-sm" style="padding:0 6px;font-size:12px" onclick="openPriceModal(${item.id})" title="${_t('Preis mit der Kalkulation und der Summe der Teilpreise vergleichen')}">${_t('Teile {price}', { price: fmtCHF(bomPriceTotal) })}</button>`
+    ? ` <button class="btn btn-ghost btn-xs" onclick="openPriceModal(${item.id})" title="${_t('Preis mit der Kalkulation und der Summe der Teilpreise vergleichen')}">${_t('Teile {price}', { price: fmtCHF(bomPriceTotal) })}</button>`
     : '';
 
   // Letzte gespeicherte Kalkulation des Preises: Datum, Tooltip mit den Zahlen, Klick öffnet sie
@@ -992,7 +992,7 @@ function renderItemSheet(item, activeRevId) {
     const tip = [_t('Herstellkosten {price}/Stk bei {n} Stk', { price: fmtCHF(c.per_piece), n: fmtN(c.quantity || 1, 0) }),
       c.suggested_price != null ? _t('Vorschlag {price}', { price: fmtCHF(c.suggested_price) }) : '',
       c.price != null ? _t('Preis {price}', { price: fmtCHF(c.price) }) : '', c.user_name || ''].filter(Boolean).join(' · ');
-    return ` <button class="btn btn-ghost btn-sm" style="padding:0 6px;font-size:12px;color:var(--t3)" onclick="openPriceModal(${it.id})" title="${esc(tip)}">${
+    return ` <button class="btn btn-ghost c-t3 btn-xs" onclick="openPriceModal(${it.id})" title="${esc(tip)}">${
       _t('kalkuliert {date}', { date: fmtD(String(c.created_at).slice(0, 10)) })}</button>`;
   };
   // In Blöcken nach Thema. Erstellt nur mit Datum — mit Uhrzeit bräche die Zeile um
@@ -1013,7 +1013,7 @@ function renderItemSheet(item, activeRevId) {
       [_t('Entwicklungszeit'), _fmtHours(item.dev_hours)],
       // Nur mit Stundensatz (Person oder Standard); Stunden ohne Satz als Hinweis
       ...(item.dev_cost != null ? [[_t('Entwicklungskosten'), fmtCHF(item.dev_cost), false,
-        item.dev_hours_unpriced > 0 ? ` <span style="font-size:12px;color:var(--amber)" title="${_t('Für diese Stunden ist weder bei der Person noch als Standard ein Stundensatz hinterlegt')}">${_t('+ {time} ohne Satz', { time: _fmtHours(item.dev_hours_unpriced) })}</span>` : '']] : []),
+        item.dev_hours_unpriced > 0 ? ` <span class="fs-sm c-amber" title="${_t('Für diese Stunden ist weder bei der Person noch als Standard ein Stundensatz hinterlegt')}">${_t('+ {time} ohne Satz', { time: _fmtHours(item.dev_hours_unpriced) })}</span>` : '']] : []),
     ]],
   ]);
 
@@ -1040,7 +1040,7 @@ function renderItemSheet(item, activeRevId) {
     if (groups) {
       psBlock = `<div class="sep-label">${_t('Druckparameter')}</div>
         ${groups}
-        ${ps.notes ? `<div style="font-size:13px;color:var(--t3);margin-top:7px;white-space:pre-wrap">${esc(ps.notes)}</div>` : ''}`;
+        ${ps.notes ? `<div class="fs-md pre-wrap c-t3 mt-8">${esc(ps.notes)}</div>` : ''}`;
     }
   }
 
@@ -1057,13 +1057,13 @@ function renderItemSheet(item, activeRevId) {
     const positions = bom.length + std.length;
     const bw = rev?.bom_weight || {};
     const bomEdit = rev && !revLocked(rev)
-      ? `<button class="btn btn-ghost btn-sm" style="order:1;padding:0 6px;font-size:12px;text-transform:none;letter-spacing:0" onclick="document.querySelector('#dp-tabs .tab[data-pane=it-revs]')?.click()" title="${_t('Stückliste im Tab Revisionen bearbeiten')}">${_t('✏ Bearbeiten')}</button>`
+      ? `<button class="btn btn-ghost btn-xs normal-case" style="order:1" onclick="document.querySelector('#dp-tabs .tab[data-pane=it-revs]')?.click()" title="${_t('Stückliste im Tab Revisionen bearbeiten')}">${_t('✏ Bearbeiten')}</button>`
       : '';
     const bomLabel = `<div class="sep-label">${_t('Stückliste')}${positions
-      ? ` <span style="font-weight:400;color:var(--t3);text-transform:none;letter-spacing:0">${_t(positions === 1 ? '1 Position' : '{n} Positionen', { n: positions })}</span>` : ''}${bomEdit}</div>`;
+      ? ` <span class="fw-normal c-t3 normal-case">${_t(positions === 1 ? '1 Position' : '{n} Positionen', { n: positions })}</span>` : ''}${bomEdit}</div>`;
     if (positions) {
       bomBlock = `${bomLabel}
-        <div style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px">
+        <div class="bg-0 bd r-md mb-10">
           ${renderBomList(rev, item, true, { sheet: true })}
         </div>
         <div class="ps-grid">
@@ -1076,20 +1076,20 @@ function renderItemSheet(item, activeRevId) {
           const pinned = bom.filter(x => x.child_pinned_rev);
           const stale = pinned.filter(x => x.rev_outdated);
           if (!pinned.length) return '';
-          return `<div style="font-size:13px;color:var(--t3);margin-top:7px">
+          return `<div class="fs-md c-t3 mt-8">
             🔒 ${_t(pinned.length === 1 ? '1 Position auf eine feste Revision gesetzt' : '{n} Positionen auf eine feste Revision gesetzt', { n: pinned.length })}${
-              stale.length ? ` · <span style="color:var(--amber)">${_t('{n} davon nicht mehr aktuell', { n: stale.length })}</span>` : ''}
+              stale.length ? ` · <span class="c-amber">${_t('{n} davon nicht mehr aktuell', { n: stale.length })}</span>` : ''}
           </div>`;
         })()}
         ${priced.length < bom.length
-          ? `<div style="font-size:13px;color:var(--amber);margin-top:7px">⚠ ${_t('{n} von {total} eigenen Teilen ohne Preis — Summe unvollständig.', { n: bom.length - priced.length, total: bom.length })}</div>`
+          ? `<div class="fs-md c-amber mt-8">⚠ ${_t('{n} von {total} eigenen Teilen ohne Preis — Summe unvollständig.', { n: bom.length - priced.length, total: bom.length })}</div>`
           : ''}
         ${bw.missing
-          ? `<div style="font-size:13px;color:var(--amber);margin-top:7px">⚖ ${_t('{n} von {total} Positionen ohne Gewicht', { n: bw.missing, total: positions })} — ${bw.total_g != null ? _t('Gewicht unvollständig') : _t('kein Gewicht berechenbar')}.</div>`
+          ? `<div class="fs-md c-amber mt-8">⚖ ${_t('{n} von {total} Positionen ohne Gewicht', { n: bw.missing, total: positions })} — ${bw.total_g != null ? _t('Gewicht unvollständig') : _t('kein Gewicht berechenbar')}.</div>`
           : ''}`;
     } else {
       bomBlock = `${bomLabel}
-        <div style="font-size:13px;color:var(--t3)">${_t('Noch keine Positionen in rev{rev}.', { rev: rev?.rev ?? '—' })}</div>`;
+        <div class="fs-md c-t3">${_t('Noch keine Positionen in rev{rev}.', { rev: rev?.rev ?? '—' })}</div>`;
     }
   }
 
@@ -1098,13 +1098,13 @@ function renderItemSheet(item, activeRevId) {
   const inv = item.inventory || [];
   if (inv.length) {
     invBlock = `<div class="sep-label">${_t('Lagerbestand')}</div>
-      <div style="display:flex;flex-direction:column;gap:5px">
+      <div class="flex col gap-5">
         ${inv.map(l => {
           const low = l.min_qty != null && l.stock_qty != null && l.stock_qty <= l.min_qty;
           return `<div class="ds-row" style="padding:6px 10px;margin:0">
             <span class="ds-type ${low ? 'dt-PDF' : 'dt-GCODE'}">${low ? _t('KNAPP') : _t('LAGER')}</span>
             <div class="ds-info">
-              <div class="ds-name">${esc(l.name)}${l.sku ? ` <span style="color:var(--t3);font-family:var(--mono);font-size:11px">${esc(l.sku)}</span>` : ''}</div>
+              <div class="ds-name">${esc(l.name)}${l.sku ? ` <span class="fs-xs mono c-t3">${esc(l.sku)}</span>` : ''}</div>
               <div class="ds-meta">${fmtN(l.stock_qty || 0, 1)} ${esc(_unit(l.unit))}${
                 l.min_qty != null ? ` · ${_t('Min')} ${fmtN(l.min_qty, 1)}` : ''}${
                 l.unit_cost != null ? ` · ${fmtCHF(l.unit_cost)}/${esc(_unit(l.unit))}` : ''}</div>
@@ -1115,7 +1115,7 @@ function renderItemSheet(item, activeRevId) {
   }
 
   // -- Dateien pro Typ
-  let dsBlock = '<div style="font-size:13px;color:var(--t3)">' + _t('Noch keine Dateien angehängt.') + '</div>';
+  let dsBlock = '<div class="fs-md c-t3">' + _t('Noch keine Dateien angehängt.') + '</div>';
   if (allDs.length) {
     const groups = {};
     allDs.forEach(d => {
@@ -1124,15 +1124,15 @@ function renderItemSheet(item, activeRevId) {
       groups[k].n++;
       groups[k].bytes += d.file_size || 0;
     });
-    dsBlock = `<div style="display:flex;flex-wrap:wrap;gap:6px">
+    dsBlock = `<div class="flex wrap gap-6">
       ${Object.entries(groups).map(([label, g]) => `
-        <div class="ds-row" style="padding:5px 9px;margin:0;gap:7px">
+        <div class="ds-row gap-8" style="padding:5px 9px;margin:0">
           <span class="ds-type ${g.cls}">${esc(label)}</span>
-          <span style="font-family:var(--mono);font-size:13px;color:var(--t2)">${g.n}×</span>
-          <span style="font-family:var(--mono);font-size:13px;color:var(--t3)">${fmtSize(g.bytes)}</span>
+          <span class="fs-md mono c-t2">${g.n}×</span>
+          <span class="fs-md mono c-t3">${fmtSize(g.bytes)}</span>
         </div>`).join('')}
     </div>
-    <div style="font-size:13px;color:var(--t4);margin-top:7px">
+    <div class="fs-md c-t4 mt-8">
       ${_t(revCount === 1 ? '{n} Dateien über 1 Revision · {size} gesamt' : '{n} Dateien über {revs} Revisionen · {size} gesamt', { n: allDs.length, revs: revCount, size: fmtSize(dsBytes) })}
     </div>`;
   }
@@ -1140,7 +1140,7 @@ function renderItemSheet(item, activeRevId) {
   // -- Letzte Aenderung
   const lastLog = (item.changelog || [])[0];
   const logBlock = lastLog
-    ? `<div class="cl-row" style="padding:0;border:none">
+    ? `<div class="cl-row p-0" style="border:none">
         <div class="cl-dot"></div>
         <div class="cl-body">
           <div class="cl-action">${lastLog.rev != null ? `<span class="chip" style="margin-right:6px">rev${esc(lastLog.rev)}</span>` : ''}${esc(_histAction(lastLog.action))}</div>
@@ -1148,16 +1148,16 @@ function renderItemSheet(item, activeRevId) {
         </div>
         ${_clTime(lastLog)}
       </div>`
-    : '<div style="font-size:13px;color:var(--t3)">' + _t('Noch keine Einträge.') + '</div>';
+    : '<div class="fs-md c-t3">' + _t('Noch keine Einträge.') + '</div>';
 
   // -- Notizen (freies Feld am Item)
   const notesBlock = `<textarea class="ft" id="sheet-notes-${item.id}" rows="3"
       placeholder="${_t('Freie Notizen zu diesem Teil — Bezugsquellen, Erfahrungen, offene Punkte…')}"
       style="min-height:62px"
       onblur="saveItemNotes(${item.id}, this)">${esc(item.notes || '')}</textarea>
-    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--t4);margin-top:4px">
+    <div class="fs-xs c-t4 flex wrap jc-between gap-10 mt-4">
       <span>${_t('Wird beim Verlassen des Feldes gespeichert.')}</span>
-      ${itemHints(item).length ? '' : `<span style="color:var(--red);cursor:pointer;text-decoration:underline" onclick="openItemHintsModal(${item.id})">${_t('⚠ Hinweis hinzufügen')}</span>`}
+      ${itemHints(item).length ? '' : `<span class="c-red pointer" style="text-decoration:underline" onclick="openItemHintsModal(${item.id})">${_t('⚠ Hinweis hinzufügen')}</span>`}
     </div>`;
 
   // -- Kurzcode zum Aufdrucken: folgt der gewählten Revision
@@ -1169,7 +1169,7 @@ function renderItemSheet(item, activeRevId) {
       ${helpTip(_t('Im Slicer mit dem Textwerkzeug aufs Teil setzen — am besten vertieft auf der Unterseite, mindestens 3 mm hoch. Die Zahl nach dem Strich ist die Revision: Bei einer neuen Revision nur sie anpassen.'))}
     </div>` : item.phantom ? `<div class="print-code" title="${_t('Virtuelle Baugruppe — ordnet nur die Stückliste, wird nicht gefertigt oder geliefert, kein Kurzcode')}">
       <span class="print-code-label">${_t('Kurzcode')}</span>
-      <span style="font-size:13px;color:var(--t3)">${_t('keiner — virtuelle Baugruppe')}</span>
+      <span class="fs-md c-t3">${_t('keiner — virtuelle Baugruppe')}</span>
     </div>` : '';
 
   // -- Slicer und 3D-Vorschau der gewählten Revision; ohne Datei nichts davon
@@ -1186,10 +1186,10 @@ function renderItemSheet(item, activeRevId) {
     : '';
 
   // Offene Änderungsanträge zu diesem Teil
-  const ecrBanner = (item.ecrs || []).length ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;padding:8px 11px;margin-bottom:12px;background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:var(--r-sm)">
-      <span style="color:var(--amber);font-weight:600">${_t('🛠 In Änderung')}</span>
-      ${item.ecrs.map(e => `<span style="cursor:pointer;display:inline-flex;align-items:center;gap:6px" onclick="gotoView('ecr').then(() => openEcrDetail(${e.id}))">
-        <span style="font-family:var(--mono);color:var(--blue)">${esc(e.number)}</span>${esc(e.title)} ${ecrBadge(e.status)}</span>`).join('')}
+  const ecrBanner = (item.ecrs || []).length ? `<div class="fs-md r-sm flex wrap items-c gap-8 mb-12" style="padding:8px 11px;background:var(--amber-soft);border:1px solid var(--amber-line)">
+      <span class="fw-semi c-amber">${_t('🛠 In Änderung')}</span>
+      ${item.ecrs.map(e => `<span class="inline-flex items-c pointer gap-6" onclick="gotoView('ecr').then(() => openEcrDetail(${e.id}))">
+        <span class="mono c-blue">${esc(e.number)}</span>${esc(e.title)} ${ecrBadge(e.status)}</span>`).join('')}
     </div>` : '';
 
   // Eigenschaften der Klassifizierung (Einstellungen → Klassifizierungen)
@@ -1203,13 +1203,13 @@ function renderItemSheet(item, activeRevId) {
   return `<div id="it-sheet">
     ${ecrBanner}
     ${_releaseMissingBox(item.revisions?.[0])}
-    <div style="display:flex;align-items:flex-start;gap:14px;margin-bottom:14px;flex-wrap:wrap">
-      <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:8px">
-        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+    <div class="flex wrap items-s mb-14" style="gap:14px">
+      <div class="flex col grow gap-8" style="min-width:200px">
+        <div class="flex wrap items-c gap-8">
           ${codeBlock}
           ${revBadge}
           ${coBadge}
-          ${checkout ? `<span style="font-size:13px;color:var(--t3)">${esc(checkout.folder || '')}</span>` : ''}
+          ${checkout ? `<span class="fs-md c-t3">${esc(checkout.folder || '')}</span>` : ''}
         </div>
         <div class="btn-row">
           ${slicerBtn}
@@ -1217,7 +1217,7 @@ function renderItemSheet(item, activeRevId) {
           <button class="btn btn-ghost btn-sm" onclick="openDocTemplateModal(${item.id})" title="${_t(item.item_type === 'asm' ? 'Datenblatt, Stückliste oder Prüfprotokoll' : 'Datenblatt oder Prüfprotokoll')}">${_t('&#128196; Als PDF…')}</button>
         </div>
       </div>
-      ${qr ? `<div onclick="showItemQr()" title="${_t('QR-Code vergrössern')}" style="flex-shrink:0;background:#f4f6f8;padding:3px;border-radius:var(--r-sm);line-height:0;cursor:zoom-in">${qr}</div>` : ''}
+      ${qr ? `<div onclick="showItemQr()" title="${_t('QR-Code vergrössern')}" class="r-sm shrink-0" style="background:#f4f6f8;padding:3px;line-height:0;cursor:zoom-in">${qr}</div>` : ''}
     </div>
 
     ${stlBlock}
@@ -1276,15 +1276,13 @@ async function saveItemNotes(itemId, el) {
 // Eine Zeile in den Revisions-Auswahldialogen (Stückliste, Produktion)
 function _revPickRow(sel, label, sub, onclick, extra = '') {
   return `
-    <div onclick="${onclick}" style="display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;
-      border:1px solid ${sel ? 'var(--blue)' : 'var(--line)'};border-radius:var(--r-sm);
-      background:${sel ? 'var(--blue-glow)' : 'var(--bg2)'};margin-bottom:6px"
+    <div onclick="${onclick}" class="flex items-c gap-10 pointer r-sm mb-6" style="padding:9px 12px;border:1px solid ${sel ? 'var(--blue)' : 'var(--line)'};background:${sel ? 'var(--blue-glow)' : 'var(--bg2)'}"
       onmouseover="if(!${sel})this.style.background='var(--bg3)'"
       onmouseout="if(!${sel})this.style.background='var(--bg2)'">
-      <span style="width:14px;flex-shrink:0;color:var(--blue)">${sel ? '●' : '○'}</span>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:500;color:var(--t1)">${label}</div>
-        <div style="font-size:12px;color:var(--t3);margin-top:1px">${sub}</div>
+      <span class="c-blue shrink-0" style="width:14px">${sel ? '●' : '○'}</span>
+      <div class="grow min-w-0">
+        <div class="fs-md fw-medium c-t1">${label}</div>
+        <div class="fs-sm c-t3 mt-2">${sub}</div>
       </div>
       ${extra}
     </div>`;
@@ -1294,8 +1292,8 @@ function _revPickList(revs, selectedId, activeId, onclickFor) {
   return revs.map(r => _revPickRow(selectedId === r.id, `rev${esc(r.rev)}`,
     esc(r.description || '—') + (r.released_at ? ' · ' + _t('freigegeben {date}', { date: fmtDate(r.released_at) }) : ''),
     onclickFor(r),
-    `<span class="status st-${r.status}" style="flex-shrink:0;font-size:11px" title="${esc(PLM_ST_LABEL[r.status] || '')}">${r.status}</span>`
-    + (r.id === activeId ? '<span class="chip" style="flex-shrink:0;margin-left:5px">' + _t('aktuell') + '</span>' : ''))).join('');
+    `<span class="status st-${r.status} fs-xs shrink-0" title="${esc(PLM_ST_LABEL[r.status] || '')}">${r.status}</span>`
+    + (r.id === activeId ? '<span class="chip shrink-0" style="margin-left:5px">' + _t('aktuell') + '</span>' : ''))).join('');
 }
 
 async function openBomRevPicker(bomId, childItemId, parentItemId, parentRevId) {
@@ -1317,19 +1315,19 @@ async function openBomRevPicker(bomId, childItemId, parentItemId, parentRevId) {
     ? _t('Aktuell: rev{rev} — neue Revisionen werden automatisch übernommen', { rev: revs.find(r => r.id === activeId)?.rev ?? '—' })
     : _t('Neue Revisionen werden automatisch übernommen');
 
-  _showDynModal(`<div class="modal" style="max-width:520px">
+  _showDynModal(`<div class="modal modal-md">
     <div class="modal-head">
-      <div class="modal-title" style="display:flex;align-items:center;gap:8px;min-width:0">
+      <div class="modal-title flex items-c min-w-0 gap-8">
         <span>${_t('Revision in der Stückliste')}</span>
-        <span style="font-family:var(--mono);font-size:13px;color:var(--t3);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(child.item_number)}</span>
+        <span class="ellipsis fs-md mono fw-normal c-t3">${esc(child.item_number)}</span>
       </div>
     </div>
     <div class="modal-body">
-      <div style="font-size:13px;color:var(--t3);margin-bottom:12px">
+      <div class="fs-md c-t3 mb-12">
         ${esc(child.name)}
       </div>
       ${row(!pinnedId, _t('Automatisch'), autoSub, `_setBomRev(${bomId},null,${parentItemId})`,
-        '<span class="chip" style="flex-shrink:0">' + _t('Standard') + '</span>')}
+        '<span class="chip shrink-0">' + _t('Standard') + '</span>')}
       <div class="sep-label">${_t('Fest auf Revision')}</div>
       ${_revPickList(revs, pinnedId, activeId, r => `_setBomRev(${bomId},${r.id},${parentItemId})`)}
     </div>
@@ -1355,24 +1353,24 @@ async function _setBomRev(bomId, revId, parentItemId) {
 function renderVariantsSection(item) {
   const variants = item.variants || [];
   const chips = variants.map(v =>
-    `<div style="display:inline-flex;align-items:center;gap:5px;background:var(--bg3);border:1px solid var(--line2);border-radius:var(--r-sm);padding:3px 8px;cursor:pointer"
+    `<div class="bg-3 bd-2 r-sm inline-flex items-c pointer gap-5" style="padding:3px 8px"
        onclick="openItemDetail(${v.id})">
       ${_itemChip(v.item_type, 14)}
-      <span style="font-family:var(--mono);font-size:13px;color:var(--blue)">${esc(v.item_number)}</span>
-      <span style="font-size:13px;color:var(--t2)">${esc(v.name)}</span>
+      <span class="fs-md mono c-blue">${esc(v.item_number)}</span>
+      <span class="fs-md c-t2">${esc(v.name)}</span>
       <button onclick="event.stopPropagation();unlinkVariant(${item.id})" title="${_t('Aus Variantengruppe entfernen')}"
-        style="background:none;border:none;cursor:pointer;color:var(--t4);font-size:13px;padding:0 0 0 4px;line-height:1" hidden>✕</button>
+        class="fs-md c-t4 pointer" style="background:none;border:none;padding:0 0 0 4px;line-height:1" hidden>✕</button>
     </div>`).join('');
 
-  return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-      <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--t4)">${_t('Varianten')}</span>
-      <button class="btn btn-ghost btn-sm" style="font-size:13px;padding:1px 7px" onclick="openLinkVariantModal(${item.id})">${_t('+ Verknüpfen')}</button>
-      <button class="btn btn-ghost btn-sm" style="font-size:13px;padding:1px 7px" onclick="openItemCopyModal()" title="${_t('Als Kopie oder Variante anlegen — mit Stückliste, Druckparametern und auf Wunsch den Dateien')}">${_t('⧉ Kopieren')}</button>
-      ${item.variant_group_id ? `<button class="btn btn-ghost btn-sm" style="font-size:13px;padding:1px 7px;color:var(--red)" onclick="unlinkVariant(${item.id})">${_t('Aus Gruppe entfernen')}</button>` : ''}
+  return `<div class="bd-t" style="margin-top:14px;padding-top:12px">
+    <div class="flex items-c gap-8 mb-8">
+      <span class="caps">${_t('Varianten')}</span>
+      <button class="btn btn-ghost btn-xs" onclick="openLinkVariantModal(${item.id})">${_t('+ Verknüpfen')}</button>
+      <button class="btn btn-ghost btn-xs" onclick="openItemCopyModal()" title="${_t('Als Kopie oder Variante anlegen — mit Stückliste, Druckparametern und auf Wunsch den Dateien')}">${_t('⧉ Kopieren')}</button>
+      ${item.variant_group_id ? `<button class="btn btn-ghost c-red btn-xs" onclick="unlinkVariant(${item.id})">${_t('Aus Gruppe entfernen')}</button>` : ''}
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px">
-      ${chips || '<span style="font-size:13px;color:var(--t4)">' + _t('Keine Varianten verknüpft') + '</span>'}
+    <div class="flex wrap gap-6">
+      ${chips || '<span class="fs-md c-t4">' + _t('Keine Varianten verknüpft') + '</span>'}
     </div>
   </div>`;
 }
@@ -1574,29 +1572,29 @@ function _bomRevBadge(b, locked, itemId, parentRevId) {
         : _t('Fest auf rev{rev}. Klicken zum Ändern.', { rev: eff.rev }))
     : _t('Folgt automatisch der aktuellen Revision ({newest}). Klicken zum Fixieren.', { newest });
 
-  const inner = `<span class="status st-${eff.status}" style="flex-shrink:0;font-size:11px">`
+  const inner = `<span class="status st-${eff.status} fs-xs shrink-0">`
     + `${pinned ? '🔒 ' : ''}rev${eff.rev}</span>`
-    + (outdated ? `<span style="font-size:10px;font-family:var(--mono);color:var(--amber);flex-shrink:0">↑${newest}</span>` : '');
+    + (outdated ? `<span class="fs-2xs mono c-amber shrink-0">↑${newest}</span>` : '');
 
-  if (locked) return `<span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0" title="${esc(title)}">${inner}</span>`;
-  return `<span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;cursor:pointer"
+  if (locked) return `<span class="inline-flex items-c shrink-0 gap-4" title="${esc(title)}">${inner}</span>`;
+  return `<span class="inline-flex items-c shrink-0 pointer gap-4"
     title="${esc(title)}" onclick="event.stopPropagation();openBomRevPicker(${b.id},${b.child_item_id},${itemId},${parentRevId})">${inner}</span>`;
 }
 
 // Stückgewicht einer Position — fehlt es, zählt die Position nicht ins Baugruppengewicht
 const _bomWeightTag = b => b.weight_g != null
-  ? `<span style="font-size:11px;font-family:var(--mono);color:var(--t4);flex-shrink:0" title="${_t('Gewicht pro Stück')}">⚖ ${fmtN(b.weight_g, 1)} g</span>`
-  : `<span style="font-size:11px;color:var(--t4);flex-shrink:0;opacity:.6" title="${_t('Kein Gewicht — zählt nicht ins Baugruppengewicht')}">⚖ —</span>`;
+  ? `<span class="fs-xs mono c-t4 shrink-0" title="${_t('Gewicht pro Stück')}">⚖ ${fmtN(b.weight_g, 1)} g</span>`
+  : `<span class="fs-xs c-t4 shrink-0 dim" title="${_t('Kein Gewicht — zählt nicht ins Baugruppengewicht')}">⚖ —</span>`;
 
 // Menge einer Position: gesperrt als Text, sonst als ganzzahliges Feld
 function _bomQtyHtml(b, locked, onchange) {
   if (locked) return `<span class="bom-qty">${b.quantity} ${_unit(b.unit)}</span>`;
-  return `<span class="bom-qty" style="display:flex;align-items:center;gap:4px">
+  return `<span class="bom-qty flex items-c gap-4">
       <input type="number" value="${Math.round(b.quantity)}" min="1" step="1"
-        style="width:52px;font-size:13px;font-family:var(--mono);text-align:right;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:2px 4px;color:var(--t1)"
+        class="mono ta-r fi-sm" style="width:52px"
         onkeydown="if(event.key==='.'||event.key===','||event.key==='-')event.preventDefault()"
         onchange="${onchange}" onclick="event.stopPropagation()">
-      <span style="font-size:13px;color:var(--t3)">${_unit(b.unit)}</span>
+      <span class="fs-md c-t3">${_unit(b.unit)}</span>
     </span>`;
 }
 
@@ -1606,7 +1604,7 @@ function renderBomList(rev, item, locked, { sheet = false } = {}) {
   const plmRows = (rev.bom||[]).map(b => ({ ...b, _std: false })).sort((a,b) => (a.position||999)-(b.position||999));
   const stdRows = (rev.bom_std||[]).map(b => ({ ...b, _std: true }));
   if (!plmRows.length && !stdRows.length)
-    return '<div style="padding:12px;color:var(--t3);font-size:13px;text-align:center">' + _t('Noch keine Positionen') + '</div>';
+    return '<div class="fs-md ta-c c-t3" style="padding:12px">' + _t('Noch keine Positionen') + '</div>';
 
   const totalDevHours = plmRows.reduce((s, b) => s + (b.dev_hours || 0), 0);
   // Kosten je Position zum Satz der Person, die die Zeit erfasst hat (Server)
@@ -1617,13 +1615,13 @@ function renderBomList(rev, item, locked, { sheet = false } = {}) {
     <div class="bom-row${locked ? '' : ' bom-draggable'}" data-bom-id="${b.id}" data-rev-id="${rev.id}"${_thumbAttr(b.thumb_id)}
       ${sheet ? `style="cursor:pointer" onclick="gotoPlmItem(${b.child_item_id})" title="${esc(_t('{number} öffnen', { number: b.item_number }))}"` : ''}
       ${locked ? '' : 'draggable="true" ondragstart="_bomDragStart(event)" ondragover="_bomDragOver(event)" ondrop="_bomDrop(event,'+rev.id+')" ondragend="_bomDragEnd()"'}>
-      ${locked ? '' : '<span style="color:var(--t4);cursor:grab;padding:0 4px;font-size:13px;flex-shrink:0">⠿</span>'}
-      <span style="color:var(--t4);font-size:12px;width:20px;text-align:right;flex-shrink:0">${idx+1}</span>
+      ${locked ? '' : '<span class="fs-md c-t4 shrink-0 tag grab">⠿</span>'}
+      <span class="fs-sm ta-r c-t4 shrink-0" style="width:20px">${idx+1}</span>
       <span>${_itemChip(b.item_type,16)}</span>
       <span class="bom-num">${esc(b.item_number)}</span>${_phantomTag(b)}
-      <span style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.name)}</span>
+      <span class="ellipsis fs-md grow">${esc(b.name)}</span>
       ${_bomRevBadge(b, locked, item.id, rev.id)}
-      ${(b.dev_hours||0) > 0 ? `<span style="font-size:11px;font-family:var(--mono);color:var(--amber);flex-shrink:0" title="${_t('Entwicklungszeit')}">⏱ ${fmtN(b.dev_hours,2)} h</span>` : ''}
+      ${(b.dev_hours||0) > 0 ? `<span class="fs-xs mono c-amber shrink-0" title="${_t('Entwicklungszeit')}">⏱ ${fmtN(b.dev_hours,2)} h</span>` : ''}
       ${_bomWeightTag(b)}
       ${_bomQtyHtml(b, locked, `saveBomQty(${b.id},'${rev.id}',this.value,'${b.unit||'pcs'}',${item.id})`)}
       ${locked ? '' : `<button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delBom(${b.id},${item.id},${rev.id})">✕</button>`}
@@ -1631,16 +1629,16 @@ function renderBomList(rev, item, locked, { sheet = false } = {}) {
 
   const stdRows2 = stdRows.slice().sort((a,b) => (a.position||999)-(b.position||999));
   const stdHtml = stdRows2.length ? `
-    <div style="padding:5px 10px 3px;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--t4);border-top:1px solid var(--line)">${_t('Normteile')}</div>
+    <div class="caps bd-t" style="padding:5px 10px 3px">${_t('Normteile')}</div>
     <div${sheet ? '' : ` id="bom-std-list-${rev.id}"`}>
     ${stdRows2.map((b, idx) => `
     <div class="bom-row${locked ? '' : ' bom-draggable bom-std-draggable'}" data-bom-std-id="${b.id}" data-rev-id="${rev.id}"
       ${locked ? '' : `draggable="true" ondragstart="_bomStdDragStart(event)" ondragover="_bomDragOver(event)" ondrop="_bomStdDrop(event,${rev.id})" ondragend="_bomDragEnd()"`}>
-      ${locked ? '' : '<span style="color:var(--t4);cursor:grab;padding:0 4px;font-size:13px;flex-shrink:0">⠿</span>'}
-      <span style="color:var(--t4);font-size:12px;width:20px;text-align:right;flex-shrink:0">${plmRows.length + idx + 1}</span>
-      <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:3px;font-size:10px;font-weight:700;background:rgba(157,180,255,.15);color:var(--blue);flex-shrink:0">N</span>
-      <span class="bom-num" style="color:var(--t2)">${esc(b.designation)}</span>
-      <span style="flex:1;font-size:13px;color:var(--t3)">${b.material ? esc(b.material) : ''}</span>
+      ${locked ? '' : '<span class="fs-md c-t4 shrink-0 tag grab">⠿</span>'}
+      <span class="fs-sm ta-r c-t4 shrink-0" style="width:20px">${plmRows.length + idx + 1}</span>
+      <span class="fs-2xs fw-bold c-blue inline-flex items-c shrink-0 jc-center r-xs" style="width:16px;height:16px;background:var(--blue-glow)">N</span>
+      <span class="bom-num c-t2">${esc(b.designation)}</span>
+      <span class="fs-md c-t3 grow">${b.material ? esc(b.material) : ''}</span>
       ${_bomWeightTag(b)}
       ${_bomQtyHtml(b, locked, `saveBomStdQty(${b.id},this.value,'${b.unit||'pcs'}')`)}
       ${locked ? '' : `<button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delBomStd(${b.id},${item.id},${rev.id})">✕</button>`}
@@ -1649,11 +1647,11 @@ function renderBomList(rev, item, locked, { sheet = false } = {}) {
 
   const devSummary = totalDevHours > 0 && !sheet ? (() => {
     const cost = totalDevCost;
-    return `<div style="padding:7px 12px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;font-size:13px;background:rgba(245,192,97,.05)">
-      <span style="color:var(--amber)">⏱</span>
-      <span style="color:var(--t3)">${_t('Entwicklungszeit Total:')}</span>
-      <span style="font-family:var(--mono);font-weight:600;color:var(--amber)">${fmtN(totalDevHours,2)} h</span>
-      ${cost !== null ? `<span style="color:var(--t4)">·</span><span style="font-family:var(--mono);color:var(--t2)">${fmtCHF(cost)}</span>` : ''}
+    return `<div class="fs-md bd-t flex items-c gap-10" style="padding:7px 12px;background:var(--amber-tint)">
+      <span class="c-amber">⏱</span>
+      <span class="c-t3">${_t('Entwicklungszeit Total:')}</span>
+      <span class="mono fw-semi c-amber">${fmtN(totalDevHours,2)} h</span>
+      ${cost !== null ? `<span class="c-t4">·</span><span class="mono c-t2">${fmtCHF(cost)}</span>` : ''}
     </div>`;
   })() : '';
 
@@ -1738,14 +1736,14 @@ function renderRevDetail(rev, item) {
   const locked = revLocked(rev);
   const lockLabel = released ? _t('Gesperrt ({status})', { status: rev.status }) : rev.status === 'REV' ? _t('Gesperrt (in Review)') : _t('Gesperrt (geliefert)');
   const deliveredBox = delivered.length ? `
-    <div style="display:flex;gap:10px;align-items:flex-start;padding:9px 11px;margin-bottom:10px;background:var(--teal-soft);border:1px solid var(--teal-line);border-radius:var(--r-sm);font-size:13px">
-      <span style="font-size:15px;line-height:1.2">🚚</span>
-      <div style="min-width:0">
-        <div style="color:var(--t1);font-weight:600">${_t('Geliefert — rev{rev} ist fixiert', { rev: esc(rev.rev) })}</div>
-        <div style="color:var(--t2);margin-top:2px;line-height:1.55">
-          ${delivered.map(d => `<span style="font-family:var(--mono);color:var(--blue);cursor:pointer" onclick="gotoView('deliveries');openDeliveryDetail(${d.id})">${esc(d.number)}</span>${d.customer_name ? ' · ' + esc(d.customer_name) : ''}${d.delivery_date ? ' · ' + fmtD(d.delivery_date) : ''}`).join('<br>')}
+    <div class="fs-md r-sm flex items-s gap-10 mb-10" style="padding:9px 11px;background:var(--teal-soft);border:1px solid var(--teal-line)">
+      <span class="fs-base" style="line-height:1.2">🚚</span>
+      <div class="min-w-0">
+        <div class="fw-semi c-t1">${_t('Geliefert — rev{rev} ist fixiert', { rev: esc(rev.rev) })}</div>
+        <div class="c-t2 mt-2 lh-relaxed">
+          ${delivered.map(d => `<span class="mono c-blue pointer" onclick="gotoView('deliveries');openDeliveryDetail(${d.id})">${esc(d.number)}</span>${d.customer_name ? ' · ' + esc(d.customer_name) : ''}${d.delivery_date ? ' · ' + fmtD(d.delivery_date) : ''}`).join('<br>')}
         </div>
-        <div style="color:var(--t3);margin-top:4px">${_t('Dateien, Stückliste und Druckparameter bleiben so, wie sie geliefert wurden. Änderungen gehen in eine neue Revision.')}</div>
+        <div class="c-t3 mt-4">${_t('Dateien, Stückliste und Druckparameter bleiben so, wie sie geliefert wurden. Änderungen gehen in eine neue Revision.')}</div>
       </div>
     </div>` : '';
   // Im einfachen Workflow (Einstellungen → Klassifizierungen) gibt es keine Freigabe:
@@ -1783,35 +1781,35 @@ function renderRevDetail(rev, item) {
   const wfBtns = actions.map(b => b.s === '_NEWREV'
     ? `<button class="btn btn-sm ${b.cls}" onclick="createNextRevision(${item.id})">${b.label}</button>`
     : b.s === 'REL' && ownReview
-      ? `<span title="${_t('Du hast die Revision eingereicht — freigeben muss eine zweite Person')}" style="display:inline-flex"><button class="btn btn-sm ${b.cls}" disabled>${b.label}</button></span>`
+      ? `<span title="${_t('Du hast die Revision eingereicht — freigeben muss eine zweite Person')}" class="inline-flex"><button class="btn btn-sm ${b.cls}" disabled>${b.label}</button></span>`
     : b.s === 'REL' && missing.length
-      ? `<span title="Für die Freigabe fehlt: ${esc(missing.join(', '))}" style="display:inline-flex"><button class="btn btn-sm ${b.cls}" disabled>${b.label}</button></span>`
+      ? `<span title="Für die Freigabe fehlt: ${esc(missing.join(', '))}" class="inline-flex"><button class="btn btn-sm ${b.cls}" disabled>${b.label}</button></span>`
     : (['REL', 'OBS'].includes(b.s) && !canRelease()
-      ? `<span title="${_t('Freigeben dürfen nur Superuser und Admins')}" style="display:inline-flex"><button class="btn btn-sm ${b.cls}" disabled>${b.label}</button></span>`
+      ? `<span title="${_t('Freigeben dürfen nur Superuser und Admins')}" class="inline-flex"><button class="btn btn-sm ${b.cls}" disabled>${b.label}</button></span>`
       : `<button class="btn btn-sm ${b.cls}" onclick="openStatusModal(${rev.id},'${b.s}')">${b.label}</button>`)).join('');
 
   return `
     <!-- Rev info -->
     ${deliveredBox}
     <div class="sep-label">${_t('rev{rev} – Details', { rev: rev.rev })}</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;font-size:13px">
-      <div><div class="ps-label">Status</div><span class="status st-${rev.status}" title="${esc(PLM_ST_LABEL[rev.status] || '')}">${rev.status}</span> <span style="color:var(--t3)">${esc(PLM_ST_LABEL[rev.status] || '')}</span></div>
+    <div class="fs-md grid gap-8 mb-10" style="grid-template-columns:1fr 1fr">
+      <div><div class="ps-label">Status</div><span class="status st-${rev.status}" title="${esc(PLM_ST_LABEL[rev.status] || '')}">${rev.status}</span> <span class="c-t3">${esc(PLM_ST_LABEL[rev.status] || '')}</span></div>
       <div><div class="ps-label">${_t('Erstellt')}</div>${fmtDate(rev.created_at)}</div>
       ${rev.released_at ? `<div><div class="ps-label">${_t('Freigegeben')}</div>${fmtDate(rev.released_at)}</div>` : ''}
       ${rev.released_by ? `<div><div class="ps-label">${_t('Freigegeben von')}</div>${esc(rev.released_by)}</div>` : ''}
       ${rev.submitted_by?.name ? `<div><div class="ps-label">${_t('In Review gesetzt von')}</div>${esc(rev.submitted_by.name)}</div>` : ''}
-      ${rev.description ? `<div style="grid-column:span 2"><div class="ps-label">${_t('Beschreibung')}</div>${esc(rev.description)}</div>` : ''}
-      ${rev.eco_reason ? `<div style="grid-column:span 2"><div class="ps-label">${_t('ECO-Grund')}</div><span style="color:var(--purple)">${esc(rev.eco_reason)}</span></div>` : ''}
+      ${rev.description ? `<div class="span-2"><div class="ps-label">${_t('Beschreibung')}</div>${esc(rev.description)}</div>` : ''}
+      ${rev.eco_reason ? `<div class="span-2"><div class="ps-label">${_t('ECO-Grund')}</div><span class="c-purple">${esc(rev.eco_reason)}</span></div>` : ''}
     </div>
     ${_releaseMissingBox(rev)}
 
     ${isASM ? `
     <!-- BOM -->
     <div class="sep-label">${_t('Stückliste (BOM)')}</div>
-    <div id="bom-list-${rev.id}" style="background:var(--bg0);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px">
+    <div id="bom-list-${rev.id}" class="bg-0 bd r-md mb-10">
       ${renderBomList(rev, item, locked)}
     </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+    <div class="flex wrap gap-6 mb-8">
       <button class="btn btn-ghost btn-sm" onclick="printBom(${item.id},${rev.id})">${_t('🖨 Drucken')}</button>
       ${locked ? '' : `
         <button class="btn btn-ghost btn-sm" onclick="openBomModal(${rev.id},${item.project_id})">${_t('+ Position hinzufügen')}</button>
@@ -1823,8 +1821,8 @@ function renderRevDetail(rev, item) {
     ${_stlPreview(rev.id, _stlFiles(rev, item))}
 
     <!-- Dateien -->
-    <div class="sep-label" style="margin-top:12px">Dateien
-      ${locked ? '<span style="font-size:13px;color:var(--t3);margin-left:auto;font-family:var(--mono)">&#128274; '+lockLabel+'</span>'
+    <div class="sep-label mt-12">Dateien
+      ${locked ? '<span class="fs-md mono c-t3 ml-auto">&#128274; '+lockLabel+'</span>'
                : '<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="openUploadModal('+rev.id+',\''+item.item_number+'\',\''+rev.rev+'\')">' + _t('+ Datei') + '</button>'}
     </div>
     <div id="ds-list-${rev.id}">
@@ -1833,19 +1831,19 @@ function renderRevDetail(rev, item) {
 
 
     <!-- Workflow -->
-    <div class="wf-strip" style="margin-top:16px">
+    <div class="wf-strip mt-16">
       <div class="wf-label">${simple ? _t('Revisionen') : _t('Freigabe-Workflow')}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        ${wfBtns || '<span style="color:var(--t3);font-size:13px">' + _t('Keine weiteren Aktionen möglich') + '</span>'}
+      <div class="flex wrap gap-6">
+        ${wfBtns || '<span class="fs-md c-t3">' + _t('Keine weiteren Aktionen möglich') + '</span>'}
       </div>
     </div>
 
-    <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+    <div class="bd-t flex wrap items-c gap-6 mt-12" style="padding-top:12px">
       ${itemIsEditable(item) && !item.delivered
         ? `<button class="btn btn-red btn-sm" onclick="deleteItem(${item.id})">${_t('🗑 Item löschen')}</button>`
-        : `<span style="font-size:13px;color:var(--t3);font-family:var(--mono)">🔒 ${_t('Item löschen nur unter Einstellungen → Datensätze löschen')}${item.delivered ? ' ' + _t('(geliefert)') : ''}</span>`}
+        : `<span class="fs-md mono c-t3">🔒 ${_t('Item löschen nur unter Einstellungen → Datensätze löschen')}${item.delivered ? ' ' + _t('(geliefert)') : ''}</span>`}
       ${rev.status === 'DFT' && !delivered.length
-        ? `<button class="btn btn-ghost btn-sm" style="color:var(--red);border-color:var(--red)" onclick="deleteRevision(${rev.id},${item.id})">${_t('Revision löschen')}</button>`
+        ? `<button class="btn btn-ghost btn-sm c-red" style="border-color:var(--red)" onclick="deleteRevision(${rev.id},${item.id})">${_t('Revision löschen')}</button>`
         : ''}
     </div>`;
 }
@@ -1871,11 +1869,11 @@ function _cleanDsName(name) {
 }
 
 function renderDatasets(datasets, revId, locked) {
-  if (!datasets.length) return `<div style="color:var(--t3);font-size:13px">${_t('Noch keine Dateien angehängt.')}</div>`;
+  if (!datasets.length) return `<div class="fs-md c-t3">${_t('Noch keine Dateien angehängt.')}</div>`;
   const groups = {};
   datasets.forEach(d => { (groups[d.ds_type] = groups[d.ds_type]||[]).push(d); });
   return Object.entries(groups).map(([type, files]) =>
-    `<div style="margin-bottom:4px">
+    `<div class="mb-4">
       ${files.map(f => `
         <div class="ds-row">
           <span class="ds-type ${dtClass(f.original_name, type)}">${fileLabel(f.original_name, type)}</span>
