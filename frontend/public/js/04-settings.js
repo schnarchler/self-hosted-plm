@@ -198,6 +198,13 @@ async function renderSettings(page) {
           ${fi('default_payment_terms',_t('Zahlungsbedingungen'),s.default_payment_terms,_t('30 Tage netto'))}
           ${fi('hourly_rate',_t('Standard-Stundensatz (CHF/h)'),s.hourly_rate,'z.B. 120','number')}
         </div>`)
+      + _stCard(_t('Kalkulation'), _t('Für den Preisvorschlag im Angebot: Herstellkosten + Aufschlag, aufgerundet. Die Arbeit kostet den Stundensatz des Ansprechpartners (unter Benutzer), sonst den Standard-Stundensatz. Der Aufschlag deckt Gemeinkosten und Gewinn.'),
+        `<div class="form-row cols2" style="margin-bottom:0">
+          ${fi('calc_markup_pct',_t('Aufschlag (%)'),s.calc_markup_pct,'z.B. 50','number')}
+          ${fi('calc_scrap_pct',_t('Ausschuss / Fehldrucke (%)'),s.calc_scrap_pct,'z.B. 5','number')}
+          ${fi('calc_round_to',_t('Aufrunden auf (CHF)'),s.calc_round_to,'0.05','number')}
+          ${fi('calc_min_margin_pct',_t('Mindestmarge (%) — darunter gelb'),s.calc_min_margin_pct,'15','number')}
+        </div>`)
       + _stCard(_t('Sprache der Belege'), _t('Für alle Belege und Etiketten, unabhängig von der Sprache der Oberfläche.'),
         `<select class="fs" id="st-doc_lang" style="max-width:240px">${Object.entries(LANGS).map(([code, name]) =>
           `<option value="${code}"${_docLang() === code ? ' selected' : ''}>${name}</option>`).join('')}</select>`)
@@ -731,7 +738,7 @@ async function saveSettings() {
     'company_country','company_phone','company_email','company_website',
     'bank_name','bank_iban','bank_bic',
     'default_tax_rate','quote_validity_days','default_payment_terms',
-    'hourly_rate',
+    'hourly_rate', 'calc_markup_pct', 'calc_scrap_pct', 'calc_round_to', 'calc_min_margin_pct',
     'invoice_footer','quote_footer','order_footer','receipt_footer','receipt_line_width','doc_lang'];   // Checkout-Pfad: eigener Knopf
   const checkboxKeys = ['receipt_show_datetime','receipt_show_customer','receipt_show_item_number','receipt_show_notes','receipt_production_prices','label_show_qr'];
   const body = {};

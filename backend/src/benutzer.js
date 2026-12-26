@@ -121,7 +121,7 @@ function checkPinLimited(userId, pin, stored, wrongMsg) {
 // Diese Anfragen ändern nichts an den Daten
 const NO_CHANGE = [/^(POST|DELETE) \/api\/session$/, /^POST \/api\/shutdown$/, /^POST \/api\/parse-(3mf|step-bom)$/,
   /^POST \/api\/print-(receipt|receipt-delivery|receipt-order|label)$/, /^POST \/api\/launch-cad$/, /^POST \/api\/checkout\/open$/,
-  /^POST \/api\/datasets\/\d+\/open-in-slicer$/];
+  /^POST \/api\/datasets\/\d+\/open-in-slicer$/, /^POST \/api\/calc\/preview$/];
 // Einstellungen, die jede Person für sich ändern darf
 const PERSONAL_SETTINGS = ['font_scale', 'theme', 'ui_lang', 'sort_projects', 'sort_items', 'sort_parts', 'project_view',
   'customer_view', 'supplier_view', 'purchasing_tab', 'production_view', 'orders_view', 'orders_sort', 'orders_collapsed'];

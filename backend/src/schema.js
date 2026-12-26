@@ -828,6 +828,20 @@ function applySchema() {
     depth INTEGER DEFAULT 1,
     position INTEGER DEFAULT 0
   )`);
+  // Kalkulation einer Auftragsposition (kalkulation.js): Eingaben und Sätze,
+  // wie sie beim Speichern galten. Die neuste ohne superseded_at gilt; ältere
+  // bleiben als Verlauf. Nach der Bestätigung des Auftrags ist sie der Plan.
+  datenbank.db.run(`CREATE TABLE IF NOT EXISTS order_item_calcs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_item_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT (datetime('now')),
+    user_id INTEGER,
+    quantity REAL,
+    inputs_json TEXT NOT NULL,
+    suggested_price REAL,
+    superseded_at TEXT
+  )`);
+  datenbank.db.run('CREATE INDEX IF NOT EXISTS idx_order_item_calcs_item ON order_item_calcs(order_item_id)');
   datenbank.db.run(`INSERT OR IGNORE INTO counters VALUES ('rm_lot',0)`);
 
   // Angebote sind keine eigene Sache mehr, sondern die erste Phase eines

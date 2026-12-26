@@ -7,11 +7,12 @@ const router = express.Router();
 module.exports = {
   router, calcDevHours, keepTimeOfItem, keepTimeOfOrder, keepTimeOfProject, rejectPhantom, flatBom, rateForUser,
   teRateSql, billableTimeOfOrder, billableOrderRate, projectHours, calcDevCost, devTimeByUser, projectTimeByUser, calcItemCost, getEffectiveWeight, revEffectiveWeight,
-  bomWeight, calcLineItemCost,
+  bomWeight,
 };
 
 const { run, get, all, getSetting } = require('./datenbank');
 const { getLatestRevision, getActiveRevision } = require('./revisionsstand');
+const { orderItemInputs, orderItemCost, calculate } = require('./kalkulation');
 
 // Recursively sum dev hours (time_entries) for an item and all its BOM children via CTE.
 // UNION (nicht UNION ALL): dedupliziert die Baumzeilen und beendet die Rekursion
@@ -158,40 +159,15 @@ function projectTimeByUser(projectId) {
     GROUP BY te.user_id
     ORDER BY hours DESC`, [projectId, projectId, projectId]);
 }
-function calcManufacturingCost(revisionId) {
-  if (!revisionId) return null;
-  const ps = get('SELECT * FROM print_settings WHERE revision_id=?', [revisionId]);
-  if (!ps) return null;
-  const filament = (ps.filament_weight_total > 0 && ps.filament_price_kg > 0)
-    ? (ps.filament_weight_total / 1000) * ps.filament_price_kg : 0;
-  const machine = (ps.print_duration > 0 && ps.printer_cost_hr > 0)
-    ? ps.print_duration * ps.printer_cost_hr : 0;
-  if (filament === 0 && machine === 0) return null;
-  return { filament, machine, total: filament + machine };
-}
-
-function calcItemCost(itemId, _visited) {
-  const visited = _visited || new Set();
-  if (visited.has(itemId)) return null;
-  visited.add(itemId);
-  const rev = getLatestRevision(itemId);
-  if (!rev) return null;
-  // Direct print_settings take priority (parts)
-  const direct = calcManufacturingCost(rev.id);
-  if (direct) return { ...direct, from_bom: false };
-  // For assemblies: sum BOM children recursively
-  const bom = all('SELECT child_item_id, quantity FROM bom WHERE parent_rev_id=?', [rev.id]);
-  if (!bom.length) return null;
-  let filament = 0, machine = 0, hasAny = false;
-  for (const b of bom) {
-    const c = calcItemCost(b.child_item_id, new Set(visited));
-    if (!c) continue;
-    filament += c.filament * b.quantity;
-    machine  += c.machine  * b.quantity;
-    hasAny = true;
-  }
-  if (!hasAny) return null;
-  return { filament, machine, total: filament + machine, from_bom: true };
+// Herstellkosten pro Stück eines Teils, ohne Auftrag: Material und Druck aus
+// den Druckparametern (eine Baugruppe aus ihrer Stückliste), dazu die Normteile.
+// Gleicher Rechenweg wie im Auftrag (kalkulation.js). null = nichts bekannt.
+function calcItemCost(itemId) {
+  const { inputs, sources } = orderItemInputs({ item_id: itemId }, null);
+  const r = calculate({ ...inputs, qty: 1 });
+  if (!(r.total > 0)) return null;
+  return { material: r.material, filament: r.material, machine: r.machine, scrap: r.scrap, std_parts: r.std_parts,
+    total: r.total, from_bom: sources.grams === 'bom' || sources.print_h === 'bom' };
 }
 
 // Returns effective weight for an item: direct weight_g if set, else sum of BOM children (recursive)
@@ -240,38 +216,6 @@ function bomWeight(revId, visited) {
   };
 }
 
-// Herstellkosten pro Stück einer Auftragsposition. Die Rüstzeit zählt einmal für
-// die ganze Position und wird auf die Stückzahl verteilt: je grösser die Serie,
-// desto weniger Rüsten pro Stück.
-function calcLineItemCost(oi) {
-  let material = 0, machine = 0, work = 0, setup = 0;
-  if (oi.raw_material_id && oi.item_id) {
-    const rm      = get('SELECT weight_g FROM raw_materials WHERE id=?', [oi.raw_material_id]);
-    const itemW   = getEffectiveWeight(oi.item_id);
-    const mov     = get(`SELECT unit_price FROM raw_material_movements
-      WHERE raw_material_id=? AND type='in' AND unit_price IS NOT NULL
-      ORDER BY created_at DESC LIMIT 1`, [oi.raw_material_id]);
-    if (rm?.weight_g > 0 && itemW > 0 && mov?.unit_price != null) {
-      material = (mov.unit_price / rm.weight_g) * itemW;
-    }
-  }
-  if (oi.printer_name && oi.estimated_print_hours > 0) {
-    const printer = get('SELECT cost_per_hour FROM printers WHERE name=?', [oi.printer_name]);
-    if (printer?.cost_per_hour > 0) machine = oi.estimated_print_hours * printer.cost_per_hour;
-  }
-  if (oi.estimated_hours > 0) {
-    const rate = parseFloat(getSetting('hourly_rate', '0')) || 0;
-    if (rate > 0) work = oi.estimated_hours * rate;
-  }
-  if (oi.setup_hours > 0) {
-    const rate = parseFloat(getSetting('hourly_rate', '0')) || 0;
-    const qty = parseFloat(oi.quantity) > 0 ? parseFloat(oi.quantity) : 1;
-    if (rate > 0) setup = oi.setup_hours * rate / qty;
-  }
-  const total = material + machine + work + setup;
-  return total > 0 ? { material, machine, work, setup, total } : null;
-}
-
 router.get('/api/profit-overview', (req, res) => {
   const items = all(`SELECT i.id, i.project_id, i.item_number, i.name, i.item_type, i.default_price,
     i.weight_g, i.classification, i.planned_qty,
@@ -293,17 +237,18 @@ router.get('/api/profit-overview', (req, res) => {
   const revenueById = {};
   revenueStats.forEach(s => { revenueById[s.item_id] = s; });
 
-  // Calculated cost per item: weighted average of calcLineItemCost across all non-cancelled order_items
+  // Geplante Kosten pro Stück: gewichteter Schnitt über die Auftragspositionen
+  // (festgehaltene Kalkulation, sonst live — wie im Auftrag)
   const allOrderItems = all(`
-    SELECT oi.item_id, oi.quantity, oi.raw_material_id, oi.estimated_hours, oi.setup_hours,
-           oi.printer_name, oi.estimated_print_hours
-    FROM order_items oi
+    SELECT oi.* FROM order_items oi
     JOIN orders o ON oi.order_id = o.id
-    WHERE o.status NOT IN ('CANCELLED') AND oi.item_id IS NOT NULL`);
-
+    WHERE o.status NOT IN ('CANCELLED') AND oi.item_id IS NOT NULL AND COALESCE(oi.kind,'')<>'design'`);
+  const orderById = {};
   const costSumById = {};  // { item_id: { weightedCostSum, totalQty } }
   allOrderItems.forEach(oi => {
-    const c = calcLineItemCost(oi);
+    const o = orderById[oi.order_id] || (orderById[oi.order_id] = get('SELECT * FROM orders WHERE id=?', [oi.order_id]));
+    const c0 = orderItemCost(oi, o);
+    const c = c0.total > 0 ? { total: c0.per_piece } : null;
     if (!c) return;
     if (!costSumById[oi.item_id]) costSumById[oi.item_id] = { weightedSum: 0, qty: 0 };
     costSumById[oi.item_id].weightedSum += c.total * oi.quantity;

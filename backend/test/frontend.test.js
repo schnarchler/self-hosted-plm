@@ -1601,14 +1601,52 @@ test('Hilfe: alle Links und Kapitel zu den Ansichten zeigen auf eine Überschrif
 
 test('Auftragsposition: Marge folgt Preis und Rabatt im Dialog', () => {
   const { _liMargin } = evalPart('js/07-erp-crud.js', 'function _liMargin(', 'async function _doCalcLiCost(', '({ _liMargin })');
-  assert.deepStrictEqual(_liMargin('20', '0', 10), { margin: 10, pct: 100 });
-  assert.deepStrictEqual(_liMargin('20', '10', 10), { margin: 8, pct: 80 }, 'nach Positionsrabatt, wie in der Liste');
+  // Marge in % vom Preis (nach Rabatten), wie Rechner und Nachkalkulation
+  assert.deepStrictEqual(_liMargin('20', '0', 10), { margin: 10, pct: 50 });
+  assert.deepStrictEqual(_liMargin('20', '10', 10), { margin: 8, pct: 8 / 18 * 100 }, 'nach Positionsrabatt, wie in der Liste');
+  assert.deepStrictEqual(_liMargin('20', '0', 10, 50), { margin: 0, pct: 0 }, 'auch nach dem Rabatt des Auftrags');
   assert.ok(_liMargin('8', '', 10).margin < 0);
   assert.strictEqual(_liMargin('20', '0', 0), null, 'ohne Herstellkosten keine Marge');
   assert.strictEqual(_liMargin('', '0', 10), null, 'ohne Preis keine Marge');
   // Preis und Rabatt rechnen beim Tippen neu
   const html = read('index.html');
-  for (const id of ['li-price', 'li-disc', 'li-qty']) assert.match(html, new RegExp(`id="${id}"[^>]*oninput="_calcLiCost\\(\\)"`), id);
+  for (const id of ['li-price', 'li-disc', 'li-qty', 'li-grams', 'li-external', 'li-markup']) assert.match(html, new RegExp(`id="${id}"[^>]*oninput="_calcLiCost\\(\\)"`), id);
+});
+
+test('Offertenrechner im Positionsdialog: Herkunft, Vorschlag, Marge, Artikelpreis', () => {
+  installGlobals();
+  global.state.settings = { calc_min_margin_pct: '20' };
+  const { _liCalcHtml } = evalPart('js/07-erp-crud.js', 'function _liMargin(', 'function clearLinkedItem(', '({ _liCalcHtml })');
+  const c = {
+    inputs: { grams: 50, price_per_g: 0.025, print_h: 2, machine_rate: 1.5, scrap_pct: 10, work_h: 0.1, setup_h: 1, labor_rate: 40, markup_pct: 50 },
+    sources: { grams: 'print', print_h: 'print', price_per_g: { source: 'purchase', date: '2026-12-01' }, machine_rate: { label: 'P1S' },
+      labor_rate: { source: 'user', label: 'Anna' }, std_parts: { count: 0, unpriced: 0 }, missing_parts: 0 },
+    result: { qty: 10, total: 128.75, per_piece: 12.875,
+      lines: { material: 1.25, machine: 3, scrap: 0.43, work: 4, setup: 4, std_parts: 0, external: 0.2 } },
+    suggested_price: 19.5, item_price: 18, locked: false,
+  };
+  const pos = { item_id: 5, unit_price: '19.5', discount_pct: 0 };
+  const html = _liCalcHtml(c, {}, pos);
+  assert.match(html, /50\.0 g aus \.3mf × CHF 25\.00\/kg · Einkauf 2026-12-01/, 'Gramm aus der .3mf, Preis aus dem Einkauf');
+  assert.match(html, /\(P1S\)/);
+  assert.match(html, /0\.10 h × CHF 40\.00\/h \(Anna\)/, 'Satz des Benutzers');
+  assert.match(html, /1\.00 h × CHF 40\.00\/h ÷ 10 Stk/, 'Rüsten auf die Menge verteilt');
+  assert.match(html, /Vorschlag \/ Stk[\s\S]*CHF 19\.50[\s\S]*✓/, 'Preis = Vorschlag: kein Knopf');
+  assert.match(html, /Marge \/ Stk[\s\S]*color:var\(--green\)">CHF 6\.63 \(34 %\)/);
+  assert.match(html, /Artikelpreis: <span[^>]*>CHF 18\.00[\s\S]*li-save-item-price/, 'anderer Preis: als Artikelpreis speichern');
+  // Anderer Preis: Knopf zum Übernehmen, Marge unter dem Minimum gelb
+  const low = _liCalcHtml(c, {}, { ...pos, unit_price: '15' });
+  assert.match(low, /set\('li-price','19\.50'\)/);
+  assert.match(low, /color:var\(--amber\)">CHF 2\.13 \(14 %\)/);
+  // Ohne Satz für die Person (nicht Admin): nur die Stunden
+  const hidden = _liCalcHtml({ ...c, inputs: { ...c.inputs, labor_rate: null }, sources: { ...c.sources, labor_rate: { source: 'user', hidden: true } } }, {}, pos);
+  assert.match(hidden, /0\.10 h<\/span>|\(0\.10 h\)/);
+  assert.doesNotMatch(hidden, /CHF 40\.00\/h/);
+  // Festgehalten
+  assert.match(_liCalcHtml({ ...c, locked: true, calc: { created_at: '2026-12-20 10:00:00' } }, {}, pos), /🔒 Kalkulation vom 2026-12-20 steht fest/);
+  // Nichts zu rechnen
+  assert.strictEqual(_liCalcHtml({ ...c, result: { qty: 1, total: 0, per_piece: null, lines: {} }, inputs: { grams: 0, print_h: 0 },
+    sources: { std_parts: null, missing_parts: 0 } }, {}, pos), '');
 });
 
 test('Aufträge nach Stand: Gruppen und das Dringendste oben', () => {

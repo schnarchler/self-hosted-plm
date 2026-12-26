@@ -10,6 +10,7 @@ module.exports = { router, attachDeliveredRevision, setDeliveryStatus, positionC
 
 const { saveDb, run, tx, get, all, count, runGetId, getSetting } = require('./datenbank');
 const { rejectPhantom, getEffectiveWeight } = require('./kosten');
+const { calculate, findPrinter, laborRate, calcParams } = require('./kalkulation');
 const { normUnit, unitLabel } = require('./einheiten');
 const { nextDeliveryNumber } = require('./nummern');
 const {
@@ -231,50 +232,42 @@ function _plannedPrintHoursPerPiece(di) {
 // steckt im Profil der 3MF: „P1S“ in „Bambu Lab P1S 0.4 nozzle“), sonst aus der
 // Auftragsposition, sonst der einzige angelegte Drucker.
 function _positionPrinter(di) {
-  const printers = all('SELECT name, cost_per_hour FROM printers');
-  const byName = n => n && (printers.find(p => p.name === n)
-    || printers.filter(p => p.name && String(n).toLowerCase().includes(p.name.toLowerCase()))
-      .sort((a, b) => b.name.length - a.name.length)[0]);
   let names = [];
   try { const o = di.print_settings_json ? JSON.parse(di.print_settings_json) : {}; names = [o.print_settings_id, o.printer_settings_id, o.printer_model]; } catch {}
-  for (const n of names) { const p = byName(n); if (p) return p; }
-  if (di.order_item_id) {
-    const p = byName(get('SELECT printer_name FROM order_items WHERE id=?', [di.order_item_id])?.printer_name);
-    if (p) return p;
-  }
-  return printers.length === 1 ? printers[0] : null;
+  if (di.order_item_id) names.push(get('SELECT printer_name FROM order_items WHERE id=?', [di.order_item_id])?.printer_name);
+  return findPrinter(names);
 }
-// Herstellkosten einer Produktionsposition. Effektive Werte (Total der Position)
-// gehen vor; was nicht erfasst ist, kommt aus dem Plan. actual = mindestens ein
-// effektiver Wert. Material: Gramm × Preis pro Gramm der letzten Lieferung des
-// Rohmaterials; Druck: Stunden × Druckerkosten; Arbeit: Stunden × Standard-Stundensatz.
+// Herstellkosten einer Produktionsposition — gleicher Rechenweg wie Angebot und
+// Auftrag (kalkulation.js). Effektive Werte (Total der Position) gehen vor; was
+// nicht erfasst ist, kommt aus dem Plan. actual = mindestens ein effektiver Wert.
+// Material: Gramm × Preis pro Gramm der letzten Lieferung; Druck: Stunden ×
+// Druckerkosten; Arbeit: Stunden × Satz des Benutzers (Ansprechpartner des
+// Auftrags), sonst Standard-Stundensatz; Ausschuss nur auf geplante Werte.
 function positionCost(di) {
   const qty = parseFloat(di.quantity) || 0;
-  const actual = di.actual_print_h != null || di.actual_filament_g != null || di.actual_work_h != null;
   const item = di.item_id ? get('SELECT * FROM items WHERE id=?', [di.item_id]) : null;
-  const grams = di.actual_filament_g ?? ((_plannedGramsPerPiece(di, item)?.grams ?? 0) * qty);
-  const printH = di.actual_print_h ?? ((_plannedPrintHoursPerPiece(di) ?? 0) * qty);
-  let workH = di.actual_work_h;
-  // Plan: Arbeitszeit pro Stück × Menge, dazu einmal die Rüstzeit der Auftragsposition
-  if (workH == null && di.order_item_id) {
-    const oi = get('SELECT estimated_hours, setup_hours FROM order_items WHERE id=?', [di.order_item_id]);
-    workH = (oi?.estimated_hours || 0) * qty + (qty > 0 ? oi?.setup_hours || 0 : 0);
-  }
-  let material = 0;
-  if (di.raw_material_id && grams > 0) {
-    const rm = get('SELECT weight_g FROM raw_materials WHERE id=?', [di.raw_material_id]);
-    const mov = get(`SELECT unit_price FROM raw_material_movements WHERE raw_material_id=? AND type='in' AND unit_price IS NOT NULL
-      ORDER BY created_at DESC, id DESC LIMIT 1`, [di.raw_material_id]);
-    if (rm?.weight_g > 0 && mov?.unit_price != null) material = mov.unit_price / rm.weight_g * grams;
-  }
+  const oi = di.order_item_id ? get('SELECT * FROM order_items WHERE id=?', [di.order_item_id]) : null;
+  const d = get('SELECT order_id FROM deliveries WHERE id=?', [di.delivery_id]);
+  const o = get('SELECT * FROM orders WHERE id=?', [oi?.order_id ?? d?.order_id ?? 0]);
   const printer = _positionPrinter(di);
-  const machine = printer?.cost_per_hour > 0 ? printH * printer.cost_per_hour : 0;
-  const rate = parseFloat(getSetting('hourly_rate', '0')) || 0;
-  const work = rate > 0 ? (workH || 0) * rate : 0;
-  const total = material + machine + work;
-  return { actual, qty, grams, print_h: printH, work_h: workH || 0, material, machine, work, total,
-    printer: printer?.name || null, no_printer_cost: printH > 0 && !(printer?.cost_per_hour > 0),
-    per_piece: qty > 0 ? total / qty : null };
+  const rm = di.raw_material_id && get('SELECT weight_g FROM raw_materials WHERE id=?', [di.raw_material_id]);
+  const mov = di.raw_material_id && get(`SELECT unit_price FROM raw_material_movements WHERE raw_material_id=? AND type='in' AND unit_price IS NOT NULL
+      ORDER BY created_at DESC, id DESC LIMIT 1`, [di.raw_material_id]);
+  const r = calculate({
+    qty,
+    grams: _plannedGramsPerPiece(di, item)?.grams ?? 0,
+    print_h: _plannedPrintHoursPerPiece(di) ?? 0,
+    work_h: oi?.estimated_hours || 0, setup_h: oi?.setup_hours || 0,
+    price_per_g: rm?.weight_g > 0 && mov?.unit_price != null ? mov.unit_price / rm.weight_g : 0,
+    machine_rate: printer?.cost_per_hour > 0 ? printer.cost_per_hour : 0,
+    labor_rate: laborRate(o?.contact_user_id).value,
+    scrap_pct: calcParams().scrap_pct,
+    actual: { grams: di.actual_filament_g, print_h: di.actual_print_h, work_h: di.actual_work_h },
+  });
+  return { actual: r.actual, qty, grams: r.grams, print_h: r.print_h, work_h: r.work_h,
+    material: r.material, scrap: r.scrap, machine: r.machine, work: r.work + r.setup, total: r.total,
+    printer: printer?.name || null, no_printer_cost: r.print_h > 0 && !(printer?.cost_per_hour > 0),
+    per_piece: qty > 0 ? r.total / qty : null };
 }
 
 // Effektive Werte aus dem Request: leer = nicht erfasst (null). Nur mitgeschickte

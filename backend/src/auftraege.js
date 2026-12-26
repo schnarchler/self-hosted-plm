@@ -12,8 +12,10 @@ module.exports = {
 };
 
 const { saveDb, run, tx, get, all, runGetId, getSetting } = require('./datenbank');
-const { keepTimeOfOrder, billableTimeOfOrder, rejectPhantom, flatBom, calcLineItemCost, calcDevHours, projectHours,
+const { keepTimeOfOrder, billableTimeOfOrder, rejectPhantom, flatBom, calcDevHours, projectHours,
   calcDevCost, projectTimeByUser, teRateSql } = require('./kosten');
+const { orderItemCost, designCost, recordCalc, currentCalc, calcLocked, deleteCalcs, calcParams, laborRate,
+  roundMoney } = require('./kalkulation');
 const { normUnit, unitLabel, docText } = require('./einheiten');
 const { nextOrderNumber, nextDeliveryNumber } = require('./nummern');
 const { getActiveRevision } = require('./revisionsstand');
@@ -87,6 +89,33 @@ function designLink(oi) {
   return null;
 }
 const PROJECT_COLS = `p.number AS project_number, p.name AS project_name, p.color AS project_color`;
+
+// Herstellkosten pro Stück einer Position, aufgeschlüsselt (kalkulation.js)
+function manufacturingCost(c) {
+  const per = v => c.qty > 0 ? v / c.qty : v;
+  return { material: per(c.material), machine: per(c.machine), scrap: per(c.scrap), work: per(c.work), setup: per(c.setup),
+    std_parts: per(c.std_parts), external: per(c.external), total: c.per_piece ?? c.total, source: c.source };
+}
+// Kosten, Erlös und Marge aller Positionen (intern, nie auf einem Beleg).
+// Erlös netto nach Positions- und Auftragsrabatt; Konstruktion zählt mit.
+function calcSummary(o) {
+  const orderDisc = 1 - (o.discount_pct || 0) / 100;
+  const minPct = calcParams().min_margin_pct;
+  let cost = 0, revenue = 0, missing = 0, below = 0;
+  for (const li of o.items) {
+    const net = (li.quantity || 0) * (li.unit_price || 0) * (1 - (li.discount_pct || 0) / 100) * orderDisc;
+    revenue += li.kind === 'design' && !li.billable ? 0 : net;
+    const c = li.kind === 'design' ? li.cost_total : li.manufacturing_cost ? li.manufacturing_cost.total * (li.quantity || 0) : null;
+    if (c == null) { if (li.kind !== 'design') missing++; continue; }
+    cost += c;
+    if (li.kind === 'design' && !li.billable) continue;   // nicht verrechnet: kostet, bringt nichts
+    if (net > 0 ? (net - c) / net * 100 < minPct : c > 0) below++;
+  }
+  const margin = revenue - cost;
+  return { cost: roundMoney(cost), revenue: roundMoney(revenue), margin: roundMoney(margin),
+    margin_pct: revenue > 0 ? Math.round(margin / revenue * 1000) / 10 : null,
+    min_margin_pct: minPct, below_min: below, missing, locked: calcLocked(o) };
+}
 
 // ==============================================================
 // ORDERS
@@ -162,9 +191,17 @@ router.get('/api/orders/:id', (req, res) => {
   if (!o) return res.status(404).json({ error: 'Nicht gefunden' });
   o.items = all('SELECT oi.*,i.item_number,i.item_type,i.default_price,i.weight_g FROM order_items oi LEFT JOIN items i ON oi.item_id=i.id WHERE oi.order_id=? ORDER BY COALESCE(oi.position,oi.id),oi.id', [o.id]);
   o.items.forEach(li => {
-    li.manufacturing_cost = calcLineItemCost(li) || null;
-    if (li.kind === 'design') li.design_link = designLink(li);
+    if (li.kind === 'design') {
+      li.design_link = designLink(li);
+      li.cost_total = roundMoney(designCost(li, o));
+      return;
+    }
+    const c = orderItemCost(li, o);
+    li.manufacturing_cost = c.total > 0 ? manufacturingCost(c) : null;
+    const cur = currentCalc(li.id);
+    li.calc_info = cur && { created_at: cur.created_at, suggested_price: cur.suggested_price, locked: calcLocked(o), over: cur.over };
   });
+  o.calc_summary = calcSummary(o);
   // Fertigungslose zum Auftrag — damit der Fertigung-Tab ohne zweiten Request
   // auskommt und man nicht in die Produktionsliste wechseln muss.
   o.deliveries = all(`SELECT d.*, (SELECT COUNT(*) FROM delivery_items di WHERE di.delivery_id=d.id) as item_count
@@ -289,6 +326,7 @@ router.delete('/api/orders/:id', (req, res) => {
     keepTimeOfOrder(o.id);
     run('UPDATE delivery_items SET order_item_id=NULL WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id=?)', [o.id]);
     run("UPDATE deliveries SET order_id=NULL, updated_at=datetime('now') WHERE order_id=?", [o.id]);
+    deleteCalcs('order_id=?', [o.id]);
     run('DELETE FROM order_items WHERE order_id=?', [o.id]);
     run('DELETE FROM orders WHERE id=?', [o.id]);
   });
@@ -305,6 +343,7 @@ router.post('/api/orders/:id/items', (req, res) => {
   const id = runGetId(`INSERT INTO order_items (order_id,${ITEM_COLS.join(',')}) VALUES (?${',?'.repeat(ITEM_COLS.length)})`,
     [req.params.id, ...ITEM_COLS.map(c => f[c])]);
   if (f.kind === 'design') run('UPDATE order_items SET planned_hours=quantity WHERE id=?', [id]);   // Soll = offeriert
+  else recordCalc(id, req.body.calc, req.plmUser?.id);
   const row = get('SELECT * FROM order_items WHERE id=?', [id]);
   log('order', row.order_id, 'Position hinzugefügt', `${_histPos(row)} · ${_histNum(row.quantity)} ${row.unit} à ${HIST_FMT.money(row.unit_price || 0)}`);
   res.json(row);
@@ -449,6 +488,7 @@ router.put('/api/order-items/:id', (req, res) => {
   run(`UPDATE order_items SET ${ITEM_COLS.map(c => c + '=?').join(',')} WHERE id=?`, [...ITEM_COLS.map(c => f[c]), req.params.id]);
   // Bis das Ist übernommen ist, sind die Stunden der Position das Soll
   if (f.kind === 'design' && !before.actual_taken_at) run('UPDATE order_items SET planned_hours=quantity WHERE id=?', [req.params.id]);
+  if (f.kind !== 'design') recordCalc(+req.params.id, req.body.calc, req.plmUser?.id);
   const priceSynced = syncPriceFromOrderItem(req.params.id, before.raw_material_id);
   const qtySync = syncQuantityFromOrderItem(req.params.id, before.quantity);
   const row = get('SELECT * FROM order_items WHERE id=?', [req.params.id]);
@@ -513,6 +553,7 @@ router.put('/api/order-items/:id/hours', (req, res) => {
 router.delete('/api/order-items/:id', (req, res) => {
   const oi = get('SELECT * FROM order_items WHERE id=?', [req.params.id]);
   if (oi) log('order', oi.order_id, 'Position entfernt', `${_histPos(oi)} · ${_histNum(oi.quantity)} ${unitLabel(oi.unit)}`);
+  deleteCalcs('id=?', [req.params.id]);
   run('DELETE FROM order_items WHERE id=?', [req.params.id]);
   res.json({ success: true });
 });
@@ -593,8 +634,8 @@ function orderPostCalc(orderId) {
         actualCost = rows.reduce((s, r) => s + (r.cost || 0), 0);
         unpriced = rows.reduce((s, r) => s + (r.unpriced_hours || 0), 0);
       }
-      // Ohne verknüpfte Zeit zählt wie überall der Plan
-      const plan = stdRate > 0 ? planH * stdRate : null;
+      // Ohne verknüpfte Zeit zählt wie überall der Plan (Soll × Satz des Benutzers)
+      const plan = designCost(oi, o);
       design.push({ id: oi.id, description: oi.description, billable: !!oi.billable,
         revenue: _r2(oi.billable ? lineNet(oi) : 0),
         plan_h: _r2(planH), plan: _r2(plan),
@@ -602,8 +643,9 @@ function orderPostCalc(orderId) {
         source: actualH != null ? 'actual' : plan != null ? 'plan' : 'none' });
       continue;
     }
-    const mc = calcLineItemCost(oi);
-    const plan = mc ? mc.total * oi.quantity : null;
+    // Plan: die festgehaltene Kalkulation, sonst live (gleicher Rechenweg)
+    const mc = orderItemCost(oi, o);
+    const plan = mc.total > 0 ? mc.total : null;
     const prod = all(`SELECT di.*, d.number AS delivery_number, d.status AS delivery_status
       FROM delivery_items di JOIN deliveries d ON d.id=di.delivery_id WHERE di.order_item_id=? ORDER BY di.id`, [oi.id]);
     let actual = null, source = plan != null ? 'plan' : 'none', produced = 0;
@@ -644,7 +686,8 @@ function orderPostCalc(orderId) {
     FROM time_entries te LEFT JOIN users u ON u.id=te.user_id
     WHERE te.order_id=? AND te.deleted_at IS NULL`, [o.id]);
   const estH = +o.estimated_hours || 0;
-  const time = { plan_h: _r2(estH), plan: estH > 0 && stdRate > 0 ? _r2(estH * stdRate) : null,
+  const labor = laborRate(o.contact_user_id).value;
+  const time = { plan_h: _r2(estH), plan: estH > 0 && labor > 0 ? _r2(estH * labor) : null,
     actual_h: _r2(t.hours), actual: _r2(t.cost || 0), unpriced_h: _r2(t.unpriced) };
 
   const sum = (arr, k) => arr.reduce((s, x) => s + (x[k] || 0), 0);

@@ -1123,6 +1123,7 @@ function _orderPosHtml(o, timeEntries) {
   })() : '';
   return `
     ${renderLineItems(items, id, o.tax_rate??0, o.discount_pct||0, !!o.include_tax)}
+    ${_calcSummaryHtml(o.calc_summary)}
     ${hoursSection}
     ${_renderBillableTimeSection(timeEntries, o.tax_rate??0, o.discount_pct||0, !!o.include_tax, subtotal)}
     <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
@@ -1130,6 +1131,26 @@ function _orderPosHtml(o, timeEntries) {
       <button class="btn btn-ghost btn-sm" onclick="openDesignModal(${id})" title="${_t('Was zu konstruieren ist, direkt im Auftrag — wenn es kein eigenes Projekt gibt')}">${_t('📐 + Konstruktion')}</button>
       <button class="btn btn-ghost btn-sm" onclick="openBomImport(${id})" title="${_t('Alle Teile einer Baugruppe einzeln kalkulieren und als Positionen übernehmen')}">${_t('📦 Aus BOM kalkulieren')}</button>
     </div>`;
+}
+
+// Kosten, Erlös und Marge aller Positionen — nur intern, nie auf einem Beleg.
+// Gelb, wenn Positionen unter der Mindestmarge liegen oder keine Kosten kennen.
+function _calcSummaryHtml(c) {
+  if (!c || !(c.cost > 0)) return '';
+  const color = c.margin < 0 ? 'var(--red)' : c.margin_pct == null || c.margin_pct < c.min_margin_pct ? 'var(--amber)' : 'var(--green)';
+  const notes = [
+    c.below_min > 0 && _t(c.below_min === 1 ? '1 Position unter {pct} % Marge' : '{n} Positionen unter {pct} % Marge', { n: c.below_min, pct: fmtN(c.min_margin_pct, 0) }),
+    c.missing > 0 && _t(c.missing === 1 ? '1 Position ohne Kosten' : '{n} Positionen ohne Kosten', { n: c.missing }),
+  ].filter(Boolean);
+  return `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;padding:8px 12px;margin-bottom:10px;font-size:13px;background:var(--bg0);border:1px dashed var(--line2);border-radius:var(--r)"
+      title="${_t('Nur intern — erscheint auf keinem Beleg')}">
+    <span style="color:var(--t3)">${_t('Kalkulation (intern)')}</span>
+    <span>${_t('Kosten')} <span style="font-family:var(--mono)">${fmtCHF(c.cost)}</span></span>
+    <span>${_t('Erlös')} <span style="font-family:var(--mono)">${fmtCHF(c.revenue)}</span></span>
+    <span>${_t('Marge')} <strong style="font-family:var(--mono);color:${color}">${fmtCHF(c.margin)}${c.margin_pct != null ? ` (${fmtN(c.margin_pct, 0)} %)` : ''}</strong></span>
+    ${notes.length ? `<span style="color:var(--amber);font-size:12px">⚠ ${notes.join(' · ')}</span>` : ''}
+    ${c.locked ? `<span style="color:var(--t4);font-size:12px">🔒 ${_t('Plan festgehalten')}</span>` : ''}
+  </div>`;
 }
 
 async function refreshOrderPositionen(orderId) {
@@ -1694,13 +1715,10 @@ function onSearch(q) {
   if ((!q || q.length < 2) && !_searchClass) return;
   searchTimer = setTimeout(() => _showSearch(q), 300);
 }
+// Die Ergebnisliste muss wirklich angezeigt sein — nicht nur state.view auf
+// „search“ stehen: Öffnet ein Treffer ein Projekt oder Teil, ist die Liste weg.
 function _showSearch(q) {
-  if (state.view !== 'search') {
-    state.view = 'search';
-    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-    renderSearchView();
-    return;
-  }
+  if (state.view !== 'search' || !document.getElementById('search-results')) return gotoView('search');
   _runSearch(q);
 }
 
@@ -1780,12 +1798,13 @@ function _renderSearchChips(counts) {
 async function _runSearch(q) {
   q = String(q || '').trim();
   const seq = ++_searchSeq;
-  const resEl = document.getElementById('search-results');
   const params = new URLSearchParams({ q });
   if (_searchClass) params.set('class', _searchClass);
   let r;
   try { r = await api('/api/search?' + params); } catch { return; }
   if (seq !== _searchSeq) return;   // eine neuere Suche läuft schon
+  // Erst nach der Antwort holen: die Ansicht kann inzwischen neu aufgebaut sein
+  const resEl = document.getElementById('search-results');
   _renderSearchChips(r.class_counts);
   if (!resEl) return;
   if (!_searchClass && q.length < 2) {

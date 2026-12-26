@@ -290,19 +290,26 @@ function renderLineItems(items, orderId, taxRate, discountPct, includeTax) {
           if (i.kind === 'design') return _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal);
           const mc = i.manufacturing_cost;
           const costTotal = mc ? mc.total * i.quantity : null;
-          const margin = (costTotal != null) ? lineTotal - costTotal : null;
-          const marginPct = (margin != null && costTotal > 0) ? (margin / costTotal * 100) : null;
-          const marginColor = margin == null ? '' : margin < 0 ? 'color:var(--red)' : marginPct != null && marginPct < 15 ? 'color:var(--amber)' : 'color:var(--green)';
+          const m = mc ? _liMargin(i.unit_price, i.discount_pct, mc.total, discountPct) : null;
           const breakdown = mc ? [
             mc.material > 0 ? _t('Mat. {price}', { price: fmtChf(mc.material) }) : '',
             mc.machine  > 0 ? _t('Druck {price}', { price: fmtChf(mc.machine) }) : '',
+            mc.scrap    > 0 ? _t('Ausschuss {price}', { price: fmtChf(mc.scrap) }) : '',
             mc.work     > 0 ? _t('Arbeit {price}', { price: fmtChf(mc.work) }) : '',
             mc.setup    > 0 ? _t('Rüsten {price}', { price: fmtChf(mc.setup) }) : '',
+            mc.std_parts > 0 ? _t('Normteile {price}', { price: fmtChf(mc.std_parts) }) : '',
+            mc.external > 0 ? _t('Fremd {price}', { price: fmtChf(mc.external) }) : '',
           ].filter(Boolean).join(' + ') : '';
+          // Kommt der Preis aus dem Rechner? Sonst „manuell“ mit dem Vorschlag im Tooltip
+          const ci = i.calc_info;
+          const priceTag = ci?.suggested_price != null ? (Math.abs((i.unit_price || 0) - ci.suggested_price) < 0.005
+            ? `<span class="chip" style="font-size:10px;color:var(--green)" title="${_t('Preis aus dem Rechner')}">${_t('kalkuliert')}</span>`
+            : `<span class="chip" style="font-size:10px;color:var(--t3)" title="${_t('Vorschlag {price}', { price: fmtChf(ci.suggested_price) })}">${_t('manuell')}</span>`) : '';
           const costHint = mc ? `<div style="font-size:11px;margin-top:3px;color:var(--t3)">
             ${_t('Herst./Stk.:')} <span style="font-family:var(--mono)">${fmtChf(mc.total)}</span>${breakdown ? ` <span style="color:var(--t4)">(${breakdown})</span>` : ''}
             ${i.quantity>1 ? ` · ${_t('Total:')} <span style="font-family:var(--mono)">${fmtChf(costTotal)}</span>` : ''}
-            · ${_t('Marge:')} <span style="font-family:var(--mono);font-weight:600;${marginColor}">${fmtChf(margin)}${marginPct != null ? ` (${marginPct.toFixed(0)}%)` : ''}</span>
+            ${m ? ` · ${_t('Marge:')} <span style="font-family:var(--mono);font-weight:600;color:${_marginColor(m)}">${fmtChf(m.margin * i.quantity)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</span>` : ''}
+            ${priceTag ? ' ' + priceTag : ''}${ci?.locked ? ` <span title="${_t('Kalkulation steht fest — Plan für die Nachkalkulation')}">🔒</span>` : ''}
           </div>` : '';
           return `<tr style="border-bottom:1px solid var(--line)" onclick="openLineItemModal(${orderId},${i.id})">
             <td style="padding:3px 4px;width:28px" onclick="event.stopPropagation()">
@@ -568,8 +575,10 @@ function _calcLiCost() {
 // in den Auftrag übernehmen — auch in der Angebotsphase (QUOTE).
 let _bomQItems = [];
 
+let _bqmOrderId = null;
 async function openBomImport(orderId) {
   _bomQItems = [];
+  _bqmOrderId = orderId;
   if (!state.rawMaterials?.length) {
     state.rawMaterials = await api('/api/raw-materials').catch(() => []);
   }
@@ -590,15 +599,12 @@ async function openBomImport(orderId) {
         <span id="bqm-asm-label" style="font-family:var(--mono);color:var(--blue)"></span>
         <span id="bqm-asm-name" style="flex:1"></span>
       </div>
-      <div class="form-row cols2" style="margin-bottom:12px">
+      <div class="form-row" style="margin-bottom:12px">
         <div class="fg"><label class="fl">${_t('Rohmaterial (für alle Teile, optional)')}</label>
           <select class="fs" id="bqm-rawmat" onchange="_bqmCalcAll()">
             <option value="">${_t('— kein Rohmaterial —')}</option>
             ${(state.rawMaterials||[]).map(m => `<option value="${m.id}" data-unit="${esc(m.unit || 'pcs')}">${esc(m.name)} — ${fmtN(m.stock_qty,0)} ${_unit(m.unit)}</option>`).join('')}
           </select>
-        </div>
-        <div class="fg"><label class="fl">${_t('Stundenansatz (CHF/h)')}</label>
-          <input class="fi" type="number" id="bqm-rate" value="${parseFloat(state.settings?.hourly_rate)||0}" min="0" step="1" oninput="_bqmCalcAll()">
         </div>
       </div>
       <div id="bqm-parts" style="display:none">
@@ -680,44 +686,38 @@ function _bqmRenderParts() {
     </div>`).join('');
 }
 
+// Alle Teile mit dem Rechner (gleicher Rechenweg wie der Positionsdialog):
+// Herstellkosten und Preisvorschlag mit Aufschlag pro Teil
+let _bqmSeq = 0;
 async function _bqmCalcAll() {
   if (!_bomQItems.length) return;
-  const rmId  = document.getElementById('bqm-rawmat')?.value;
-  const rate  = parseFloat(document.getElementById('bqm-rate')?.value) || 0;
-  const rm    = rmId ? (state.rawMaterials||[]).find(r => r.id === Number(rmId)) : null;
-  let rmPrice = null;
-  if (rmId) {
-    const prices = await api(`/api/raw-materials/${rmId}/prices`).catch(() => []);
-    rmPrice = prices[0]?.unit_price ?? null;
-  }
-
-  let grandTotal = 0;
+  const rmId = +document.getElementById('bqm-rawmat')?.value || null;
+  const positions = _bomQItems.map((b, i) => ({ item_id: b.id, quantity: b.quantity || 1, raw_material_id: rmId,
+    estimated_hours: parseFloat(document.getElementById(`bqm-h-${i}`)?.value) || null }));
+  const seq = ++_bqmSeq;
+  const r = await api('/api/calc/preview', 'POST', { order_id: _bqmOrderId, positions }).catch(() => null);
+  if (seq !== _bqmSeq || !r) return;
+  let costTotal = 0, priceTotal = 0;
   _bomQItems.forEach((b, i) => {
-    const hours = parseFloat(document.getElementById(`bqm-h-${i}`)?.value) || 0;
-    const qty   = b.quantity || 1;
-    let costPerPiece = 0;
-
-    const mc = b.manufacturing_cost;
-    if (mc?.total > 0) costPerPiece += mc.total;
-
-    if (rm && rmPrice != null && b.weight_g != null) {
-      const rmWeight = parseFloat(rm.weight_g) || 0;
-      if (rmWeight > 0) costPerPiece += (rmPrice / rmWeight) * b.weight_g;
-    }
-    if (hours > 0 && rate > 0) costPerPiece += hours * rate;
-
-    const lineTotal = costPerPiece * qty;
-    grandTotal += lineTotal;
-    b._calcPrice = costPerPiece;
-    b._calcHours = hours;
+    const c = r.positions[i];
+    const qty = b.quantity || 1;
+    b._calcPrice = c.suggested_price ?? 0;
+    b._calcHours = positions[i].estimated_hours;
+    costTotal += c.result.total || 0;
+    priceTotal += b._calcPrice * qty;
     const el = document.getElementById(`bqm-cost-${i}`);
-    if (el) el.textContent = lineTotal > 0 ? `${fmtCHF(costPerPiece)}/Stk × ${qty} = ${fmtCHF(lineTotal)}` : '—';
+    if (el) el.innerHTML = c.result.per_piece > 0
+      ? `<span title="${_t('Herstellkosten / Stk')}">${fmtCHF(c.result.per_piece)}</span> → <strong style="color:var(--blue)" title="${_t('Vorschlag / Stk')}">${fmtCHF(b._calcPrice)}</strong>${qty > 1 ? ` × ${fmtN(qty, 0)}` : ''}`
+      : '—';
   });
-
   const tot = document.getElementById('bqm-total');
   if (tot) tot.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
-    <span style="color:var(--t3)">${_t('Gesamtkosten (alle Teile):')}</span>
-    <strong style="font-family:var(--mono);font-size:15px;color:var(--blue)">${fmtCHF(grandTotal)}</strong>
+    <span style="color:var(--t3)">${_t('Herstellkosten (alle Teile):')}</span>
+    <span style="font-family:var(--mono)">${fmtCHF(costTotal)}</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+    <span style="color:var(--t3)">${_t('Angebotspreis (Aufschlag {pct} %):', { pct: fmtN(r.params.markup_pct, 0) })}</span>
+    <strong style="font-family:var(--mono);font-size:15px;color:var(--blue)">${fmtCHF(priceTotal)}</strong>
   </div>`;
 }
 
@@ -742,119 +742,113 @@ async function doBomImport(orderId) {
   openOrderDetail(orderId);
 }
 
-// Marge pro Stück: Preis nach Positionsrabatt minus Herstellkosten; ohne
-// Kosten oder Preis keine
-function _liMargin(price, discPct, costPerPiece) {
+// Marge pro Stück: Preis nach den Rabatten (Position, Auftrag) minus
+// Herstellkosten, in % vom Preis — wie Rechner und Nachkalkulation.
+// Ohne Kosten oder Preis keine.
+function _liMargin(price, discPct, costPerPiece, orderDiscPct = 0) {
   const p = parseFloat(price);
   if (!(costPerPiece > 0) || !Number.isFinite(p)) return null;
-  const margin = p * (1 - (parseFloat(discPct) || 0) / 100) - costPerPiece;
-  return { margin, pct: margin / costPerPiece * 100 };
+  const net = p * (1 - (parseFloat(discPct) || 0) / 100) * (1 - (parseFloat(orderDiscPct) || 0) / 100);
+  const margin = net - costPerPiece;
+  return { margin, pct: net > 0 ? margin / net * 100 : null };
+}
+// Farbe der Marge: rot unter null, gelb unter der Mindestmarge (Einstellungen)
+function _marginColor(m) {
+  if (!m) return 'var(--t3)';
+  const min = parseFloat(state.settings?.calc_min_margin_pct);
+  return m.margin < 0 ? 'var(--red)' : m.pct == null || m.pct < (Number.isFinite(min) ? min : 15) ? 'var(--amber)' : 'var(--green)';
+}
+const _numOrNull = v => v === '' || v == null || !Number.isFinite(parseFloat(v)) ? null : parseFloat(v);
+
+// Was im Positionsdialog steht, für den Rechner (/api/calc/preview)
+function _liPosition() {
+  return {
+    order_item_id: +V('li-item-id') || null, item_id: +V('li-linked-plm-id') || null,
+    quantity: parseFloat(V('li-qty')) || 1, raw_material_id: +(document.getElementById('li-rawmat')?.value) || null,
+    printer_name: document.getElementById('li-printer')?.value || '',
+    estimated_print_hours: _numOrNull(V('li-print-hours')), estimated_hours: _numOrNull(V('li-hours')),
+    setup_hours: _numOrNull(V('li-setup-hours')), discount_pct: parseFloat(V('li-disc')) || 0, unit_price: V('li-price'),
+    calc: { grams: _numOrNull(V('li-grams')), external: _numOrNull(V('li-external')), markup_pct: _numOrNull(V('li-markup')) },
+  };
 }
 
+let _liCalcSeq = 0;
 async function _doCalcLiCost() {
   const hint = document.getElementById('li-cost-hint');
   if (!hint) return;
-  const item = window._liItem;
-  const rmId = document.getElementById('li-rawmat')?.value;
-  const hours = parseFloat(document.getElementById('li-hours')?.value) || 0;
-  const setupHours = parseFloat(document.getElementById('li-setup-hours')?.value) || 0;
-  const qty   = parseFloat(V('li-qty')) || 1;
-  const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
+  const pos = _liPosition();
+  const seq = ++_liCalcSeq;
+  const r = await api('/api/calc/preview', 'POST', { order_id: +V('li-parent-id') || null, positions: [pos] }).catch(() => null);
+  if (seq !== _liCalcSeq || !r) return;
+  const c = r.positions[0];
+  window._liCalc = c;
+  // Automatische Werte als Platzhalter: leer lassen = so rechnen
+  const ph = (id, v, src) => { const el = document.getElementById(id); if (el) el.placeholder = src !== 'manual' && v > 0 ? fmtN(v, v < 10 ? 2 : 0) : '0'; };
+  ph('li-grams', c.inputs.grams, c.sources.grams);
+  ph('li-print-hours', c.inputs.print_h, c.sources.print_h);
+  const mk = document.getElementById('li-markup'); if (mk) mk.placeholder = fmtN(r.params.markup_pct, 0);
+  const order = state.orderDetail?.id === +V('li-parent-id') ? state.orderDetail : null;
+  const html = _liCalcHtml(c, r.params, pos, order?.discount_pct || 0);
+  hint.innerHTML = html;
+  hint.style.display = html ? 'block' : 'none';
+}
 
+// Rechner im Positionsdialog: Herstellkosten aufgeschlüsselt mit Herkunft,
+// Vorschlag mit Aufschlag, Marge des eingetragenen Preises, Artikelpreis
+function _liCalcHtml(c, params, pos, orderDiscPct = 0) {
+  const res = c.result, L = res.lines, I = c.inputs, Src = c.sources;
+  const qty = res.qty || 1;
+  const src = k => ({ print: _t('aus .3mf'), bom: _t('Stückliste'), weight: _t('Teilgewicht'), manual: _t('von Hand') })[k] || '';
   const rows = [];
-  let total = 0;
-
-  // Effective weight: direct weight_g, or BOM sum for assemblies
-  const effectiveWeight = item ? (item.effective_weight_g ?? item.weight_g ?? null) : null;
-  const weightLabel = item?.effective_weight_g != null && item?.weight_g == null ? ' ' + _t('(BOM-Summe)') : '';
-
-  // Show item weight info when linked (even without raw material)
-  if (effectiveWeight != null && !rmId) {
-    rows.push({ label: _t('Bauteilgewicht'), val: null, info: `${fmtN(effectiveWeight, 1)} g${weightLabel} — ` + _t('Rohmaterial wählen für Materialkostenrechnung') });
-  }
-
-  // Material cost from selected lot
-  if (rmId) {
-    const rm  = (state.rawMaterials||[]).find(r => r.id === Number(rmId));
-    const lot = window._liSelectedLot;
-    let price = lot?.unit_price ?? null;
-    if (price == null) {
-      const prices = await api(`/api/raw-materials/${rmId}/prices`).catch(()=>[]);
-      price = prices[0]?.unit_price ?? null;
-    }
-    if (price != null) {
-      const rmWeight   = parseFloat(rm?.weight_g) || 0;
-      const itemWeight = effectiveWeight;
-      const lotLabel   = lot?.lot_number ? ` (${_t('Lot {lot}', { lot: lot.lot_number })})` : '';
-      if (rmWeight > 0 && itemWeight != null) {
-        const matCost = (price / rmWeight) * itemWeight;
-        const detail  = `${fmtN(itemWeight,1)}g${weightLabel} × ${fmtCHF(price)}/${fmtN(rmWeight,0)}g${lotLabel}`;
-        if (matCost > 0) { rows.push({ label: _t('Material'), val: matCost, detail }); total += matCost; }
-      } else {
-        const missing = [];
-        if (itemWeight == null) missing.push(_t('Bauteilgewicht fehlt (direkt am Item oder über BOM-Teile)'));
-        if (rmWeight <= 0)      missing.push(_t('Rohmaterialgewicht fehlt (Spool-Gewicht im Rohmaterial eintragen)'));
-        rows.push({ label: _t('Material'), val: null, warn: `⚠ ${missing.join(' · ')}` });
-      }
-    }
-  }
-
-  // Work time
-  if (hours > 0 && hourlyRate > 0) {
-    const workCost = hours * hourlyRate;
-    rows.push({ label: _t('Arbeitszeit'), val: workCost, detail: `${hours}h × ${fmtCHF(hourlyRate)}/h` });
-    total += workCost;
-  }
-  // Rüstzeit: einmal für die Position, auf die Stückzahl verteilt
-  if (setupHours > 0 && hourlyRate > 0) {
-    const setupCost = setupHours * hourlyRate / qty;
-    rows.push({ label: _t('Rüstzeit'), val: setupCost, detail: `${setupHours}h × ${fmtCHF(hourlyRate)}/h` + (qty > 1 ? ` ÷ ${fmtN(qty, 0)} ${_t('Stk')}` : '') });
-    total += setupCost;
-  }
-
-  // Print cost (printer × estimated print hours)
-  const printerName  = document.getElementById('li-printer')?.value;
-  const printHours   = parseFloat(document.getElementById('li-print-hours')?.value) || 0;
-  if (printerName && printHours > 0) {
-    const printer = (state.printers||[]).find(p => p.name === printerName);
-    const costHr  = parseFloat(printer?.cost_per_hour) || 0;
-    if (costHr > 0) {
-      const printCost = printHours * costHr;
-      rows.push({ label: _t('Druckzeit'), val: printCost, detail: `${printHours}h × ${fmtCHF(costHr)}/h (${esc(printerName)})` });
-      total += printCost;
-    }
-  }
-
-  if (!rows.length) { hint.style.display = 'none'; return; }
-
-  const totalPerPiece = total;
-  const totalAll = total * qty;
-  // Marge mit dem Preis, wie er gerade im Feld steht — gleich wie in der
-  // Positionsliste: Preis nach Positionsrabatt minus Herstellkosten
-  const m = _liMargin(V('li-price'), V('li-disc'), total);
-  const marginColor = !m ? '' : m.margin < 0 ? 'var(--red)' : m.pct != null && m.pct < 15 ? 'var(--amber)' : 'var(--green)';
-  hint.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:4px">
-      ${rows.map(r => r.warn ? `
-        <div style="font-size:11px;color:var(--amber);padding:3px 0">${r.warn}</div>` : r.info ? `
-        <div style="font-size:11px;color:var(--t3);padding:3px 0">${r.info}</div>` : `
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-          <span style="color:var(--t4)">${r.label}${r.detail?` <span style="font-size:11px">(${r.detail})</span>`:''}</span>
-          <span style="font-family:var(--mono)">${fmtCHF(r.val)}</span>
-        </div>`).join('')}
-      ${total > 0 ? `<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line2);padding-top:6px;margin-top:2px;gap:8px">
-        <span style="color:var(--t3)">${_t('Kalkuliert / Stk')}${qty>1?` (× ${qty} = ${_t('{price} total', { price: fmtCHF(totalAll) })})`:''}:</span>
-        <div style="display:flex;align-items:center;gap:8px">
-          <strong style="font-family:var(--mono);color:var(--blue)">${fmtCHF(totalPerPiece)}</strong>
-          <button class="btn btn-primary btn-sm" onclick="set('li-price','${totalPerPiece.toFixed(2)}');_calcLiCost()">${_t('Als Preis übernehmen')}</button>
-        </div>
-      </div>` : ''}
-      ${m ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
-        <span style="color:var(--t3)">${_t('Marge / Stk')}${qty > 1 ? ` (× ${qty} = ${_t('{price} total', { price: fmtCHF(m.margin * qty) })})` : ''}:</span>
-        <strong style="font-family:var(--mono);color:${marginColor}">${fmtCHF(m.margin)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</strong>
-      </div>` : ''}
-    </div>`;
-  hint.style.display = 'block';
+  const warns = [];
+  const row = (label, val, detail) => { if (val > 0) rows.push({ label, val, detail }); };
+  const ppg = Src.price_per_g || {};
+  row(_t('Material'), L.material, `${fmtN(I.grams, 1)} g ${src(Src.grams)} × ${fmtCHF(I.price_per_g * 1000)}/kg`
+    + (ppg.source === 'purchase' ? ` · ${_t('Einkauf {date}', { date: fmtD(ppg.date) })}` : ppg.source === 'print' ? ` · ${_t('aus .3mf')}` : ''));
+  if (I.grams > 0 && !(I.price_per_g > 0)) warns.push(ppg.missing === 'weight' ? _t('Rohmaterialgewicht fehlt (Spool-Gewicht im Rohmaterial eintragen)')
+    : ppg.missing === 'price' ? _t('Rohmaterial ohne Einkaufspreis') : _t('Rohmaterial wählen für Materialkostenrechnung'));
+  row(_t('Druck'), L.machine, `${fmtN(I.print_h, 2)} h ${src(Src.print_h)} × ${fmtCHF(I.machine_rate)}/h${Src.machine_rate?.label ? ' (' + esc(Src.machine_rate.label) + ')' : ''}`);
+  if (I.print_h > 0 && !(I.machine_rate > 0)) warns.push(_t('Druckzeit ohne Druckerkosten'));
+  row(_t('Ausschuss'), L.scrap, `${fmtN(I.scrap_pct, 0)} % ${_t('auf Material und Druck')}`);
+  const rate = I.labor_rate != null ? ` × ${fmtCHF(I.labor_rate)}/h` : '';
+  const who = Src.labor_rate?.source === 'user' ? (Src.labor_rate.label ? ` (${esc(Src.labor_rate.label)})` : '') : Src.labor_rate?.source === 'std' ? ` (${_t('Standard')})` : '';
+  row(_t('Arbeit'), L.work, `${fmtN(I.work_h, 2)} h${rate}${who}`);
+  row(_t('Rüsten'), L.setup, `${fmtN(I.setup_h, 2)} h${rate}` + (qty > 1 ? ` ÷ ${fmtN(qty, 0)} ${_t('Stk')}` : ''));
+  if ((I.work_h > 0 || I.setup_h > 0) && Src.labor_rate && !Src.labor_rate.source) warns.push(_t('Kein Stundensatz: beim Benutzer oder unter Einstellungen eintragen'));
+  row(_t('Normteile'), L.std_parts, _t('{n} Stk aus der Stückliste', { n: fmtN(Src.std_parts?.count || 0, 0) }));
+  if (Src.std_parts?.unpriced > 0) warns.push(_t('{n} Normteile ohne Preis', { n: fmtN(Src.std_parts.unpriced, 0) }));
+  if (Src.missing_parts > 0) warns.push(_t('{n} Teile ohne Filament oder Gewicht', { n: Src.missing_parts }));
+  row(_t('Fremdleistung'), L.external, '');
+  if (!rows.length && !warns.length) return '';
+  const per = res.per_piece || 0;
+  const m = _liMargin(pos.unit_price, pos.discount_pct, per, orderDiscPct);
+  const line = (l, v, d) => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+      <span style="color:var(--t4)">${l}${d ? ` <span style="font-size:11px">(${d})</span>` : ''}</span>
+      <span style="font-family:var(--mono)">${fmtCHF(v)}</span></div>`;
+  const price = parseFloat(pos.unit_price);
+  const itemPrice = c.item_price;
+  return `<div style="display:flex;flex-direction:column;gap:4px">
+    ${c.locked ? `<div style="font-size:12px;color:var(--t3);padding-bottom:4px">🔒 ${_t('Kalkulation vom {date} steht fest — sie ist der Plan für die Nachkalkulation.', { date: fmtD(String(c.calc?.created_at || '').slice(0, 10)) })}</div>` : ''}
+    ${rows.map(r => line(r.label, r.val, r.detail)).join('')}
+    ${warns.map(w => `<div style="font-size:11px;color:var(--amber)">⚠ ${w}</div>`).join('')}
+    ${per > 0 ? `<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line2);padding-top:6px;margin-top:2px;gap:8px">
+      <span style="color:var(--t3)">${_t('Herstellkosten / Stk')}${qty > 1 ? ` (× ${fmtN(qty, 0)} = ${_t('{price} total', { price: fmtCHF(res.total) })})` : ''}</span>
+      <strong style="font-family:var(--mono)">${fmtCHF(per)}</strong></div>` : ''}
+    ${c.suggested_price != null ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span style="color:var(--t3)">${_t('Vorschlag / Stk')} <span style="font-size:11px;color:var(--t4)">(${_t('Aufschlag {pct} %', { pct: fmtN(I.markup_pct, 0) })}${(pos.discount_pct || orderDiscPct) ? ' · ' + _t('Rabatt eingerechnet') : ''})</span></span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <strong style="font-family:var(--mono);color:var(--blue)">${fmtCHF(c.suggested_price)}</strong>
+        ${Math.abs(price - c.suggested_price) >= 0.005 || !Number.isFinite(price) ? `<button class="btn btn-primary btn-sm" onclick="set('li-price','${c.suggested_price.toFixed(2)}');_calcLiCost()">${_t('Übernehmen')}</button>` : `<span style="font-size:12px;color:var(--green)">✓</span>`}
+      </div></div>` : ''}
+    ${m ? `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+      <span style="color:var(--t3)">${_t('Marge / Stk')}${qty > 1 ? ` (× ${fmtN(qty, 0)} = ${_t('{price} total', { price: fmtCHF(m.margin * qty) })})` : ''}</span>
+      <strong style="font-family:var(--mono);color:${_marginColor(m)}">${fmtCHF(m.margin)}${m.pct != null ? ` (${m.pct.toFixed(0)} %)` : ''}</strong></div>` : ''}
+    ${pos.item_id ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line2);padding-top:6px;margin-top:2px">
+      <span style="color:var(--t3)">${_t('Artikelpreis')}: <span style="font-family:var(--mono)">${itemPrice != null ? fmtCHF(itemPrice) : '—'}</span></span>
+      ${Number.isFinite(price) && price > 0 && (itemPrice == null || Math.abs(itemPrice - price) >= 0.005) ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+        <input type="checkbox" id="li-save-item-price" style="width:14px;height:14px"> ${_t('Preis als Artikelpreis speichern')}</label>` : ''}
+    </div>` : ''}
+  </div>`;
 }
 
 function clearLinkedItem() {
@@ -862,29 +856,35 @@ function clearLinkedItem() {
   window._liItem = null;
   document.getElementById('li-plm-selected').style.display = 'none';
   document.getElementById('li-plm-search').value = '';
-  document.getElementById('li-cost-hint').style.display = 'none';
+  _calcLiCost();
 }
 
 function openLineItemModal(orderId, itemId) {
   set('li-parent-id', orderId);
   set('li-item-id', itemId||'');
   set('li-linked-plm-id', '');
-  set('li-hours', '');
-  set('li-setup-hours', '');
-  set('li-print-hours', '');
+  ['li-hours', 'li-setup-hours', 'li-print-hours', 'li-grams', 'li-external', 'li-markup', 'li-design-h'].forEach(f => set(f, ''));
   window._liItem = null;
   window._liSelectedLot = null;
-  // Ensure raw materials + printers are loaded
+  window._liCalc = null;
+  // Konstruktion als eigene Position: nur beim Hinzufügen
+  document.getElementById('li-design-row').style.display = itemId ? 'none' : '';
+  // Positionen aus dem geöffneten Auftrag: die Liste hat nur ihre Anzahl
+  const parent = state.orderDetail?.id === orderId ? state.orderDetail : (state.orders||[]).find(x=>x.id===orderId);
+  const li = itemId ? (parent?.items||[]).find(x=>x.id===itemId) : null;
+  // Rohmaterial und Drucker laden, dann die Werte der Position setzen und rechnen
   const _liLoadPromises = [];
   if (!state.rawMaterials?.length)
     _liLoadPromises.push(api('/api/raw-materials').then(mats => { state.rawMaterials = mats; }).catch(()=>{}));
   if (!state.printers?.length)
     _liLoadPromises.push(api('/api/printers').then(p => { state.printers = p; }).catch(()=>{}));
   Promise.all(_liLoadPromises).then(() => {
-    // li-rawmat is now a hidden input + search field — no innerHTML needed
     const prSel = document.getElementById('li-printer');
     if (prSel) prSel.innerHTML = '<option value="">' + _t('— kein Drucker —') + '</option>' +
       (state.printers||[]).map(p => `<option value="${esc(p.name)}" data-cost="${p.cost_per_hour}">${esc(p.name)} (${fmtChf(p.cost_per_hour)}/h)</option>`).join('');
+    if (li?.raw_material_id) _rmSetValue('li-rawmat', li.raw_material_id);
+    if (li?.printer_name && prSel) prSel.value = li.printer_name;
+    _calcLiCost();
   });
   document.getElementById('li-title').textContent = itemId ? _t('Position bearbeiten') : _t('Position hinzufügen');
   document.getElementById('li-save').textContent = itemId ? _t('Speichern') : _t('Hinzufügen');
@@ -896,61 +896,23 @@ function openLineItemModal(orderId, itemId) {
   if (rmSearch) rmSearch.value = '';
   set('li-rawmat', '');
 
-  if (itemId) {
-    // Positionen aus dem geöffneten Auftrag: die Liste hat nur ihre Anzahl
-    const parent = state.orderDetail?.id === orderId ? state.orderDetail : (state.orders||[]).find(x=>x.id===orderId);
-    const li = (parent?.items||[]).find(x=>x.id===itemId);
-    if (li) {
-      set('li-desc',li.description); set('li-qty',li.quantity); set('li-price',li.unit_price);
-      set('li-disc',li.discount_pct||0); set('li-notes',li.notes||'');
-      set('li-hours', li.estimated_hours||'');
-      set('li-setup-hours', li.setup_hours||'');
-      set('li-print-hours', li.estimated_print_hours||'');
-      document.getElementById('li-unit').value = li.unit||'pcs';
-      if (li.item_id && li.item_number) {
-        set('li-linked-plm-id', li.item_id);
-        const icon = _itemChip(li.item_type, 18);
-        document.getElementById('li-plm-badge').innerHTML = icon + ' <span style="font-family:var(--mono)">' + esc(li.item_number) + '</span>';
-        document.getElementById('li-plm-name').textContent = li.description;
-        document.getElementById('li-plm-selected').style.display = 'flex';
-        // Load full item so weight + effective_weight_g are available for cost calc
-        api('/api/items/' + li.item_id).then(fullItem => {
-          if (!fullItem) return;
-          window._liItem = fullItem;
-          setTimeout(() => {
-            if (li.raw_material_id) _rmSetValue('li-rawmat', li.raw_material_id);
-            if (li.printer_name)    document.getElementById('li-printer').value = li.printer_name;
-            _calcLiCost();
-          }, 50);
-        }).catch(() => {});
-        // Show cost hint from already-loaded backend data while item loads
-        const hint = document.getElementById('li-cost-hint');
-        const mc = li.manufacturing_cost;
-        if (mc) {
-          const parts = [];
-          if (mc.material > 0) parts.push(_t('Mat. {price}', { price: fmtCHF(mc.material) }));
-          if (mc.machine  > 0) parts.push(_t('Druck {price}', { price: fmtCHF(mc.machine) }));
-          if (mc.work     > 0) parts.push(_t('Arbeit {price}', { price: fmtCHF(mc.work) }));
-          if (mc.setup    > 0) parts.push(_t('Rüsten {price}', { price: fmtCHF(mc.setup) }));
-          const lm = li.unit_price != null ? _liMargin(li.unit_price, li.discount_pct, mc.total) : null;
-          const margin = lm ? lm.margin : null, marginPct = lm ? lm.pct : null;
-          const marginColor = margin == null ? 'var(--t3)' : margin < 0 ? 'var(--red)' : marginPct != null && marginPct < 15 ? 'var(--amber)' : 'var(--green)';
-          hint.innerHTML = `<span style="color:var(--t3)">${_t('Herst./Stk.:')}</span> <strong>${fmtCHF(mc.total)}</strong>`
-            + (parts.length ? ` <span style="color:var(--t4)">(${parts.join(' + ')})</span>` : '')
-            + (margin != null ? ` &nbsp;·&nbsp; <span style="color:${marginColor};font-weight:600">${_t('Marge {price}', { price: fmtCHF(margin) })}${marginPct != null ? ` (${marginPct.toFixed(0)}%)` : ''}</span>` : '');
-          hint.style.display = 'block';
-        } else {
-          hint.style.display = 'none';
-        }
-      } else {
-        document.getElementById('li-plm-selected').style.display = 'none';
-        setTimeout(() => {
-          if (li.raw_material_id) _rmSetValue('li-rawmat', li.raw_material_id);
-          if (li.printer_name)    document.getElementById('li-printer').value = li.printer_name;
-          if (li.raw_material_id || li.printer_name || li.estimated_hours || li.setup_hours || li.estimated_print_hours)
-            _calcLiCost();
-        }, 300);
-      }
+  if (li) {
+    set('li-desc',li.description); set('li-qty',li.quantity); set('li-price',li.unit_price);
+    set('li-disc',li.discount_pct||0); set('li-notes',li.notes||'');
+    set('li-hours', li.estimated_hours||'');
+    set('li-setup-hours', li.setup_hours||'');
+    set('li-print-hours', li.estimated_print_hours||'');
+    // Werte von Hand aus der Kalkulation
+    const over = li.calc_info?.over || {};
+    set('li-grams', over.grams ?? ''); set('li-external', over.external ?? ''); set('li-markup', over.markup_pct ?? '');
+    document.getElementById('li-unit').value = li.unit||'pcs';
+    if (li.item_id && li.item_number) {
+      set('li-linked-plm-id', li.item_id);
+      document.getElementById('li-plm-badge').innerHTML = _itemChip(li.item_type, 18) + ' <span style="font-family:var(--mono)">' + esc(li.item_number) + '</span>';
+      document.getElementById('li-plm-name').textContent = li.description;
+      document.getElementById('li-plm-selected').style.display = 'flex';
+    } else {
+      document.getElementById('li-plm-selected').style.display = 'none';
     }
   } else {
     ['li-desc','li-notes'].forEach(f=>set(f,''));
@@ -966,19 +928,22 @@ async function saveLineItem() {
   const orderId = parseInt(V('li-parent-id'));
   const itemId = V('li-item-id');
   const desc = V('li-desc'); if(!desc) return toast(_t('Beschreibung fehlt'),'err');
-  const linkedPlmId = V('li-linked-plm-id') ? parseInt(V('li-linked-plm-id')) : null;
-  const rmVal = document.getElementById('li-rawmat')?.value;
+  const pos = _liPosition();
+  const linkedPlmId = pos.item_id;
   const body = { description:desc, quantity:parseFloat(V('li-qty'))||1,
     unit:document.getElementById('li-unit').value,
     unit_price:parseFloat(V('li-price'))||0,
     discount_pct:parseFloat(V('li-disc'))||0,
     notes:V('li-notes'),
     item_id: linkedPlmId,
-    raw_material_id: rmVal ? parseInt(rmVal) : null,
-    estimated_hours: parseFloat(V('li-hours'))||null,
-    setup_hours: parseFloat(V('li-setup-hours'))||null,
-    printer_name: document.getElementById('li-printer')?.value || null,
-    estimated_print_hours: parseFloat(V('li-print-hours'))||null };
+    raw_material_id: pos.raw_material_id,
+    estimated_hours: pos.estimated_hours,
+    setup_hours: pos.setup_hours,
+    printer_name: pos.printer_name || null,
+    estimated_print_hours: pos.estimated_print_hours,
+    calc: pos.calc };
+  const saveItemPrice = linkedPlmId && document.getElementById('li-save-item-price')?.checked;
+  const designH = itemId ? 0 : parseFloat(V('li-design-h')) || 0;
   if (itemId) {
     const r = await api(`/api/order-items/${itemId}`,'PUT',body);
     toast(r?.price_synced ? _t('Gespeichert') + ' · ' + _t(r.price_synced === 1 ? 'Preis in 1 Produktionsposition übernommen' : 'Preis in {n} Produktionspositionen übernommen', { n: r.price_synced }) : _t('Gespeichert'),'ok');
@@ -987,6 +952,21 @@ async function saveLineItem() {
   } else {
     await api(`/api/orders/${orderId}/items`,'POST',body);
     toast(_t('Position hinzugefügt'),'ok');
+  }
+  // Konstruktion als eigene Position: Stunden zum Standard-Stundensatz, Zeit am Teil gebucht
+  if (designH > 0) {
+    await api(`/api/orders/${orderId}/items`, 'POST', { kind: 'design', description: _t('Konstruktion {name}', { name: desc }),
+      quantity: designH, unit: 'h', billable: true, unit_price: parseFloat(state.settings?.hourly_rate) || 0,
+      design_item_id: linkedPlmId || null });
+    toast(_t('Konstruktion als eigene Position hinzugefügt'), 'ok');
+  }
+  // Kalkulierten Preis als Artikelpreis übernehmen (Preisverlauf mit Grund)
+  if (saveItemPrice) {
+    const order = state.orderDetail?.id === orderId ? state.orderDetail : null;
+    try {
+      await _putItemPatch(linkedPlmId, { default_price: body.unit_price, price_reason: _t('aus Kalkulation') + (order?.number ? ' ' + order.number : '') });
+      toast(_t('Artikelpreis gespeichert'), 'ok');
+    } catch (e) { toast(_t('Fehler:') + ' ' + e, 'err'); }
   }
   closeModal('lineItemModal');
   await renderOrders(); openOrderDetail(orderId);

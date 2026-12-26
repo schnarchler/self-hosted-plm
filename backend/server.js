@@ -69,6 +69,7 @@ app.use(require('./src/suche').router);
 app.use(require('./src/klassifizierung').router);
 app.use(require('./src/historie').router);
 app.use(require('./src/kosten').router);
+app.use(require('./src/kalkulation').router);    // Offertenrechner: Vorschau der Kalkulation
 app.use(require('./src/einstellungen').router);
 app.use(require('./src/system').router);
 app.use(require('./src/dateiformate').router);

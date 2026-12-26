@@ -640,6 +640,22 @@
         </div>
       </div>
       <div class="form-row">
+      <div class="form-row cols3">
+        <div class="fg"><label class="fl" title="Leer: aus den Druckparametern (.3mf), inkl. Stützen">Filament pro Stk (g)</label>
+          <input class="fi" type="number" id="li-grams" min="0" step="1" placeholder="auto" oninput="_calcLiCost()">
+        </div>
+        <div class="fg"><label class="fl" title="Lackieren, Gewindeeinsätze, Zukauf … pro Stück">Fremdleistung pro Stk (CHF)</label>
+          <input class="fi" type="number" id="li-external" min="0" step="0.05" placeholder="0" oninput="_calcLiCost()">
+        </div>
+        <div class="fg"><label class="fl" title="Leer: Vorgabe aus den Einstellungen">Aufschlag (%)</label>
+          <input class="fi" type="number" id="li-markup" min="0" step="1" placeholder="auto" oninput="_calcLiCost()">
+        </div>
+      </div>
+      <div class="form-row" id="li-design-row" style="display:none">
+        <div class="fg"><label class="fl" title="Wird als eigene Konstruktionsposition angelegt, zum Standard-Stundensatz — nicht im Stückpreis">Konstruktion (h) <span style="color:var(--t3)">(eigene Position, optional)</span></label>
+          <input class="fi" type="number" id="li-design-h" min="0" step="0.25" placeholder="0" style="max-width:160px">
+        </div>
+      </div>
         <div class="fg"><label class="fl">Beschreibung *</label><input class="fi" id="li-desc" placeholder="Leistungsbeschreibung oder Bezeichnung"></div>
       </div>
       <div class="form-row cols3">
