@@ -570,8 +570,11 @@ function _partnerTable(kind, rows) {
 }
 
 // ── Detail-Bausteine ──
-const _partnerTitle = p => `${_avatar(p.name, 26)} <strong>${esc(p.name)}</strong>
-  <span class="fs-md mono c-blue">${esc(p.number || '')}</span>`;
+// Kopf wie bei Auftrag und Teil: Nummer oben, Name gross, eine Hauptaktion, der Rest im ⋯-Menü
+const _partnerHead = (p, actions, menu) => _detailHead({
+  meta: `${_avatar(p.name, 22)}<span class="mono fs-md fw-normal c-t3 shrink-0">${esc(p.number || '')}</span>`,
+  title: p.name, actions, menu,
+});
 const _partnerTabCount = n => ` <span class="chip" style="margin-left:5px">${n}</span>`;
 const _partnerList = rows => `<div class="partner-list">${rows.join('')}</div>`;
 const _partnerEmpty = msg => `<div class="partner-muted fs-md" style="padding:10px 2px">${msg}</div>`;
@@ -742,7 +745,13 @@ async function openCustomerDetail(id) {
   const nOpen = openOrders.length - nQuotes;
   const lastDate = c.orders.map(o => o.order_date || (o.created_at || '').slice(0, 10)).sort().pop();
 
-  document.getElementById('dp-title').innerHTML = _partnerTitle(c);
+  _partnerHead(c, `<button class="btn btn-primary btn-sm" onclick="openOrderModal(null,{customerId:${c.id}})">${_t('+ Auftrag')}</button>`, [
+    [_t('+ Angebot'), `openOrderModal(null,{customerId:${c.id},status:'QUOTE'})`],
+    [_t('+ Projekt'), `openNewProjectModal({customerId:${c.id}})`],
+    '-',
+    [_t('✏️ Bearbeiten'), `openCustomerModal(${c.id})`],
+    [_t('🗑 Löschen'), `delCustomer(${c.id})`, { danger: true }],
+  ]);
   document.getElementById('dp-tabs').innerHTML = `
     <button class="tab active" onclick="switchTab(this,'cd-overview')">${_t('Übersicht')}</button>
     <button class="tab" onclick="switchTab(this,'cd-orders')">${_t('Aufträge')}${_partnerTabCount(c.orders.length)}</button>
@@ -753,14 +762,6 @@ async function openCustomerDetail(id) {
   document.getElementById('dp-body').innerHTML = `
     <div id="cd-log" style="display:none">${renderChangelogList(c.changelog)}</div>
     <div id="cd-overview">
-      <div class="partner-actions">
-        <button class="btn btn-primary btn-sm" onclick="openOrderModal(null,{customerId:${c.id}})">${_t('+ Auftrag')}</button>
-        <button class="btn btn-ghost btn-sm" onclick="openOrderModal(null,{customerId:${c.id},status:'QUOTE'})">${_t('+ Angebot')}</button>
-        <button class="btn btn-ghost btn-sm" onclick="openNewProjectModal({customerId:${c.id}})">${_t('+ Projekt')}</button>
-        <span class="grow"></span>
-        <button class="btn btn-ghost btn-sm" onclick="openCustomerModal(${c.id})">${_t('✏️ Bearbeiten')}</button>
-        <button class="btn btn-red btn-sm" onclick="delCustomer(${c.id})">${_t('🗑 Löschen')}</button>
-      </div>
       ${_partnerKpis([
         [_t('Umsatz'), c.revenue > 0 ? fmtCHF(c.revenue) : '—', _t('bestätigt bis fakturiert, ohne MwSt.'), c.revenue > 0 ? 'var(--green)' : ''],
         [_t('Offene Aufträge'), nOpen, '', nOpen ? 'var(--amber)' : ''],
@@ -794,21 +795,37 @@ function _selOpts(pairs, cur) {
   return pairs.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('');
 }
 // withPay: zusätzlich die Auswahl Zahlung (offen / überfällig / bezahlt)
-function _filterBar(filterObj, stOpts, clearFn, idPrefix, withPay = false) {
+// Suche immer sichtbar; Status, Zahlung und Datum hinter „Filter“ — aufgeklappt,
+// solange einer davon gesetzt ist. Der Knopf zählt die gesetzten.
+const _filterOpen = {};
+function _filterBar(filterObj, stOpts, clearFn, idPrefix, withPay = false, withDates = true) {
   const hasFilter = filterObj.text||filterObj.status||filterObj.dateFrom||filterObj.dateTo||filterObj.pay;
-  return `<div class="flex wrap items-c gap-6 mb-10">
-    <input class="fi grow" style="min-width:150px" placeholder="${_t('Suchen…')}" value="${esc(filterObj.text||'')}"
-      oninput="${idPrefix}Filter.text=this.value;_render${idPrefix}Rows()">
-    <select class="fs" style="width:130px" onchange="${idPrefix}Filter.status=this.value;_render${idPrefix}Rows()">
-      <option value="">${_t('Alle Status')}</option>${_selOpts(stOpts,filterObj.status||'')}
-    </select>
-    ${withPay ? _paySelect(`${idPrefix}Filter.pay=this.value;_render${idPrefix}Rows()`, filterObj.pay) : ''}
-    <input class="fi" type="date" style="width:116px" title="${_t('Von Datum')}" value="${filterObj.dateFrom||''}"
-      onchange="${idPrefix}Filter.dateFrom=this.value;_render${idPrefix}Rows()">
-    <input class="fi" type="date" style="width:116px" title="${_t('Bis Datum')}" value="${filterObj.dateTo||''}"
-      onchange="${idPrefix}Filter.dateTo=this.value;_render${idPrefix}Rows()">
-    ${hasFilter?`<button class="btn btn-ghost btn-sm" onclick="${clearFn}()" title="${_t('Filter zurücksetzen')}">✕</button>`:''}
+  const n = [filterObj.status, filterObj.dateFrom || filterObj.dateTo, filterObj.pay].filter(Boolean).length;
+  const open = _filterOpen[idPrefix] ?? n > 0;
+  return `<div class="filter-bar mb-10">
+    <div class="flex items-c gap-6">
+      <input class="fi grow" style="min-width:120px" placeholder="${_t('Suchen…')}" value="${esc(filterObj.text||'')}"
+        oninput="${idPrefix}Filter.text=this.value;_render${idPrefix}Rows()">
+      <button class="btn btn-ghost btn-sm nowrap" aria-expanded="${open}" onclick="_toggleFilterBar('${idPrefix}',this)">${_t('Filter')}${n ? ` <span class="chip c-blue">${n}</span>` : ''}</button>
+      ${hasFilter?`<button class="btn btn-ghost btn-sm" onclick="${clearFn}()" title="${_t('Filter zurücksetzen')}">✕</button>`:''}
+    </div>
+    <div class="filter-more"${open ? '' : ' hidden'}>
+      <select class="fs" style="width:130px" onchange="${idPrefix}Filter.status=this.value;_render${idPrefix}Rows()">
+        <option value="">${_t('Alle Status')}</option>${_selOpts(stOpts,filterObj.status||'')}
+      </select>
+      ${withPay ? _paySelect(`${idPrefix}Filter.pay=this.value;_render${idPrefix}Rows()`, filterObj.pay) : ''}
+      ${withDates ? `<input class="fi" type="date" style="width:130px" title="${_t('Von Datum')}" value="${filterObj.dateFrom||''}"
+        onchange="${idPrefix}Filter.dateFrom=this.value;_render${idPrefix}Rows()">
+      <input class="fi" type="date" style="width:130px" title="${_t('Bis Datum')}" value="${filterObj.dateTo||''}"
+        onchange="${idPrefix}Filter.dateTo=this.value;_render${idPrefix}Rows()">` : ''}
+    </div>
   </div>`;
+}
+function _toggleFilterBar(key, btn) {
+  const more = btn.closest('.filter-bar').querySelector('.filter-more');
+  more.hidden = !more.hidden;
+  _filterOpen[key] = !more.hidden;
+  btn.setAttribute('aria-expanded', String(!more.hidden));
 }
 let _orderFilter = { text:'', status:'', dateFrom:'', dateTo:'', pay:'' };
 function _clearOrderFilter(){_orderFilter={text:'',status:'',dateFrom:'',dateTo:'',pay:''};renderOrders();}
@@ -896,7 +913,7 @@ async function renderOrders() {
   state.orders = orders;
   if (!orders.length) { setLeftBody(`<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">${_t('Noch keine Aufträge')}</div></div>`); return; }
   setLeftBody(_filterBar(_orderFilter,[['QUOTE',_t('Angebot')],['DRAFT',_t('Entwurf')],['CONFIRMED',_t('Bestätigt')],['DELIVERED',_t('Geliefert')],['INVOICED',_t('Fakturiert')],['DECLINED',_t('Abgelehnt')],['CANCELLED',_t('Storniert')]],'_clearOrderFilter','_order',true)+
-    `<div class="tbl-wrap"><table class="orders-tbl">
+    `<div class="tbl-wrap"><table class="orders-tbl cmp-tbl">
       <thead id="_order-thead"></thead>
       <tbody id="_order-tbody"></tbody>
     </table></div>`);
@@ -910,6 +927,13 @@ function _orderDeadlineHtml(o, today) {
   const color = late ? 'var(--red)' : d.kind === 'paid' ? 'var(--green)' : 'var(--t2)';
   return `<span style="color:${color}" title="${esc(label)}">${late ? '⚠ ' : ''}${fmtD(d.date)}</span><div class="fs-xs c-t4">${esc(late ? (d.kind === 'valid' ? _t('abgelaufen') : _t('überfällig')) : label)}</div>`;
 }
+// Kurzform für die schmale Liste neben dem offenen Auftrag
+function _orderCompactHtml(o, today) {
+  const n = _orderNext(o, today);
+  const tone = n ? { '': 'c-blue', wait: 'c-t3', warn: 'c-amber', late: 'c-red' }[n.tone] : 'c-t3';
+  return _cmpCell(esc(o.title), `<span class="status ${ORDER_ST_MAP[o.status] || ''}">${esc(ORDER_ST_LABEL[o.status] || o.status)}</span>`,
+    `<span class="mono">${o.number}</span>${o.customer_name ? ' · ' + esc(o.customer_name) : ''}${n ? ` · <span class="${tone}">${esc(n.label)}</span>` : ''}`);
+}
 function _orderRowHtml(o, today) {
   return `<tr data-id="${o.id}" onclick="openOrderDetail(${o.id})">
     <td class="fs-md mono c-blue">${o.number}</td>
@@ -921,10 +945,11 @@ function _orderRowHtml(o, today) {
     <td class="fs-md mono c-t3">${fmtD(o.order_date)}</td>
     <td class="fs-md mono nowrap">${_orderDeadlineHtml(o, today)}</td>
     <td class="fs-md mono ta-r c-green">${o.computed_total != null ? fmtPay(o.computed_total) : '—'}</td>
-    <td class="flex gap-4">
+    <td><div class="flex gap-4">
       <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();generateDoc(${o.id},'invoice')" title="${_t('Rechnung PDF')}">&#128196;</button>
       ${o.status==='DRAFT' ? `<button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delOrder(${o.id})">&#x2715;</button>` : ''}
-    </td>
+    </div></td>
+    ${_orderCompactHtml(o, today)}
   </tr>`;
 }
 function _render_orderRows() {
@@ -944,7 +969,7 @@ function _render_orderRows() {
   const sort = _orderSortState();
   const th = (label, col, align = 'left') => grouped || !col ? `<th style="text-align:${align}">${label}</th>`
     : `<th class="pointer nowrap" style="text-align:${align};user-select:none;${sort.col === col ? 'color:var(--t1)' : ''}" onclick="_sortOrdersBy('${col}')">${label}${sort.col === col ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</th>`;
-  document.getElementById('_order-thead').innerHTML = `<tr>${th(_t('Nummer'), 'number')}${th(_t('Bezeichnung'), 'title')}${th(_t('Kunde'), 'customer')}${th(_t('Pos.'))}${th('Status', 'status')}${th(_t('Als Nächstes'), 'next')}${th(_t('Datum'), 'date')}${th(_t('Termin'), 'deadline')}${th('Total', 'total', 'right')}<th></th></tr>`;
+  document.getElementById('_order-thead').innerHTML = `<tr>${th(_t('Nummer'), 'number')}${th(_t('Bezeichnung'), 'title')}${th(_t('Kunde'), 'customer')}${th(_t('Pos.'))}${th('Status', 'status')}${th(_t('Als Nächstes'), 'next')}${th(_t('Datum'), 'date')}${th(_t('Termin'), 'deadline')}${th('Total', 'total', 'right')}<th></th><th class="cmp"></th></tr>`;
   if (!rows.length) { el.innerHTML = '<tr><td colspan="10" class="ta-c c-t3" style="padding:20px">' + _t('Keine Treffer') + '</td></tr>'; return; }
 
   if (!grouped) {
@@ -967,7 +992,7 @@ function _render_orderRows() {
     const shut = collapsed.has(g.key) && !filtering;
     const sum = list.reduce((a, o) => a + (o.computed_total || 0), 0);
     const late = list.filter(o => { const d = _orderDeadline(o); return d && d.kind !== 'paid' && d.date < today; }).length;
-    return `<tr class="ord-group" onclick="_toggleOrderGroup('${g.key}')" title="${_t(g.hint)}">
+    return `<tr class="ord-group cmp-group" onclick="_toggleOrderGroup('${g.key}')" title="${_t(g.hint)}">
       <td colspan="8"><span class="ord-group-arrow">${shut ? '▸' : '▾'}</span> ${_t(g.label)} <span class="ord-group-n">${list.length}</span>
         ${late ? `<span class="ord-group-late">⚠ ${g.key === 'quote' ? _t('{n} abgelaufen', { n: late }) : _t('{n} überfällig', { n: late })}</span>` : ''}</td>
       <td class="ord-group-sum">${sum ? fmtPay(sum) : ''}</td><td></td>
@@ -1030,31 +1055,31 @@ async function _savePayment(kind, id, field, value) {
   else { openPoDetail(id); if (state.view === 'purchasing') renderPurchasing(); }
 }
 
-// Zum Standard-Stundensatz (bill_rate vom Server); ohne Satz nicht auf der Rechnung
-// Erfasste, verrechenbare Zeit am Auftrag. Im Angebot noch nicht auf der Rechnung
-// (erst ab Bestätigung, wie orderInvoiceAmounts). Die Summe steht im Total darunter.
-function _renderBillableTimeSection(timeEntries, isQuote) {
-  const billable = timeEntries.filter(e => e.billable);
-  if (!billable.length) return '';
-  return `<div class="bg-0 bd r-md mb-10">
-    <div class="caps bd-b" style="padding:6px 8px">${_t('Arbeitszeit (verrechenbar)')}${
-      isQuote ? ` <span class="c-amber normal-case">· ${_t('im Angebot noch nicht verrechnet')}</span>` : ''}</div>
-    <table class="w-full"><tbody>
-      ${billable.map(e => {
-        const rate = e.bill_rate > 0 ? e.bill_rate : 0;
-        const cost = e.hours * rate;
-        return `<tr class="bd-b">
-          <td class="cell" style="width:28px"></td>
-          <td class="fs-md cell">${esc(e.description||_t('Arbeitszeit'))}
-            <div class="fs-md c-t3">${fmtD(e.date,'')}</div></td>
-          <td class="fs-md mono ta-r nowrap cell">${_fmtDur(e.hours)}</td>
-          <td class="fs-md mono ta-r nowrap cell">${rate ? fmtCHF(rate) + '/h' : `<span class="c-amber">${_t('ohne Satz')}</span>`}</td>
-          <td class="fs-md mono ta-r cell">${rate ? fmtCHF(cost) : '—'}</td>
-          <td class="cell"></td>
-        </tr>`;
-      }).join('')}
-    </tbody></table>
-  </div>`;
+// Arbeitszeit als Zeilen in der Positionstabelle (renderLineItems, extra):
+// die geschätzten Stunden aus dem Auftrag und die erfasste, verrechenbare Zeit
+// (Standard-Stundensatz bill_rate vom Server; ohne Satz nicht auf der Rechnung).
+// Im Angebot ist die erfasste Zeit noch nicht verrechnet (erst ab Bestätigung,
+// wie orderInvoiceAmounts). Die Beträge stehen im Total darunter.
+function _orderWorkRows(o, timeEntries) {
+  const rows = [];
+  const rate = parseFloat(state.settings?.hourly_rate) || 0;
+  const est = o.estimated_hours || 0;
+  if (est > 0) rows.push({
+    label: _t('Arbeitszeit'), sub: o.include_hours ? _t('eingerechnet') : _t('nicht eingerechnet'),
+    qty: fmtN(est, 2) + ' h', price: fmtCHF(rate) + '/h', total: fmtCHF(est * rate), muted: !o.include_hours,
+    onclick: `openOrderModal(${o.id})`, title: _t('Stunden und Satz im Auftrag ändern'),
+  });
+  const quote = o.status === 'QUOTE';
+  for (const e of timeEntries.filter(e => e.billable)) {
+    const r = e.bill_rate > 0 ? e.bill_rate : 0;
+    rows.push({
+      label: e.description || _t('Arbeitszeit'),
+      sub: esc(fmtD(e.date, '')) + ' · ' + (quote ? `<span class="c-amber">${_t('im Angebot noch nicht verrechnet')}</span>` : _t('erfasste Zeit')),
+      qty: _fmtDur(e.hours), price: r ? fmtCHF(r) + '/h' : `<span class="c-amber">${_t('ohne Satz')}</span>`,
+      total: r ? fmtCHF(e.hours * r) : '—', muted: quote || !r,
+    });
+  }
+  return rows;
 }
 
 // Ein Total für den ganzen Auftrag — die Beträge rechnet der Server wie auf der
@@ -1079,40 +1104,21 @@ function _orderTotalsHtml(a) {
   </div>`;
 }
 
-// Inhalt des Tabs „Positionen": Positionen, Arbeitszeit, verrechenbare Zeiten
-// und die Knöpfe. Öffnen, Aktualisieren und Verschieben zeigen damit dasselbe.
+// Inhalt des Tabs „Positionen": Positionen mit Arbeitszeit, die Knöpfe, darunter
+// links die interne Kalkulation, rechts das Total. Öffnen, Aktualisieren und
+// Verschieben zeigen damit dasselbe.
 function _orderPosHtml(o, timeEntries) {
   const id = o.id;
-  const items = o.items || [];
-  const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
-  const estHours = o.estimated_hours || 0;
-  const hoursCost = estHours * hourlyRate;
-  const hoursNet = hoursCost * (1 - (o.discount_pct||0) / 100);
-  // Nur die Angabe; eingerechnet steht sie im Total darunter
-  const hoursSection = estHours > 0 ? (() => {
-    return `<div class="fs-md bg-0 bd r-md mb-10" style="padding:10px 12px">
-      <div class="flex items-c jc-between mb-6">
-        <span class="fw-semi c-t2">${_t('Arbeitszeit')}</span>
-        <button class="btn btn-ghost btn-sm fs-md" onclick="openOrderModal(${id})">${_t('✏️ Ändern')}</button>
-      </div>
-      <div class="flex wrap items-b gap-16">
-        <span class="c-t3">${fmtN(estHours,2)} h × ${fmtCHF(hourlyRate)}/h</span>
-        <span class="mono fw-semi" style="color:${o.include_hours?'var(--green)':'var(--t3)'}">${fmtCHF(hoursCost)}</span>
-        ${(o.discount_pct||0) > 0 ? `<span class="c-amber">− ${o.discount_pct}% ${_t('Rabatt')} = <span class="mono">${fmtCHF(hoursNet)}</span></span>` : ''}
-        <span class="tag pill fs-md" style="background:${o.include_hours?'var(--green-soft)':'var(--bg2)'};color:${o.include_hours?'var(--green)':'var(--t3)'}">${o.include_hours?'eingerechnet':_t('nicht eingerechnet')}</span>
-      </div>
-    </div>`;
-  })() : '';
   return `
-    ${renderLineItems(items, id, o.discount_pct||0)}
-    ${_calcSummaryHtml(o.calc_summary)}
-    ${hoursSection}
-    ${_renderBillableTimeSection(timeEntries, o.status === 'QUOTE')}
-    ${_orderTotalsHtml(o.amounts)}
-    <div class="flex wrap gap-6 mt-4">
+    ${renderLineItems(o.items || [], id, o.discount_pct||0, _orderWorkRows(o, timeEntries))}
+    <div class="flex wrap gap-6 mt-10">
       <button class="btn btn-ghost btn-sm" onclick="openLineItemModal(${id})">${_t('+ Position')}</button>
       <button class="btn btn-ghost btn-sm" onclick="openDesignModal(${id})" title="${_t('Was zu konstruieren ist, direkt im Auftrag — wenn es kein eigenes Projekt gibt')}">${_t('📐 + Konstruktion')}</button>
       <button class="btn btn-ghost btn-sm" onclick="openBomImport(${id})" title="${_t('Alle Teile einer Baugruppe einzeln kalkulieren und als Positionen übernehmen')}">${_t('📦 Aus BOM kalkulieren')}</button>
+    </div>
+    <div class="order-foot">
+      <div>${_calcSummaryHtml(o.calc_summary)}</div>
+      ${_orderTotalsHtml(o.amounts)}
     </div>`;
 }
 
@@ -1125,14 +1131,14 @@ function _calcSummaryHtml(c) {
     c.below_min > 0 && _t(c.below_min === 1 ? '1 Position unter {pct} % Marge' : '{n} Positionen unter {pct} % Marge', { n: c.below_min, pct: fmtN(c.min_margin_pct, 0) }),
     c.missing > 0 && _t(c.missing === 1 ? '1 Position ohne Kosten' : '{n} Positionen ohne Kosten', { n: c.missing }),
   ].filter(Boolean);
-  return `<div class="fs-md bg-0 r-md flex wrap items-b gap-16 mb-10" style="padding:8px 12px;border:1px dashed var(--line2)"
-      title="${_t('Nur intern — erscheint auf keinem Beleg')}">
-    <span class="c-t3">${_t('Kalkulation (intern)')}</span>
-    <span>${_t('Kosten')} <span class="mono">${fmtCHF(c.cost)}</span></span>
-    <span>${_t('Erlös')} <span class="mono">${fmtCHF(c.revenue)}</span></span>
-    <span>${_t('Marge')} <strong class="mono" style="color:${color}">${fmtCHF(c.margin)}${c.margin_pct != null ? ` (${fmtN(c.margin_pct, 0)} %)` : ''}</strong></span>
-    ${notes.length ? `<span class="fs-sm c-amber">⚠ ${notes.join(' · ')}</span>` : ''}
-    ${c.locked ? `<span class="fs-sm c-t4">🔒 ${_t('Plan festgehalten')}</span>` : ''}
+  return `<div class="fs-md c-t3 flex col gap-4" title="${_t('Nur intern — erscheint auf keinem Beleg')}">
+    <div class="fs-sm c-t4">${_t('Kalkulation (intern)')}${c.locked ? ` · 🔒 ${_t('Plan festgehalten')}` : ''}</div>
+    <div class="flex wrap gap-12">
+      <span>${_t('Kosten')} <span class="mono c-t1">${fmtCHF(c.cost)}</span></span>
+      <span>${_t('Erlös')} <span class="mono c-t1">${fmtCHF(c.revenue)}</span></span>
+      <span>${_t('Marge')} <strong class="mono" style="color:${color}">${fmtCHF(c.margin)}${c.margin_pct != null ? ` (${fmtN(c.margin_pct, 0)} %)` : ''}</strong></span>
+    </div>
+    ${notes.length ? `<div class="fs-sm c-amber">⚠ ${notes.join(' · ')}</div>` : ''}
   </div>`;
 }
 
@@ -1158,20 +1164,14 @@ async function openOrderDetail(id) {
   state.orderDetail = o;   // vollständig, mit Positionen — für den Positionsdialog
   _trackRecent('order', o.id, o.title, o.number);
   _pushHistory({ view: 'orders', detailType: 'order', detailId: o.id });
-  document.getElementById('dp-title').innerHTML = `<strong>${o.number}</strong>&nbsp;${esc(o.title)}`
-    + (o.status === 'QUOTE' ? ` <span class="chip ml-6">${_t('Angebot')}${
-      o.valid_until ? ' · ' + _t('gültig bis {date}', { date: fmtD(o.valid_until) }) : ''}</span>` : '')
-    + (o.project_id ? ` <span class="chip ml-4" style="cursor:pointer${o.project_color ? ';border-color:' + esc(o.project_color) + '66;color:' + esc(o.project_color) : ''}"
-        title="${_t('Projekt öffnen')}" onclick="_gotoRecord('projects',${o.project_id})">📁 ${esc(o.project_number)}</span>` : '')
-    + (o.origin_quote_number && o.origin_quote_number !== o.number
-        ? ` <span class="chip ml-4" title="${_t('Ursprüngliche Angebotsnummer')}">${esc(o.origin_quote_number)}</span>` : '');
+  _orderHead(o);
   document.getElementById('dp-tabs').innerHTML = `
-    <button class="tab active" onclick="switchTab(this,'od-pos')">${_t('Positionen')}</button>
-    <button class="tab" onclick="switchTab(this,'od-fert');loadOrderProduction(${id})">${_t('Produktion')}${
+    <button class="tab active" data-pane="od-pos" onclick="switchTab(this,'od-pos')">${_t('Positionen')}</button>
+    <button class="tab" data-pane="od-fert" onclick="switchTab(this,'od-fert');loadOrderProduction(${id})">${_t('Produktion')}${
       (o.deliveries||[]).length ? ` <span class="chip" style="margin-left:5px">${o.deliveries.length}</span>` : ''}</button>
-    <button class="tab" onclick="switchTab(this,'od-info')">Details</button>
     <button class="tab" onclick="switchTab(this,'od-time');loadTimeEntries(${id})">${_t('Zeiten')}</button>
     <button class="tab" onclick="switchTab(this,'od-calc');loadOrderPostCalc(${id})">${_t('Nachkalkulation')}</button>
+    <button class="tab" onclick="switchTab(this,'od-info')">Details</button>
     ${o.changelog ? `<button class="tab" onclick="switchTab(this,'od-log')">${_t('Verlauf')}</button>` : ''}`;
   const hourlyRate = parseFloat(state.settings?.hourly_rate) || 0;
   const estHours = o.estimated_hours || 0;
@@ -1203,21 +1203,7 @@ async function openOrderDetail(id) {
         ${o.payment_terms?`<div class="span-2"><div class="ps-label">${_t('Zahlungsbedingungen')}</div>${esc(o.payment_terms)}</div>`:''}
         ${o.notes?`<div class="span-2"><div class="ps-label">${_t('Notizen')}</div><span class="c-t2">${esc(o.notes)}</span></div>`:''}
       </div>
-      <div class="flex wrap gap-6">
-        <button class="btn btn-ghost btn-sm" onclick="openOrderModal(${id})">${_t('✏️ Bearbeiten')}</button>
-        ${o.status === 'QUOTE'
-          ? `<button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'order-quote')">${_t('&#128196; Angebot PDF')}</button>`
-          : `<button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'order')" title="${_t('Auftrag zum Bestätigen an den Kunden — mit Feld für Bestätigung oder Ablehnung')}">${_t('&#128196; Auftrag PDF')}</button>
-             <button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'invoice')">${_t('&#128196; Rechnung PDF')}</button>
-             <button class="btn btn-teal btn-sm" onclick="printOrderReceipt(${id})" title="${_t('Quittung mit Preisen und Rabatt auf dem Thermodrucker')}">${_t('🖶 Bon')}</button>`}
-        <button class="btn btn-ghost btn-sm" onclick="cloneOrder(${id})">${_t('⧉ Duplizieren')}</button>
-        ${o.status === 'QUOTE'
-          ? `<button class="btn btn-primary btn-sm" onclick="acceptQuotePhase(${id})">${_t('✓ Angebot angenommen')}</button>
-             <button class="btn btn-ghost btn-sm" onclick="declineQuotePhase(${id})">${_t('Abgelehnt')}</button>`
-          : `<button class="btn btn-primary btn-sm" onclick="orderToDelivery(${id})">${_t('🔧 Produktionsauftrag anlegen')}</button>
-             ${o.status === 'DRAFT' ? `<button class="btn btn-ghost btn-sm" onclick="declineQuotePhase(${id})" title="${_t('Der Kunde hat den Auftrag abgelehnt')}">${_t('Abgelehnt')}</button>` : ''}`}
-        ${(o.status==='DRAFT'||o.status==='QUOTE'||o.status==='DECLINED') ? `<button class="btn btn-red btn-sm" onclick="delOrder(${id})">${_t('🗑 Löschen')}</button>` : ''}
-      </div>
+      <button class="btn btn-ghost btn-sm" onclick="openOrderModal(${id})">${_t('✏️ Bearbeiten')}</button>
     </div>
     <div id="od-time" style="display:none">
       <div id="time-entries-list"><div class="fs-md c-t3">${_t('Wird geladen…')}</div></div>
@@ -1373,35 +1359,68 @@ function _orderNextHtml(o, today) {
 }
 function _orderFlowHtml(o) {
   if (o.status === 'DECLINED' || o.status === 'CANCELLED') {
-    return `<div class="fs-md c-t3 mb-12 box">
-      ${esc(ORDER_ST_LABEL[o.status])} — ${_t('dieser Auftrag läuft nicht weiter.')}</div>`;
+    return `<div class="hint muted">${esc(ORDER_ST_LABEL[o.status])} — ${_t('dieser Auftrag läuft nicht weiter.')}</div>`;
   }
   const f = _orderFlow(o);
   const step = (label, i) => {
     const isSkip = f.skip.has(i), isDone = !isSkip && i <= f.done, isCur = i === f.cur;
-    const col = isDone ? 'var(--green)' : isCur ? 'var(--blue)' : 'var(--t4)';
-    return `<span class="inline-flex items-c gap-4 fs-md nowrap" style="color:${col};${isCur ? 'font-weight:600' : ''}${isSkip ? ';opacity:.5;text-decoration:line-through' : ''}"
-        title="${isSkip ? _t('übersprungen') : isDone ? _t('erledigt') : isCur ? _t('jetzt') : ''}">
-      <span class="inline-flex items-c jc-center fs-2xs" style="width:16px;height:16px;border-radius:50%;border:1.5px solid ${col};${isDone ? 'background:var(--green);color:var(--bg0)' : ''}">${isDone ? '✓' : i + 1}</span>
-      ${esc(label)}${isCur && f.note ? ` <span class="fw-normal c-t3">(${esc(f.note)})</span>` : ''}</span>`;
+    return `<span class="flow-step${isSkip ? ' skip' : isDone ? ' done' : isCur ? ' cur' : ''}"
+        title="${isSkip ? _t('übersprungen') : isDone ? _t('erledigt') : isCur ? _t('jetzt') : ''}">${esc(label)}${
+        isCur && f.note ? ` <span class="fw-normal c-t3">(${esc(f.note)})</span>` : ''}</span>`;
   };
   const missing = o.missing_in_production || [];
   const qtyOff = o.quantity_mismatch || [];
-  return `<div class="flex wrap items-c gap-10 mb-12 box">
-      <div class="flex wrap items-c grow min-w-0 gap-6">
-        ${_FLOW_STEPS.map((l, i) => step(l, i)).join('<span class="fs-xs c-t4">›</span>')}
-      </div>
-      ${f.next ? `<button class="btn btn-primary btn-sm" onclick="${f.next[1]}" title="${_t('Nächster Schritt')}">${f.next[0]}</button>`
-        : f.done >= 6 ? `<span class="fs-md fw-semi c-green">${_t('✓ Abgeschlossen')}</span>` : ''}
-    </div>
-    ${missing.length ? `<div class="c-amber fs-md" style="margin:-6px 0 12px 2px">⚠ ${_t(missing.length === 1 ? '1 Position fehlt in der Produktion' : '{n} Positionen fehlen in der Produktion', { n: missing.length })} —
-      <a href="#" class="c-blue" onclick="event.preventDefault();document.querySelector('#dp-tabs button[onclick*=&quot;od-fert&quot;]')?.click()">${_t('ansehen')}</a></div>` : ''}
-    ${qtyOff.length ? `<div class="c-amber fs-md" style="margin:-6px 0 12px 2px">⚠ ${_t(qtyOff.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: qtyOff.length })} —
-      <a href="#" class="c-blue" onclick="event.preventDefault();document.querySelector('#dp-tabs button[onclick*=&quot;od-fert&quot;]')?.click()">${_t('ansehen')}</a></div>` : ''}`;
+  const goProd = `<span class="hint-act"><button class="btn btn-ghost btn-xs" onclick="document.querySelector('#dp-tabs .tab[data-pane=od-fert]')?.click()">${_t('Ansehen')}</button></span>`;
+  return `<div class="flow">${_FLOW_STEPS.map((l, i) => step(l, i)).join('<span class="flow-line"></span>')}${
+      f.done >= 6 ? `<span class="fs-sm fw-semi c-green ml-6">${_t('✓ Abgeschlossen')}</span>` : ''}</div>
+    ${missing.length ? `<div class="hint">⚠ ${_t(missing.length === 1 ? '1 Position fehlt in der Produktion' : '{n} Positionen fehlen in der Produktion', { n: missing.length })}${goProd}</div>` : ''}
+    ${qtyOff.length ? `<div class="hint">⚠ ${_t(qtyOff.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: qtyOff.length })}${goProd}</div>` : ''}`;
+}
+// Kopf des offenen Auftrags: Nummer, Kunde, Projekt; rechts PDF, der nächste
+// Schritt als Hauptknopf und alles Seltene im Menü „⋯“
+function _orderHead(o) {
+  const id = o.id, quote = o.status === 'QUOTE';
+  const f = _orderFlow(o);
+  const closed = o.status === 'DECLINED' || o.status === 'CANCELLED';
+  const docKind = quote ? 'order-quote' : ['DELIVERED', 'INVOICED'].includes(o.status) ? 'invoice' : 'order';
+  const docTitle = { 'order-quote': _t('Angebot als PDF'), order: _t('Auftrag als PDF'), invoice: _t('Rechnung als PDF') }[docKind];
+  const cust = o.customer_id
+    ? `<a href="#" class="c-blue" onclick="event.preventDefault();_gotoRecord('customers',${o.customer_id})">${esc(o.customer_name)}</a>`
+    : esc(o.customer_name_free || '');
+  const deletable = ['DRAFT', 'QUOTE', 'DECLINED'].includes(o.status);
+  const meta = `<span class="mono fs-md fw-normal c-t3 shrink-0">${o.number}</span>`
+    + (cust ? `<span class="fs-md c-t3 ellipsis">· ${cust}</span>` : '')
+    + (o.project_id ? ` <span class="chip shrink-0" style="cursor:pointer${o.project_color ? ';border-color:' + esc(o.project_color) + '66;color:' + esc(o.project_color) : ''}"
+        title="${_t('Projekt öffnen')}" onclick="_gotoRecord('projects',${o.project_id})">📁 ${esc(o.project_number)}</span>` : '')
+    + (o.origin_quote_number && o.origin_quote_number !== o.number
+        ? ` <span class="chip shrink-0" title="${_t('Ursprüngliche Angebotsnummer')}">${esc(o.origin_quote_number)}</span>` : '');
+  _detailHead({
+    meta, title: o.title,
+    badges: `<span class="status ${ORDER_ST_MAP[o.status] || ''}">${esc(ORDER_ST_LABEL[o.status] || o.status)}</span>${
+      o.status === 'QUOTE' && o.valid_until ? ` <span class="fs-md fw-normal c-t3">${_t('gültig bis {date}', { date: fmtD(o.valid_until) })}</span>` : ''}`,
+    actions: `<button class="btn btn-ghost btn-sm" onclick="generateDoc(${id},'${docKind}')" title="${docTitle}">${_t('PDF')}</button>
+        ${!closed && f.next ? `<button class="btn btn-primary btn-sm" onclick="${f.next[1]}" title="${_t('Nächster Schritt')}">${f.next[0]}</button>` : ''}`,
+    menu: [
+      [_t('✏️ Bearbeiten'), `openOrderModal(${id})`],
+      [_t('⧉ Duplizieren'), `cloneOrder(${id})`],
+      !o.project_id && [_t('📁 Projekt anlegen'), `_projectFromOrder(${id})`, { title: _t('Neues Projekt mit Bezeichnung, Kunde und Notizen dieses Auftrags') }],
+      '-',
+      quote ? [_t('&#128196; Angebot PDF'), `generateDoc(${id},'order-quote')`]
+        : [_t('&#128196; Auftrag PDF'), `generateDoc(${id},'order')`, { title: _t('Auftrag zum Bestätigen an den Kunden — mit Feld für Bestätigung oder Ablehnung') }],
+      !quote && [_t('&#128196; Rechnung PDF'), `generateDoc(${id},'invoice')`],
+      !quote && [_t('🖶 Bon'), `printOrderReceipt(${id})`, { title: _t('Quittung mit Preisen und Rabatt auf dem Thermodrucker') }],
+      '-',
+      (quote || o.status === 'DRAFT') && [_t('Abgelehnt'), `declineQuotePhase(${id})`, { title: _t('Der Kunde hat den Auftrag abgelehnt') }],
+      deletable && [_t('🗑 Löschen'), `delOrder(${id})`, { danger: true }],
+    ],
+  });
 }
 function _renderOrderFlow(o) {
+  if (state.orderDetailId !== o.id) return;
   const el = document.getElementById('od-flow');
-  if (el && state.orderDetailId === o.id) el.innerHTML = _orderFlowHtml(o);
+  if (!el) return;
+  el.innerHTML = _orderFlowHtml(o);
+  _orderHead(o);   // der nächste Schritt steht im Kopf — mitführen
 }
 // Status des Auftrags aus dem Ablauf heraus; Geliefert nimmt die Produktion mit
 async function _orderSetStatus(id, status) {

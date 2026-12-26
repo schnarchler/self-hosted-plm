@@ -458,19 +458,16 @@ async function renderPurchasing() {
 
   state._pos = pos;
   setLeftBody(`
-    <div class="flex wrap items-c gap-6 mb-10" style="max-width:860px">
-      <input class="fi grow" style="min-width:150px" placeholder="${_t('Suchen…')}" value="${esc(_poFilter.text)}" oninput="_poFilter.text=this.value;_renderPoRows()">
-      <select class="fs" style="width:130px" onchange="_poFilter.status=this.value;_renderPoRows()">
-        <option value="">${_t('Alle Status')}</option>${_selOpts(Object.entries(PO_ST), _poFilter.status)}</select>
-      ${_paySelect('_poFilter.pay=this.value;_renderPoRows()', _poFilter.pay)}
-      ${_poFilter.text || _poFilter.status || _poFilter.pay ? `<button class="btn btn-ghost btn-sm" onclick="_poFilter={text:'',status:'',pay:''};renderPurchasing()" title="${_t('Filter zurücksetzen')}">✕</button>` : ''}
-    </div>
-    <div id="po-rows" class="flex col gap-4" style="max-width:860px"></div>`);
+    <div style="max-width:860px">${_filterBar(_poFilter, Object.entries(PO_ST), '_clearPoFilter', '_po', true, false)}</div>
+    <div id="po-rows" class="cmp-list"></div>`);
   _renderPoRows();
 }
 
 // Bestellliste gefiltert nach Text (Nummer, Lieferant, Rechnungs-Nr.), Status und Zahlung
 let _poFilter = { text: '', status: '', pay: '' };
+function _clearPoFilter() { _poFilter = { text: '', status: '', pay: '' }; renderPurchasing(); }
+// Name, den die Filterzeile für das Neuzeichnen erwartet
+function _render_poRows() { _renderPoRows(); }
 function _renderPoRows() {
   const el = document.getElementById('po-rows');
   if (!el) return;
@@ -481,19 +478,21 @@ function _renderPoRows() {
     _payMatches(_poFilter.pay, _payState(po, po.status === 'ORDERED' || po.status === 'RECEIVED')));
   const poRows = pos.map(po => {
     const total = po.total > 0 ? `<span class="fs-md mono c-t2">${fmtCHF(po.total)}</span>` : '';
-    return `<div class="flex items-c gap-10 box" style="transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background='var(--bg2)'">
-      <div onclick="openPoDetail(${po.id})" class="flex items-c grow min-w-0 pointer gap-10">
-        <span class="status ${PO_ST_CLS[po.status]||'st-DFT'} fs-xs shrink-0">${PO_ST[po.status]||po.status}</span>
-        <span class="fs-md mono c-blue shrink-0">${esc(po.number)}</span>
-        <span class="ellipsis fs-md grow">${esc(po.supplier_name||'—')}</span>
-        <span class="fs-sm c-t4">${_t('{n} Pos.', { n: po.item_count })}</span>
-        ${po.status === 'ORDERED' && po.received_qty > 0 ? `<span class="chip c-amber" title="${_t('Ein Teil ist eingegangen, der Rest ist offen')}">${_t('teilweise erhalten')}</span>` : ''}
-        ${po.status === 'ORDERED' || po.status === 'RECEIVED' ? _payBadge(po) : ''}
-        ${po.file_count ? `<span class="fs-sm c-t4" title="${_t('Belege')}">📎${po.file_count}</span>` : ''}
-        ${total}
-        <span class="fs-sm c-t4">${fmtD(po.order_date,'')}</span>
+    // Zwei Zeilen wie im Auftrag: Lieferant und Status, darunter Nummer, Datum, Betrag
+    return `<div class="cmp-row" data-id="${po.id}" onclick="openPoDetail(${po.id})">
+      <div class="grow min-w-0">
+        <div class="flex jc-between items-b gap-8">
+          <span class="fw-medium ellipsis">${esc(po.supplier_name || '—')}</span>
+          <span class="status ${PO_ST_CLS[po.status]||'st-DFT'} shrink-0">${PO_ST[po.status]||po.status}</span>
+        </div>
+        <div class="flex items-c gap-8 fs-sm c-t3 min-w-0">
+          <span class="ellipsis">${[`<span class="mono">${esc(po.number)}</span>`, _t('{n} Pos.', { n: po.item_count }), fmtD(po.order_date, '')].filter(Boolean).join(' · ')}</span>
+          ${po.status === 'ORDERED' && po.received_qty > 0 ? `<span class="chip c-amber shrink-0" title="${_t('Ein Teil ist eingegangen, der Rest ist offen')}">${_t('teilweise erhalten')}</span>` : ''}
+          ${po.status === 'ORDERED' || po.status === 'RECEIVED' ? _payBadge(po) : ''}
+          ${po.file_count ? `<span class="c-t4 shrink-0" title="${_t('Belege')}">📎${po.file_count}</span>` : ''}
+          ${total ? `<span class="ml-auto shrink-0">${total}</span>` : ''}
+        </div>
       </div>
-      <button class="btn btn-ghost shrink-0 btn-xs" onclick="event.stopPropagation();generatePoDoc(${po.id})" title="PDF">&#128196;</button>
     </div>`;
   }).join('');
 
@@ -680,10 +679,20 @@ async function openPoDetail(id) {
       </td>` : '<td class="bd"></td>'}
     </tr>`).join('');
 
-  document.getElementById('dp-title').innerHTML =
-    `<span class="status ${PO_ST_CLS[po.status]||'st-DFT'} fs-xs">${PO_ST[po.status]||po.status}</span>`
-    + `<span class="fs-md mono c-blue">${esc(po.number)}</span>`
-    + `<strong>${esc(po.supplier_name||_t('Kein Lieferant'))}</strong>`;
+  _detailHead({
+    meta: `<span class="mono fs-md fw-normal c-t3 shrink-0">${esc(po.number)}</span>`,
+    title: po.supplier_name || _t('Kein Lieferant'),
+    badges: `<span class="status ${PO_ST_CLS[po.status]||'st-DFT'}">${PO_ST[po.status]||po.status}</span>`,
+    actions: `<button class="btn btn-ghost btn-sm" onclick="generatePoDoc(${po.id})" title="${_t('Bestellung als PDF')}">${_t('PDF')}</button>
+      ${canOrder ? `<button class="btn btn-primary btn-sm" onclick="setPoStatus(${po.id},'ORDERED')">${_t('Bestellen →')}</button>` : ''}
+      ${canReceive ? `<button class="btn btn-primary btn-sm" onclick="openPoReceive(${po.id})" title="${_t('Lieferschein kontrollieren: Mengen, Lager, Lot-Nr.')}">${_t('📦 Wareneingang')}</button>` : ''}`,
+    menu: [
+      [_t('✏ Bearbeiten'), `openPoModal(${po.id})`],
+      po.status !== 'CANCELLED' && po.status !== 'RECEIVED' && [_t('Stornieren'), `setPoStatus(${po.id},'CANCELLED')`],
+      '-',
+      [_t('🗑 Löschen'), `deletePo(${po.id})`, { danger: true }],
+    ],
+  });
 
   document.getElementById('dp-tabs').innerHTML = `
     <button class="tab active" onclick="switchTab(this,'po-main')">${_t('Bestellung')}</button>
@@ -691,14 +700,6 @@ async function openPoDetail(id) {
   document.getElementById('dp-body').innerHTML = `
     <div id="po-log" style="display:none">${renderChangelogList(po.changelog)}</div>
     <div id="po-main">
-    <div class="flex wrap gap-8 mb-14">
-      <button class="btn btn-ghost btn-sm" onclick="openPoModal(${po.id})">${_t('✏ Bearbeiten')}</button>
-      ${canOrder ? `<button class="btn btn-primary btn-sm" onclick="setPoStatus(${po.id},'ORDERED')">${_t('Bestellen →')}</button>` : ''}
-      ${canReceive ? `<button class="btn btn-green btn-sm" onclick="openPoReceive(${po.id})" title="${_t('Lieferschein kontrollieren: Mengen, Lager, Lot-Nr.')}">${_t('📦 Wareneingang')}</button>` : ''}
-      ${po.status !== 'CANCELLED' && po.status !== 'RECEIVED' ? `<button class="btn btn-ghost btn-sm c-red" onclick="setPoStatus(${po.id},'CANCELLED')">${_t('Stornieren')}</button>` : ''}
-      <button class="btn btn-ghost btn-sm" onclick="generatePoDoc(${po.id})" title="PDF">&#128196; PDF</button>
-      <button class="btn btn-ghost btn-sm c-red ml-auto" onclick="deletePo(${po.id})">${_t('Löschen')}</button>
-    </div>
     <div class="fs-md c-t3 flex wrap mb-14" style="gap:20px">
       ${po.order_date ? `<span>${_t('Bestellt:')} <strong class="c-t1">${fmtD(po.order_date)}</strong></span>` : ''}
       ${po.expected_date ? `<span>${_t('Erwartet:')} <strong class="c-t1">${po.expected_date}</strong></span>` : ''}
@@ -1230,7 +1231,10 @@ async function openSupplierDetail(id) {
   const open = pos.filter(p => _PO_OPEN_STATUSES.includes(p.status));
   const lastDate = pos.map(p => p.order_date || (p.created_at || '').slice(0, 10)).sort().pop();
 
-  document.getElementById('dp-title').innerHTML = _partnerTitle(s);
+  _partnerHead(s, `<button class="btn btn-primary btn-sm" onclick="openPoModal(null,{supplierId:${s.id}})">${_t('+ Bestellung')}</button>`, [
+    [_t('✏️ Bearbeiten'), `openSupplierModal(${s.id})`],
+    [_t('🗑 Löschen'), `deleteSupplier(${s.id})`, { danger: true }],
+  ]);
   document.getElementById('dp-tabs').innerHTML = `
     <button class="tab active" onclick="switchTab(this,'sd-overview')">${_t('Übersicht')}</button>
     <button class="tab" onclick="switchTab(this,'sd-orders')">${_t('Bestellungen')}${_partnerTabCount(pos.length)}</button>
@@ -1240,12 +1244,6 @@ async function openSupplierDetail(id) {
   document.getElementById('dp-body').innerHTML = `
     <div id="sd-log" style="display:none">${renderChangelogList(s.changelog)}</div>
     <div id="sd-overview">
-      <div class="partner-actions">
-        <button class="btn btn-primary btn-sm" onclick="openPoModal(null,{supplierId:${s.id}})">${_t('+ Bestellung')}</button>
-        <span class="grow"></span>
-        <button class="btn btn-ghost btn-sm" onclick="openSupplierModal(${s.id})">${_t('✏️ Bearbeiten')}</button>
-        <button class="btn btn-red btn-sm" onclick="deleteSupplier(${s.id})">${_t('🗑 Löschen')}</button>
-      </div>
       ${_partnerKpis([
         [_t('Bestellvolumen'), s.volume > 0 ? fmtCHF(s.volume) : '—', _t('bestellt und erhalten'), s.volume > 0 ? 'var(--green)' : ''],
         [_t('Offene Bestellungen'), open.length, '', open.length ? 'var(--amber)' : ''],

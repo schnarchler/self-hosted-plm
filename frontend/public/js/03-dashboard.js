@@ -4,7 +4,8 @@
 // ── DASHBOARD ─────────────────────────────────────────────────
 // Kopf mit Lage und Schnellaktionen, vier Kennzahlen, „Zu erledigen“ (das
 // Dringende aus allen Bereichen), darunter Werkstatt und Aufträge links,
-// Geld, Lager und PLM rechts, die Datenbank am Ende. Leere Bereiche entfallen.
+// Geld, Lager und PLM rechts. Leere Bereiche entfallen. Die Kennzahlen der
+// Datenbank stehen unter Einstellungen → Datenbestand.
 
 // Frist als kurzer Hinweis: rot überfällig, gelb in den nächsten drei Tagen
 function _dashDue(date, kind) {
@@ -86,7 +87,7 @@ function _dashTodo(d, newInCheckout) {
 }
 const _SEV = ['var(--red)', 'var(--amber)', 'var(--blue)', 'var(--t4)'];
 
-// Datenbank: dieselben Zahlen wie bisher, in drei Gruppen — ruhig am Ende
+// Datenbank: Kennzahlen in drei Gruppen — angezeigt unter Einstellungen → Datenbestand
 function _dashStats(st) {
   if (!st) return '';
   const num = v => fmtN(v || 0, 0);
@@ -258,7 +259,6 @@ async function renderDashboard() {
     ${head}${todoHtml}
     ${werkstatt || lager ? `<div class="db-cols">${werkstatt ? `<div class="db-col-main">${werkstatt}</div>` : ''}${lager ? `<div class="db-col-side">${lager}</div>` : ''}</div>` : ''}
     <div class="db-row3">${auftraege}${geld}${plm}</div>
-    ${_dashStats(d.stats)}
   </div>`);
 }
 

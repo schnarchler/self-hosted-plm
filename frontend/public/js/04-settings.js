@@ -8,7 +8,7 @@
 const ST_PAGE_KEY = 'plm.settingsPage';
 const ST_NAV = () => [
   [_t('Allgemein'), [['darstellung', _t('Darstellung')], ['benutzer', _t('Benutzer')], ['version', _t('Version')]]],
-  [_t('Daten'), [['sicherung', _t('Sicherung & Export')], ['speicherort', _t('Speicherort')]]],
+  [_t('Daten'), [['datenbestand', _t('Datenbestand')], ['sicherung', _t('Sicherung & Export')], ['speicherort', _t('Speicherort')]]],
   [_t('Firma & Belege'), [['firma', _t('Firma')], ['belege', _t('Belege & Preise')], ['bon', _t('Bon & Etiketten')], ['nummern', _t('Nummerierung')]]],
   ['PLM', [['klass', _t('Klassifizierungen')], ['freigabe', _t('Freigabe')], ['pruef', _t('Prüfprotokoll')]]],
   [_t('Werkstatt'), [['druck3d', _t('3D-Druck')], ['pc', _t('CAD & Checkout')]]],
@@ -19,8 +19,17 @@ const ST_ON_SHOW = {
   benutzer: () => _renderUsersSettings(),
   version: () => _renderVersionPage(),
   sicherung: () => loadBackupList(),
+  datenbestand: () => _renderDbStats(),
   loeschen: () => _loadDelTab(),
 };
+
+// Kennzahlen der Datenbank (früher am Ende des Dashboards)
+async function _renderDbStats() {
+  const el = document.getElementById('st-dbstats');
+  if (!el) return;
+  const d = await api('/api/dashboard').catch(() => null);
+  el.innerHTML = _dashStats(d?.stats) || '—';
+}
 
 function _stTab(name) {
   if (!document.querySelector(`.st-page[data-page="${name}"]`)) name = 'darstellung';
@@ -134,6 +143,9 @@ async function renderSettings(page) {
         </div>`)
       + _stCard(_t('Datei-Index'), _t('Alle Dateien mit ihrem Namen auf der Festplatte — für den Notfall.'),
         `<button class="btn btn-ghost" onclick="gotoView('fileindex')">${_t('&#x1F4C2; Datei-Index öffnen')}</button>`)),
+
+    _stPage('datenbestand', _t('Datenbestand'), _t('Was in dieser Datenbank steckt und wann sie zuletzt gesichert wurde.'),
+      `<div id="st-dbstats" class="fs-md c-t3">${_t('Lädt…')}</div>`),
 
     _stPage('speicherort', _t('Speicherort'), '',
       _stCard(_t('Aktueller Ort'), '', `${storHtml}<div id="st-datapath-info" class="st-kv">${_t('Lädt aktuelle Pfade…')}</div>`)

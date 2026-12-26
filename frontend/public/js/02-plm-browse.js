@@ -687,40 +687,43 @@ function renderItemDetail(item, activeRevId) {
   const keepTab = state._detailItemId === item.id
     ? document.querySelector('#dp-tabs .tab.active')?.dataset.pane : null;
   state._detailItemId = item.id;
-  document.getElementById('dp-title').innerHTML =
-    `<span class="tag mono fs-xs fw-bold shrink-0" style="background:${typeBg};color:${typeColor}">${typeLabel}</span>`
-    + `<span class="mono fs-md shrink-0" style="color:${typeColor}">${item.item_number}</span>`
-    + _phantomTag(item)
-    // Kurzcode steht im Datenblatt, mit Revision und Kopierknopf
-    // Der Name steht gross über den Tabs (dp-subtitle); der Marker hält ihn sichtbar
-    + `<span data-item-title hidden></span>`
-    // Knöpfe rechtsbündig, der Name nimmt den Platz dazwischen
-    + `<span class="flex items-c shrink-0 ml-auto gap-4">`
-    + (editable ? `<button class="btn btn-ghost shrink-0 btn-xs" onclick="openEditItemModal(${item.id})" title="${_t('Bearbeiten')}">✏</button>` : '')
-    + `<button class="btn btn-ghost shrink-0 btn-xs" onclick="openMoveItemModal(${item.id})" title="${_t('In anderes Projekt verschieben')}">↪</button>`
-    + `<button class="btn btn-ghost shrink-0 btn-xs" onclick="openItemCompareSearch(${item.id})" title="${_t('Mit anderem Item vergleichen')}">⇄</button>`
-    + `</span>`;
-  // Klassifizierung nur im Datenblatt unter „Allgemein“, Mindmap über den Knopf im Datenblatt
-  const sub = document.getElementById('dp-subtitle');
-  if (sub) { sub.textContent = item.name; sub.title = item.name; sub.hidden = false; }
-
-  const tabs = `
-    <button class="tab active" data-pane="it-sheet" onclick="switchTab(this,'it-sheet');_initVisibleStl()">${_t('Datenblatt')}</button>
-    <button class="tab" data-pane="it-revs" onclick="switchTab(this,'it-revs');_initVisibleStl()">${_t('Revisionen')}</button>
-    <button class="tab" data-pane="it-log" onclick="switchTab(this,'it-log')">${_t('Historie')}</button>
-    ${!isDOC ? `<button class="tab" data-pane="it-time" onclick="switchTab(this,'it-time');loadItemTimeEntries(${item.id})">${_t('Zeiten')}</button>` : ''}
-    <button class="tab" data-pane="it-whereused" onclick="switchTab(this,'it-whereused');loadWhereUsed(${item.id})">${_t('Verwendung')}</button>
-    <button class="tab" data-pane="it-erp" onclick="switchTab(this,'it-erp');loadErpUsage(${item.id})">${_t('Aufträge')}</button>`;
-  document.getElementById('dp-tabs').innerHTML = tabs;
+  const rev0 = item.revisions?.find(r => r.id === activeRevId) || item.revisions?.[0];
+  // Auschecken/Einchecken ist die Hauptaktion; Seltenes im Menü „⋯“
+  let coBtn = '';
   if (!isDOC) {
     const activeCheckout = state.checkouts.find(c => c.item_id === item.id);
     if (activeCheckout) window._itemDetailCheckoutFolder = activeCheckout.folder;
     // Teil einer noch ausgecheckten Baugruppe: hochladen, der Ordner bleibt für die Baugruppe
-    const coBtn = activeCheckout
-      ? `<button class="btn btn-amber shrink-0 btn-xs ml-4" onclick="doCheckin(window._itemDetailCheckoutFolder,this)"${activeCheckout.with_active?.length ? ` title="${_t('Änderungen hochladen — der Ordner bleibt, solange die Baugruppe ausgecheckt ist')}"` : ''}>${activeCheckout.with_active?.length ? _t('⬆ Hochladen') : _t('⬆ Einchecken')}</button>`
-      : `<button class="btn btn-teal shrink-0 btn-xs ml-4" onclick="openCheckoutModal(${item.id},'${esc(item.item_number)}','${item.item_type}',${(item.revisions||[]).some(r=>r.status==='REL')})">${_t('⬇ Auschecken')}</button>`;
-    document.getElementById('dp-title').innerHTML += coBtn;
+    coBtn = activeCheckout
+      ? `<button class="btn btn-amber btn-sm" onclick="doCheckin(window._itemDetailCheckoutFolder,this)"${activeCheckout.with_active?.length ? ` title="${_t('Änderungen hochladen — der Ordner bleibt, solange die Baugruppe ausgecheckt ist')}"` : ''}>${activeCheckout.with_active?.length ? _t('⬆ Hochladen') : _t('⬆ Einchecken')}</button>`
+      : `<button class="btn btn-teal btn-sm" onclick="openCheckoutModal(${item.id},'${esc(item.item_number)}','${item.item_type}',${(item.revisions||[]).some(r=>r.status==='REL')})">${_t('⬇ Auschecken')}</button>`;
   }
+  _detailHead({
+    meta: `<span class="tag mono fs-xs fw-bold shrink-0" style="background:${typeBg};color:${typeColor}">${typeLabel}</span>`
+      + `<span class="mono fs-md fw-normal shrink-0" style="color:${typeColor}">${item.item_number}</span>`
+      + (item.project ? `<span class="fs-md fw-normal c-t3 ellipsis">· ${esc(item.project.number)} ${esc(item.project.name)}</span>` : '')
+      + _phantomTag(item),
+    // Daneben die gewählte Revision und wo es ausgecheckt ist
+    title: item.name, badges: `${_revBadge(rev0)} ${_checkoutBadges(item)}`,
+    actions: `<button class="btn btn-ghost btn-sm" onclick="openDocTemplateModal(${item.id})" title="${_t(isASM ? 'Datenblatt, Stückliste oder Prüfprotokoll' : 'Datenblatt oder Prüfprotokoll')}">${_t('PDF')}</button>${coBtn}`,
+    menu: [
+      editable && ['✏ ' + _t('Bearbeiten'), `openEditItemModal(${item.id})`],
+      ['↪ ' + _t('In anderes Projekt verschieben'), `openMoveItemModal(${item.id})`],
+      ['⇄ ' + _t('Mit anderem Item vergleichen'), `openItemCompareSearch(${item.id})`],
+      [_t('⌗ Mindmap'), `openItemMindmap(${item.id})`],
+      '-',
+      !itemHints(item).length && [_t('⚠ Hinweis hinzufügen'), `openItemHintsModal(${item.id})`],
+    ],
+  });
+
+  const tabs = `
+    <button class="tab active" data-pane="it-sheet" onclick="switchTab(this,'it-sheet');_initVisibleStl()">${_t('Datenblatt')}</button>
+    <button class="tab" data-pane="it-revs" onclick="switchTab(this,'it-revs');_initVisibleStl()">${_t('Revisionen')}</button>
+    <button class="tab" data-pane="it-whereused" onclick="switchTab(this,'it-whereused');loadWhereUsed(${item.id})">${_t('Verwendung')}</button>
+    <button class="tab" data-pane="it-erp" onclick="switchTab(this,'it-erp');loadErpUsage(${item.id})">${_t('Aufträge')}</button>
+    ${!isDOC ? `<button class="tab" data-pane="it-time" onclick="switchTab(this,'it-time');loadItemTimeEntries(${item.id})">${_t('Zeiten')}</button>` : ''}
+    <button class="tab" data-pane="it-log" onclick="switchTab(this,'it-log')">${_t('Historie')}</button>`;
+  document.getElementById('dp-tabs').innerHTML = tabs;
 
   const rev = item.revisions?.find(r => r.id === activeRevId) || item.revisions?.[0];
 
@@ -765,13 +768,22 @@ function printCodeOf(item, rev) {
   return item.short_code && item.item_type !== 'doc' ? item.short_code + (rev ? '-' + rev.rev : '') : '';
 }
 
-// Was für die Freigabe noch fehlt (Einstellungen → PLM → Prüfung vor der Freigabe)
-function _releaseMissingBox(rev) {
+// Was für die Freigabe noch fehlt (Einstellungen → PLM → Prüfung vor der Freigabe),
+// mit je einem Knopf, der dorthin führt, wo man es ergänzt
+const _FILE_CHECKS = ['Datei', 'CAD-Datei', 'Zeichnung (PDF)', 'Datei oder Stückliste'];
+function _releaseMissingBox(rev, item) {
   const m = rev?.release_missing || [];
   if (!m.length) return '';
-  return `<div class="fs-md c-t2 r-sm mb-12" style="padding:8px 11px;background:var(--amber-soft);border:1px solid var(--amber-line)">
-    <span class="fw-semi c-amber">${_t('Für die Freigabe von rev{rev} fehlt noch:', { rev: esc(rev.rev) })}</span> ${m.map(x => esc(_t(x))).join(', ')}${
-      m.some(x => ['Gewicht', 'Beschreibung', 'Klassifizierung'].includes(x)) ? ` <span class="c-t3">${_t('(Gewicht, Beschreibung und Klassifizierung im Datenblatt)')}</span>` : ''}</div>`;
+  const acts = [];
+  if (m.some(x => _FILE_CHECKS.includes(x))) acts.push([_t('Datei hochladen'), `document.querySelector('#dp-tabs .tab[data-pane=it-revs]')?.click()`]);
+  if (m.includes('Gewicht')) acts.push([_t('Gewicht eintragen'), `openWeightModal(${item.id})`]);
+  if (m.includes('Beschreibung')) acts.push([_t('Beschreibung eintragen'), `openDescModal(${item.id})`]);
+  if (m.some(x => !_FILE_CHECKS.includes(x) && !['Gewicht', 'Beschreibung'].includes(x)) && itemIsEditable(item))
+    acts.push([_t('Bearbeiten'), `openEditItemModal(${item.id})`]);
+  return `<div class="hint">
+    <span>${_t('Für die Freigabe von rev{rev} fehlt noch:', { rev: esc(rev.rev) })} <b class="fw-semi">${m.map(x => esc(_t(x))).join(', ')}</b></span>
+    <span class="hint-act">${acts.map(([l, f]) => `<button class="btn btn-ghost btn-xs" onclick="${f}">${l}</button>`).join('')}</span>
+  </div>`;
 }
 
 // Liest ausschliesslich Felder, die /api/items/:id schon mitliefert —
@@ -911,6 +923,24 @@ function showItemQr() {
   </div>`);
 }
 
+// Gewählte Revision mit Status, gross neben dem Namen. Revisionstext, ECO-Grund
+// und Freigabe stehen im Tab Revisionen.
+function _revBadge(rev) {
+  return rev
+    ? `<span class="status st-${rev.status}" title="${esc(PLM_ST_LABEL[rev.status] || rev.status)} — Details im Tab Revisionen">rev${esc(rev.rev)} · ${esc(PLM_ST_LABEL[rev.status] || rev.status)}</span>`
+    : '<span class="chip">' + _t('keine Revision') + '</span>';
+}
+// Ausgecheckt hier oder auf einem anderen PC (auch als Unterteil einer Baugruppe).
+// Eingecheckt ist der Normalfall — dann nichts.
+function _checkoutBadges(item) {
+  const checkout = (state.checkouts || []).find(c => c.item_id === item.id);
+  const elsewhere = (state.checkoutsElsewhere || []).filter(c => c.item_ids.includes(item.id));
+  return (checkout
+    ? `<span class="status st-REV c-teal" style="background:var(--teal-soft)"${checkout.folder ? ` title="${esc(checkout.folder)}"` : ''}>${_t('ausgecheckt')}</span>`
+    : '') + elsewhere.map(c => `<span class="status st-REV c-amber" style="background:var(--amber-soft)"
+      title="${_t('seit {date}', { date: esc(fmtDate(c.checked_out)) })}${c.item_id !== item.id ? ' · ' + _t('mit {number}', { number: esc(c.item_number) }) : ''}">${_t('ausgecheckt auf {host}', { host: esc(c.host) })}</span>`).join(' ');
+}
+
 function renderItemSheet(item, activeRevId) {
   const rev = (item.revisions || []).find(r => r.id === activeRevId) || (item.revisions || [])[0];
   const editable = itemIsEditable(item);
@@ -918,15 +948,6 @@ function renderItemSheet(item, activeRevId) {
     ? ` <span class="c-blue pointer" style="text-decoration:underline" onclick="openEditItemModal(${item.id})">${_t('Jetzt ergänzen')}</span>`
     : '';
 
-  // -- Kopfzeile: Checkout-Status und QR-Code
-  const checkout = (state.checkouts || []).find(c => c.item_id === item.id);
-  // Auf einem anderen PC ausgecheckt — auch als Unterteil einer Baugruppe
-  const elsewhere = (state.checkoutsElsewhere || []).filter(c => c.item_ids.includes(item.id));
-  // Eingecheckt ist der Normalfall — der Knopf oben zeigt ihn schon
-  const coBadge = (checkout
-    ? `<span class="status st-REV c-teal" style="background:var(--teal-soft)">ausgecheckt</span>`
-    : '') + elsewhere.map(c => `<span class="status st-REV c-amber" style="background:var(--amber-soft)"
-      title="${_t('seit {date}', { date: esc(fmtDate(c.checked_out)) })}${c.item_id !== item.id ? ' · ' + _t('mit {number}', { number: esc(c.item_number) }) : ''}">${_t('ausgecheckt auf {host}', { host: esc(c.host) })}</span>`).join(' ');
 
   // -- Beschreibung der gewählten Revision. In jeder Revision änderbar (✏),
   // auch wenn das Teil sonst gesperrt ist — die anderen Revisionen bleiben gleich.
@@ -999,7 +1020,6 @@ function renderItemSheet(item, activeRevId) {
   const facts = _sheetGroups([
     [_t('Einordnung'), [
       [_t('Klassifizierung'), item.classification ? _classChip(item.classification, 12) : null, true],
-      [_t('Projekt'), item.project ? item.project.number + ' · ' + item.project.name : null],
       [_t('Erstellt'), item.created_at ? fmtD(item.created_at) : null],
     ]],
     [_t('Gewicht & Masse'), [
@@ -1016,12 +1036,6 @@ function renderItemSheet(item, activeRevId) {
         item.dev_hours_unpriced > 0 ? ` <span class="fs-sm c-amber" title="${_t('Für diese Stunden ist weder bei der Person noch als Standard ein Stundensatz hinterlegt')}">${_t('+ {time} ohne Satz', { time: _fmtHours(item.dev_hours_unpriced) })}</span>` : '']] : []),
     ]],
   ]);
-
-  // -- Gewählte Revision mit Status, oben neben Kurzcode und Checkout.
-  // Revisionstext, ECO-Grund und Freigabe stehen im Tab Revisionen.
-  const revBadge = rev
-    ? `<span class="status st-${rev.status}" title="${esc(PLM_ST_LABEL[rev.status] || rev.status)} — Details im Tab Revisionen">rev${esc(rev.rev)} · ${rev.status}</span>`
-    : '<span class="chip">' + _t('keine Revision') + '</span>';
 
   // -- Druckparameter der aktiven Revision
   let psBlock = '';
@@ -1155,10 +1169,7 @@ function renderItemSheet(item, activeRevId) {
       placeholder="${_t('Freie Notizen zu diesem Teil — Bezugsquellen, Erfahrungen, offene Punkte…')}"
       style="min-height:62px"
       onblur="saveItemNotes(${item.id}, this)">${esc(item.notes || '')}</textarea>
-    <div class="fs-xs c-t4 flex wrap jc-between gap-10 mt-4">
-      <span>${_t('Wird beim Verlassen des Feldes gespeichert.')}</span>
-      ${itemHints(item).length ? '' : `<span class="c-red pointer" style="text-decoration:underline" onclick="openItemHintsModal(${item.id})">${_t('⚠ Hinweis hinzufügen')}</span>`}
-    </div>`;
+    <div class="fs-xs c-t4 mt-4">${_t('Wird beim Verlassen des Feldes gespeichert.')}</div>`;
 
   // -- Kurzcode zum Aufdrucken: folgt der gewählten Revision
   const pcode = printCodeOf(item, rev);
@@ -1200,26 +1211,13 @@ function renderItemSheet(item, activeRevId) {
     ${_sheetGroups([[item.classification, fields.map(f => [f.label, attrs[f.id] ? esc(attrs[f.id])
       : f.required ? '<span style="color:var(--amber)" title="' + _t('Pflicht für die Freigabe') + '">' + _t('fehlt (Pflicht)') + '</span>' : '', true])]])}` : '';
 
+  // Zwei Spalten: links das Datenblatt, rechts Kurzcode, QR und Notizen —
+  // im schmalen Panel steht die rechte Spalte oben (.sheet-side, order)
   return `<div id="it-sheet">
     ${ecrBanner}
-    ${_releaseMissingBox(item.revisions?.[0])}
-    <div class="flex wrap items-s mb-14" style="gap:14px">
-      <div class="flex col grow gap-8" style="min-width:200px">
-        <div class="flex wrap items-c gap-8">
-          ${codeBlock}
-          ${revBadge}
-          ${coBadge}
-          ${checkout ? `<span class="fs-md c-t3">${esc(checkout.folder || '')}</span>` : ''}
-        </div>
-        <div class="btn-row">
-          ${slicerBtn}
-          <button class="btn btn-ghost btn-sm" onclick="openItemMindmap(${item.id})">${_t('⌗ Mindmap')}</button>
-          <button class="btn btn-ghost btn-sm" onclick="openDocTemplateModal(${item.id})" title="${_t(item.item_type === 'asm' ? 'Datenblatt, Stückliste oder Prüfprotokoll' : 'Datenblatt oder Prüfprotokoll')}">${_t('&#128196; Als PDF…')}</button>
-        </div>
-      </div>
-      ${qr ? `<div onclick="showItemQr()" title="${_t('QR-Code vergrössern')}" class="r-sm shrink-0" style="background:#f4f6f8;padding:3px;line-height:0;cursor:zoom-in">${qr}</div>` : ''}
-    </div>
-
+    ${_releaseMissingBox(item.revisions?.[0], item)}
+    <div class="sheet-cols">
+    <div class="sheet-main">
     ${stlBlock}
 
     <div class="sep-label"${stlBlock ? '' : ' style="margin-top:0"'}>${_t('Beschreibung')}</div>
@@ -1228,12 +1226,8 @@ function renderItemSheet(item, activeRevId) {
     ${item.source_url || editable ? `<div class="sep-label">${_t('Quelle')}</div>
     ${srcBlock}` : ''}
 
-    <div class="sep-label">${_t('Allgemein')}</div>
-    ${facts}
+    <div class="mt-16">${facts}</div>
     ${attrBlock}
-
-    <div class="sep-label">${_t('Notizen')}</div>
-    ${notesBlock}
 
     ${psBlock}
     ${bomBlock}
@@ -1245,6 +1239,19 @@ function renderItemSheet(item, activeRevId) {
     <div class="sep-label">${_t('Letzte Änderung')}</div>
     ${logBlock}
     ${renderVariantsSection(item)}
+    </div>
+    <aside class="sheet-side">
+      ${codeBlock || qr ? `<div class="code-card">
+        ${codeBlock}
+        ${qr ? `<div onclick="showItemQr()" title="${_t('QR-Code vergrössern')}" class="r-sm shrink-0 ml-auto" style="background:#f4f6f8;padding:3px;line-height:0;cursor:zoom-in">${qr}</div>` : ''}
+      </div>` : ''}
+      ${slicerBtn ? `<div>${slicerBtn}</div>` : ''}
+      <div>
+        <div class="sep-label mt-0">${_t('Notizen')}</div>
+        ${notesBlock}
+      </div>
+    </aside>
+    </div>
   </div>`;
 }
 
@@ -1801,7 +1808,7 @@ function renderRevDetail(rev, item) {
       ${rev.description ? `<div class="span-2"><div class="ps-label">${_t('Beschreibung')}</div>${esc(rev.description)}</div>` : ''}
       ${rev.eco_reason ? `<div class="span-2"><div class="ps-label">${_t('ECO-Grund')}</div><span class="c-purple">${esc(rev.eco_reason)}</span></div>` : ''}
     </div>
-    ${_releaseMissingBox(rev)}
+    ${_releaseMissingBox(rev, item)}
 
     ${isASM ? `
     <!-- BOM -->

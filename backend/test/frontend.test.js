@@ -132,7 +132,7 @@ test('Quellen-Links: nur http und https werden verlinkt', () => {
 
 // ── Datenblatt ────────────────────────────────────────────────
 evalPart('js/02-plm-browse.js', '// ── DATENBLATT-TAB', 'async function openLinkVariantModal(',
-  'globalThis.renderItemSheet = renderItemSheet');
+  'globalThis.renderItemSheet = renderItemSheet, globalThis._revBadge = _revBadge');
 // Stückliste: dieselbe Liste wie im Tab Revisionen, im Datenblatt nur zum Lesen
 global._unit ??= u => !u || u === 'pcs' ? 'Stk' : u;
 global._thumbAttr ??= id => id ? ` data-thumb="${id}"` : '';
@@ -188,18 +188,19 @@ test('Datenblatt: leeres Teil zeigt Hinweise statt leerer Felder', () => {
   const item = { id: 1, item_type: 'asm', item_number: 'X', name: 'Y', revisions: [] };
   global.state.item = item;
   const h = renderItemSheet(item, null);
-  for (const hint of ['Keine Beschreibung hinterlegt', 'Keine Quelle hinterlegt',
-                      'keine Revision', 'Noch keine Dateien']) {
+  for (const hint of ['Keine Beschreibung hinterlegt', 'Keine Quelle hinterlegt', 'Noch keine Dateien']) {
     assert.match(h, new RegExp(hint));
   }
+  assert.match(_revBadge(undefined), /keine Revision/, 'neben dem Namen über den Tabs');
   assert.ok(!h.includes('undefined') && !h.includes('NaN'));
 });
 
-test('Datenblatt: Revision und Status oben beim Kurzcode, kein Abschnitt „Aktive Revision“', () => {
+test('Datenblatt: Kurzcode rechts mit QR, Revision mit Status neben dem Namen, kein Abschnitt „Aktive Revision“', () => {
   const item = demoItem({ short_code: 'MM3' });
   global.state.item = item;
   const h = renderItemSheet(item, 31);
-  assert.match(h, /MM3-2<\/span>[\s\S]*?<span class="status st-DFT"[^>]*>rev2 · DFT<\/span>/);
+  assert.match(h, /<aside class="sheet-side">\s*<div class="code-card">[\s\S]*?MM3-2<\/span>/);
+  assert.match(_revBadge(item.revisions.find(r => r.id === 31)), /<span class="status st-DFT"[^>]*>rev2 · Entwurf<\/span>/);
   assert.ok(!h.includes('Aktive Revision') && !h.includes('Passung korrigiert'), 'Revisionstext steht im Tab Revisionen');
 });
 
@@ -232,12 +233,10 @@ test('Hinweise: Banner nur mit Hinweisen, Text escaped, Link solange keiner da i
   assert.match(b, /<div class="important-note-title">Kundenhinweis <span class="important-note-sub">· im Produktionsauftrag und auf dem Lieferschein<\/span><\/div>/);
   assert.ok(!b.includes('Konstruktionshinweis'), 'leere Arten fallen weg');
   assert.match(b, /onclick="openItemHintsModal\(7\)"/);
+  // „Hinweis hinzufügen“ steht im Menü ⋯ im Kopf, nicht mehr im Datenblatt
   const item = demoItem();
   global.state.item = item;
-  assert.match(renderItemSheet(item, 31), /⚠ Hinweis hinzufügen/);
-  const withHint = demoItem({ hint_design: 'x' });
-  global.state.item = withHint;
-  assert.ok(!renderItemSheet(withHint, 31).includes('Hinweis hinzufügen'));
+  assert.ok(!renderItemSheet(item, 31).includes('Hinweis hinzufügen'));
 });
 
 test('Hinweise: alle Arten stehen rot auf dem Datenblatt-PDF', () => {
@@ -1012,11 +1011,12 @@ test('Prüfprotokoll: Vorschau aus den Einstellungen ohne Druckdialog', () => {
   assert.ok(!h.includes('window.print'), 'kein Druckdialog in der Vorschau');
 });
 
-test('Datenblatt: „Allgemein“ im selben kompakten Stil wie die Druckparameter', () => {
+test('Datenblatt: Einordnung, Gewicht und Kaufmännisches im selben kompakten Stil wie die Druckparameter', () => {
   const item = demoItem({ default_price: null, dev_hours: 1.5 });
   global.state.item = item;
   const h = renderItemSheet(item, 31);
-  const allg = h.slice(h.indexOf('>Allgemein<'), h.indexOf('>Notizen<'));
+  const start = h.indexOf('class="ps-groups"');
+  const allg = h.slice(start, Math.min(...['>Eigenschaften<', '>Druckparameter<', '>Stückliste', '>Dateien<'].map(t => h.indexOf(t, start)).filter(i => i > 0)));
   assert.match(allg, /class="ps-kv"/);
   assert.deepStrictEqual([...allg.matchAll(/ps-group-title">([^<]*)</g)].map(m => m[1]),
     ['Einordnung', 'Gewicht &amp; Masse', 'Kaufmännisch']);
@@ -1170,7 +1170,9 @@ test('Datenblatt: Eigenschaften der Klassifizierung, fehlende Pflicht und Hinwei
   assert.match(eig, /Werkstoff<\/span><span class="ps-kv-val"><span style="color:var\(--amber\)"[^>]*>fehlt \(Pflicht\)/);
   assert.match(eig, /Oberfläche<\/span><span class="ps-kv-val">&lt;eloxiert&gt;</, 'escaped');
   assert.match(eig, /class="ps-group"><div class="ps-group-title">Bauteil<\/div>/, 'Block mit dem Namen der Klassifizierung');
-  assert.match(h, /Für die Freigabe von rev1 fehlt noch:<\/span> CAD-Datei, Werkstoff/);
+  assert.match(h, /Für die Freigabe von rev1 fehlt noch: <b class="fw-semi">CAD-Datei, Werkstoff<\/b>/);
+  assert.match(h, /data-pane=it-revs[^"]*"\>Datei hochladen</, 'Datei: zum Tab Revisionen');
+  assert.match(h, /onclick="openEditItemModal\(7\)">Bearbeiten</, 'Pflichtfeld der Klassifizierung: Bearbeiten');
   assert.ok(!h.includes('/thumb'), 'Vorschaubild nur beim Überfahren der Listen, nicht im Datenblatt');
   global._classFields = {};
   assert.ok(!renderItemSheet(demoItem(), 31).includes('>Eigenschaften'), 'ohne Felder kein Abschnitt');
@@ -1268,14 +1270,17 @@ test('Konstruktionsplanung: Termine Mo–Fr, zuerst Aufträge, dann gültige Ang
 // zeigen dasselbe — früher fielen Arbeitszeit und Zeiten nach ▲/▼ weg.
 test('Auftrag: Positionen mit Arbeitszeit, Zeiten und „Aus BOM kalkulieren“', () => {
   installGlobals();
-  const prev = { r: global.renderLineItems, b: global._renderBillableTimeSection };
-  global.renderLineItems = (items, id) => `<pos n="${items.length}" auftrag="${id}">`;
-  global._renderBillableTimeSection = te => `<zeiten n="${te.length}">`;
+  const prev = { r: global.renderLineItems };
+  // Arbeitszeit und erfasste Zeit kommen als Zeilen in die Positionstabelle (extra)
+  global.renderLineItems = (items, id, d, extra) => `<pos n="${items.length}" auftrag="${id}">`
+    + extra.map(x => `<zeile>${x.label}|${x.sub}|${x.qty}|${x.total}|${x.muted ? 'grau' : ''}|${x.onclick || ''}</zeile>`).join('');
   global.state.settings = { hourly_rate: '80' };
   try {
     const { _orderPosHtml, _orderTotalsHtml } = evalPart('js/05-erp-views.js', 'function _orderTotalsHtml', 'async function refreshOrderPositionen', '({ _orderPosHtml, _orderTotalsHtml })');
+    global._orderWorkRows = evalPart('js/05-erp-views.js', 'function _orderWorkRows', '// Ein Total für den ganzen Auftrag', '_orderWorkRows');
+    global._fmtDur = h => h + ' h';
     const o = { id: 7, status: 'QUOTE', items: [{ quantity: 2, unit_price: 10 }], estimated_hours: 1.5, include_hours: 1 };
-    const html = _orderPosHtml(o, [{}, {}]);
+    const html = _orderPosHtml(o, [{ billable: 1, hours: 2, bill_rate: 80, description: 'Montage', date: '2026-12-20' }, { billable: 0, hours: 5 }]);
     assert.doesNotMatch(html, /order-totals/, 'ohne Beträge vom Server kein Total');
     // Ein Total über alles, Beträge vom Server (orderAmounts)
     global.fmtPay = v => 'CHF ' + (Math.round(v * 20) / 20).toFixed(2);
@@ -1288,12 +1293,13 @@ test('Auftrag: Positionen mit Arbeitszeit, Zeiten und „Aus BOM kalkulieren“'
     const plain = _orderTotalsHtml({ positions: 20, work: [], work_total: 0, subtotal: 20, discount_pct: 0, discount: 0, net: 20, include_tax: false, tax_rate: 0, tax: 0, total: 20 });
     assert.doesNotMatch(plain, /Positionen|Rabatt|MwSt/, 'nur Positionen: Netto und Total');
     assert.match(html, /<pos n="1" auftrag="7">/);
-    assert.match(html, /Arbeitszeit[\s\S]*CHF 120\.00[\s\S]*eingerechnet/);
-    assert.match(html, /<zeiten n="2">/);
+    assert.match(html, /<zeile>Arbeitszeit\|eingerechnet\|1\.50 h\|CHF 120\.00\|\|openOrderModal\(7\)<\/zeile>/, 'geschätzte Stunden, ändern im Auftrag');
+    assert.match(html, /<zeile>Montage\|(20\.12\.2026|2026-12-20) · <span class="c-amber">im Angebot noch nicht verrechnet<\/span>\|2 h\|CHF 160\.00\|grau\|<\/zeile>/, 'erfasste Zeit im Angebot: grau');
+    assert.strictEqual((html.match(/<zeile>/g) || []).length, 2, 'nicht verrechenbare Zeit fehlt');
     assert.match(html, /onclick="openLineItemModal\(7\)">\+ Position/);
     assert.match(html, /onclick="openBomImport\(7\)"[^>]*>📦 Aus BOM kalkulieren/);
-    assert.doesNotMatch(_orderPosHtml({ id: 8, items: [] }, []), /Arbeitszeit/, 'ohne Stunden kein Block');
-  } finally { global.renderLineItems = prev.r; global._renderBillableTimeSection = prev.b; }
+    assert.doesNotMatch(_orderPosHtml({ id: 8, items: [] }, []), /Arbeitszeit/, 'ohne Stunden keine Zeile');
+  } finally { global.renderLineItems = prev.r; }
 });
 
 // ── Ausgaben im Einkauf ───────────────────────────────────────
@@ -1411,7 +1417,7 @@ test('Dashboard „Zu erledigen“: das Dringende aus allen Bereichen, rot vor g
   global.fmtPay = v => 'CHF ' + (+v).toFixed(2);
   global.DELIVERY_ST_LABEL = { DRAFT: 'Geplant', PRODUCTION: 'In Produktion', READY: 'Hergestellt', DELIVERED: 'Geliefert' };
   global._feedbackTitle = t => t;
-  const D = evalPart('js/03-dashboard.js', '// ── Bausteine', '// Datenbank: dieselben', '({ _dashTodo })');
+  const D = evalPart('js/03-dashboard.js', '// ── Bausteine', '// Datenbank: Kennzahlen', '({ _dashTodo })');
   const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
   const todo = D._dashTodo({
     payments: { receivable: [{ id: 1, number: 'AUF-9', customer_name: 'Muster AG', total: 310, due_date: day(-6) }, { id: 2, number: 'AUF-8', total: 50, due_date: day(10) }],

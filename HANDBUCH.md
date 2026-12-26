@@ -357,7 +357,7 @@ Bis acht Zeilen, darunter „+ … weitere“.
   - **Geld** — oben klein die Summen *Kunden schulden* und *Zu bezahlen* (ein Klick öffnet die Liste mit dem Filter „offen“), darunter die offenen Rechnungen; überfällig rot, in den nächsten sieben Tagen gelb. Ganz unten der Umsatz des laufenden Monats mit dem Verlauf der letzten sechs Monate.
   - **PLM** — zur Freigabe, offene Änderungen, ausgecheckt, neu im Checkout; ein Klick öffnet den Bereich.
 
-**Datenbank** (ganz unten): PLM (Projekte, Baugruppen, Teile, Dokumente, freigegeben, Normteile, Revisionen), ERP (Kunden, Aufträge, geliefert, erfasste Zeit), Daten (Dateien, Grösse der Datenbank, letzte Sicherung — grün, wenn sie nicht älter als 36 Stunden ist —, PLM-Version) und seit wann PLM im Einsatz ist.
+**Datenbank-Kennzahlen** stehen nicht mehr hier, sondern unter **Einstellungen → Datenbestand**: PLM (Projekte, Baugruppen, Teile, Dokumente, freigegeben, Normteile, Revisionen), ERP (Kunden, Aufträge, geliefert, erfasste Zeit), Daten (Dateien, Grösse der Datenbank, letzte Sicherung — grün, wenn sie nicht älter als 36 Stunden ist —, PLM-Version) und seit wann PLM im Einsatz ist.
 
 ### 5.1 Kennzahlen
 

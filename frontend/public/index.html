@@ -31,9 +31,18 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
     </button>
     <button id="tb-user" class="tb-user" onclick="onUserChip()" style="display:none"></button>
-    <button id="tb-cad-btn" class="btn btn-ghost btn-sm fs-xs" onclick="launchCad()" title="CAD-Programm starten">🖥 CAD</button>
-    <button id="tb-checkout-btn" class="btn btn-ghost btn-sm fs-xs" onclick="showCheckoutList()" title="Aktive Checkouts anzeigen">⬆ Checkouts</button>
-    <button class="btn btn-red btn-sm" onclick="shutdownServer()" title="Server beenden">■ Beenden</button>
+    <!-- Nur sichtbar, solange etwas ausgecheckt ist (_updateCheckoutBadge) -->
+    <button id="tb-checkout-btn" class="btn btn-ghost btn-sm fs-xs" onclick="showCheckoutList()" title="Aktive Checkouts anzeigen" style="display:none">⬆ Checkouts</button>
+    <!-- Seltenes im Menü — gleicher Aufbau wie _menuHtml (08-ui-api.js) -->
+    <span class="menu-wrap">
+      <button id="tb-menu" class="btn btn-ghost btn-sm" aria-haspopup="menu" aria-expanded="false" title="Weitere Aktionen" onclick="_toggleMenu(this,event)">☰</button>
+      <div class="menu" role="menu" hidden>
+        <button id="tb-cad-btn" class="menu-item" role="menuitem" onclick="_closeMenus();launchCad()" title="CAD-Programm starten" style="display:none">🖥 CAD starten</button>
+        <button class="menu-item" role="menuitem" onclick="_closeMenus();showCheckoutList()" title="Aktive Checkouts anzeigen">⬆ Checkouts</button>
+        <div class="menu-sep" role="separator"></div>
+        <button class="menu-item danger" role="menuitem" onclick="_closeMenus();shutdownServer()" title="Server beenden">■ Server beenden</button>
+      </div>
+    </span>
   </div>
 </div>
 

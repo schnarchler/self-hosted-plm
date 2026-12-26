@@ -99,9 +99,17 @@
   --fs-2xl: 22px;
   --fs-3xl: 24px;    /* Seitentitel */
 
-  /* Titel in Grossbuchstaben (Abschnitte, Tabellenköpfe, Beschriftungen) */
+  /* Grossbuchstaben-Titel der Navigation (PLM, ERP, Zuletzt geöffnet) */
   --caps-font: var(--mono);
   --caps-spacing: 1.2px;
+  /* Beschriftungen (Tabellenköpfe, Abschnitte, Feldnamen, Status): ruhig in
+     normaler Schrift. Für GROSSBUCHSTABEN wie in der Navigation:
+     --label-font: var(--caps-font); --label-case: uppercase;
+     --label-spacing: var(--caps-spacing); --label-size: var(--fs-xs) */
+  --label-font: var(--sans);
+  --label-case: none;
+  --label-spacing: 0;
+  --label-size: var(--fs-sm);
 }
 
 /* ── 2. DESIGNS ── */
@@ -433,7 +441,7 @@ body {
 .pj-chip.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 14%, transparent); color: var(--blue); font-weight: 600; }
 .pj-sec { display: flex; flex-direction: column; gap: 10px; }
 .pj-sec + .pj-sec { margin-top: 10px; }
-.pj-group { margin: 0; font-family: var(--caps-font); font-size: var(--fs-sm); font-weight: 600; letter-spacing: var(--caps-spacing); text-transform: uppercase; color: var(--t3); }
+.pj-group { margin: 0; font-family: var(--label-font); font-size: var(--fs-sm); font-weight: 600; letter-spacing: var(--label-spacing); text-transform: var(--label-case); color: var(--t3); }
 .pj-group span { font-weight: 500; letter-spacing: 0; color: var(--t4); margin-left: 4px; }
 .pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
 .pj-tile { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 16px 14px 12px;
@@ -585,8 +593,21 @@ body {
 /* ── KURZCODE ── */
 .print-code { display: inline-flex; align-items: center; gap: 10px; padding: 4px 8px 4px 12px;
   background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r-sm); }
-.print-code-label { font-family: var(--caps-font); font-size: var(--fs-xs); color: var(--t3); text-transform: uppercase; letter-spacing: var(--caps-spacing); }
+.print-code-label { font-family: var(--label-font); font-size: var(--label-size); color: var(--t3); text-transform: var(--label-case); letter-spacing: var(--label-spacing); }
 .print-code-val { font-family: var(--mono); font-size: var(--fs-2xl); font-weight: 700; color: var(--t1); letter-spacing: .06em; line-height: 1.1; }
+
+/* Datenblatt eines Teils: links der Inhalt, rechts Kurzcode, QR, Notizen.
+   Im schmalen Panel eine Spalte, die rechte zuerst. */
+#dp-body { container-type: inline-size; }
+.sheet-cols { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 0 28px; align-items: start; }
+.sheet-side { display: flex; flex-direction: column; gap: 14px; }
+@container (max-width: 620px) {
+  .sheet-cols { grid-template-columns: minmax(0, 1fr); }
+  .sheet-side { order: -1; margin-bottom: 8px; }
+}
+.code-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); }
+.code-card .print-code { display: grid; grid-template-columns: auto auto auto; align-items: center; gap: 2px 6px; padding: 0; background: none; border: none; }
+.code-card .print-code-label { grid-column: 1 / -1; }
 
 /* ── BENUTZER ── */
 .tb-user { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px 0 3px; border-radius: 999px;
@@ -637,7 +658,7 @@ body {
 .st-layout { display: grid; grid-template-columns: 190px minmax(0, 760px); gap: 28px; align-items: start; }
 .st-single { max-width: 720px; }
 .st-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 1px; padding-bottom: 12px; }
-.st-nav-group { font-family: var(--caps-font); font-size: var(--fs-sm); font-weight: 600; letter-spacing: var(--caps-spacing); text-transform: uppercase;
+.st-nav-group { font-family: var(--label-font); font-size: var(--fs-sm); font-weight: 600; letter-spacing: var(--label-spacing); text-transform: var(--label-case);
   color: var(--t3); margin: 18px 0 6px 10px; }
 .st-nav-group:first-child { margin-top: 2px; }
 /* Linie zwischen den Gruppen wie im linken Menü (.nav-sep) */
@@ -712,7 +733,7 @@ body {
 .important-note { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; padding: 9px 12px;
   border: 1px solid var(--red-line); border-left: 4px solid var(--red); border-radius: var(--r-sm); background: var(--red-soft); }
 .important-note-icon { color: var(--red); font-size: 16px; line-height: 1.3; flex-shrink: 0; }
-.important-note-title { font-family: var(--caps-font); font-size: var(--fs-sm); font-weight: 700; color: var(--red); text-transform: uppercase; letter-spacing: var(--caps-spacing); }
+.important-note-title { font-family: var(--label-font); font-size: var(--fs-sm); font-weight: 700; color: var(--red); text-transform: var(--label-case); letter-spacing: var(--label-spacing); }
 .important-note-sub { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--t3); }
 .important-note-text { font-size: var(--fs-md); color: var(--t1); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -735,10 +756,10 @@ body {
 table { width: 100%; border-collapse: collapse; }
 thead th {
   text-align: left;
-  font-family: var(--caps-font);
-  font-size: var(--fs-xs);
-  letter-spacing: var(--caps-spacing);
-  text-transform: uppercase;
+  font-family: var(--label-font);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-spacing);
+  text-transform: var(--label-case);
   color: var(--t4);
   font-weight: 500;
   padding: 10px 12px;
@@ -872,13 +893,13 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
 
 /* ── STATUS BADGES ── */
 .status {
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
+  font-family: var(--label-font);
+  font-size: var(--label-size);
   font-weight: 600;
   padding: 2px 7px;
   border-radius: var(--r-xs);
-  text-transform: uppercase;
-  letter-spacing: .6px;
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-spacing);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -899,13 +920,13 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
 .status-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-sm); color: var(--t3); }
 
 .status-sel {
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
+  font-family: var(--label-font);
+  font-size: var(--label-size);
   font-weight: 600;
   padding: 2px 5px 2px 8px;
   border-radius: var(--r-xs);
-  text-transform: uppercase;
-  letter-spacing: .5px;
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-spacing);
   border: none;
   cursor: pointer;
   outline: none;
@@ -965,7 +986,7 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
   transition: border-color .15s;
 }
 .ps-cell:hover { border-color: var(--line2); }
-.ps-label { font-family: var(--caps-font); font-size: var(--fs-xs); color: var(--t4); text-transform: uppercase; letter-spacing: var(--caps-spacing); margin-bottom: 3px; font-weight: 500; }
+.ps-label { font-family: var(--label-font); font-size: var(--label-size); color: var(--t4); text-transform: var(--label-case); letter-spacing: var(--label-spacing); margin-bottom: 3px; font-weight: 500; }
 .ps-val { font-size: var(--fs-md); font-weight: 500; color: var(--t1); }
 /* Druckparameter im Datenblatt: Bezeichnung und Wert auf einer Zeile */
 .ps-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); column-gap: 16px; }
@@ -976,13 +997,16 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
   overflow-wrap: anywhere; min-width: 0; }
 /* Datenblatt: Werte in thematischen Blöcken (Allgemein, Druckparameter).
    Innerhalb eines Blocks eine Spalte, der Wert steht nah bei der Bezeichnung. */
-.ps-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; align-items: start; }
-.ps-group { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px 4px; min-width: 0; }
-.ps-group-title { font-family: var(--caps-font); font-size: var(--fs-xs); font-weight: 600; color: var(--t3); text-transform: uppercase; letter-spacing: var(--caps-spacing); margin-bottom: 2px; }
+/* Datenblatt in Abschnitten nebeneinander — ohne Kästen, nur Linien zwischen den Zeilen */
+.ps-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px 32px; align-items: start; }
+.ps-group { min-width: 0; }
+.ps-group-title { font-size: var(--fs-lg); font-weight: 600; color: var(--t1); margin-bottom: 2px; }
+/* unter einem Abschnittstitel (Druckparameter, Eigenschaften) eine Stufe kleiner */
+.sep-label + .ps-groups .ps-group-title { font-size: var(--fs-md); color: var(--t2); }
 .ps-group .ps-kv { display: block; }
-.ps-group .ps-kv-row { display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 5px 0; align-items: baseline; }
+.ps-group .ps-kv-row { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 7px 0; align-items: baseline; }
 .ps-group .ps-kv-row:last-child { border-bottom: none; }
-.ps-group .ps-kv-label { font-size: var(--fs-md); color: var(--t2); white-space: normal; }
+.ps-group .ps-kv-label { font-size: var(--fs-md); color: var(--t3); white-space: normal; }
 .ps-group .ps-kv-val { text-align: left; }
 
 /* ── CHANGELOG ── */
@@ -1005,7 +1029,7 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
   border: 1px solid var(--line);
   border-radius: var(--r);
 }
-.wf-label { font-family: var(--caps-font); font-size: var(--fs-xs); color: var(--t4); text-transform: uppercase; letter-spacing: var(--caps-spacing); width: 100%; margin-bottom: 4px; font-weight: 500; }
+.wf-label { font-family: var(--label-font); font-size: var(--label-size); color: var(--t4); text-transform: var(--label-case); letter-spacing: var(--label-spacing); width: 100%; margin-bottom: 4px; font-weight: 500; }
 
 /* ── BUTTONS ── */
 .btn {
@@ -1056,10 +1080,10 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
 .form-row.cols3 { grid-template-columns: 1fr 1fr 1fr; }
 .fg { display: flex; flex-direction: column; gap: 5px; }
 .fl {
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  font-family: var(--label-font);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-spacing);
+  text-transform: var(--label-case);
   color: var(--t4);
   font-weight: 500;
 }
@@ -1190,22 +1214,22 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
   font-weight: 500;
   letter-spacing: .3px;
 }
+/* Abschnittstitel in Detail und Dialogen: kleine Überschrift, kein Strich.
+   ::after bleibt als unsichtbarer Platzhalter — er schiebt Knöpfe nach rechts */
 .sep-label {
-  font-family: var(--caps-font);
-  font-size: var(--fs-xs);
-  letter-spacing: var(--caps-spacing);
-  text-transform: uppercase;
-  color: var(--t4);
-  font-weight: 500;
+  font-family: var(--sans);
+  font-size: var(--fs-lg);
+  color: var(--t1);
+  font-weight: 600;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 16px 0 10px;
+  margin: 22px 0 8px;
 }
 /* Titel in Grossbuchstaben im Markup (Abschnitt, Spaltenkopf, Beschriftung) —
    gleich wie .sep-label und die Tabellenköpfe */
-.caps { font-family: var(--caps-font); font-size: var(--fs-xs); font-weight: 500; letter-spacing: var(--caps-spacing); text-transform: uppercase; color: var(--t4); }
-.sep-label::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.caps { font-family: var(--label-font); font-size: var(--label-size); font-weight: 500; letter-spacing: var(--label-spacing); text-transform: var(--label-case); color: var(--t4); }
+.sep-label::after { content: ''; flex: 1; }
 
 /* ── SCROLLBAR ── */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -1264,7 +1288,7 @@ a { color: inherit; text-decoration: none; }
 .db-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .db-mono { font-family: var(--mono); }
 .db-sub { font-size: var(--fs-md); color: var(--t3); }
-.db-label { font-family: var(--caps-font); font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: var(--caps-spacing); color: var(--t4); margin-bottom: 4px; }
+.db-label { font-family: var(--label-font); font-size: var(--fs-sm); text-transform: var(--label-case); letter-spacing: var(--label-spacing); color: var(--t4); margin-bottom: 4px; }
 .db-spark { display: flex; align-items: flex-end; gap: 3px; height: 34px; }
 .db-spark span { width: 7px; border-radius: 3px 3px 0 0; background: var(--blue-glow); }
 .db-spark-sm { display: inline-flex; height: 16px; gap: 2px; }
@@ -1350,6 +1374,55 @@ a { color: inherit; text-decoration: none; }
   border: 1px solid var(--line2); border-radius: 9px; padding: 0 7px; margin-left: 4px; }
 .ord-group-late { font-size: var(--fs-sm); font-weight: 500; color: var(--red); margin-left: 8px; }
 .orders-tbl tr.ord-group td.ord-group-sum { text-align: right; font-family: var(--mono); font-size: var(--fs-md); font-weight: 500; color: var(--t3); white-space: nowrap; }
+/* Schmale Liste, solange rechts ein Detail offen ist (Aufträge, Produktion,
+   Lager): eine .cmp-tbl zeigt dann nur die Kurzform (.cmp, _cmpCell in
+   08-ui-api.js); Gruppenzeilen (.cmp-group) nur ihre erste Zelle */
+.cmp-tbl .cmp { display: none; }
+#workspace:has(#detail-panel:not(.hidden)) .cmp-tbl thead { display: none; }
+#workspace:has(#detail-panel:not(.hidden)) .cmp-tbl tr:not(.cmp-group) > :not(.cmp),
+#workspace:has(#detail-panel:not(.hidden)) .cmp-tbl tr.cmp-group > :not(:first-child) { display: none; }
+#workspace:has(#detail-panel:not(.hidden)) .cmp-tbl .cmp { display: table-cell; max-width: 0; padding: 9px 12px; }
+/* Dort bekommt das offene Detail den Platz, die Liste bleibt schmal */
+#workspace:has(.cmp-tbl, .cmp-list, .tree-row) #detail-panel:not(.hidden) { width: var(--detail-w, max(620px, calc(100% - 380px))); }
+/* Liste aus zweizeiligen Zeilen (Bestellungen): passt breit und schmal */
+.cmp-list { display: flex; flex-direction: column; gap: 4px; max-width: 860px; }
+.cmp-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--bg2);
+  border: 1px solid var(--line); cursor: pointer; }
+.cmp-row:hover { background: var(--bg3); }
+.cmp-row.row-active { border-color: var(--blue-line); background: var(--blue-tint); }
+
+/* Ablauf des Auftrags: eine schmale Zeile, Punkte statt Kästen */
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 2px 0 14px; font-size: var(--fs-sm); color: var(--t4); }
+.flow-step { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.flow-step::before { content: ''; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
+.flow-step.done { color: var(--t2); }
+.flow-step.done::before { background: var(--green); border-color: var(--green); }
+.flow-step.cur { color: var(--blue); font-weight: 600; }
+.flow-step.cur::before { background: var(--blue); border-color: var(--blue); }
+.flow-step.skip { opacity: .5; text-decoration: line-through; }
+.flow-line { width: 16px; height: 1px; background: var(--line2); }
+
+/* Positionen im Auftrag: ohne Kasten, Kosten klappen unter der Zeile auf */
+.li-tbl td { padding: 9px 8px; border-bottom: 1px solid var(--line); font-size: var(--fs-md); vertical-align: middle; }
+.li-tbl thead th { padding: 6px 8px; background: none; }
+.li-tbl tr.li-row:hover td { background: var(--bg2); }
+.li-tbl tr.li-row { cursor: pointer; }
+.li-tbl tr.li-work td { color: var(--t2); }
+.li-tbl td.li-move { width: 26px; padding: 2px 2px 2px 0; }
+.li-margin { all: unset; cursor: pointer; font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; padding: 1px 7px;
+  border: 1px solid currentColor; border-radius: 10px; white-space: nowrap; }
+.li-margin:hover { background: var(--bg3); }
+.li-tbl tr.li-cost td { padding: 0 8px 10px; }
+.li-cost-box { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 9px 12px; border-radius: var(--r-sm); background: var(--bg2);
+  font-size: var(--fs-sm); color: var(--t3); }
+.li-cost-box .mono { color: var(--t1); }
+/* Unter den Positionen: links intern (Kosten, Marge), rechts das Total */
+.order-foot { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 32px; margin-top: 18px; }
+.order-foot > :first-child { flex: 1 1 240px; }
+
+/* Filterleiste: Suche, dahinter aufklappbar Status, Zahlung, Datum */
+.filter-more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.filter-more[hidden] { display: none; }
 .kpi-table summary { cursor: pointer; color: var(--t3); font-size: var(--fs-md); }
 .kpi-table table { margin-top: 6px; }
 .db-inset { background: var(--bg0); border-radius: 10px; padding: 12px 14px; }
@@ -1418,7 +1491,7 @@ a { color: inherit; text-decoration: none; }
 /* ── NACHKALKULATION (Auftrag) ── */
 .pc-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
 .pc-stat { background:var(--bg0); border:1px solid var(--line); border-radius:var(--r); padding:9px 12px; }
-.pc-stat-l { font-size:var(--fs-xs); font-family:var(--caps-font); color:var(--t3); text-transform:uppercase; letter-spacing:var(--caps-spacing); }
+.pc-stat-l { font-size: var(--label-size); font-family: var(--label-font); color:var(--t3); text-transform: var(--label-case); letter-spacing: var(--label-spacing); }
 .pc-stat-v { font-family:var(--mono); font-size:var(--fs-xl); font-weight:600; color:var(--t1); margin-top:3px; }
 .pc-stat-p { font-size:var(--fs-sm); color:var(--t3); margin-top:2px; }
 .pc-hint { font-size:var(--fs-md); color:var(--amber); background:var(--bg0); border:1px solid var(--line); border-left:3px solid var(--amber); border-radius:var(--r-sm); padding:6px 10px; margin-bottom:6px; }
@@ -1476,8 +1549,7 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 800px) { .pm-hist-row { grid-template-columns: 1fr 1fr; } }
 
 /* Auftrag: ein Total über Positionen und Arbeitszeit (wie auf der Rechnung) */
-.order-totals { margin: 0 0 10px auto; max-width: 360px; padding: 10px 12px; font-size: var(--fs-md);
-  background: var(--bg0); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; gap: 3px; }
+.order-totals { margin: 0 0 10px auto; flex: 0 1 320px; font-size: var(--fs-md); display: flex; flex-direction: column; gap: 4px; }
 
 /* Trefferlisten: mit ↑/↓ gewählte Zeile (siehe Tastatur in 08-ui-api.js) */
 .dd-active { background: var(--bg3) !important; box-shadow: inset 3px 0 0 var(--blue); }
@@ -1503,6 +1575,23 @@ a { color: inherit; text-decoration: none; }
 .fi.fi-sm, .fs.fi-sm { padding: 2px 6px; }
 /* Checkbox */
 .check { width: 15px; height: 15px; accent-color: var(--blue); cursor: pointer; flex-shrink: 0; }
+/* Menü „⋯“ (_menuHtml in 08-ui-api.js) */
+.menu-wrap { display: inline-flex; }
+.menu { position: fixed; z-index: 2500; min-width: 200px; padding: 5px; display: flex; flex-direction: column;
+  background: var(--bg4); border: 1px solid var(--line3); border-radius: var(--r); box-shadow: var(--sh-pop); }
+.menu[hidden] { display: none; }
+.menu-item { all: unset; box-sizing: border-box; padding: 7px 10px; border-radius: var(--r-sm); font-size: var(--fs-md);
+  color: var(--t1); cursor: pointer; white-space: nowrap; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--bg3); }
+.menu-item.danger { color: var(--red); }
+.menu-item:disabled { opacity: .5; cursor: default; background: none; }
+.menu-sep { height: 1px; background: var(--line3); margin: 4px 2px; }
+/* Hinweis mit Aktion rechts: gelb = zu tun, .info = zur Kenntnis */
+.hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; margin-bottom: 8px;
+  border-radius: var(--r-sm); background: var(--amber-tint); color: var(--amber); font-size: var(--fs-md); }
+.hint.info { background: var(--blue-tint); color: var(--blue); }
+.hint.muted { background: var(--bg2); color: var(--t3); }
+.hint-act { margin-left: auto; display: inline-flex; gap: 6px; }
 
 } /* @layer app */
 

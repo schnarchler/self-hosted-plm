@@ -264,13 +264,16 @@ function _delOrderMsg(r) {
 }
 
 // ── AUFTRAGSPOSITIONEN ────────────────────────────────────────
-// Die Summen stehen gesammelt darunter (_orderTotalsHtml, Beträge vom Server)
-function renderLineItems(items, orderId, discountPct) {
+// Die Summen stehen gesammelt darunter (_orderTotalsHtml, Beträge vom Server).
+// Die Kosten einer Position stehen nicht in der Zeile: ein Klick auf die Marge
+// klappt sie darunter auf. extra: weitere Zeilen in denselben Spalten
+// (Arbeitszeit, erfasste Zeit) — [{ label, sub, qty, price, total, muted, onclick, title }]
+function renderLineItems(items, orderId, discountPct, extra = []) {
   const hasLineDiscount = items.some(i=>(i.discount_pct||0)>0);
   const showDiscount = hasLineDiscount || discountPct > 0;
-  if (!items.length) return `<div class="note">${_t('Noch keine Positionen')}</div>`;
-  return `<div class="bg-0 bd r-md mb-10">
-    <table class="w-full">
+  if (!items.length && !extra.length) return `<div class="note">${_t('Noch keine Positionen')}</div>`;
+  const cols = showDiscount ? 8 : 7;
+  return `<table class="li-tbl">
       <thead><tr>
         <th></th>
         <th>${_t('Beschreibung')}</th>
@@ -278,6 +281,7 @@ function renderLineItems(items, orderId, discountPct) {
         <th class="ta-r">${_t('Preis')}</th>
         ${showDiscount?`<th class="ta-r">${_t('Rab.')}</th>`:''}
         <th class="ta-r">Total</th>
+        <th class="ta-r">${_t('Marge')}</th>
         <th></th>
       </tr></thead>
       <tbody>
@@ -286,53 +290,72 @@ function renderLineItems(items, orderId, discountPct) {
           const isFirst = idx===0, isLast = idx===items.length-1;
           if (i.kind === 'design') return _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal);
           const mc = i.manufacturing_cost;
-          const costTotal = mc ? mc.total * i.quantity : null;
           const m = mc ? _liMargin(i.unit_price, i.discount_pct, mc.total, discountPct) : null;
-          const breakdown = mc ? [
-            mc.material > 0 ? _t('Mat. {price}', { price: fmtCHF(mc.material) }) : '',
-            mc.machine  > 0 ? _t('Druck {price}', { price: fmtCHF(mc.machine) }) : '',
-            mc.scrap    > 0 ? _t('Ausschuss {price}', { price: fmtCHF(mc.scrap) }) : '',
-            mc.work     > 0 ? _t('Arbeit {price}', { price: fmtCHF(mc.work) }) : '',
-            mc.setup    > 0 ? _t('Rüsten {price}', { price: fmtCHF(mc.setup) }) : '',
-            mc.std_parts > 0 ? _t('Normteile {price}', { price: fmtCHF(mc.std_parts) }) : '',
-            mc.external > 0 ? _t('Fremd {price}', { price: fmtCHF(mc.external) }) : '',
-          ].filter(Boolean).join(' + ') : '';
-          // Kommt der Preis aus dem Rechner? Sonst „manuell“ mit dem Vorschlag im Tooltip
-          const ci = i.calc_info;
-          const priceTag = ci?.suggested_price != null ? (Math.abs((i.unit_price || 0) - ci.suggested_price) < 0.005
-            ? `<span class="chip fs-2xs c-green" title="${_t('Preis aus dem Rechner')}">${_t('kalkuliert')}</span>`
-            : `<span class="chip fs-2xs c-t3" title="${_t('Vorschlag {price}', { price: fmtCHF(ci.suggested_price) })}">${_t('manuell')}</span>`) : '';
-          const costHint = mc ? `<div class="fs-xs c-t3 mt-4">
-            ${_t('Herst./Stk.:')} <span class="mono">${fmtCHF(mc.total)}</span>${breakdown ? ` <span class="c-t4">(${breakdown})</span>` : ''}
-            ${i.quantity>1 ? ` · ${_t('Total:')} <span class="mono">${fmtCHF(costTotal)}</span>` : ''}
-            ${m ? ` · ${_t('Marge:')} <span class="mono fw-semi" style="color:${_marginColor(m)}">${fmtCHF(m.margin * i.quantity)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</span>` : ''}
-            ${priceTag ? ' ' + priceTag : ''}${ci?.locked ? ` <span title="${_t('Kalkulation steht fest — Plan für die Nachkalkulation')}">🔒</span>` : ''}
-          </div>` : '';
-          return `<tr class="bd-b" onclick="openLineItemModal(${orderId},${i.id})">
-            <td style="padding:3px 4px;width:28px" onclick="event.stopPropagation()">
-              <div class="flex col gap-2">
-                <button class="btn btn-icon btn-ghost btn-move" style="opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'up')">▲</button>
-                <button class="btn btn-icon btn-ghost btn-move" style="opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'down')">▼</button>
-              </div>
+          return `<tr class="li-row" onclick="openLineItemModal(${orderId},${i.id})">
+            <td class="li-move" onclick="event.stopPropagation()">${_liMoveBtns(i.id, orderId, isFirst, isLast)}</td>
+            <td>${esc(i.description)}${i.notes?`<div class="fs-sm c-t3">${esc(i.notes)}</div>`:''}</td>
+            <td class="mono ta-r nowrap">${i.quantity} ${_unit(i.unit)}</td>
+            <td class="mono ta-r nowrap">${fmtCHF(i.unit_price)}</td>
+            ${showDiscount?`<td class="mono ta-r c-amber">${i.discount_pct||0}%</td>`:''}
+            <td class="mono ta-r nowrap">${fmtCHF(lineTotal)}</td>
+            <td class="ta-r nowrap">${mc
+              ? `<button class="li-margin" style="color:${_marginColor(m)}" aria-expanded="false" title="${_t('Kosten aufschlüsseln')}"
+                  onclick="event.stopPropagation();_toggleLiCost(this)">${m?.pct != null ? fmtN(m.pct, 0) + ' %' : '—'} ▾</button>`
+              : `<span class="fs-sm c-t4">${_t('keine Kosten')}</span>`}</td>
+            <td class="nowrap ta-r">
+              ${i.item_id?`<button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();openInventoryDeductModal(${i.id},${i.item_id},${i.quantity},'${orderId}')" title="${_t('Aus dem Lager abbuchen')}">📦</button>`:''}
+              <button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delLineItem(${i.id},${orderId})" title="${_t('Position löschen')}">✕</button>
             </td>
-            <td class="fs-md pointer cell">
-              ${esc(i.description)}
-              ${i.notes?`<div class="fs-md c-t3">${esc(i.notes)}</div>`:''}
-              ${costHint}
-            </td>
-            <td class="fs-md mono ta-r nowrap cell">${i.quantity} ${_unit(i.unit)}</td>
-            <td class="fs-md mono ta-r nowrap cell">${fmtCHF(i.unit_price)}</td>
-            ${showDiscount?`<td class="fs-md mono ta-r c-amber cell">${i.discount_pct||0}%</td>`:''}
-            <td class="fs-md mono ta-r cell">${fmtCHF(lineTotal)}</td>
-            <td class="nowrap cell">
-              ${i.item_id?`<button class="btn btn-ghost btn-xs" style="margin-right:2px" onclick="event.stopPropagation();openInventoryDeductModal(${i.id},${i.item_id},${i.quantity},'${orderId}')">📦</button>`:''}
-              <button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delLineItem(${i.id},${orderId})">✕</button>
-            </td>
-          </tr>`;
+          </tr>${mc ? `<tr class="li-cost" hidden><td></td><td colspan="${cols - 1}">${_liCostHtml(i, mc, m)}</td></tr>` : ''}`;
         }).join('')}
+        ${extra.map(x => `<tr class="li-row li-work"${x.onclick ? ` onclick="${x.onclick}"` : ' style="cursor:default"'}${x.title ? ` title="${esc(x.title)}"` : ''}>
+            <td></td>
+            <td>${esc(x.label)}${x.sub ? `<div class="fs-sm c-t3">${x.sub}</div>` : ''}</td>
+            <td class="mono ta-r nowrap">${x.qty}</td>
+            <td class="mono ta-r nowrap">${x.price}</td>
+            ${showDiscount ? '<td></td>' : ''}
+            <td class="mono ta-r nowrap${x.muted ? ' c-t4' : ''}">${x.total}</td>
+            <td></td><td></td>
+          </tr>`).join('')}
       </tbody>
-    </table>
+    </table>`;
+}
+function _liMoveBtns(id, orderId, isFirst, isLast) {
+  return `<div class="flex col gap-2">
+    <button class="btn btn-icon btn-ghost btn-move" style="opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveLineItem(${id},${orderId},'up')">▲</button>
+    <button class="btn btn-icon btn-ghost btn-move" style="opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveLineItem(${id},${orderId},'down')">▼</button>
   </div>`;
+}
+// Aufgeklappt unter der Position: Herstellkosten pro Stück, total, Marge, Herkunft des Preises
+function _liCostHtml(i, mc, m) {
+  const parts = [
+    mc.material > 0 ? _t('Mat. {price}', { price: fmtCHF(mc.material) }) : '',
+    mc.machine  > 0 ? _t('Druck {price}', { price: fmtCHF(mc.machine) }) : '',
+    mc.scrap    > 0 ? _t('Ausschuss {price}', { price: fmtCHF(mc.scrap) }) : '',
+    mc.work     > 0 ? _t('Arbeit {price}', { price: fmtCHF(mc.work) }) : '',
+    mc.setup    > 0 ? _t('Rüsten {price}', { price: fmtCHF(mc.setup) }) : '',
+    mc.std_parts > 0 ? _t('Normteile {price}', { price: fmtCHF(mc.std_parts) }) : '',
+    mc.external > 0 ? _t('Fremd {price}', { price: fmtCHF(mc.external) }) : '',
+  ].filter(Boolean);
+  // Kommt der Preis aus dem Rechner? Sonst „manuell“ mit dem Vorschlag im Tooltip
+  const ci = i.calc_info;
+  const priceTag = ci?.suggested_price != null ? (Math.abs((i.unit_price || 0) - ci.suggested_price) < 0.005
+    ? `<span class="chip fs-2xs c-green" title="${_t('Preis aus dem Rechner')}">${_t('kalkuliert')}</span>`
+    : `<span class="chip fs-2xs c-t3" title="${_t('Vorschlag {price}', { price: fmtCHF(ci.suggested_price) })}">${_t('manuell')}</span>`) : '';
+  return `<div class="li-cost-box">
+    <span>${_t('Herst./Stk.:')} <span class="mono">${fmtCHF(mc.total)}</span></span>
+    ${parts.map(p => `<span>${p}</span>`).join('')}
+    ${i.quantity > 1 ? `<span>${_t('Total:')} <span class="mono">${fmtCHF(mc.total * i.quantity)}</span></span>` : ''}
+    ${m ? `<span>${_t('Marge:')} <span class="mono fw-semi" style="color:${_marginColor(m)}">${fmtCHF(m.margin * i.quantity)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</span></span>` : ''}
+    ${priceTag}${ci?.locked ? ` <span title="${_t('Kalkulation steht fest — Plan für die Nachkalkulation')}">🔒</span>` : ''}
+  </div>`;
+}
+function _toggleLiCost(btn) {
+  const row = btn.closest('tr').nextElementSibling;
+  if (!row?.classList.contains('li-cost')) return;
+  row.hidden = !row.hidden;
+  btn.setAttribute('aria-expanded', String(!row.hidden));
+  btn.lastChild.textContent = btn.lastChild.textContent.replace(/[▾▴]$/, row.hidden ? '▾' : '▴');
 }
 
 // ── KONSTRUKTIONSPOSITION ─────────────────────────────────────
@@ -341,16 +364,10 @@ function renderLineItems(items, orderId, discountPct) {
 // Satz), in die Produktion geht sie nie. Abgehakt verschwindet sie aus dem Dashboard.
 function _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal) {
   const done = !!i.done_at;
-  const cell = 'padding:7px 8px;text-align:right;font-family:var(--mono);font-size:var(--fs-md);white-space:nowrap';
   const muted = v => i.billable ? v : `<span class="c-t4">—</span>`;
-  return `<tr class="bd-b" onclick="openDesignModal(${orderId},${i.id})">
-    <td style="padding:3px 4px;width:28px" onclick="event.stopPropagation()">
-      <div class="flex col gap-2">
-        <button class="btn btn-icon btn-ghost btn-move" style="opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'up')">▲</button>
-        <button class="btn btn-icon btn-ghost btn-move" style="opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveLineItem(${i.id},${orderId},'down')">▼</button>
-      </div>
-    </td>
-    <td class="design-pos${done ? ' done' : ''} fs-md pointer" style="padding:7px 8px">
+  return `<tr class="li-row" onclick="openDesignModal(${orderId},${i.id})">
+    <td class="li-move" onclick="event.stopPropagation()">${_liMoveBtns(i.id, orderId, isFirst, isLast)}</td>
+    <td class="design-pos${done ? ' done' : ''}">
       <div class="flex wrap items-c gap-8">
         <input type="checkbox" ${done ? 'checked' : ''} title="${done ? _t('Erledigt — klicken, um wieder zu öffnen') : _t('Als erledigt abhaken')}"
           onclick="event.stopPropagation();_toggleDesignDone(${i.id},${orderId},this.checked)" class="check" style="accent-color:var(--green)">
@@ -361,12 +378,13 @@ function _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal) {
       ${i.brief ? `<div class="design-brief">${esc(i.brief)}</div>` : ''}
       ${_designSollIst(i, orderId)}
     </td>
-    <td style="${cell}">${i.quantity} ${_unit(i.unit)}</td>
-    <td style="${cell}">${muted(fmtCHF(i.unit_price))}</td>
-    ${showDiscount ? `<td class="c-amber" style="${cell}">${muted((i.discount_pct||0) + '%')}</td>` : ''}
-    <td style="${cell}">${muted(fmtCHF(lineTotal))}</td>
-    <td class="nowrap cell">
-      <button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delLineItem(${i.id},${orderId})">✕</button>
+    <td class="mono ta-r nowrap">${i.quantity} ${_unit(i.unit)}</td>
+    <td class="mono ta-r nowrap">${muted(fmtCHF(i.unit_price))}</td>
+    ${showDiscount ? `<td class="mono ta-r nowrap c-amber">${muted((i.discount_pct||0) + '%')}</td>` : ''}
+    <td class="mono ta-r nowrap">${muted(fmtCHF(lineTotal))}</td>
+    <td></td>
+    <td class="nowrap ta-r">
+      <button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delLineItem(${i.id},${orderId})" title="${_t('Position löschen')}">✕</button>
     </td>
   </tr>`;
 }

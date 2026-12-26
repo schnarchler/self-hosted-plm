@@ -448,14 +448,14 @@ both sides can be chosen and swapped.
 | Files | matched by name without `_revN`; for equal size a checksum decides |
 
 A file copied on ECO or "New revision" therefore counts as unchanged.
-"Changes only" hides what is identical. The ⇄ button in the title bar still compares two
-**different** items.
+"Changes only" hides what is identical. "⇄ Compare with another item" in the ⋯ menu of the
+title bar still compares two **different** items.
 
 ---
 
 ## Mind map: dependencies
 
-The ⌗ button in the title bar of an item (or in the data sheet tab) opens the dependency
+"⌗ Mindmap" in the ⋯ menu in the title bar of an item opens the dependency
 graph:
 
 ```

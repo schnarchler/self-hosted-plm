@@ -322,6 +322,8 @@ function _updateCheckoutBadge() {
   if (total > 0) badges += `<span class="fs-xs mono tag" style="background:var(--teal);color:var(--bg0);margin-left:3px">${total}</span>`;
   if (newCount > 0) badges += `<span class="fs-xs mono tag" style="background:var(--amber);color:var(--bg0);margin-left:3px">+${newCount} ${_t('neu')}</span>`;
   btn.innerHTML = `⬆ Checkouts${badges}`;
+  // Oben nur, solange etwas ausgecheckt ist oder neue Dateien warten — sonst im Menü ☰
+  btn.style.display = total > 0 || newCount > 0 ? '' : 'none';
   btn.style.color = newCount > 0 ? 'var(--amber)' : total > 0 ? 'var(--teal)' : '';
   btn.style.borderColor = newCount > 0 ? 'var(--amber-line)' : total > 0 ? 'var(--teal-line)' : '';
 }
@@ -499,6 +501,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'F1') { e.preventDefault(); openHelp(); return; }
   // Escape → close modal or detail panel
   if (e.key === 'Escape') {
+    if (_closeMenus()) return;
     const dyn = document.getElementById('dynModal');
     if (dyn) { _hideDynModal(); return; }
     const openModal = document.querySelector('.overlay.open');

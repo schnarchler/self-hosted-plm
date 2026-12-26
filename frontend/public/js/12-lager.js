@@ -107,21 +107,22 @@ function _invRenderTable(items) {
           <td class="mono fs-md" style="color:${stockColor};font-weight:${state!=='ok'?600:400};${isMulti&&!isLast?borderBottom:''}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</td>
           ${plannedTd}
           <td class="mono fs-md c-t3" style="${isMulti&&!isLast?borderBottom:''}">${i.min_qty>0?fmtN(i.min_qty,2)+' '+_unit(i.unit):'—'}</td>
-          <td class="flex gap-4" style="${isMulti&&!isLast?borderBottom:''}">
-            <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMovementModal(${i.id},'in')">＋</button>
-            <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMovementModal(${i.id},'out')">－</button>
-            <button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delInventoryItem(${i.id})">✕</button>
-          </td>
+          <td style="${isMulti&&!isLast?borderBottom:''}"><div class="flex gap-4">
+            <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMovementModal(${i.id},'in')" title="${_t('Zugang buchen')}">＋</button>
+            <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMovementModal(${i.id},'out')" title="${_t('Abgang buchen')}">－</button>
+          </div></td>
+          ${_cmpCell(esc(i.name), `<span class="mono fs-sm shrink-0" style="color:${stockColor}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</span>`,
+            [esc(i.color || ''), esc(i.material || ''), i.min_qty > 0 ? `${_t('Minimum')} ${fmtN(i.min_qty,2)} ${_unit(i.unit)}` : ''].filter(Boolean).join(' · '))}
         </tr>`;
       }).join('');
     }).join('');
 
-    return `<tr class="bg-0"><td colspan="7" class="caps cell">${esc(_invCat(cat))}</td></tr>
+    return `<tr class="bg-0 cmp-group"><td colspan="8" class="caps cell">${esc(_invCat(cat))}</td></tr>
     ${itemRows}`;
   }).join('');
 
-  setLeftBody(banner + `<div class="tbl-wrap"><table>
-    <thead><tr>${th('name',_t('Artikel'))}${th('color',_t('Farbe'))}${th('material',_t('Material'))}${th('stock_qty',_t('Bestand'))}${th('planned_qty',_t('Geplant'))}${th('min_qty',_t('Minimum'))}<th></th></tr></thead>
+  setLeftBody(banner + `<div class="tbl-wrap"><table class="cmp-tbl">
+    <thead><tr>${th('name',_t('Artikel'))}${th('color',_t('Farbe'))}${th('material',_t('Material'))}${th('stock_qty',_t('Bestand'))}${th('planned_qty',_t('Geplant'))}${th('min_qty',_t('Minimum'))}<th></th><th class="cmp"></th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`);
 }
@@ -137,7 +138,18 @@ async function openInventoryDetail(id) {
   const state = _invStockState(item);
   const stockColor = state==='critical'?'var(--red)':state==='warn'?'var(--amber)':'var(--green)';
   const stockIcon = state==='critical'?' ⚠':'';
-  document.getElementById('dp-title').innerHTML = esc(item.name);
+  _detailHead({
+    meta: `<span class="fs-md fw-normal c-t3 ellipsis">${esc(_invCat(item.category))}</span>`,
+    title: item.name,
+    actions: `<button class="btn btn-ghost btn-sm" onclick="openMovementModal(${id},'out')">${_t('− Abgang')}</button>
+      <button class="btn btn-primary btn-sm" onclick="openMovementModal(${id},'in')">${_t('+ Zugang')}</button>`,
+    menu: [
+      [_t('🛒 Nachbestellen'), `reorderArticles([{kind:'inv',id:${id}}])`, { title: _t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung') }],
+      [_t('✏️ Bearbeiten'), `openInventoryModal(${id})`],
+      '-',
+      [_t('🗑 Löschen'), `delInventoryItem(${id})`, { danger: true }],
+    ],
+  });
   document.getElementById('dp-tabs').innerHTML = `<button class="tab active" onclick="switchTab(this,'inv-info')">${_t('Details')}</button>`;
   document.getElementById('dp-body').innerHTML = `
     <div id="inv-info">
@@ -154,13 +166,6 @@ async function openInventoryDetail(id) {
           <span class="fs-md mono c-blue pointer" onclick="gotoPlmItem(${item.item_id})">${esc(item.linked_item_number)} – ${esc(item.linked_item_name||'')}</span>
         </div>`:''}
         ${item.notes?`<div class="span-2"><div class="ps-label">${_t('Notizen')}</div><span class="c-t2">${esc(item.notes)}</span></div>`:''}
-      </div>
-      <div class="flex wrap gap-6 mb-16">
-        <button class="btn btn-primary btn-sm" onclick="openMovementModal(${id},'in')">${_t('+ Zugang')}</button>
-        <button class="btn btn-amber btn-sm" onclick="openMovementModal(${id},'out')">${_t('− Abgang')}</button>
-        <button class="btn btn-ghost btn-sm" onclick="reorderArticles([{kind:'inv',id:${id}}])" title="${_t('Bestellung im Entwurf anlegen — Lieferant und Preis der letzten Bestellung')}">${_t('🛒 Nachbestellen')}</button>
-        <button class="btn btn-ghost btn-sm" onclick="openInventoryModal(${id})">${_t('✏️ Bearbeiten')}</button>
-        <button class="btn btn-red btn-sm" onclick="delInventoryItem(${id})">${_t('🗑 Löschen')}</button>
       </div>
       <div class="sep-label">${_t('Letzte Bewegungen')}</div>
       ${item.movements?.length ? `<div class="tbl-wrap"><table>

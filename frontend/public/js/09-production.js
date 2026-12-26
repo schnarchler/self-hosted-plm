@@ -43,8 +43,8 @@ async function renderDeliveries() {
         ${_t('Produktionsaufträge zu einem Auftrag bearbeitest du im Auftrag unter „Produktion“.')}
       </span>
     </div>
-    ${board ? '<div id="_delivery-board" class="kb-board"></div>' : `<div class="tbl-wrap"><table>
-      <thead><tr><th>${_t('Nummer')}</th><th>${_t('Bezeichnung')}</th><th>${_t('Kunde')}</th><th>${_t('Auftrag')}</th><th>${_t('Pos.')}</th><th>Status</th><th>${_t('Datum')}</th><th></th></tr></thead>
+    ${board ? '<div id="_delivery-board" class="kb-board"></div>' : `<div class="tbl-wrap"><table class="cmp-tbl">
+      <thead><tr><th>${_t('Nummer')}</th><th>${_t('Bezeichnung')}</th><th>${_t('Kunde')}</th><th>${_t('Auftrag')}</th><th>${_t('Pos.')}</th><th>Status</th><th>${_t('Datum')}</th><th></th><th class="cmp"></th></tr></thead>
       <tbody id="_delivery-tbody"></tbody>
     </table></div>`}`);
   _render_deliveryRows();
@@ -130,11 +130,14 @@ function _render_deliveryRows() {
     <td class="fs-md mono c-t3">${d.item_count||0}</td>
     <td>${_stSel('delivery',d.id,d.status)}</td>
     <td class="fs-md mono c-t3">${fmtD(d.delivery_date)}</td>
-    <td class="flex gap-4">
+    <td><div class="flex gap-4">
       <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();generateDeliveryDoc(${d.id})" title="${_t('Lieferschein')}">&#128196;</button>
       ${d.status === 'DRAFT' ? `<button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delDelivery(${d.id})">&#x2715;</button>` : ''}
-    </td>
-  </tr>`).join('') || `<tr><td colspan="8" class="ta-c c-t3" style="padding:20px">${
+    </div></td>
+    ${_cmpCell(esc(d.title), `<span class="status ${DELIVERY_ST_MAP[d.status] || ''}">${esc(DELIVERY_ST_LABEL[d.status] || d.status)}</span>`,
+      [`<span class="mono">${esc(d.number)}</span>`, d.customer_name ? esc(d.customer_name) : '', d.order_number ? esc(d.order_number) : '',
+       d.delivery_date ? fmtD(d.delivery_date) : ''].filter(Boolean).join(' · '))}
+  </tr>`).join('') || `<tr class="cmp-group"><td colspan="9" class="ta-c c-t3" style="padding:20px">${
     _deliveryShowLinked ? _t('Keine Treffer') : _t('Keine eigenständigen Produktionsaufträge — alle hängen an Aufträgen.')}</td></tr>`;
 }
 
@@ -143,7 +146,23 @@ async function openDeliveryDetail(id) {
   state.deliveryDetailId = d.id;
   _trackRecent('delivery', d.id, d.title, d.number);
   _pushHistory({ view: 'deliveries', detailType: 'delivery', detailId: d.id });
-  document.getElementById('dp-title').innerHTML = `<strong>${d.number}</strong>&nbsp;${esc(d.title)}`;
+  // Nächster Schritt wie im Board: Geplant › In Produktion › Hergestellt › Geliefert
+  const next = { DRAFT: ['PRODUCTION', _t('▶ Produktion starten')], PRODUCTION: ['READY', _t('✓ Hergestellt')], READY: ['DELIVERED', _t('🚚 Liefern')] }[d.status];
+  _detailHead({
+    meta: `<span class="mono fs-md fw-normal c-t3 shrink-0">${esc(d.number)}</span>`
+      + (d.order_id ? `<span class="fs-md fw-normal c-t3 ellipsis">· <a href="#" class="c-blue" onclick="event.preventDefault();openOrderFromProduction(${d.order_id})" title="${_t('Im Auftrag bearbeiten')}">${esc(d.order_number || _t('Auftrag'))} ↗</a></span>` : '')
+      + (d.customer_name ? `<span class="fs-md fw-normal c-t3 ellipsis">· ${esc(d.customer_name)}</span>` : ''),
+    title: d.title,
+    badges: `<span class="status ${DELIVERY_ST_MAP[d.status] || ''}">${esc(DELIVERY_ST_LABEL[d.status] || d.status)}</span>`,
+    actions: `<button class="btn btn-ghost btn-sm" onclick="generateDeliveryDoc(${id})" title="${_t('Lieferschein als PDF')}">${_t('Lieferschein')}</button>
+      ${next ? `<button class="btn btn-primary btn-sm" onclick="_kbMove(${id},'${next[0]}')" title="${_t('Nächster Schritt')}">${next[1]}</button>` : ''}`,
+    menu: [
+      [_t('✏️ Bearbeiten'), `openDeliveryModal(${id})`],
+      [_t('📂 Druckdateien'), `openPrintFiles(${id})`, { title: _t('Dateien aller Teile zum Drucken in einen Ordner kopieren') }],
+      d.status === 'DRAFT' && '-',
+      d.status === 'DRAFT' && [_t('🗑 Löschen'), `delDelivery(${id})`, { danger: true }],
+    ],
+  });
   document.getElementById('dp-tabs').innerHTML = `
     <button class="tab active" onclick="switchTab(this,'dd-pos')">${_t('Positionen')}</button>
     <button class="tab" onclick="switchTab(this,'dd-info')">Details</button>
@@ -166,13 +185,9 @@ async function openDeliveryDetail(id) {
         ${d.order_number?`<div><div class="ps-label">${_t('Auftrag')}</div>${d.order_number} ${d.order_title?'– '+esc(d.order_title):''}</div>`:''}
         ${d.notes?`<div class="span-2"><div class="ps-label">${_t('Notizen')}</div><span class="c-t2">${esc(d.notes)}</span></div>`:''}
       </div>
-      <div class="flex wrap gap-6">
+      <div class="flex wrap items-c gap-10">
         <button class="btn btn-ghost btn-sm" onclick="openDeliveryModal(${id})">${_t('✏️ Bearbeiten')}</button>
-        <button class="btn btn-ghost btn-sm" onclick="generateDeliveryDoc(${id})">${_t('&#128196; Lieferschein')}</button>
-        <button class="btn btn-ghost btn-sm" onclick="openPrintFiles(${id})" title="${_t('Dateien aller Teile zum Drucken in einen Ordner kopieren')}">${_t('📂 Druckdateien')}</button>
-        ${d.status === 'DRAFT'
-          ? `<button class="btn btn-red btn-sm" onclick="delDelivery(${id})">${_t('🗑 Löschen')}</button>`
-          : `<span class="fs-md mono c-t3">${_t('🔒 Löschen nur unter Einstellungen → Datensätze löschen')}</span>`}
+        ${d.status === 'DRAFT' ? '' : `<span class="fs-sm c-t4">${_t('🔒 Löschen nur unter Einstellungen → Datensätze löschen')}</span>`}
       </div>
     </div>`;
   _markActiveRow(id);

@@ -7,7 +7,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   const title = document.getElementById('dp-title'), sub = document.getElementById('dp-subtitle');
   if (!title || !sub) return;
-  new MutationObserver(() => { if (!title.querySelector('[data-item-title]')) sub.hidden = true; })
+  new MutationObserver(() => { if (!title.querySelector('[data-subtitle]')) sub.hidden = true; })
     .observe(title, { childList: true });
 });
 function showDetail() { document.getElementById('detail-panel').classList.remove('hidden'); }
@@ -89,7 +89,7 @@ document.addEventListener('scroll', _thumbHide, true);
 function _markActiveRow(id) {
   document.querySelectorAll('#left-body .row-active').forEach(r => r.classList.remove('row-active'));
   if (id != null) {
-    const el = document.querySelector(`#left-body tr[data-id="${id}"], #left-body .card[data-id="${id}"], #left-body .kb-card[data-id="${id}"]`);
+    const el = document.querySelector(`#left-body tr[data-id="${id}"], #left-body .card[data-id="${id}"], #left-body .kb-card[data-id="${id}"], #left-body .cmp-row[data-id="${id}"]`);
     if (el) el.classList.add('row-active');
   }
 }
@@ -103,6 +103,75 @@ function switchTab(btn, targetId) {
   });
   const el=document.getElementById(targetId);
   if(el) el.style.display='';
+}
+
+// Menü „⋯“ für selten gebrauchte Aktionen (Detail-Kopf, Kopfleiste).
+// items: [Text, onclick, { danger, title }] oder '-' für einen Strich; leere
+// Einträge (false, '') fallen weg, ebenso doppelte und randständige Striche.
+// Das Menü liegt fest über allem (position: fixed) — der Kopf des Detail-Panels
+// schneidet sonst ab.
+function _menuHtml(items, label = '⋯', title = _t('Weitere Aktionen')) {
+  const list = items.filter(Boolean).filter((it, i, a) => it !== '-' || (i > 0 && i < a.length - 1 && a[i - 1] !== '-'));
+  const rows = list.map(it => it === '-' ? '<div class="menu-sep" role="separator"></div>'
+    : `<button class="menu-item${it[2]?.danger ? ' danger' : ''}" role="menuitem" onclick="_closeMenus();${it[1]}"${
+        it[2]?.title ? ` title="${esc(it[2].title)}"` : ''}>${it[0]}</button>`).join('');
+  return `<span class="menu-wrap"><button class="btn btn-ghost btn-sm" aria-haspopup="menu" aria-expanded="false" title="${esc(title)}"
+    onclick="_toggleMenu(this,event)">${label}</button><div class="menu" role="menu" hidden>${rows}</div></span>`;
+}
+function _toggleMenu(btn, ev) {
+  ev.stopPropagation();
+  const menu = btn.nextElementSibling, wasOpen = !menu.hidden;
+  _closeMenus();
+  if (wasOpen) return;
+  const r = btn.getBoundingClientRect();
+  menu.style.top = (r.bottom + 4) + 'px';
+  menu.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+  menu.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  menu.querySelector('.menu-item')?.focus();
+}
+// true, wenn eines offen war (Escape schliesst dann nur das Menü)
+function _closeMenus() {
+  let any = false;
+  document.querySelectorAll('.menu:not([hidden])').forEach(m => {
+    m.hidden = true; any = true;
+    m.previousElementSibling?.setAttribute('aria-expanded', 'false');
+  });
+  return any;
+}
+document.addEventListener('click', _closeMenus);
+window.addEventListener('resize', _closeMenus);
+document.addEventListener('scroll', _closeMenus, true);
+// Pfeiltasten im offenen Menü
+document.addEventListener('keydown', e => {
+  const menu = e.target.closest?.('.menu');
+  if (!menu || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault();
+  const items = [...menu.querySelectorAll('.menu-item')], i = items.indexOf(e.target);
+  items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+});
+
+// ── KOPF DES DETAILS ──────────────────────────────────────────
+// Gleicher Aufbau für Auftrag, Teil, Produktionsauftrag, Bestellung, Kunde,
+// Lieferant und Lagerartikel: oben klein Nummer und Bezug (meta), darunter
+// gross der Name mit Status (badges, im dp-subtitle); rechts die Knöpfe —
+// der nächste Schritt als Hauptknopf, Seltenes im Menü „⋯“ (menu wie _menuHtml).
+function _detailHead({ meta = '', title = '', badges = '', actions = '', menu = [] }) {
+  document.getElementById('dp-title').innerHTML = meta
+    // Marker: der Name über den Tabs bleibt sichtbar (MutationObserver oben)
+    + '<span data-subtitle hidden></span>'
+    + `<span class="flex items-c shrink-0 ml-auto gap-6">${actions}${menu.some(x => x && x !== '-') ? _menuHtml(menu) : ''}</span>`;
+  const sub = document.getElementById('dp-subtitle');
+  if (sub) { sub.innerHTML = esc(title) + (badges ? ' ' + badges : ''); sub.title = title; sub.hidden = false; }
+}
+// Kurzform einer Listenzeile für die schmale Liste neben dem offenen Detail:
+// Name und Status, darunter Nummer und Bezug. Nur sichtbar in einer .cmp-tbl,
+// solange rechts ein Detail offen ist (styles.css).
+function _cmpCell(title, badge, meta) {
+  return `<td class="cmp">
+    <div class="flex jc-between items-b gap-8"><span class="fw-medium ellipsis">${title}</span>${badge || ''}</div>
+    <div class="fs-sm c-t3 ellipsis">${meta}</div>
+  </td>`;
 }
 
 // ── UI HELPERS ────────────────────────────────────────────────
