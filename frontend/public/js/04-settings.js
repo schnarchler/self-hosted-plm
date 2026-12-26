@@ -485,7 +485,7 @@ function _loadCheckoutDir() {
     if (btn) btn.disabled = !c.local;
     const note = document.getElementById('st-checkout-note');
     if (note) note.innerHTML = [
-      c.legacy_path ? `<span class="c-amber">${_t('Früher für alle PCs eingetragen: {path} — auf diesem PC nicht vorhanden.', { path: `<code class="mono">${esc(c.legacy_path)}</code>` })}</span>` : '',
+      c.legacy_path ? `<span class="c-amber">${_t('Früher für alle PCs eingetragen: {path} — auf diesem PC nicht vorhanden.', { path: `<code class="code">${esc(c.legacy_path)}</code>` })}</span>` : '',
       c.local ? '' : _t('Ändern geht nur am PC, auf dem das PLM läuft.'),
     ].filter(Boolean).join('<br>');
   }).catch(() => {});
@@ -517,7 +517,7 @@ async function loadBackupList() {
     return `<div class="flex wrap items-c gap-10 box">
       <span class="chip shrink-0">${esc(BACKUP_KIND_LABEL[b.kind] || b.kind)}</span>
       <div class="grow" style="min-width:200px">
-        <div class="mono c-t1 fs-md">${esc(b.name)}</div>
+        <div class="code c-t1 fs-md">${esc(b.name)}</div>
         <div class="fs-sm c-t3 mt-2">${fmtDate(b.modified_at)} · ${fmtSize(b.size)}${facts ? ' · ' + facts : ''}${ok ? '' : ' · <span class="c-red">' + _t('beschädigt') + '</span>'}</div>
       </div>
       <a class="btn btn-ghost btn-sm" href="/api/backups/${encodeURIComponent(b.name)}/download" download="${esc(b.name)}" title="${_t('Sicherung als Datei herunterladen')}">${_t('⬇ Herunterladen')}</a>
@@ -552,14 +552,14 @@ function confirmRestoreBackup(i) {
   const cur = _backupData.current || {};
   const rows = BACKUP_STAT_LABEL.filter(([k]) => b.stats[k] != null || cur[k] != null).map(([k, l]) => {
     const diff = (b.stats[k] ?? 0) - (cur[k] ?? 0);
-    return `<tr><td>${l}</td><td class="mono ta-r">${cur[k] ?? '—'}</td>
-      <td class="mono ta-r">${b.stats[k] ?? '—'}</td>
-      <td class="ta-r mono" style="color:${diff < 0 ? 'var(--red)' : diff > 0 ? 'var(--green)' : 'var(--t4)'}">${diff > 0 ? '+' : ''}${diff || '±0'}</td></tr>`;
+    return `<tr><td>${l}</td><td class="ta-r">${cur[k] ?? '—'}</td>
+      <td class="ta-r">${b.stats[k] ?? '—'}</td>
+      <td class="ta-r" style="color:${diff < 0 ? 'var(--red)' : diff > 0 ? 'var(--green)' : 'var(--t4)'}">${diff > 0 ? '+' : ''}${diff || '±0'}</td></tr>`;
   }).join('');
   _showDynModal(`<div class="modal modal-md">
     <div class="modal-head"><div class="modal-title">${_t('Sicherung wiederherstellen')}</div></div>
     <div class="modal-body fs-md c-t2">
-      <div class="mono c-t1">${esc(b.name)}</div>
+      <div class="code c-t1">${esc(b.name)}</div>
       <div class="c-t3" style="margin:2px 0 12px">${_t('gesichert {date}', { date: fmtDate(b.modified_at) })}${b.stats.last_change ? ' · ' + _t('letzte Änderung darin {date}', { date: fmtDate(b.stats.last_change) }) : ''}</div>
       <div class="tbl-wrap"><table>
         <thead><tr><th></th><th class="ta-r">${_t('Jetzt')}</th><th class="ta-r">${_t('Sicherung')}</th><th class="ta-r">${_t('Differenz')}</th></tr></thead>
@@ -604,12 +604,12 @@ function _showRestoreResult(r) {
   _showDynModal(`<div class="modal modal-md">
     <div class="modal-head"><div class="modal-title c-green">${_t('✓ Sicherung wiederhergestellt')}</div></div>
     <div class="modal-body fs-md c-t2 lh-relaxed">
-      <div>${_t('{name} ist jetzt der aktuelle Stand.', { name: `<span class="mono">${esc(r.source)}</span>` })}</div>
-      <div class="c-t3">${_t('Der vorherige Stand liegt als {name} in der Liste.', { name: `<span class="mono">${esc(r.safety_backup)}</span>` })}</div>
+      <div>${_t('{name} ist jetzt der aktuelle Stand.', { name: `<span class="code">${esc(r.source)}</span>` })}</div>
+      <div class="c-t3">${_t('Der vorherige Stand liegt als {name} in der Liste.', { name: `<span class="code">${esc(r.safety_backup)}</span>` })}</div>
       ${f.extracted ? `<div class="mt-8">${_t('{n} Datei(en) aus dem ZIP ergänzt.', { n: f.extracted })}</div>` : ''}
       ${f.restored_from_trash ? `<div class="mt-8">${_t('{n} gelöschte Datei(en) aus dem Papierkorb zurückgeholt.', { n: f.restored_from_trash })}</div>` : ''}
       ${f.missing ? `<div class="c-amber mt-8">⚠ ${_t('{n} Datei(en) fehlen im Dateiordner und im Papierkorb:', { n: f.missing })}
-          <div class="fs-sm mono c-t3 mt-4">${(f.missing_names || []).map(esc).join('<br>')}${f.missing > (f.missing_names || []).length ? '<br>…' : ''}</div></div>` : ''}
+          <div class="fs-sm c-t3 mt-4">${(f.missing_names || []).map(esc).join('<br>')}${f.missing > (f.missing_names || []).length ? '<br>…' : ''}</div></div>` : ''}
     </div>
     <div class="modal-foot">
       <button class="btn btn-primary" onclick="location.reload()">${_t('Neu laden')}</button>
@@ -633,7 +633,7 @@ async function _renderSlicerSettings() {
         <span style="min-width:110px">${esc(s.name)}</span>
         ${s.found
           ? `<span class="chip c-green">installiert</span>
-             <span class="ellipsis fs-sm mono c-t4 min-w-0" title="${esc(s.where)}">${esc(s.where)}</span>`
+             <span class="ellipsis fs-sm code c-t4 min-w-0" title="${esc(s.where)}">${esc(s.where)}</span>`
           : `<span class="chip">${_t('nicht gefunden')}</span>${s.error ? `<span class="fs-sm c-amber">${esc(s.error)}</span>` : ''}`}
       </label>`).join('')}
     </div>
@@ -643,9 +643,9 @@ async function _renderSlicerSettings() {
     </div>
     <div class="fs-xs c-t4 mt-6 lh-relaxed">
       ${_t('Woanders installiert? In der Konfigdatei {file} {a}, {b} bzw. {c} eintragen und neu suchen. Arbeitskopien landen im Unterordner {dir} des Checkout-Verzeichnisses.', {
-        file: '<code class="mono">plm.config</code>', a: `<code class="mono">prusaslicer=${_t('/pfad/zum/programm')}</code>`,
-        b: '<code class="mono">bambustudio=…</code>', c: '<code class="mono">crealityprint=…</code>',
-        dir: '<code class="mono">Slicer</code>' })}
+        file: '<code class="code">plm.config</code>', a: `<code class="code">prusaslicer=${_t('/pfad/zum/programm')}</code>`,
+        b: '<code class="code">bambustudio=…</code>', c: '<code class="code">crealityprint=…</code>',
+        dir: '<code class="code">Slicer</code>' })}
     </div>`;
 }
 
@@ -664,13 +664,13 @@ async function _renderCadSettings() {
   await loadCadStatus();
   const c = state.cad;
   if (!c) { box.textContent = _t('Status konnte nicht geladen werden.'); return; }
-  const code = t => `<code class="mono">${esc(t)}</code>`;
+  const code = t => `<code class="code">${esc(t)}</code>`;
   const chip = !c.configured ? '<span class="chip">' + _t('nicht eingetragen') + '</span>'
     : c.found ? '<span class="chip c-green">gefunden</span>'
     : '<span class="chip c-amber">' + _t('nicht gefunden') + '</span>';
   box.innerHTML = `<div class="flex items-c min-w-0 gap-8">
       ${chip}
-      ${c.where ? `<span class="ellipsis fs-sm mono c-t4 min-w-0" title="${esc(c.where)}">${esc(c.where)}</span>` : ''}
+      ${c.where ? `<span class="ellipsis fs-sm code c-t4 min-w-0" title="${esc(c.where)}">${esc(c.where)}</span>` : ''}
       <button class="btn btn-ghost btn-sm shrink-0 ml-auto" onclick="_renderCadSettings()">${_t('↻ Neu prüfen')}</button>
     </div>
     ${c.legacy_path ? `<div class="fs-sm c-amber mt-6">${_t('Früher eingetragen: {path} — auf diesem PC nicht vorhanden.', { path: code(c.legacy_path) })}</div>` : ''}
@@ -771,7 +771,7 @@ function _showFirstRunModal(suggestedPath, configFile) {
       <div class="modal-head"><span class="modal-title">${_t('Willkommen bei PLM')}</span></div>
       <div class="modal-body">
         <p class="fs-lg c-t2 mb-16">
-          ${_t('Bitte wähle, wo die Daten (Datenbank und Dateien) gespeichert werden sollen. Der Pfad wird dauerhaft in {file} gespeichert und kann später unter Einstellungen → Speicherort geändert werden.', { file: `<code class="fs-sm mono">${esc(configFile || 'plm.config')}</code>` })}
+          ${_t('Bitte wähle, wo die Daten (Datenbank und Dateien) gespeichert werden sollen. Der Pfad wird dauerhaft in {file} gespeichert und kann später unter Einstellungen → Speicherort geändert werden.', { file: `<code class="fs-sm code">${esc(configFile || 'plm.config')}</code>` })}
         </p>
         <div class="form-row">
           <label class="fl">${_t('Datenverzeichnis')}</label>
@@ -935,7 +935,7 @@ function _renderPrinterList() {
     </div>` : `
     <div style="${row}">
       <span class="fw-medium grow">${esc(p.name)}</span>
-      <span class="fs-md mono c-t3">${p.cost_per_hour} CHF/h</span>
+      <span class="fs-md c-t3">${p.cost_per_hour} CHF/h</span>
       <button class="btn btn-icon btn-ghost btn-sm" onclick="editPrinter(${p.id})">✏️</button>
       <button class="btn btn-icon btn-red btn-sm" onclick="delPrinter(${p.id})">✕</button>
     </div>`).join('') : '<div class="note">' + _t('Noch keine Drucker hinterlegt.') + '</div>';
@@ -953,7 +953,7 @@ function _renderMatList() {
   el.innerHTML = state.materialPresets.length ? state.materialPresets.map(m => `
     <div class="flex items-c gap-8 mb-4 box">
       <span class="fw-medium" style="min-width:60px">${esc(m.name)}</span>
-      <span class="fs-md mono c-t3">${[m.print_temp&&m.print_temp+'°C',m.bed_temp&&_t('Bett')+' '+m.bed_temp+'°C',m.nozzle&&m.nozzle+' mm',m.filament_price_kg&&m.filament_price_kg+' CHF/kg'].filter(Boolean).join(' · ')}</span>
+      <span class="fs-md c-t3">${[m.print_temp&&m.print_temp+'°C',m.bed_temp&&_t('Bett')+' '+m.bed_temp+'°C',m.nozzle&&m.nozzle+' mm',m.filament_price_kg&&m.filament_price_kg+' CHF/kg'].filter(Boolean).join(' · ')}</span>
       <button class="btn btn-icon btn-ghost btn-sm ml-auto" onclick="editMaterialPreset(${m.id})">✏️</button>
       <button class="btn btn-icon btn-red btn-sm" onclick="delMaterialPreset(${m.id})">✕</button>
     </div>`).join('') : '<div class="note">' + _t('Noch keine Vorlagen hinterlegt.') + '</div>';
@@ -1040,22 +1040,22 @@ async function renderFileIndex() {
 
   const dsRows = datasets.map(f => `
     <tr>
-      <td class="fs-md mono c-blue">${esc(f.project_number)}</td>
+      <td class="fs-md code c-blue">${esc(f.project_number)}</td>
       <td class="fs-md">${esc(f.item_number||'—')}</td>
       <td class="fs-md c-t2">${esc(f.revision||'')}</td>
       <td class="fs-md fw-medium">${esc(f.original_name)}</td>
-      <td class="fs-md mono c-t3">${esc(f.filename)}</td>
-      <td class="fs-md mono ta-r c-t3">${fmtSize(f.file_size)}</td>
+      <td class="fs-md code c-t3">${esc(f.filename)}</td>
+      <td class="fs-md ta-r c-t3">${fmtSize(f.file_size)}</td>
       <td class="fs-md c-t3">${fmtD(f.uploaded_at,'')}</td>
     </tr>`).join('');
 
   const docRows = documents.map(f => `
     <tr>
-      <td class="fs-md mono c-blue">${esc(f.project_number)}</td>
+      <td class="fs-md code c-blue">${esc(f.project_number)}</td>
       <td class="fs-md c-t3" colspan="2">${_t('Projektdokument')}</td>
       <td class="fs-md fw-medium">${esc(f.original_name)}</td>
-      <td class="fs-md mono c-t3">${esc(f.filename)}</td>
-      <td class="fs-md mono ta-r c-t3">${fmtSize(f.file_size)}</td>
+      <td class="fs-md code c-t3">${esc(f.filename)}</td>
+      <td class="fs-md ta-r c-t3">${fmtSize(f.file_size)}</td>
       <td class="fs-md c-t3">${fmtD(f.uploaded_at,'')}</td>
     </tr>`).join('');
 
@@ -1065,7 +1065,7 @@ async function renderFileIndex() {
   setLeftBody(`<div style="padding:4px 0;max-width:1200px">
     <div class="fs-md c-t3 mb-16 lh-relaxed">
       ${_t('Alle gespeicherten Dateien mit ihrem <strong>angezeigten Namen</strong> und dem <strong>tatsächlichen Dateinamen</strong> auf der Festplatte.')}<br>
-      ${_t('Speicherort:')} <code class="mono bg-2 tag">data/files/</code>
+      ${_t('Speicherort:')} <code class="code bg-2 tag">data/files/</code>
       &nbsp;·&nbsp; ${_t('{n} Dateien', { n: total })} &nbsp;·&nbsp; ${_t('{size} gesamt', { size: fmtSize(totalBytes) })}
     </div>
 

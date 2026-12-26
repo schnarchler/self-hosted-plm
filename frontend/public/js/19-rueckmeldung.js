@@ -125,7 +125,7 @@ async function openFeedbackDetail(id) {
   const k = FEEDBACK_KIND[f.kind], c = f.context || {};
   const line = (label, val) => val ? `<div class="fs-sm flex gap-10" style="padding:2px 0">
       <span class="c-t3 shrink-0" style="width:80px">${label}</span>
-      <span class="mono c-t2" style="word-break:break-word">${esc(val)}</span></div>` : '';
+      <span class="c-t2" style="word-break:break-word">${esc(val)}</span></div>` : '';
   _showDynModal(`<div class="modal">
     <div class="modal-head">
       <div class="modal-title"><span style="color:${k.color}">${k.icon} ${k.label}</span> ${_t('von {name}', { name: esc(f.user_name || '—') })}</div>

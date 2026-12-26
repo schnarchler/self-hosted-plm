@@ -238,7 +238,7 @@ function _renderClassOrphans() {
     <div class="fs-md c-amber mb-6">${_t('An Items gesetzt, aber nicht in der Liste:')}</div>
     <div class="flex wrap gap-6">${orphans.map(o => `
       <span class="fs-sm c-t2 inline-flex items-c gap-6" style="padding:3px 4px 3px 9px;border:1px dashed var(--line3);border-radius:12px">
-        <span class="mono">${esc(o.name)}</span><span class="c-t4">${o.count}</span>
+        <span>${esc(o.name)}</span><span class="c-t4">${o.count}</span>
         <button class="btn btn-ghost btn-xs" data-cls="${esc(o.name)}" onclick="_adoptClass(this.dataset.cls)">${_t('＋ übernehmen')}</button>
       </span>`).join('')}</div>` : '';
 }
@@ -357,7 +357,7 @@ function _renderClassList(list) {
       <input type="color" class="cls-color shrink-0 pointer fi-sm" value="${col}" title="${_t('Farbe wählen')}"
         style="width:28px;height:28px;border-radius:4px"
         oninput="_onClassColorChange()">
-      <span class="cls-preview tag mono fs-md shrink-0" style="background:${bg};color:${col}">${esc(c.name)}</span>
+      <span class="cls-preview tag fs-md shrink-0" style="background:${bg};color:${col}">${esc(c.name)}</span>
       <input class="fi cls-name grow fi-sm" value="${esc(c.name)}" style="height:28px" oninput="_onClassNameInput(this)">
       <span class="cls-used fs-sm nowrap c-t4 shrink-0" title="${_t('Items mit dieser Klassifizierung')}">${used ? _t(used === 1 ? '1 Item' : '{n} Items', { n: used }) : _t('unbenutzt')}</span>
       <span class="cls-renamed fs-sm c-amber nowrap shrink-0" style="${renamed ? '' : 'display:none'}">${_t('war „{name}"', { name: esc(c.orig || '') })}</span>
@@ -604,9 +604,9 @@ function resetDesignColors() {
       <div class="flex col gap-5">
         ${preview.map(p => `
           <div class="flex items-c gap-8 bg-2 bd" style="padding:5px 9px;border-radius:var(--r-sm)${p.changed ? '' : ';opacity:.45'}">
-            <span class="tag mono fs-md" style="background:${p.from}20;color:${p.from}">${esc(p.name)}</span>
+            <span class="tag fs-md" style="background:${p.from}20;color:${p.from}">${esc(p.name)}</span>
             <span class="c-t4">→</span>
-            <span class="tag mono fs-md" style="background:${p.to}20;color:${p.to}">${esc(p.name)}</span>
+            <span class="tag fs-md" style="background:${p.to}20;color:${p.to}">${esc(p.name)}</span>
             ${p.changed ? '' : '<span class="fs-xs c-t4 ml-auto">' + _t('unverändert') + '</span>'}
           </div>`).join('')}
       </div>
@@ -689,7 +689,7 @@ async function _loadDelTab() {
       itemsEl.innerHTML = relItems.length
         ? relItems.map(i => `<div class="flex items-c gap-8 box">
             ${_itemChip(i.item_type,15)}
-            <span class="fs-md mono c-blue">${esc(i.item_number)}</span>
+            <span class="fs-md code c-blue">${esc(i.item_number)}</span>
             <span class="ellipsis fs-md grow">${esc(i.name)}</span>
             ${i.delivered ? '<span class="chip" title="' + _t('Wurde geliefert — der Nachweis in den Produktionsaufträgen verliert den Verweis') + '">' + _t('geliefert') + '</span>' : ''}
             <span class="fs-md c-t3">${esc(i.project_number||'')}</span>
@@ -704,7 +704,7 @@ async function _loadDelTab() {
     const withContent = projects.filter(p => p.item_count > 0);
     pelEl.innerHTML = withContent.length
       ? withContent.map(p => `<div class="flex items-c gap-10 box">
-          <span class="fs-md mono c-blue">${esc(p.number)}</span>
+          <span class="fs-md code c-blue">${esc(p.number)}</span>
           <span class="fs-md grow">${esc(p.name)}</span>
           <span class="fs-md c-t3">${_t('{n} Items', { n: p.item_count })}</span>
           <button class="btn btn-red btn-sm" onclick="_forceDeleteProject(${p.id},'${esc(p.name)}')">${_t('Löschen')}</button>
@@ -718,7 +718,7 @@ async function _loadDelTab() {
     ordEl.innerHTML = locked.length
       ? locked.map(o => `<div class="flex items-c gap-10 box">
           <span class="status st-${ORDER_ST_MAP[o.status]?.replace('st-','')} fs-md">${ORDER_ST_LABEL[o.status]||o.status}</span>
-          <span class="fs-md mono c-blue">${esc(o.number)}</span>
+          <span class="fs-md code c-blue">${esc(o.number)}</span>
           <span class="fs-md grow">${esc(o.title)}</span>
           <button class="btn btn-red btn-sm" onclick="_forceDelOrder(${o.id},'${esc(o.number)}')">${_t('Löschen')}</button>
         </div>`).join('')
@@ -733,7 +733,7 @@ async function _loadDelTab() {
     delEl.innerHTML = locked.length
       ? locked.map(d => `<div class="flex items-c gap-10 box">
           <span class="status ${DST_CLS[d.status]||'st-DFT'} fs-md">${DST[d.status]||d.status}</span>
-          <span class="fs-md mono c-blue">${esc(d.number)}</span>
+          <span class="fs-md code c-blue">${esc(d.number)}</span>
           <span class="fs-md grow">${esc(d.title)}</span>
           <button class="btn btn-red btn-sm" onclick="_forceDelDelivery(${d.id},'${esc(d.number)}')">${_t('Löschen')}</button>
         </div>`).join('')
@@ -1003,7 +1003,7 @@ function _pmLoadCalc(id, quiet) {
 // Verlauf der gespeicherten Kalkulationen dieser Revision, neuste zuerst
 function _pmHistHtml(calcs, loadedId) {
   if (!calcs?.length) return '';
-  const cell = (v, strong) => `<span style="font-family:var(--mono)${strong ? ';color:var(--t1)' : ''}">${v}</span>`;
+  const cell = (v, strong) => `<span${strong ? ' class="c-t1"' : ''}>${v}</span>`;
   return `<div class="pm-hist">
     <div class="li-grp">${_t('Gespeicherte Kalkulationen')}</div>
     ${calcs.map(c => `<div class="pm-hist-row${c.id === loadedId ? ' loaded' : ''}">
@@ -1065,7 +1065,7 @@ function _pmBomHtml(price) {
   const same = Math.abs((parseFloat(price) || 0) - sum) < 0.005;
   return `<div class="fs-md flex items-c jc-between gap-8 mt-6" style="border-top:1px solid var(--line2);padding-top:6px">
     <span class="c-t3">${_t('Summe der Teilpreise')}${unpriced ? ` <span class="fs-xs c-amber">(${_t('{n} ohne Preis', { n: unpriced })})</span>` : ''}</span>
-    <div class="flex items-c gap-8"><span class="mono">${fmtCHF(sum)}</span>
+    <div class="flex items-c gap-8"><span>${fmtCHF(sum)}</span>
       ${same ? '<span class="fs-sm c-green">✓</span>'
         : `<button class="btn btn-ghost btn-sm" onclick="set('pm-price','${sum.toFixed(2)}');set('pm-reason',_t('Aus BOM übernommen'));_calcPmCost()">${_t('Übernehmen')}</button>`}</div>
   </div>`;
@@ -1509,9 +1509,9 @@ async function _bomItemSearch(q) {
         class="pointer flex items-c gap-8 bd-b" style="padding:8px 12px;${inBasket?'opacity:.4;pointer-events:none':''}"
         onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
         ${_itemChip(i.item_type, 16)}
-        <span class="fs-md mono c-blue">${esc(i.item_number)}</span>
+        <span class="fs-md code c-blue">${esc(i.item_number)}</span>
         <span class="fs-md grow">${esc(i.name)}</span>
-        <span class="fs-sm mono" style="color:${sameProject?'var(--t4)':'var(--teal)'}">${esc(i.project_number)}</span>
+        <span class="fs-sm code" style="color:${sameProject?'var(--t4)':'var(--teal)'}">${esc(i.project_number)}</span>
         ${rev ? `<span class="status st-${rev.status} fs-xs">rev${rev.rev}</span>` : ''}
         ${inBasket ? '<span class="fs-xs c-green">✓</span>' : ''}
       </div>`;
@@ -1561,11 +1561,11 @@ function _renderBomBasket() {
       <div class="flex items-c gap-8" style="padding:6px 10px;${i > 0 ? 'border-top:1px solid var(--line)' : ''}">
         <button class="btn btn-icon btn-ghost btn-sm c-red shrink-0" onclick="_bomRemove(${i})">✕</button>
         ${b.type === 'item'
-          ? `${_itemChip(b.item_type, 14)}<span class="fs-md mono c-blue shrink-0">${esc(b.item_number)}</span>`
+          ? `${_itemChip(b.item_type, 14)}<span class="fs-md code c-blue shrink-0">${esc(b.item_number)}</span>`
           : `<span class="fs-2xs fw-bold c-blue shrink-0 tag" style="background:var(--blue-glow)">N</span>`}
         <span class="ellipsis fs-md c-t2 grow">${esc(b.name)}</span>
         <input type="number" value="${b.quantity}" min="1" step="1"
-          class="mono ta-r shrink-0 fi-sm" style="width:52px"
+          class="ta-r shrink-0 fi-sm" style="width:52px"
           onkeydown="if(event.key==='.'||event.key===',')event.preventDefault()"
           onchange="_bomSetQty(${i},this.value)" oninput="_bomSetQty(${i},this.value)">
         <select class="shrink-0 fi-sm" onchange="_bomSetUnit(${i},this.value)">
@@ -1771,7 +1771,7 @@ async function applyDimRawMat(val) {
         ${prices.map(p => `
           <button class="btn btn-ghost ta-l jc-between"
             onclick="set('dim-price','${p.unit_price}');_hideDynModal()">
-            <span class="mono">${fmtCHF(p.unit_price)} / ${esc(unit)}</span>
+            <span>${fmtCHF(p.unit_price)} / ${esc(unit)}</span>
             <span class="fs-xs c-t4">${fmtD(p.created_at,'')}${p.notes?' · '+esc(p.notes):''}</span>
           </button>`).join('')}
         <button class="btn btn-ghost ta-l c-t4"
@@ -1816,7 +1816,7 @@ function _rmSearch(q, resultsId, hiddenId) {
         class="bd-b flex items-c pointer gap-8" style="padding:8px 12px"
         onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
         <span class="fs-md grow">${esc(label)}${m.weight_g?` <span class="fs-sm c-t4">${fmtN(m.weight_g,0)}g</span>`:''}</span>
-        <span class="fs-sm mono c-t3">${stock}</span>
+        <span class="fs-sm c-t3">${stock}</span>
       </div>`;
     })
   ].join('');
@@ -1876,9 +1876,9 @@ function _showLotPicker(mat, lots) {
           const price = l.unit_price != null ? fmtCHF(l.unit_price)+'/'+mat.unit : '—';
           return `<button class="btn btn-ghost ta-l flex jc-between gap-12"
             onclick="_selectLot(${JSON.stringify(l).replace(/"/g,'&quot;')})">
-            <span class="mono">${esc(l.lot_number)}</span>
+            <span class="code">${esc(l.lot_number)}</span>
             <span class="fs-md c-t3">${rem} ${_unit(mat.unit)}</span>
-            <span class="mono c-teal">${price}</span>
+            <span class="c-teal">${price}</span>
           </button>`;
         }).join('')}
         <button class="btn btn-ghost c-t4" onclick="_selectLot(null)">${_t('— ohne Lot-Zuordnung')}</button>

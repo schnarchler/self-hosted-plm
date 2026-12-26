@@ -65,16 +65,16 @@ function _kpiChart(months) {
     </div>
     <details class="kpi-table"><summary>${_t('Als Tabelle')}</summary>
       <div class="tbl-wrap"><table><thead><tr><th>${_t('Monat')}</th><th class="ta-r">${_t('Umsatz')}</th><th class="ta-r">${_t('Einkauf')}</th><th class="ta-r">${_t('Differenz')}</th></tr></thead>
-      <tbody>${months.slice().reverse().map(m => `<tr><td class="db-mono">${esc(m.month)}</td>
-        <td class="db-mono ta-r">${_kpiChf(m.revenue)}</td><td class="db-mono ta-r">${_kpiChf(m.purchases)}</td>
-        <td class="db-mono ta-r" style="color:${m.revenue - m.purchases < 0 ? 'var(--red)' : 'var(--t1)'}">${_kpiChf(m.revenue - m.purchases)}</td></tr>`).join('')}</tbody></table></div>
+      <tbody>${months.slice().reverse().map(m => `<tr><td class="db-num">${esc(m.month)}</td>
+        <td class="db-num ta-r">${_kpiChf(m.revenue)}</td><td class="db-num ta-r">${_kpiChf(m.purchases)}</td>
+        <td class="db-num ta-r" style="color:${m.revenue - m.purchases < 0 ? 'var(--red)' : 'var(--t1)'}">${_kpiChf(m.revenue - m.purchases)}</td></tr>`).join('')}</tbody></table></div>
     </details>`;
 }
 
 // Zeile in einer Karte: Bezeichnung links, Wert rechts, Zusatz klein darunter
 function _kpiLine(label, value, { sub = '', color = '', onclick = '' } = {}) {
   return `<div class="db-line${onclick ? ' db-click' : ''}"${onclick ? ` onclick="${onclick}"` : ''}><span>${label}${sub ? `<span class="db-sub block" style="white-space:normal">${sub}</span>` : ''}</span>
-    <span class="db-mono" style="white-space:nowrap${color ? ';color:' + color : ''}">${value}</span></div>`;
+    <span class="db-num" style="white-space:nowrap${color ? ';color:' + color : ''}">${value}</span></div>`;
 }
 // Anteil als schmaler Balken mit Zahl daneben
 const _kpiShare = pct => `<span class="inline-flex items-c gap-6" style="min-width:90px">
@@ -143,7 +143,7 @@ async function renderKpi() {
     <div class="db-sub mb-6">${_t('{n} mit Umsatz im Zeitraum · {neu} neu erfasst', { n: c.active, neu: c.new_count })}</div>
     ${c.top.length ? c.top.map(k => `<div class="db-line${k.id ? ' db-click' : ''}"${k.id ? ` onclick="_gotoRecord('customers',${k.id})"` : ''}>
         <span>${esc(k.name || _t('Ohne Kunde'))}</span>
-        <span class="flex items-c gap-10"><span class="db-mono">${_kpiChf(k.revenue)}</span>${r.revenue > 0 ? _kpiShare(k.revenue / r.revenue * 100) : ''}</span></div>`).join('')
+        <span class="flex items-c gap-10"><span class="db-num">${_kpiChf(k.revenue)}</span>${r.revenue > 0 ? _kpiShare(k.revenue / r.revenue * 100) : ''}</span></div>`).join('')
       : `<div class="db-sub">${_t('Kein Umsatz im Zeitraum')}</div>`}`, { sub: _t('nach Umsatz') });
 
   const zeit = _dbCard(_t('Arbeitszeit'), [

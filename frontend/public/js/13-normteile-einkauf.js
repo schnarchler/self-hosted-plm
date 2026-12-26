@@ -34,8 +34,8 @@ async function renderNormteile() {
         <span class="fs-2xs fw-bold c-blue inline-flex items-c shrink-0 jc-center r-xs" style="width:18px;height:18px;background:var(--blue-glow)">N</span>
         <span class="fs-md grow">${esc(p.designation)}</span>
         ${p.manufacturer ? `<span class="fs-xs c-t4">${esc(p.manufacturer)}</span>` : ''}
-        ${p.material ? `<span class="fs-xs mono c-t4">${esc(p.material)}</span>` : ''}
-        ${p.unit_price ? `<span class="fs-xs mono c-t3">${fmtCHF(p.unit_price)}</span>` : ''}
+        ${p.material ? `<span class="fs-xs c-t4">${esc(p.material)}</span>` : ''}
+        ${p.unit_price ? `<span class="fs-xs c-t3">${fmtCHF(p.unit_price)}</span>` : ''}
       </div>`).join('')}`).join('');
   setLeftBody(html);
 }
@@ -53,7 +53,7 @@ async function openNormteilDetail(id) {
   const dsIcon = t => ({CAD:'📐',GCODE:'⚙',PDF:'📕',IMG:'🖼',DOC:'📄'}[t]||'📎');
 
   document.getElementById('dp-title').innerHTML =
-    `<span class="fs-xs mono c-t4 block">${esc([_stdName(p.standard),p.std_number].filter(Boolean).join(' '))}</span>${esc(p.designation)}`;
+    `<span class="fs-xs code c-t4 block">${esc([_stdName(p.standard),p.std_number].filter(Boolean).join(' '))}</span>${esc(p.designation)}`;
   // 3D-Vorschau wie im Datenblatt: STL zuerst, sonst die STEP (vernetzt der Server)
   const models = [...files.filter(f => _extOf(f) === 'stl'), ...files.filter(_isStep)];
   const preview = _stlPreview('nt' + id, models, '0', f => `${API}/api/standard-part-files/${f.id}/mesh`);
@@ -71,11 +71,11 @@ async function openNormteilDetail(id) {
         ${isAdmin() ? `<button class="btn btn-red btn-sm" onclick="delNormteil(${id})" title="${_t('Normteil löschen (nur Admins)')}">🗑</button>` : ''}
       </div>
       <div class="flex wrap gap-8 mb-14">
-        ${p.size     ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Grösse')}</div><span class="mono">${esc(p.size)}</span></div>` : ''}
+        ${p.size     ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Grösse')}</div><span>${esc(p.size)}</span></div>` : ''}
         ${p.material ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Material')}</div>${esc(p.material)}</div>` : ''}
         ${p.manufacturer ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Hersteller')}</div>${esc(p.manufacturer)}</div>` : ''}
-        ${p.unit_price!=null ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Stückpreis')}</div><span class="mono">${fmtCHF(p.unit_price)}</span></div>` : ''}
-        ${p.weight_g!=null ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Gewicht')}</div><span class="mono">${fmtN(p.weight_g, 2)} g</span></div>` : ''}
+        ${p.unit_price!=null ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Stückpreis')}</div><span>${fmtCHF(p.unit_price)}</span></div>` : ''}
+        ${p.weight_g!=null ? `<div class="fs-md box box-sm"><div class="fs-xs c-t4">${_t('Gewicht')}</div><span>${fmtN(p.weight_g, 2)} g</span></div>` : ''}
       </div>
       ${p.name  ? `<div class="fs-md c-t3 mb-6">${esc(p.name)}</div>` : ''}
       ${p.notes ? `<div class="fs-md c-t3">${esc(p.notes)}</div>` : ''}
@@ -93,7 +93,7 @@ async function openNormteilDetail(id) {
           <div class="flex items-c gap-8 box">
             <span class="fs-base">${dsIcon(f.ds_type)}</span>
             <span class="ellipsis fs-md grow">${esc(f.original_name)}</span>
-            <span class="fs-xs mono c-t4">${fmtSize(f.file_size||0)}</span>
+            <span class="fs-xs c-t4">${fmtSize(f.file_size||0)}</span>
             <a class="btn btn-ghost btn-sm btn-icon" href="/api/standard-part-files/${f.id}/download" title="${_t('Herunterladen')}">⬇</a>
             <button class="btn btn-red btn-sm btn-icon" onclick="delNtFile(${f.id},${id})">✕</button>
           </div>`).join('')}
@@ -261,14 +261,14 @@ async function checkoutNormteile() {
     </div>
     <div class="modal-body">
       <div class="fs-md c-t3 mb-12">
-        ${_t(r.copied.length === 1 ? '1 Datei nach {dir} kopiert.' : '{n} Dateien nach {dir} kopiert.', { n: r.copied.length, dir: `<span class="mono c-t2">${esc(r.dir)}/</span>` })}
-        ${_t('Der Ordner heisst immer {name} — Solid Edge findet die Dateien über den konfigurierten Suchpfad.', { name: '<span class="mono c-blue">normteile</span>' })}
+        ${_t(r.copied.length === 1 ? '1 Datei nach {dir} kopiert.' : '{n} Dateien nach {dir} kopiert.', { n: r.copied.length, dir: `<span class="c-t2">${esc(r.dir)}/</span>` })}
+        ${_t('Der Ordner heisst immer {name} — Solid Edge findet die Dateien über den konfigurierten Suchpfad.', { name: '<span class="c-blue">normteile</span>' })}
       </div>
       <div class="flex col scroll-y gap-4" style="max-height:320px">
         ${Object.entries(byDesig).map(([desig, names]) => `
           <div class="box">
             <div class="fs-md fw-medium mb-4">${esc(desig)}</div>
-            <div class="fs-xs mono c-t4">${names.map(n=>esc(n)).join(' · ')}</div>
+            <div class="fs-xs c-t4">${names.map(n=>esc(n)).join(' · ')}</div>
           </div>`).join('')}
         ${r.errors.length ? `<div class="fs-md c-red r-sm" style="padding:7px 10px;background:var(--red-soft);border:1px solid var(--red-line)">
           ⚠ ${_t('Fehler bei:')} ${r.errors.map(e=>esc(e)).join(', ')}</div>` : ''}
@@ -412,11 +412,11 @@ function _poLinesHtml(lines, empty) {
     ${lines.map(l => `<div class="partner-row" onclick="_gotoPo(${l.po_id})" title="${_t('Bestellung öffnen')}">
       <span class="status ${PO_ST_CLS[l.status] || 'st-DFT'} fs-xs">${PO_ST[l.status] || l.status}</span>
       <div class="min-w-0">
-        <div class="partner-row-title"><span class="mono c-blue">${esc(l.number)}</span> · ${esc(l.supplier_name || _t('Ohne Lieferant'))}</div>
+        <div class="partner-row-title"><span class="code c-blue">${esc(l.number)}</span> · ${esc(l.supplier_name || _t('Ohne Lieferant'))}</div>
         <div class="partner-row-meta">${fmtD(l.date)} · ${esc(l.description || '')}</div>
       </div>
       <div class="ta-r flex col gap-2 items-e">
-        <div class="fs-md mono">${fmtN(l.quantity, 2).replace(/\.00$/, '')} ${esc(_unit(l.unit))}${l.unit_price != null ? ` × ${fmtCHF(l.unit_price)}` : ''}</div>
+        <div class="fs-md">${fmtN(l.quantity, 2).replace(/\.00$/, '')} ${esc(_unit(l.unit))}${l.unit_price != null ? ` × ${fmtCHF(l.unit_price)}` : ''}</div>
         ${l.status === 'ORDERED' || l.status === 'RECEIVED' ? _payBadge(l) : ''}
       </div>
     </div>`).join('')}
@@ -477,7 +477,7 @@ function _renderPoRows() {
     (!_poFilter.status || po.status === _poFilter.status) &&
     _payMatches(_poFilter.pay, _payState(po, po.status === 'ORDERED' || po.status === 'RECEIVED')));
   const poRows = pos.map(po => {
-    const total = po.total > 0 ? `<span class="fs-md mono c-t2">${fmtCHF(po.total)}</span>` : '';
+    const total = po.total > 0 ? `<span class="fs-md c-t2">${fmtCHF(po.total)}</span>` : '';
     // Zwei Zeilen wie im Auftrag: Lieferant und Status, darunter Nummer, Datum, Betrag
     return `<div class="cmp-row" data-id="${po.id}" onclick="openPoDetail(${po.id})">
       <div class="grow min-w-0">
@@ -486,7 +486,7 @@ function _renderPoRows() {
           <span class="status ${PO_ST_CLS[po.status]||'st-DFT'} shrink-0">${PO_ST[po.status]||po.status}</span>
         </div>
         <div class="flex items-c gap-8 fs-sm c-t3 min-w-0">
-          <span class="ellipsis">${[`<span class="mono">${esc(po.number)}</span>`, _t('{n} Pos.', { n: po.item_count }), fmtD(po.order_date, '')].filter(Boolean).join(' · ')}</span>
+          <span class="ellipsis">${[`<span class="code">${esc(po.number)}</span>`, _t('{n} Pos.', { n: po.item_count }), fmtD(po.order_date, '')].filter(Boolean).join(' · ')}</span>
           ${po.status === 'ORDERED' && po.received_qty > 0 ? `<span class="chip c-amber shrink-0" title="${_t('Ein Teil ist eingegangen, der Rest ist offen')}">${_t('teilweise erhalten')}</span>` : ''}
           ${po.status === 'ORDERED' || po.status === 'RECEIVED' ? _payBadge(po) : ''}
           ${po.file_count ? `<span class="c-t4 shrink-0" title="${_t('Belege')}">📎${po.file_count}</span>` : ''}
@@ -550,7 +550,7 @@ function _costShare(title, rows, label, onclick) {
         const click = onclick?.(r);
         return `<tr${click ? ` style="cursor:pointer" onclick="${click}"` : ''}>
           <td class="fs-md">${label(r)}</td>
-          <td class="fs-md mono ta-r nowrap">${fmtCHF(r.amount)}</td>
+          <td class="fs-md ta-r nowrap">${fmtCHF(r.amount)}</td>
           <td><div class="flex items-c gap-8" style="min-width:110px" title="${_t('{n} Positionen', { n: r.lines })}">
             <div class="bg-3 grow r-xs clip" style="height:6px"><div class="h-full r-xs" style="width:${pct}%;background:var(--blue)"></div></div>
             <span class="fs-sm ta-r c-t3" style="width:34px">${pct}%</span></div></td>
@@ -584,10 +584,10 @@ async function _renderCostsTab() {
         <span class="fs-2xs c-t4">${esc(m.month.slice(5))}.${esc(m.month.slice(2, 4))}</span></div>`).join('')}
     </div>` : '';
 
-  const num = 'font-family:var(--mono);font-size:var(--fs-md);text-align:right;white-space:nowrap';
+  const num = 'font-size:var(--fs-md);text-align:right;white-space:nowrap';
   const lineRows = d.lines.map(l => `<tr${l.po_id ? ` style="cursor:pointer" onclick="openPoDetail(${l.po_id})" title="${_t('Bestellung öffnen')}"` : ''}>
-      <td class="fs-md mono nowrap">${fmtD(l.date)}</td>
-      <td class="nowrap">${l.po_number ? `<span class="fs-md mono c-blue">${esc(l.po_number)}</span>${l.status === 'ORDERED' ? ` <span class="status st-REV fs-2xs">${_t('offen')}</span>` : ''} ${_payBadge(l)}` : `<span class="fs-sm c-t3">${_t('Lager')}</span>`}</td>
+      <td class="fs-md nowrap">${fmtD(l.date)}</td>
+      <td class="nowrap">${l.po_number ? `<span class="fs-md code c-blue">${esc(l.po_number)}</span>${l.status === 'ORDERED' ? ` <span class="status st-REV fs-2xs">${_t('offen')}</span>` : ''} ${_payBadge(l)}` : `<span class="fs-sm c-t3">${_t('Lager')}</span>`}</td>
       <td class="fs-md">${esc(l.supplier_name || (l.source === 'stock' ? '—' : _t('Ohne Lieferant')))}</td>
       <td class="fs-md">${esc(l.description || '')}${l.note ? `<div class="fs-sm c-t4">${esc(l.note)}</div>` : ''}</td>
       <td class="fs-sm c-t3">${esc(_costCat(l.category))}</td>
@@ -668,10 +668,10 @@ async function openPoDetail(id) {
   const itemRows = (po.items||[]).map(i => `
     <tr>
       <td class="fs-md bd cell">${esc(i.description)}</td>
-      <td class="fs-md mono ta-r bd cell">${fmtN(i.quantity,2).replace(/\.00$/, '')} ${esc(_unit(i.unit))}${
+      <td class="fs-md ta-r bd cell">${fmtN(i.quantity,2).replace(/\.00$/, '')} ${esc(_unit(i.unit))}${
         po.status === 'ORDERED' && i.received_qty > 0 ? `<div class="fs-xs" style="color:${i.received_qty >= i.quantity ? 'var(--green)' : 'var(--amber)'}">${_t('erhalten {qty}', { qty: fmtN(i.received_qty,2).replace(/\.00$/, '') })}</div>` : ''}</td>
-      <td class="fs-md mono ta-r bd cell">${i.unit_price != null ? fmtCHF(i.unit_price) : '—'}</td>
-      <td class="fs-md mono ta-r bd cell">${i.unit_price != null ? fmtCHF(i.quantity * i.unit_price) : '—'}</td>
+      <td class="fs-md ta-r bd cell">${i.unit_price != null ? fmtCHF(i.unit_price) : '—'}</td>
+      <td class="fs-md ta-r bd cell">${i.unit_price != null ? fmtCHF(i.quantity * i.unit_price) : '—'}</td>
       <td class="fs-sm c-t3 bd cell">${_poLink(i)}</td>
       ${rowEdit ? `<td class="nowrap bd cell">
         <button class="btn btn-ghost btn-xs" onclick="openPoItemEditModal(${po.id},${i.id})" title="${_t('Bearbeiten')}">✏</button>
@@ -680,7 +680,7 @@ async function openPoDetail(id) {
     </tr>`).join('');
 
   _detailHead({
-    meta: `<span class="mono fs-md fw-normal c-t3 shrink-0">${esc(po.number)}</span>`,
+    meta: `<span class="code fs-md fw-normal c-t3 shrink-0">${esc(po.number)}</span>`,
     title: po.supplier_name || _t('Kein Lieferant'),
     badges: `<span class="status ${PO_ST_CLS[po.status]||'st-DFT'}">${PO_ST[po.status]||po.status}</span>`,
     actions: `<button class="btn btn-ghost btn-sm" onclick="generatePoDoc(${po.id})" title="${_t('Bestellung als PDF')}">${_t('PDF')}</button>
@@ -720,7 +720,7 @@ async function openPoDetail(id) {
       <tbody>${itemRows}</tbody>
       ${total > 0 ? `<tfoot><tr>
         <td colspan="3" class="fs-md fw-semi ta-r c-t3 bd cell">${_t('Total')}</td>
-        <td class="mono fw-bold ta-r bd cell">${fmtCHF(total)}</td>
+        <td class="fw-bold ta-r bd cell">${fmtCHF(total)}</td>
         <td colspan="2" class="bd"></td>
       </tr></tfoot>` : ''}
     </table>
@@ -742,7 +742,7 @@ function _poFilesHtml(po) {
       ${files.map(f => `<div class="flex items-c gap-8 box box-sm">
         <span class="fs-base">${icon(f.original_name)}</span>
         <a href="${API}/api/purchase-order-files/${f.id}/view" target="_blank" rel="noopener" class="ellipsis fs-md c-t1 grow min-w-0" title="${_t('Im Browser ansehen')}">${esc(f.original_name)}</a>
-        <span class="fs-xs mono c-t4">${size(f.file_size || 0)} · ${fmtD(f.uploaded_at)}</span>
+        <span class="fs-xs c-t4">${size(f.file_size || 0)} · ${fmtD(f.uploaded_at)}</span>
         <a class="btn btn-ghost btn-sm btn-icon" href="${API}/api/purchase-order-files/${f.id}/download" title="${_t('Herunterladen')}">⬇</a>
         <button class="btn btn-red btn-sm btn-icon" onclick="delPoFile(${f.id},${po.id})" title="${_t('Löschen')}">✕</button>
       </div>`).join('') || `<div class="fs-md c-t3">${_t('Noch keine Belege — z. B. die Rechnung des Lieferanten als PDF oder Foto.')}</div>`}
@@ -995,7 +995,7 @@ function _rcvRender() {
   el.innerHTML = `
     <div class="flex wrap gap-10 mb-12 items-e">
       <label class="fs-sm c-t3 flex col gap-3">${_t('Lieferschein-Nr.')}
-        <input class="fi mono" id="rcv-ls" style="width:180px" value="${esc(r.ls)}" oninput="_rcv.ls=this.value" placeholder="${_t('optional')}"></label>
+        <input class="fi" id="rcv-ls" style="width:180px" value="${esc(r.ls)}" oninput="_rcv.ls=this.value" placeholder="${_t('optional')}"></label>
       <label class="btn btn-ghost btn-sm pointer">${_t('📎 Lieferschein anhängen')}
         <input type="file" id="rcv-files" multiple accept=".pdf,image/*" style="display:none" onchange="document.getElementById('rcv-files-n').textContent=this.files.length?'${_t('{n} Datei(en)')}'.replace('{n}',this.files.length):''"></label>
       <span id="rcv-files-n" class="fs-sm c-t3"></span>
@@ -1007,7 +1007,7 @@ function _rcvRender() {
       const lotRows = rmLot ? `<div class="flex col gap-4 mt-8">
           ${l.lots.map((x, k) => `<div class="flex items-c gap-6">
             <span class="fs-sm c-t3" style="width:52px">${_t('Lot-Nr.')}</span>
-            <input class="fi mono grow" value="${esc(x.lot)}" placeholder="${_t('vom Etikett der Spule / Packung')}" oninput="_rcv.lines[${i}].lots[${k}].lot=this.value">
+            <input class="fi code grow" value="${esc(x.lot)}" placeholder="${_t('vom Etikett der Spule / Packung')}" oninput="_rcv.lines[${i}].lots[${k}].lot=this.value">
             ${l.lots.length > 1 ? `<input class="fi" type="number" min="0" step="any" style="width:90px" value="${x.qty}" oninput="_rcv.lines[${i}].lots[${k}].qty=parseFloat(this.value)||0" title="${_t('Menge mit dieser Lot-Nr.')}">
               <span class="fs-sm c-t3">${unit}</span>
               <button class="btn btn-ghost btn-sm btn-icon" onclick="_rcvLot(${i},${k})" title="${_t('Entfernen')}">✕</button>` : ''}
@@ -1213,7 +1213,7 @@ function _invRowForSupplier(i) {
       <div class="partner-row-meta">${[i.sku ? esc(i.sku) : '', i.category ? esc(_invCat(i.category)) : ''].filter(Boolean).join(' · ') || '—'}</div>
     </div>
     <div class="ta-r">
-      <div class="fs-md mono">${fmtN(i.stock_qty || 0, 1)} ${esc(_unit(i.unit))}</div>
+      <div class="fs-md">${fmtN(i.stock_qty || 0, 1)} ${esc(_unit(i.unit))}</div>
       <div class="partner-row-meta">${i.price_per_unit != null ? fmtCHF(i.price_per_unit) + '/' + esc(_unit(i.unit)) : ''}</div>
     </div>
   </div>`;
@@ -1259,7 +1259,7 @@ async function openSupplierDetail(id) {
     </div>
     <div id="sd-orders" style="display:none">
       ${pos.length ? `<div class="partner-sum"><span>${_t(pos.length === 1 ? '1 Bestellung' : '{n} Bestellungen', { n: pos.length })}</span>
-        <span>${_t('Volumen')} <b class="mono c-t1">${fmtCHF(s.volume || 0)}</b></span></div>
+        <span>${_t('Volumen')} <b class="c-t1">${fmtCHF(s.volume || 0)}</b></span></div>
         ${_partnerGroups(_PO_GROUPS, pos, _poRowForSupplier)}`
         : _partnerEmpty(_t('Noch keine Bestellungen bei diesem Lieferanten.'))}
     </div>

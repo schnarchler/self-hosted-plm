@@ -57,7 +57,7 @@ function _renderTimeButton() {
     return;
   }
   const label = t.target ? (t.target.number || t.target.name || '') : _t('gelöscht');
-  el.innerHTML = `<span class="tb-time-dot"></span>⏱ <span class="mono">${_teHM(_ztElapsedMin(t))}</span>
+  el.innerHTML = `<span class="tb-time-dot"></span>⏱ <span>${_teHM(_ztElapsedMin(t))}</span>
     <span class="tb-time-label">${esc(label)}</span> ■`;
   el.title = _t('Stoppuhr läuft seit {time} — klicken zum Stoppen', { time: new Date(t.started_at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) });
 }

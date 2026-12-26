@@ -398,7 +398,7 @@ async function _trLoad(cached) {
 
 function _trHtml(d) {
   const u = d.user, t = d.total;
-  const num = 'font-family:var(--mono);font-size:var(--fs-md);text-align:right;white-space:nowrap';
+  const num = 'font-size:var(--fs-md);text-align:right;white-space:nowrap';
   const cost = o => o.cost != null ? fmtCHF(o.cost) : '<span class="c-t4">—</span>';
   const bar = (h, color) => {
     const pct = t.hours > 0 ? Math.round(h / t.hours * 100) : 0;
@@ -411,7 +411,7 @@ function _trHtml(d) {
     ['lastyear', _t('Letztes Jahr')], ['all', _t('Alles')]];
   const tile = (label, val, sub = '') => `<div class="grow box" style="min-width:120px">
     <div class="caps">${label}</div>
-    <div class="mono fw-semi mt-2 fs-xl">${val}</div>
+    <div class="fw-semi mt-2 fs-xl">${val}</div>
     ${sub ? `<div class="fs-sm c-t4">${sub}</div>` : ''}</div>`;
 
   // Gelöschtes bleibt mit Nummer und Name von damals, ohne Link
@@ -421,7 +421,7 @@ function _trHtml(d) {
     return `<tr class="pointer" onclick="_trToggle('${key}')">
         <td><span class="c-t4" style="display:inline-block;width:12px">${open ? '▾' : '▸'}</span>
           ${p.color ? `<span style="width:9px;height:9px;border-radius:50%;background:${esc(p.color)};display:inline-block;margin-right:4px"></span>` : ''}
-          <span class="fs-sm mono c-t3">${esc(p.number || '')}</span> ${esc(p.name || (p.deleted ? _t('Gelöschtes Projekt') : _t('Ohne Projekt')))}${p.deleted ? gone : ''}
+          <span class="fs-sm code c-t3">${esc(p.number || '')}</span> ${esc(p.name || (p.deleted ? _t('Gelöschtes Projekt') : _t('Ohne Projekt')))}${p.deleted ? gone : ''}
           <span class="fs-sm c-t4">· ${_t('{n} Teile', { n: p.items.filter(i => !i.project_level).length })}</span></td>
         <td style="${num}">${_fmtDur(p.hours)}</td><td>${bar(p.hours, p.color)}</td><td style="${num}">${cost(p)}</td>
       </tr>${open ? p.items.map(i => `<tr class="bg-2">
@@ -430,7 +430,7 @@ function _trHtml(d) {
           : i.deleted
           ? `<span class="fs-md c-t3">${esc(i.name || _t('Gelöschtes Teil'))}</span>${gone}`
           : `<span class="inline-flex items-c pointer gap-6" onclick="_hideDynModal();gotoPlmItem(${i.id})" title="${_t('Item öffnen')}">
-          ${_itemChip(i.item_type, 14)}<span class="fs-sm mono c-blue">${esc(i.item_number)}</span>
+          ${_itemChip(i.item_type, 14)}<span class="fs-sm code c-blue">${esc(i.item_number)}</span>
           <span class="fs-md">${esc(i.name)}</span></span>`}
           <span class="fs-sm c-t4">· ${_t('zuletzt {date}', { date: fmtD(i.last) })}</span></td>
         <td style="${num}">${_fmtDur(i.hours)}</td><td></td><td style="${num}">${cost(i)}</td></tr>`).join('') : ''}`;
@@ -439,7 +439,7 @@ function _trHtml(d) {
   const orderRows = d.orders.map(o => `<tr${o.deleted ? '' : ` style="cursor:pointer" onclick="_hideDynModal();gotoView('orders');openOrderDetail(${o.id})" title="${_t('Auftrag öffnen')}"`}>
       <td>${o.deleted
         ? `<span class="c-t3">${esc(o.title || _t('Gelöschter Auftrag'))}</span>${gone}`
-        : `<span class="fs-sm mono c-blue">${esc(o.number)}</span> ${esc(o.title || '')}`}</td>
+        : `<span class="fs-sm code c-blue">${esc(o.number)}</span> ${esc(o.title || '')}`}</td>
       <td style="${num}">${_fmtDur(o.hours)}${o.billable_hours > 0 ? `<div class="fs-sm c-green">${_t('{time} verrechenbar', { time: _fmtDur(o.billable_hours) })}</div>` : ''}</td>
       <td>${bar(o.hours)}</td><td style="${num}">${cost(o)}</td></tr>`).join('');
 

@@ -99,19 +99,19 @@ function _invRenderTable(items) {
              <td class="fs-md c-t2">${esc(i.material||'—')}</td>`;
         const planned = i.planned_qty || 0;
         const plannedTd = planned > 0
-          ? `<td class="mono fs-md c-amber" style="${isMulti&&!isLast?borderBottom:''}">${fmtN(planned,0)} ${_unit(i.unit)}</td>`
-          : `<td class="mono fs-md c-t4" style="${isMulti&&!isLast?borderBottom:''}">—</td>`;
+          ? `<td class="fs-md c-amber" style="${isMulti&&!isLast?borderBottom:''}">${fmtN(planned,0)} ${_unit(i.unit)}</td>`
+          : `<td class="fs-md c-t4" style="${isMulti&&!isLast?borderBottom:''}">—</td>`;
         return `<tr data-id="${i.id}" onclick="openInventoryDetail(${i.id})" class="pointer">
           ${nameTd}
           ${colorTd}
-          <td class="mono fs-md" style="color:${stockColor};font-weight:${state!=='ok'?600:400};${isMulti&&!isLast?borderBottom:''}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</td>
+          <td class="fs-md" style="color:${stockColor};font-weight:${state!=='ok'?600:400};${isMulti&&!isLast?borderBottom:''}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</td>
           ${plannedTd}
-          <td class="mono fs-md c-t3" style="${isMulti&&!isLast?borderBottom:''}">${i.min_qty>0?fmtN(i.min_qty,2)+' '+_unit(i.unit):'—'}</td>
+          <td class="fs-md c-t3" style="${isMulti&&!isLast?borderBottom:''}">${i.min_qty>0?fmtN(i.min_qty,2)+' '+_unit(i.unit):'—'}</td>
           <td style="${isMulti&&!isLast?borderBottom:''}"><div class="flex gap-4">
             <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMovementModal(${i.id},'in')" title="${_t('Zugang buchen')}">＋</button>
             <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMovementModal(${i.id},'out')" title="${_t('Abgang buchen')}">－</button>
           </div></td>
-          ${_cmpCell(esc(i.name), `<span class="mono fs-sm shrink-0" style="color:${stockColor}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</span>`,
+          ${_cmpCell(esc(i.name), `<span class="fs-sm shrink-0" style="color:${stockColor}">${fmtN(i.stock_qty,2)} ${_unit(i.unit)}${stockIcon}</span>`,
             [esc(i.color || ''), esc(i.material || ''), i.min_qty > 0 ? `${_t('Minimum')} ${fmtN(i.min_qty,2)} ${_unit(i.unit)}` : ''].filter(Boolean).join(' · '))}
         </tr>`;
       }).join('');
@@ -157,13 +157,13 @@ async function openInventoryDetail(id) {
         <div><div class="ps-label">${_t('Kategorie')}</div>${esc(_invCat(item.category))}</div>
         ${item.color?`<div><div class="ps-label">${_t('Farbe')}</div>${esc(item.color)}</div>`:''}
         ${item.material?`<div><div class="ps-label">${_t('Material')}</div>${esc(item.material)}</div>`:''}
-        ${item.rm_name?`<div><div class="ps-label">${_t('Rohmaterial')}</div><span class="c-blue pointer" onclick="gotoView('rawmaterials').then(()=>openRawMatDetail(${item.raw_material_id}))" title="${_t('Rohmaterial öffnen')}">🧵 ${esc(item.rm_name)}</span>${item.lot_number ? ` <span class="fs-sm mono c-t3">· ${_t('Lot')} ${esc(item.lot_number)}</span>` : ''}</div>`:''}
-        <div><div class="ps-label">${_t('Bestand')}</div><span class="mono fw-semi" style="color:${stockColor}">${fmtN(item.stock_qty,2)} ${_unit(item.unit)}${stockIcon}</span></div>
+        ${item.rm_name?`<div><div class="ps-label">${_t('Rohmaterial')}</div><span class="c-blue pointer" onclick="gotoView('rawmaterials').then(()=>openRawMatDetail(${item.raw_material_id}))" title="${_t('Rohmaterial öffnen')}">🧵 ${esc(item.rm_name)}</span>${item.lot_number ? ` <span class="fs-sm code c-t3">· ${_t('Lot')} ${esc(item.lot_number)}</span>` : ''}</div>`:''}
+        <div><div class="ps-label">${_t('Bestand')}</div><span class="fw-semi" style="color:${stockColor}">${fmtN(item.stock_qty,2)} ${_unit(item.unit)}${stockIcon}</span></div>
         <div><div class="ps-label">${_t('Mindestbestand')}</div>${item.min_qty>0?fmtN(item.min_qty,2)+' '+_unit(item.unit):'—'}</div>
-        ${item.unit_cost!=null?`<div><div class="ps-label">${_t('Wert / Einheit')}</div><span class="mono">${fmtCHF(item.unit_cost)}</span>
+        ${item.unit_cost!=null?`<div><div class="ps-label">${_t('Wert / Einheit')}</div><span>${fmtCHF(item.unit_cost)}</span>
           <span class="fs-sm c-t3">${item.cost_source === 'calc' ? _t('Herstellkosten') : _t('Einstandspreis')}</span></div>`:''}
         ${item.linked_item_number?`<div class="span-2"><div class="ps-label">${_t('PLM-Teil')}</div>
-          <span class="fs-md mono c-blue pointer" onclick="gotoPlmItem(${item.item_id})">${esc(item.linked_item_number)} – ${esc(item.linked_item_name||'')}</span>
+          <span class="fs-md code c-blue pointer" onclick="gotoPlmItem(${item.item_id})">${esc(item.linked_item_number)} – ${esc(item.linked_item_name||'')}</span>
         </div>`:''}
         ${item.notes?`<div class="span-2"><div class="ps-label">${_t('Notizen')}</div><span class="c-t2">${esc(item.notes)}</span></div>`:''}
       </div>
@@ -171,9 +171,9 @@ async function openInventoryDetail(id) {
       ${item.movements?.length ? `<div class="tbl-wrap"><table>
         <thead><tr><th>${_t('Datum')}</th><th>${_t('Typ')}</th><th>${_t('Menge')}</th><th>${_t('Referenz')}</th><th>${_t('Notiz')}</th></tr></thead>
         <tbody>${item.movements.map(m => `<tr>
-          <td class="fs-md mono c-t3">${fmtDT(m.created_at,'')}</td>
+          <td class="fs-md c-t3">${fmtDT(m.created_at,'')}</td>
           <td><span class="tag pill fs-md" style="background:${m.qty>0?'var(--green-soft)':'var(--red-soft)'};color:${m.qty>0?'var(--green)':'var(--red)'}">${m.type==='adjust'?_t('Korrektur'):m.qty>0?_t('Zugang'):_t('Abgang')}</span></td>
-          <td class="mono fs-md fw-semi" style="color:${m.qty>0?'var(--green)':'var(--red)'}">${m.qty>0?'+':''}${fmtN(m.qty,2)} ${_unit(item.unit)}</td>
+          <td class="fs-md fw-semi" style="color:${m.qty>0?'var(--green)':'var(--red)'}">${m.qty>0?'+':''}${fmtN(m.qty,2)} ${_unit(item.unit)}</td>
           <td class="fs-md c-t3">${esc(m.reference||'—')}</td>
           <td class="fs-md c-t3">${esc(m.notes||'')}</td>
         </tr>`).join('')}</tbody>
@@ -555,15 +555,15 @@ function _renderRawMaterialsTable() {
     const activeLotCount = activeLots.length;
     const artNrs = activeLots.map(l => l.article_number).filter(Boolean);
     const artNrHtml = artNrs.length
-      ? artNrs.map(a => `<span class="fs-2xs mono c-blue tag" style="background:var(--blue-glow)">${esc(a)}</span>`).join(' ')
+      ? artNrs.map(a => `<span class="fs-2xs c-blue tag" style="background:var(--blue-glow)">${esc(a)}</span>`).join(' ')
       : '';
     return `<tr data-id="${i.id}" onclick="openRawMatDetail(${i.id})" class="pointer" style="${opacity}">
       <td><span class="fs-xs" style="color:${dotCol}">●</span></td>
-      <td class="fs-md mono c-blue">${esc(i.material_type||'—')}</td>
+      <td class="fs-md c-blue">${esc(i.material_type||'—')}</td>
       <td class="fs-md">${esc(i.color||'—')}</td>
       <td class="fs-md c-t3">${esc(i.brand||'—')}</td>
       <td class="ellipsis fs-md" style="max-width:160px">${esc(i.name)}</td>
-      <td class="mono fs-md ta-r fw-semi" style="color:${stockCol}">${fmtN(i.stock_qty,0)}</td>
+      <td class="fs-md ta-r fw-semi" style="color:${stockCol}">${fmtN(i.stock_qty,0)}</td>
       <td class="fs-xs c-t4">${esc(_unit(i.unit))}</td>
       <td class="fs-xs c-t4">${artNrHtml || (activeLotCount > 0 ? activeLotCount+' Lot'+(activeLotCount!==1?'s':'') : '')}</td>
     </tr>`;
@@ -604,7 +604,7 @@ async function openRawMatDetail(id) {
   const statusLabel = isEmpty ? _t('Leer') : isLow ? _t('Niedrig') : _t('OK');
 
   document.getElementById('dp-title').innerHTML =
-    `<span class="fs-xs mono c-t4 block">${esc(item.material_type||'')}</span>${esc(item.name)}`;
+    `<span class="fs-xs c-t4 block">${esc(item.material_type||'')}</span>${esc(item.name)}`;
   document.getElementById('dp-tabs').innerHTML =
     `<button class="tab active" onclick="switchTab(this,'rm-info')">${_t('Details')}</button>
      <button class="tab" onclick="switchTab(this,'rm-moves')">${_t('Buchungen')}</button>
@@ -621,15 +621,15 @@ async function openRawMatDetail(id) {
       </div>
       <div class="flex items-c gap-16 mb-14 box">
         <div class="ta-c">
-          <div class="fs-2xl fw-bold mono" style="color:${statusColor}">${fmtN(item.stock_qty,0)}</div>
+          <div class="fs-2xl fw-bold" style="color:${statusColor}">${fmtN(item.stock_qty,0)}</div>
           <div class="fs-md c-t3">${_unit(item.unit)}</div>
         </div>
         <div class="flex col grow gap-3">
           ${item.color      ? `<div class="fs-md"><span class="c-t4">${_t('Farbe:')}</span> ${esc(item.color)}</div>` : ''}
-          ${item.dimensions ? `<div class="fs-md"><span class="c-t4">${_t('Abmessungen:')}</span> <span class="mono">${esc(item.dimensions)}</span></div>` : ''}
-          ${item.weight_g != null ? `<div class="fs-md"><span class="c-t4">${_t('Gewicht:')}</span> <span class="mono">${fmtN(item.weight_g,1)} g</span></div>` : ''}
-          ${item.print_temp ? `<div class="fs-md"><span class="c-t4">${_t('Düsentemperatur:')}</span> <span class="mono">${item.print_temp}°C</span></div>` : ''}
-          ${item.bed_temp   ? `<div class="fs-md"><span class="c-t4">${_t('Betttemperatur:')}</span> <span class="mono">${item.bed_temp}°C</span></div>` : ''}
+          ${item.dimensions ? `<div class="fs-md"><span class="c-t4">${_t('Abmessungen:')}</span> <span>${esc(item.dimensions)}</span></div>` : ''}
+          ${item.weight_g != null ? `<div class="fs-md"><span class="c-t4">${_t('Gewicht:')}</span> <span>${fmtN(item.weight_g,1)} g</span></div>` : ''}
+          ${item.print_temp ? `<div class="fs-md"><span class="c-t4">${_t('Düsentemperatur:')}</span> <span>${item.print_temp}°C</span></div>` : ''}
+          ${item.bed_temp   ? `<div class="fs-md"><span class="c-t4">${_t('Betttemperatur:')}</span> <span>${item.bed_temp}°C</span></div>` : ''}
           ${item.min_qty > 0 ? `<div class="fs-md"><span class="c-t4">${_t('Mindestbestand:')}</span> ${fmtN(item.min_qty,0)} ${_unit(item.unit)}</div>` : ''}
           <div class="fs-md" style="color:${statusColor}">● ${statusLabel}</div>
         </div>
@@ -666,15 +666,15 @@ async function openRawMatDetail(id) {
             window._rmLotMap[lotKey] = { rmId: item.id, lotNumber: l.lot_number || '', artNr };
             return `<div class="grid items-c gap-6 bd r-sm" style="grid-template-columns:1fr auto auto auto auto auto;padding:7px 10px;${bg}">
               <span>
-                <span class="mono fs-md" style="${depleted?'color:var(--t4)':!l.lot_number?'color:var(--t4)':''}">
+                <span class="code fs-md" style="${depleted?'color:var(--t4)':!l.lot_number?'color:var(--t4)':''}">
                   ${depleted?'<span class="fs-xs c-red" style="margin-right:4px">●</span>':'<span class="fs-xs c-green" style="margin-right:4px">●</span>'}${esc(label)}
                 </span>
                 ${artNr
-                  ? `<span id="artnr-${lotKey}" class="fs-xs mono c-blue" style="margin-left:8px">${esc(artNr)}</span>`
+                  ? `<span id="artnr-${lotKey}" class="fs-xs code c-blue" style="margin-left:8px">${esc(artNr)}</span>`
                   : `<button id="artnr-${lotKey}" class="btn btn-ghost fs-2xs c-t4 btn-xs ml-6" onclick="assignRmArticleNr('${lotKey}')">${_t('+ Nr.')}</button>`}
               </span>
-              <span class="mono fs-md ta-r" style="${depleted?'color:var(--t4)':'color:var(--t3)'}">${fmtN(rem,0)} ${_unit(item.unit)}</span>
-              <span class="mono fs-md ta-r" style="${depleted?'color:var(--t4)':'color:var(--teal)'}">${l.unit_price!=null?fmtCHF(l.unit_price)+'/'+item.unit:'—'}</span>
+              <span class="fs-md ta-r" style="${depleted?'color:var(--t4)':'color:var(--t3)'}">${fmtN(rem,0)} ${_unit(item.unit)}</span>
+              <span class="fs-md ta-r" style="${depleted?'color:var(--t4)':'color:var(--teal)'}">${l.unit_price!=null?fmtCHF(l.unit_price)+'/'+item.unit:'—'}</span>
               <button class="btn btn-ghost fs-xs btn-xs" onclick="openRmPrintModal('${lotKey}')" title="${_t('Etikett drucken')}">🖶</button>
               ${l.id ? `<button class="btn btn-ghost btn-sm btn-icon" onclick="editLotRow(${l.id},'${esc(l.lot_number||'')}',${l.qty},${l.unit_price??'null'},'${esc(_unit(item.unit))}',${item.id})" title="${_t('Bearbeiten')}">✎</button>` : '<span></span>'}
             </div>`;
@@ -686,12 +686,12 @@ async function openRawMatDetail(id) {
       ${movements.length ? `<div class="tbl-wrap"><table>
         <thead><tr><th>${_t('Datum')}</th><th>${_t('Typ')}</th><th class="ta-r">${_t('Menge')}</th><th class="ta-r">${_t('Saldo')}</th><th class="ta-r">${_t('Preis/Stk')}</th><th>${_t('Lot')}</th><th>${_t('Notiz')}</th></tr></thead>
         <tbody>${movements.map(m => `<tr>
-          <td class="fs-xs mono nowrap c-t4">${fmtDT(m.created_at)}</td>
+          <td class="fs-xs nowrap c-t4">${fmtDT(m.created_at)}</td>
           <td><span class="fs-md nowrap" style="color:${m.type==='in'?'var(--green)':'var(--amber)'}">${m.type==='in'?_t('↑ Eingang'):_t('↓ Ausgang')}</span></td>
-          <td class="mono fs-md ta-r nowrap" style="color:${m.type==='in'?'var(--green)':'var(--amber)'}">${m.type==='in'?'+':'−'}${fmtN(m.qty,0)} ${_unit(item.unit)}</td>
-          <td class="fs-md mono ta-r nowrap c-t3">${fmtN(m.balance??0,0)} ${_unit(item.unit)}</td>
-          <td class="fs-md mono ta-r c-t3">${m.unit_price!=null?fmtCHF(m.unit_price):'—'}</td>
-          <td class="fs-xs mono c-t4">${esc(m.lot_number||'—')}</td>
+          <td class="fs-md ta-r nowrap" style="color:${m.type==='in'?'var(--green)':'var(--amber)'}">${m.type==='in'?'+':'−'}${fmtN(m.qty,0)} ${_unit(item.unit)}</td>
+          <td class="fs-md ta-r nowrap c-t3">${fmtN(m.balance??0,0)} ${_unit(item.unit)}</td>
+          <td class="fs-md ta-r c-t3">${m.unit_price!=null?fmtCHF(m.unit_price):'—'}</td>
+          <td class="fs-xs code c-t4">${esc(m.lot_number||'—')}</td>
           <td class="fs-md c-t3">${m.po_id
             ? `<a href="#" class="c-blue" onclick="event.preventDefault();_gotoPo(${m.po_id})" title="${_t('Bestellung öffnen')}">${esc(m.notes)}</a>`
             : esc(m.notes||'')}</td>

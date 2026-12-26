@@ -78,11 +78,11 @@ function _kbCard(d, ci) {
   const prev = _KB_COLS[ci - 1], next = _KB_COLS[ci + 1];
   const mv = (st, label, title) => st ? `<button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();_kbMove(${d.id},'${st}')" title="${title}">${label}</button>` : '';
   return `<div class="kb-card" data-id="${d.id}" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${d.id}')" onclick="openDeliveryDetail(${d.id})">
-    <div class="kb-top"><span class="fs-sm mono c-blue">${esc(d.number)}</span>
+    <div class="kb-top"><span class="fs-sm code c-blue">${esc(d.number)}</span>
       ${d.status !== 'DELIVERED' && d.delivery_date ? _dashDue(d.delivery_date, 'delivery') : d.delivery_date ? `<span class="fs-sm c-t3">${fmtD(d.delivery_date)}</span>` : ''}</div>
     <div class="kb-title">${esc(d.title)}</div>
     <div class="kb-meta">${[d.customer_name ? esc(d.customer_name) : '',
-      d.order_id ? `<span class="mono c-blue pointer" onclick="event.stopPropagation();openOrderFromProduction(${d.order_id})" title="${_t('Im Auftrag bearbeiten')}">${esc(d.order_number || _t('Auftrag'))} ↗</span>` : '',
+      d.order_id ? `<span class="code c-blue pointer" onclick="event.stopPropagation();openOrderFromProduction(${d.order_id})" title="${_t('Im Auftrag bearbeiten')}">${esc(d.order_number || _t('Auftrag'))} ↗</span>` : '',
       _t(d.item_count === 1 ? '1 Pos.' : '{n} Pos.', { n: d.item_count || 0 })].filter(Boolean).join(' · ')}</div>
     <div class="kb-move">${mv(prev, '‹', prev ? _t('Zurück: {status}', { status: DELIVERY_ST_LABEL[prev] }) : '')}<span class="grow"></span>${mv(next, '›', next ? _t('Weiter: {status}', { status: DELIVERY_ST_LABEL[next] }) : '')}</div>
   </div>`;
@@ -119,23 +119,23 @@ function _render_deliveryRows() {
   const el = document.getElementById('_delivery-tbody');
   if (!el) return;
   el.innerHTML = rows.map(d => `<tr data-id="${d.id}" onclick="openDeliveryDetail(${d.id})">
-    <td class="fs-md mono c-blue">${d.number}</td>
+    <td class="fs-md code c-blue">${d.number}</td>
     <td class="fw-medium">${esc(d.title)}</td>
     <td class="c-t2">${d.customer_name||'—'}</td>
     <td>${d.order_id
-      ? `<span class="fs-sm mono c-blue pointer"
+      ? `<span class="fs-sm c-blue pointer"
            onclick="event.stopPropagation();openOrderFromProduction(${d.order_id})"
            title="${_t('Im Auftrag bearbeiten')}">${esc(d.order_number||_t('Auftrag'))} ↗</span>`
       : '<span class="c-t4 fs-md">' + _t('eigenständig') + '</span>'}</td>
-    <td class="fs-md mono c-t3">${d.item_count||0}</td>
+    <td class="fs-md c-t3">${d.item_count||0}</td>
     <td>${_stSel('delivery',d.id,d.status)}</td>
-    <td class="fs-md mono c-t3">${fmtD(d.delivery_date)}</td>
+    <td class="fs-md c-t3">${fmtD(d.delivery_date)}</td>
     <td><div class="flex gap-4">
       <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();generateDeliveryDoc(${d.id})" title="${_t('Lieferschein')}">&#128196;</button>
       ${d.status === 'DRAFT' ? `<button class="btn btn-red btn-icon btn-sm" onclick="event.stopPropagation();delDelivery(${d.id})">&#x2715;</button>` : ''}
     </div></td>
     ${_cmpCell(esc(d.title), `<span class="status ${DELIVERY_ST_MAP[d.status] || ''}">${esc(DELIVERY_ST_LABEL[d.status] || d.status)}</span>`,
-      [`<span class="mono">${esc(d.number)}</span>`, d.customer_name ? esc(d.customer_name) : '', d.order_number ? esc(d.order_number) : '',
+      [`<span class="code">${esc(d.number)}</span>`, d.customer_name ? esc(d.customer_name) : '', d.order_number ? esc(d.order_number) : '',
        d.delivery_date ? fmtD(d.delivery_date) : ''].filter(Boolean).join(' · '))}
   </tr>`).join('') || `<tr class="cmp-group"><td colspan="9" class="ta-c c-t3" style="padding:20px">${
     _deliveryShowLinked ? _t('Keine Treffer') : _t('Keine eigenständigen Produktionsaufträge — alle hängen an Aufträgen.')}</td></tr>`;
@@ -149,7 +149,7 @@ async function openDeliveryDetail(id) {
   // Nächster Schritt wie im Board: Geplant › In Produktion › Hergestellt › Geliefert
   const next = { DRAFT: ['PRODUCTION', _t('▶ Produktion starten')], PRODUCTION: ['READY', _t('✓ Hergestellt')], READY: ['DELIVERED', _t('🚚 Liefern')] }[d.status];
   _detailHead({
-    meta: `<span class="mono fs-md fw-normal c-t3 shrink-0">${esc(d.number)}</span>`
+    meta: `<span class="code fs-md fw-normal c-t3 shrink-0">${esc(d.number)}</span>`
       + (d.order_id ? `<span class="fs-md fw-normal c-t3 ellipsis">· <a href="#" class="c-blue" onclick="event.preventDefault();openOrderFromProduction(${d.order_id})" title="${_t('Im Auftrag bearbeiten')}">${esc(d.order_number || _t('Auftrag'))} ↗</a></span>` : '')
       + (d.customer_name ? `<span class="fs-md fw-normal c-t3 ellipsis">· ${esc(d.customer_name)}</span>` : ''),
     title: d.title,
@@ -214,7 +214,7 @@ function _deliveryRevBadge(item, deliveryId, delivered) {
   return `<span class="inline-flex items-c shrink-0 pointer gap-4" title="${esc(title)}"
       onclick="event.stopPropagation();openDeliveryRevPicker(${item.id},${deliveryId})">
       <span class="status st-${eff.status}" style="font-size:var(--fs-xs)${fixed ? '' : ';opacity:.7'}">${fixed ? '🔒 ' : ''}rev${esc(eff.rev)}</span>
-      ${item.rev_outdated ? `<span class="fs-2xs mono c-amber">↑${newest}</span>` : ''}
+      ${item.rev_outdated ? `<span class="fs-2xs c-amber">↑${newest}</span>` : ''}
       ${item.structure?.length ? `<span class="chip fs-2xs">${_t('{n} Teile', { n: item.structure.filter(r => !r.phantom).length })}</span>` : ''}
     </span>`;
 }
@@ -227,12 +227,12 @@ function _deliveredStructureHtml(rows) {
       ${rows.map(r => `<div onclick="_hideDynModal();gotoPlmItem(${r.item_id})" title="${_t('Item öffnen')}"
           class="flex items-c gap-8 bg-2 bd r-xs pointer" style="padding:5px 9px 5px ${9 + (r.depth - 1) * 18}px">
           ${_itemChip(r.item_type, 14)}
-          <span class="fs-sm mono c-blue shrink-0">${esc(r.item_number || '—')}</span>
+          <span class="fs-sm code c-blue shrink-0">${esc(r.item_number || '—')}</span>
           ${_phantomTag(r)}
           <span class="ellipsis fs-md grow min-w-0">${esc(r.name || '')}</span>
-          <span class="fs-sm mono c-t3 shrink-0">${fmtN(r.quantity, 0)}×</span>
+          <span class="fs-sm c-t3 shrink-0">${fmtN(r.quantity, 0)}×</span>
           <span class="status st-${r.rev_status || 'DFT'} fs-xs shrink-0">🔒 rev${esc(r.rev || '—')}</span>
-          ${r.rev_outdated ? `<span class="fs-2xs mono c-amber shrink-0" title="${_t('Inzwischen gibt es rev{rev}', { rev: esc(r.active_rev) })}">↑rev${esc(r.active_rev)}</span>` : ''}
+          ${r.rev_outdated ? `<span class="fs-2xs code c-amber shrink-0" title="${_t('Inzwischen gibt es rev{rev}', { rev: esc(r.active_rev) })}">↑rev${esc(r.active_rev)}</span>` : ''}
         </div>`).join('')}
     </div>`;
 }
@@ -254,7 +254,7 @@ async function openDeliveryRevPicker(deliveryItemId, deliveryId) {
     <div class="modal-head">
       <div class="modal-title flex items-c min-w-0 gap-8">
         <span>${delivered ? _t('Gelieferter Stand') : _t('Revision in der Produktion')}</span>
-        <span class="ellipsis fs-md mono fw-normal c-t3">${esc(item.item_number)}</span>
+        <span class="ellipsis fs-md code fw-normal c-t3">${esc(item.item_number)}</span>
       </div>
     </div>
     <div class="modal-body scroll-y" style="max-height:66vh">
@@ -291,7 +291,7 @@ function _deliveryPriceHtml(item) {
   if (item.unit_price == null) return '';
   const pos = parseFloat(item.discount_pct) || 0, all = parseFloat(item.delivery_discount_pct) || 0;
   const pct = p => String(+p.toFixed(2));   // 10 → "10", 12.5 → "12.5"
-  const price = `<span class="fs-md mono c-green">${fmtCHF(parseFloat(item.net_price ?? item.unit_price))}</span>`;
+  const price = `<span class="fs-md c-green">${fmtCHF(parseFloat(item.net_price ?? item.unit_price))}</span>`;
   if (!pos && !all) return price;
   const title = [pos && _t('Positionsrabatt {pct} %', { pct: pct(pos) }), all && _t('Auftragsrabatt {pct} %', { pct: pct(all) })]
     .filter(Boolean).join(' · ') + ' — ' + _t('aus dem Auftrag');
@@ -321,12 +321,12 @@ function renderDeliveryItems(items, deliveryId, delivered = false) {
           <button class="btn btn-icon btn-ghost btn-sm p-0 fs-xs" style="height:13px;opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveDeliveryItem(${item.id},${deliveryId},'up')">▲</button>
           <button class="btn btn-icon btn-ghost btn-sm p-0 fs-xs" style="height:13px;opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveDeliveryItem(${item.id},${deliveryId},'down')">▼</button>
         </div>
-        ${item.item_number?`<span class="fs-md mono c-blue">${item.item_number}</span>`:''}
+        ${item.item_number?`<span class="fs-md code c-blue">${item.item_number}</span>`:''}
         ${_deliveryRevBadge(item, deliveryId, delivered)}
         ${item.short_code?`<span class="chip shrink-0" title="${_t('Kurzcode auf dem Teil')}">${esc(item.short_code + (item.effective_rev ? '-' + item.effective_rev.rev : ''))}</span>`:''}
         <span class="fs-md fw-medium grow">${esc(item.description)}</span>
-        ${item.rm_name?`<span class="fs-xs mono c-blue shrink-0 tag" style="background:var(--blue-glow)" title="${esc([_t('Rohmaterial'), item.rm_type, item.rm_color].filter(Boolean).join(' · '))}">🧵 ${esc(item.rm_name)}${item.lot_number ? ` · ${_t('Lot')} ${esc(item.lot_number)}` : ''}</span>`:''}
-        <span class="fs-md mono c-t2">${item.quantity} ${_unit(item.unit)}</span>
+        ${item.rm_name?`<span class="fs-xs c-blue shrink-0 tag" style="background:var(--blue-glow)" title="${esc([_t('Rohmaterial'), item.rm_type, item.rm_color].filter(Boolean).join(' · '))}">🧵 ${esc(item.rm_name)}${item.lot_number ? ` · ${_t('Lot')} ${esc(item.lot_number)}` : ''}</span>`:''}
+        <span class="fs-md c-t2">${item.quantity} ${_unit(item.unit)}</span>
         ${_deliveryPriceHtml(item)}
         <button class="btn btn-teal btn-icon btn-sm" onclick="printReceipt(${item.id},'short')" title="${_t('Kurzbeleg')}">🖶</button>
         <button class="btn btn-teal btn-icon btn-sm" onclick="printReceipt(${item.id},'full')" title="${_t('Vollbeleg mit Parametern')}">🖶≡</button>
@@ -356,7 +356,7 @@ function _deliveryMakeHtml(item) {
   return `<div class="fs-sm c-t2 bd-t flex wrap items-b gap-8" style="padding:6px 10px"
       title="${_t('Effektive Herstellung — Total für alle {n} Stück', { n: fmtN(qty, 0) })}">
     <span class="chip c-green">${_t('Effektiv')}</span>
-    <span class="mono">${parts.join(' · ')}</span>${fil}${cost}
+    <span>${parts.join(' · ')}</span>${fil}${cost}
   </div>`;
 }
 function _deliveryMakeTotal(items) {
@@ -365,7 +365,7 @@ function _deliveryMakeTotal(items) {
   const sum = k => act.reduce((s, i) => s + (parseFloat(i[k]) || 0), 0);
   const cost = act.reduce((s, i) => s + (i.cost.total || 0), 0);
   return `<div class="fs-sm c-t3" style="padding:4px 2px 0">${_t('Effektiv total ({n} Positionen):', { n: act.length })}
-    <span class="mono c-t2">${[sum('actual_print_h') > 0 && '⏱ ' + _fmtDur(sum('actual_print_h')),
+    <span class="c-t2">${[sum('actual_print_h') > 0 && '⏱ ' + _fmtDur(sum('actual_print_h')),
       sum('actual_filament_g') > 0 && '🧵 ' + fmtN(sum('actual_filament_g'), 1) + ' g',
       sum('actual_work_h') > 0 && '🔧 ' + _fmtDur(sum('actual_work_h'))].filter(Boolean).join(' · ')}</span>${cost > 0 ? ` · ${_t('Herstellkosten')} ${fmtCHF(cost)}` : ''}</div>`;
 }
@@ -612,7 +612,7 @@ async function selectDimLinkedItem(itemId) {
   if (!item) return;
   set('dim-linked-plm-id', item.id);
   const icon = _itemChip(item.item_type, 18);
-  document.getElementById('dim-plm-badge').innerHTML = icon + ' <span class="mono">' + esc(item.item_number) + '</span>';
+  document.getElementById('dim-plm-badge').innerHTML = icon + ' <span class="code">' + esc(item.item_number) + '</span>';
   document.getElementById('dim-plm-name').textContent = item.name + (item.project?.name ? ' · ' + item.project.name : '');
   document.getElementById('dim-plm-selected').style.display = 'flex';
   _showDimStockInfo(item.id);
@@ -739,7 +739,7 @@ async function openDeliveryItemModal(deliveryId, itemId) {
       if (it.item_id && it.item_number) {
         set('dim-linked-plm-id', it.item_id);
         const icon = _itemChip(it.item_type, 18);
-        document.getElementById('dim-plm-badge').innerHTML = icon + ' <span class="mono">' + esc(it.item_number) + '</span>';
+        document.getElementById('dim-plm-badge').innerHTML = icon + ' <span class="code">' + esc(it.item_number) + '</span>';
         document.getElementById('dim-plm-name').textContent = it.description;
         document.getElementById('dim-plm-selected').style.display = 'flex';
         _showDimStockInfo(it.item_id);
@@ -874,7 +874,7 @@ async function offerMaterialConsumption(deliveryId) {
       <div class="flex wrap items-c gap-8">
         <span class="caps">${_t('Abbuchen')}</span>
         <input type="number" step="0.0001" min="0" value="${r.qty_to_deduct}" data-idx="${i}"
-          class="fi mat-qty mono fi-sm" style="width:96px">
+          class="fi mat-qty fi-sm" style="width:96px">
         <span class="fs-md c-t3">${esc(_unit(r.unit))}</span>
         ${lotOpts ? `<select class="fs mat-lot fi-sm" data-idx="${i}" style="max-width:230px">${lotOpts}</select>` : ''}
         <span class="fs-sm ml-auto" style="color:${short ? 'var(--amber)' : 'var(--t4)'}">
@@ -987,9 +987,9 @@ function _printFilesResultHtml(r) {
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
     <div class="modal-body fs-md flex col gap-10">
       <div>${esc(_t(r.files.length === 1 ? '1 Datei ausgegeben' : '{n} Dateien ausgegeben', { n: r.files.length }))}
-        <div class="fs-sm mono break-all c-t3 mt-2">${esc(r.dir)}</div></div>
+        <div class="fs-sm break-all c-t3 mt-2">${esc(r.dir)}</div></div>
       ${r.missing.length ? `<div class="st-notice">${_t('Ohne Druckdatei (in den gewählten Typen):')}
-        <ul class="p-0" style="margin:4px 0 0 18px">${r.missing.map(m => `<li><span class="mono">${esc(m.item_number)}</span> rev ${esc(m.rev)} ${esc(m.name || '')}</li>`).join('')}</ul></div>` : ''}
+        <ul class="p-0" style="margin:4px 0 0 18px">${r.missing.map(m => `<li><span class="code">${esc(m.item_number)}</span> rev ${esc(m.rev)} ${esc(m.name || '')}</li>`).join('')}</ul></div>` : ''}
       ${kept.length ? `<div class="c-t3">${esc(_t('{n} Dateien lagen schon geändert im Ordner (z. B. im Slicer gespeichert) und blieben, wie sie sind.', { n: kept.length }))}</div>` : ''}
     </div>
     <div class="modal-foot"><button class="btn btn-primary" onclick="_hideDynModal()">${_t('OK')}</button></div>

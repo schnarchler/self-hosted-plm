@@ -304,7 +304,7 @@ function _itemSearchRow(i, onclick, opts) {
   const sub = opts.sub ? opts.sub(i) : i.project_name;
   return `<div class="pick-row" onclick="${onclick}">
     ${_itemChip(i.item_type, 16)}<span class="pick-num">${esc(i.item_number)}</span><span class="grow min-w-0">${esc(i.name)}</span>
-    ${price != null ? `<span class="pick-sub mono">${fmtCHF(price)}</span>` : ''}
+    ${price != null ? `<span class="pick-sub">${fmtCHF(price)}</span>` : ''}
     ${sub ? `<span class="pick-sub">${esc(sub)}</span>` : ''}
     ${rev ? `<span class="status st-${rev.status}">rev${esc(rev.rev)}</span>` : ''}
   </div>`;
@@ -388,8 +388,8 @@ function _lockDialogHtml(l) {
   const pc = h && !h.this_pc && _t('PLM auf {host}', { host: `<b class="c-t1">${esc(h.host)}</b>` });
   const who = pc || (h ? _t('ein anderes PLM auf diesem PC') : _t('ein anderes PLM'));          // wer arbeitet
   const byWho = pc || (h ? _t('einem anderen PLM auf diesem PC') : _t('einem anderen PLM'));   // von wem übernommen
-  const code = t => `<code class="mono select-all">${esc(t)}</code>`;
-  const pathCode = t => `<code class="mono break-all select-all">${esc(t)}</code>`;
+  const code = t => `<code class="code select-all">${esc(t)}</code>`;
+  const pathCode = t => `<code class="code break-all select-all">${esc(t)}</code>`;
   const strong = t => `<b class="c-t1">${t}</b>`;
   const day = d => d ? new Date(d).toLocaleDateString(LOCALE) : '?';
   // Knöpfe: [Beschriftung, Aufruf, nur am PC selbst?]
@@ -556,7 +556,7 @@ async function shutdownServer() {
       <div class="modal-body flex col gap-10" style="padding:14px 16px">
         <div class="fs-md c-t2">${_t('{n} Checkout(s) aktiv · {files} Dateien', { n: checkouts.length, files: totalFiles })}</div>
         <div class="flex col gap-4">
-          ${checkouts.map(c => `<div class="fs-md mono c-t3">
+          ${checkouts.map(c => `<div class="fs-md c-t3">
             ${_itemChip(c.item_type,14)} <span class="c-blue">${esc(c.item_number)}</span> – ${esc(c.item_name)}
           </div>`).join('')}
         </div>
@@ -570,7 +570,7 @@ async function shutdownServer() {
     </div>`);
   } else if (newCount > 0) {
     const allFiles = [
-      ...newItemFiles.flatMap(g => g.new_files.map(f => `<span class="mono c-blue">${esc(g.item_number)}/</span>${esc(f.name)}`)),
+      ...newItemFiles.flatMap(g => g.new_files.map(f => `<span class="code c-blue">${esc(g.item_number)}/</span>${esc(f.name)}`)),
       ...newRootFiles.map(f => `<span class="c-t3">root/</span>${esc(f.name)}`)
     ];
     _showDynModal(`<div class="modal modal-sm">
@@ -624,7 +624,7 @@ async function _doShutdown(checkinFirst) {
     <button id="plm-close-btn" class="fs-md sans c-t1 bg-2 bd-2 r-sm pointer" style="padding:8px 20px">${_t('✕ Tab schliessen')}</button>
     <div id="plm-close-hint" class="fs-md c-t3 lh-relaxed" style="display:none;max-width:34em">
       ${_t('Dieser Tab lässt sich nicht per Knopf schliessen — das erlaubt der Browser nur für Tabs, die PLM selbst geöffnet hat (über den Starter).')}<br>
-      ${_t('Bitte mit {keys} schliessen (Mac: {mac}).', { keys: `<strong class="mono c-t1">${_t('Strg + W')}</strong>`, mac: '<strong class="mono c-t1">⌘ W</strong>' })}
+      ${_t('Bitte mit {keys} schliessen (Mac: {mac}).', { keys: `<strong class="c-t1">${_t('Strg + W')}</strong>`, mac: '<strong class="c-t1">⌘ W</strong>' })}
     </div>
   </div>`;
 

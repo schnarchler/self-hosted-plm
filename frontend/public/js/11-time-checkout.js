@@ -27,11 +27,11 @@ async function loadTimeEntries(orderId) {
     ${entries.length ? `<div class="tbl-wrap"><table>
       <thead><tr><th>${_t('Datum')}</th><th>${_t('Stunden')}</th><th>${_t('Beschreibung')}</th><th>${_t('Verrechnen')}</th><th></th></tr></thead>
       <tbody>${entries.map(e => `<tr>
-        <td class="fs-md mono c-t3">${fmtD(e.date)}${_teRangeLine(e)}</td>
-        <td class="fs-md mono fw-semi">${_fmtDur(e.hours)}</td>
+        <td class="fs-md c-t3">${fmtD(e.date)}${_teRangeLine(e)}</td>
+        <td class="fs-md fw-semi">${_fmtDur(e.hours)}</td>
         <td class="c-t2">${esc(e.description||'')}${_teUserLine(e)}</td>
         <td class="ta-c"><span class="tag pill fs-md" style="background:${e.billable?'var(--green-soft)':'var(--bg2)'};color:${e.billable?'var(--green)':'var(--t3)'}">${e.billable?_t('Ja'):'—'}</span>${
-          e.billable ? `<div class="mono fs-sm mt-2 nowrap" style="color:${e.bill_rate > 0 ? 'var(--t3)' : 'var(--amber)'}">${
+          e.billable ? `<div class="fs-sm mt-2 nowrap" style="color:${e.bill_rate > 0 ? 'var(--t3)' : 'var(--amber)'}">${
             e.bill_rate > 0 ? `${fmtCHF(e.bill_rate)}/h · ${fmtCHF(e.hours * e.bill_rate)}` : _t('ohne Satz')}</div>` : ''}</td>
         <td class="flex gap-4">${_teActions(e, 'openTimeModal', 'delTimeEntry')}</td>
       </tr>`).join('')}</tbody>
@@ -235,10 +235,10 @@ async function loadWhereUsed(itemId) {
       <div class="bg-2 bd r-sm clip">
         <div onclick="openProjectAndItem(${g.project_id},${g.id})" class="flex items-c pointer gap-8" style="padding:7px 10px;transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background=''">
           ${_itemChip(g.item_type, 16)}
-          <span class="fs-md mono c-blue">${esc(g.item_number)}</span>
+          <span class="fs-md code c-blue">${esc(g.item_number)}</span>
           <span class="ellipsis fs-md grow">${esc(g.name)}</span>
           ${_classChip(g.classification, 10)}
-          <span class="fs-md mono c-t4">${esc(g.project_number)}</span>
+          <span class="fs-md code c-t4">${esc(g.project_number)}</span>
         </div>
         <div class="bd-t flex wrap gap-4" style="padding:5px 10px 8px">
           ${g.revs.map(rv => {
@@ -252,7 +252,7 @@ async function loadWhereUsed(itemId) {
                 onclick="openProjectAndItem(${g.project_id},${g.id},${rv.rev_id})">
                 rev${rv.rev}
               </span>
-              ${pin ? `<span class="fs-2xs mono" style="color:${rv.rev_outdated ? 'var(--amber)' : 'var(--t4)'}" title="${title}">🔒rev${esc(pin.rev)}</span>` : ''}
+              ${pin ? `<span class="fs-2xs code" style="color:${rv.rev_outdated ? 'var(--amber)' : 'var(--t4)'}" title="${title}">🔒rev${esc(pin.rev)}</span>` : ''}
             </span>`;
           }).join('')}
           <span class="fs-sm c-t4" style="align-self:center;margin-left:2px">${_t(g.revs.length === 1 ? '1 Revision' : '{n} Revisionen', { n: g.revs.length })}</span>
@@ -272,11 +272,11 @@ async function loadErpUsage(itemId) {
   const row = (label, num, title, badge, date, qty, unit, price, cb, extra = '') =>
     `<div onclick="${cb}" class="flex items-c pointer gap-8 box" style="transition:background .12s" onmouseover="this.style.background='var(--bg3)'" onmouseout="this.style.background='var(--bg2)'">
       <span class="fs-2xs c-t4" style="min-width:44px">${label}</span>
-      <span class="fs-md mono c-blue shrink-0">${esc(num)}</span>
+      <span class="fs-md c-blue shrink-0">${esc(num)}</span>
       <span class="ellipsis fs-md grow">${esc(title||'—')}</span>
       ${extra}
-      <span class="fs-sm mono c-t3 shrink-0">${fmtN(qty,0)} ${esc(_unit(unit))}</span>
-      ${price != null ? `<span class="fs-sm mono c-t2 shrink-0">${fmtCHF(price)}</span>` : ''}
+      <span class="fs-sm c-t3 shrink-0">${fmtN(qty,0)} ${esc(_unit(unit))}</span>
+      ${price != null ? `<span class="fs-sm c-t2 shrink-0">${fmtCHF(price)}</span>` : ''}
       ${badge}
       ${date ? `<span class="fs-xs c-t4 shrink-0">${fmtD(date)}</span>` : ''}
     </div>`;
@@ -286,7 +286,7 @@ async function loadErpUsage(itemId) {
   const revTag = d => !d.rev ? '' : `<span class="inline-flex items-c shrink-0 gap-3"
       title="${d.rev_auto ? _t('folgt automatisch der aktiven Revision') : d.status === 'DELIVERED' ? _t('gelieferter Stand') : _t('fest gewählt')}">
       <span class="status st-${d.rev_status || 'DFT'}" style="font-size:var(--fs-xs)${d.rev_auto ? ';opacity:.7' : ''}">${d.rev_auto ? '' : '🔒 '}rev${esc(d.rev)}</span>
-      ${d.rev_outdated ? '<span class="fs-2xs mono c-amber">↑</span>' : ''}
+      ${d.rev_outdated ? '<span class="fs-2xs c-amber">↑</span>' : ''}
     </span>`;
 
   const section = (title, items, renderFn, hint = '') => items.length ? `
@@ -301,7 +301,7 @@ async function loadErpUsage(itemId) {
   const summaryHtml = (orders.length > 0) ? `
     <div class="flex wrap items-c gap-12 mb-4 box">
       <span class="caps">${_t('Total Aufträge')}</span>
-      <span class="fs-lg mono fw-semi c-green">${fmtCHF(totalRev)}</span>
+      <span class="fs-lg fw-semi c-green">${fmtCHF(totalRev)}</span>
       <span class="fs-sm c-t3">${fmtN(totalQty,0)} ${_unit('pcs')} · ${_t(activeOrders.length === 1 ? '1 Auftrag' : '{n} Aufträge', { n: activeOrders.length })}</span>
       ${orders.length !== activeOrders.length ? `<span class="fs-xs c-t4">${_t('(nur bestätigte, gelieferte und fakturierte)')}</span>` : ''}
     </div>` : '';
@@ -352,10 +352,10 @@ async function _loadTimeTab(target) {
       </tr></thead>
       <tbody>
         ${entries.map(e => `<tr>
-          <td class="fs-md mono">${fmtD(e.date)}${_teRangeLine(e)}</td>
-          <td class="fs-md mono nowrap">${_fmtDur(e.hours)}</td>
+          <td class="fs-md">${fmtD(e.date)}${_teRangeLine(e)}</td>
+          <td class="fs-md nowrap">${_fmtDur(e.hours)}</td>
           <td class="fs-md c-t2">${esc(e.description||'—')}${_teUserLine(e)}</td>
-          ${showCost ? `<td class="fs-md mono ta-r nowrap">${e.rate != null
+          ${showCost ? `<td class="fs-md ta-r nowrap">${e.rate != null
             ? `${fmtCHF(e.hours * e.rate)}<div class="fs-sm c-t4">${fmtCHF(e.rate)}/h</div>`
             : '<span class="c-t4">—</span>'}</td>` : ''}
           <td class="nowrap">${_teActions(e, 'openItemTimeModal', 'delItemTimeEntry')}</td>
@@ -375,7 +375,7 @@ function _itemTimeOverview(rows, kind = 'item') {
   const showCost = isAdmin() && rows.some(r => r.cost != null);
   const totalCost = rows.reduce((s, r) => s + (r.cost || 0), 0);
   const unpriced = rows.reduce((s, r) => s + (r.unpriced_hours || 0), 0);
-  const num = 'font-family:var(--mono);font-size:var(--fs-md);text-align:right;white-space:nowrap';
+  const num = 'font-size:var(--fs-md);text-align:right;white-space:nowrap';
   const person = r => r.user_name
     ? `<div class="flex items-c gap-8">${_avatar(r.user_name, 22, r.user_color)}<div class="min-w-0">
         <div class="fs-md">${esc(r.user_name)}</div>${r.user_job_title ? `<div class="fs-sm c-t3">${esc(r.user_job_title)}</div>` : ''}</div></div>`
@@ -526,7 +526,7 @@ function openCheckoutModal(itemId, itemNumber, itemType, hasRel) {
             <input type="checkbox" class="co-type check" value="${t.key}" checked>
             <div>
               <div class="fs-md fw-medium">${t.label}</div>
-              ${t.hint?`<div class="fs-md mono c-t4">${t.hint}</div>`:''}
+              ${t.hint?`<div class="fs-md c-t4">${t.hint}</div>`:''}
             </div>
           </label>`).join('')}
       </div>
@@ -587,7 +587,7 @@ function _coPartsHtml(c) {
   const parts = (c.parts || []).map(p => state.checkouts.find(x => x.folder_name === p)).filter(Boolean);
   if (!parts.length) return '';
   return `<div class="c-t3 mb-6 fs-md">${_t(parts.length === 1 ? '+ 1 Teil in eigenem Ordner:' : '+ {n} Teile in eigenen Ordnern:', { n: parts.length })}
-    <span class="mono">${parts.map(p => esc(p.item_number) + (p.own ? ' (' + _t('auch einzeln') + ')' : '')).join(', ')}</span></div>`;
+    <span class="code">${parts.map(p => esc(p.item_number) + (p.own ? ' (' + _t('auch einzeln') + ')' : '')).join(', ')}</span></div>`;
 }
 
 function _showCheckoutResult(r) {
@@ -600,11 +600,11 @@ function _showCheckoutResult(r) {
     <div class="modal-body">
       <div class="mb-12 box">
         <div class="caps mb-4">${_t('Ordner')}</div>
-        <div class="fs-md mono break-all select-all c-t1">${esc(r.folder)}</div>
+        <div class="fs-md break-all select-all c-t1">${esc(r.folder)}</div>
       </div>
       ${r.parts ? `<div class="fs-md c-t2 mb-10">${_t(r.parts === 1 ? '1 Teil liegt in seinem eigenen Ordner daneben.' : '{n} Teile liegen in ihren eigenen Ordnern daneben.', { n: r.parts })}</div>` : ''}
       ${(r.folders || []).some(f => f.reused) ? `<div class="fs-md c-t3 mb-10">${_t('Schon ausgecheckt, unverändert gelassen:')}
-        <span class="mono">${r.folders.filter(f => f.reused && f.folder !== r.folder).map(f => esc(f.item_number)).join(', ') || esc(r.folders[0].item_number)}</span></div>` : ''}
+        <span class="code">${r.folders.filter(f => f.reused && f.folder !== r.folder).map(f => esc(f.item_number)).join(', ') || esc(r.folders[0].item_number)}</span></div>` : ''}
       ${r.files.some(f=>f.readonly) ? `<div class="fs-md c-amber r-sm mb-10" style="background:var(--amber-tint);border:1px solid var(--amber-line);padding:7px 10px">
         ${_t('🔒 Freigegebene Dateien (REL) sind schreibgeschützt kopiert worden.')}
       </div>` : ''}
@@ -613,7 +613,7 @@ function _showCheckoutResult(r) {
           <div class="bg-2 flex items-c gap-8 r-xs" style="padding:5px 8px">
             <span class="ds-type dt-${f.ds_type} fs-xs shrink-0">${f.ds_type}</span>
             <span class="ellipsis fs-md c-t2 grow">${esc(f.name)}</span>
-            <span class="fs-md mono c-t4 shrink-0">${esc(f.item_number)}</span>
+            <span class="fs-md code c-t4 shrink-0">${esc(f.item_number)}</span>
             ${f.readonly ? `<span title="${_t('Schreibgeschützt (REL)')}" class="fs-md c-amber">🔒</span>` : ''}
           </div>`).join('')}
       </div>
@@ -656,9 +656,9 @@ function _askRelChanged(r) {
     const groups = [...byItem].map(([number, files]) => {
       const [label, what] = CHECKIN_LOCKED[files[0].status] || [_t('gesperrt'), _t('eine neue Revision bekommt die Änderung')];
       return `<div class="box">
-        <div class="fs-md"><span class="mono c-blue">${esc(number)}</span>
+        <div class="fs-md"><span class="c-blue">${esc(number)}</span>
           <span class="c-t3">${_t('rev{rev} ist', { rev: esc(files[0].rev) })}</span> <strong class="c-amber">${label}</strong></div>
-        ${files.map(f => `<div class="mono c-t2 fs-md mt-4">✎ ${esc(f.name)}</div>`).join('')}
+        ${files.map(f => `<div class="c-t2 fs-md mt-4">✎ ${esc(f.name)}</div>`).join('')}
         <div class="c-t3 mt-4 fs-md">${_t('Hochladen: {what}.', { what })}</div>
       </div>`;
     }).join('');
@@ -846,7 +846,7 @@ function _cleanupBoxHtml() {
   const slPlm = s.slicer?.in_plm || [], slOther = s.slicer?.other || [];
   const prSafe = _prodSafe(), prOwn = _prodOwn();
   if (!inPlm.length && !left.length && !slPlm.length && !slOther.length && !prSafe.length && !prOwn.length) return '';
-  const names = list => `<div class="mono c-t3 mt-6 fs-md lh-relaxed">${list.join(' · ')}</div>`;
+  const names = list => `<div class="c-t3 mt-6 fs-md lh-relaxed">${list.join(' · ')}</div>`;
   const safe = inPlm.length || left.length || slPlm.length || prSafe.length;
   return `<div class="flex col gap-10 box">
     ${safe ? `<div>
@@ -892,7 +892,7 @@ async function showCheckoutList() {
 
   _showDynModal(`<div class="modal modal-lg">
     <div class="modal-head">
-      <div class="modal-title">Checkouts${list.length ? ` <span class="fs-md mono fw-normal c-teal">${_t('{n} aktiv · {files} Dateien', { n: list.length, files: totalFiles })}</span>` : ''}${newCount ? ` <span class="fs-md mono fw-normal c-amber">${_t('+{n} neu erkannt', { n: newCount })}</span>` : ''}</div>
+      <div class="modal-title">Checkouts${list.length ? ` <span class="fs-md fw-normal c-teal">${_t('{n} aktiv · {files} Dateien', { n: list.length, files: totalFiles })}</span>` : ''}${newCount ? ` <span class="fs-md fw-normal c-amber">${_t('+{n} neu erkannt', { n: newCount })}</span>` : ''}</div>
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button>
     </div>
     <div class="modal-body flex col scroll-y gap-12" style="padding:12px 16px;max-height:70vh">
@@ -903,16 +903,16 @@ async function showCheckoutList() {
           ${_scanResult.item_files.map((g, gi) => `
             <div class="r-sm" style="background:var(--amber-soft);border:1px solid var(--amber-line);padding:10px 12px">
               <div class="fs-md fw-medium mb-4">
-                In <span class="mono c-blue">${esc(g.item_number)}</span> – ${esc(g.item_name)}
+                In <span class="code c-blue">${esc(g.item_number)}</span> – ${esc(g.item_name)}
               </div>
-              <div class="fs-md mono c-t3 mb-6">${g.new_files.map(f=>`${esc(f.name)} <span class="c-t4">[${f.ds_type}]</span>`).join(' · ')}</div>
+              <div class="fs-md c-t3 mb-6">${g.new_files.map(f=>`${esc(f.name)} <span class="c-t4">[${f.ds_type}]</span>`).join(' · ')}</div>
               <button class="btn btn-sm c-amber" style="background:var(--amber-soft);border:1px solid var(--amber-line)"
                 onclick="importCheckoutFiles(_scanResult.item_files[${gi}])">${_t('⬇ Zum Item hinzufügen')}</button>
             </div>`).join('')}
           ${_scanResult.root_files.map((f, fi) => `
             <div class="r-sm" style="background:var(--amber-soft);border:1px solid var(--amber-line);padding:10px 12px">
               <div class="fs-md fw-medium mb-4">
-                ${_t('Neue Datei auf oberster Ebene:')} <span class="mono c-t2">${esc(f.name)}</span>
+                ${_t('Neue Datei auf oberster Ebene:')} <span class="c-t2">${esc(f.name)}</span>
                 <span class="fs-md c-t4 ml-6">[${f.ds_type}]</span>
               </div>
               <div class="flex wrap gap-6">
@@ -935,11 +935,11 @@ async function showCheckoutList() {
             return `<div class="box">
               <div class="flex items-c gap-8 mb-6">
                 ${_itemChip(c.item_type,18)}
-                <span class="fs-md mono c-blue">${esc(c.item_number)}</span>
+                <span class="fs-md code c-blue">${esc(c.item_number)}</span>
                 <span class="ellipsis fs-md fw-medium grow">${esc(c.item_name)}</span>
                 <span class="fs-md c-t4 shrink-0">${dt}</span>
               </div>
-              <div class="fs-md mono break-all select-all c-t3 mb-6">${esc(c.folder)}</div>
+              <div class="fs-md break-all select-all c-t3 mb-6">${esc(c.folder)}</div>
               <div class="fs-md c-t4 mb-6">${_t('{n} Dateien', { n: c.files?.length||0 })}${c.files?.some(f=>f.readonly)?' · <span class="c-amber">' + _t('🔒 schreibgeschützte') + '</span>':''}</div>
               ${_coPartsHtml(c)}
               <div class="flex gap-6">
@@ -957,7 +957,7 @@ async function showCheckoutList() {
           ${elsewhere.map((c, i) => `<div class="box">
               <div class="flex wrap items-c gap-8">
                 ${_itemChip(c.item_type,18)}
-                <span class="fs-md mono c-blue">${esc(c.item_number)}</span>
+                <span class="fs-md code c-blue">${esc(c.item_number)}</span>
                 <span class="ellipsis fs-md fw-medium grow" style="min-width:120px">${esc(c.item_name)}</span>
                 <span class="fs-md c-amber shrink-0">auf ${esc(c.host)}</span>
                 <span class="fs-md c-t4 shrink-0">${fmtDate(c.checked_out)}</span>
@@ -1006,7 +1006,7 @@ async function importNewItem(f) {
       <button class="btn btn-icon btn-ghost" onclick="showCheckoutList()">✕</button>
     </div>
     <div class="modal-body flex col gap-12" style="padding:16px">
-      <div class="fs-md c-t3">${_t('Datei:')} <span class="mono c-t2">${esc(f.name)}</span></div>
+      <div class="fs-md c-t3">${_t('Datei:')} <span class="c-t2">${esc(f.name)}</span></div>
       <div>
         <label class="fs-md c-t3 block mb-4">${_t('Projekt')}</label>
         <select id="imp-project" class="input w-full">
@@ -1072,7 +1072,7 @@ async function attachCheckoutFileToItem(f) {
     </div>
     <div class="modal-body flex col gap-12">
       <div class="fs-md c-t3">
-        ${_t('Datei:')} <span class="mono c-t2">${esc(f.name)}</span>
+        ${_t('Datei:')} <span class="c-t2">${esc(f.name)}</span>
       </div>
       <div class="fg"><label class="fl">${_t('Item suchen *')}</label>
         <div class="rel">
@@ -1082,7 +1082,7 @@ async function attachCheckoutFileToItem(f) {
         </div>
       </div>
       <div id="atf-selected" class="fs-md bg-3 r-md items-c gap-8" style="display:none;border:1px solid var(--blue);padding:7px 12px">
-        <span id="atf-badge" class="mono c-blue"></span>
+        <span id="atf-badge" class="c-blue"></span>
         <span id="atf-name" class="grow"></span>
         <button class="btn btn-icon btn-ghost btn-sm" onclick="document.getElementById('atf-selected').style.display='none';document.getElementById('atf-item-id').value=''">✕</button>
       </div>

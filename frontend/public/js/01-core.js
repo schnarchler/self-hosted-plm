@@ -216,23 +216,23 @@ function showUpdateDialog() {
     <div class="modal-head"><div class="modal-title c-blue">${_t('Neue Version verfügbar: v{v}', { v: esc(u.version) })}</div></div>
     <div class="modal-body fs-md c-t2 flex col gap-12">
       <div>${_t(u.behind === 1 ? 'Auf {upstream} gibt es einen neuen Commit seit dem laufenden Stand:' : 'Auf {upstream} gibt es {n} neue Commits seit dem laufenden Stand:',
-        { upstream: `<span class="mono">${esc(u.upstream)}</span>`, n: u.behind })}</div>
+        { upstream: `<span class="code">${esc(u.upstream)}</span>`, n: u.behind })}</div>
       <div class="flex col scroll-y gap-5" style="max-height:240px">
         ${u.commits.map(c => `<div class="flex items-b gap-10">
-          <span class="fs-sm mono c-blue shrink-0">${esc(c.commit)}</span>
+          <span class="fs-sm code c-blue shrink-0">${esc(c.commit)}</span>
           <span class="grow min-w-0">${esc(c.subject)}</span>
-          <span class="fs-xs mono c-t4 shrink-0">${c.date ? new Date(c.date).toLocaleDateString(LOCALE) : ''}</span>
+          <span class="fs-xs c-t4 shrink-0">${c.date ? new Date(c.date).toLocaleDateString(LOCALE) : ''}</span>
         </div>`).join('')}
         ${more > 0 ? `<div class="c-t4">${_t('… und {n} weitere', { n: more })}</div>` : ''}
       </div>
       <div class="c-t3 lh-relaxed">${u.installable
         ? _t('„Jetzt installieren" lädt den neuen Stand herunter und startet PLM neu — das dauert meist nur ein paar Sekunden.')
-          + ' ' + _t('Daten und {file} bleiben dabei erhalten.', { file: '<code class="mono">plm.config</code>' })
+          + ' ' + _t('Daten und {file} bleiben dabei erhalten.', { file: '<code class="code">plm.config</code>' })
         : u.download
         ? _t('Zum Aktualisieren PLM beenden, die {link} herunterladen, den Inhalt des entpackten Ordners über den bisherigen PLM-Ordner kopieren (Dateien ersetzen) und neu starten.',
             { link: `<a href="${esc(u.download)}" target="_blank" rel="noopener noreferrer">${_t('neue Version als ZIP')}</a>` })
-          + ' ' + _t('Daten und {file} bleiben dabei erhalten.', { file: '<code class="mono">plm.config</code>' })
-        : _t('Zum Aktualisieren PLM beenden, im PLM-Ordner {cmd} ausführen und neu starten.', { cmd: '<code class="mono">git pull</code>' })}
+          + ' ' + _t('Daten und {file} bleiben dabei erhalten.', { file: '<code class="code">plm.config</code>' })
+        : _t('Zum Aktualisieren PLM beenden, im PLM-Ordner {cmd} ausführen und neu starten.', { cmd: '<code class="code">git pull</code>' })}
         ${_t('Bis dahin läuft die bisherige Version ganz normal weiter.')}</div>
       ${!u.installable && !u.local ? `<div class="c-t4">${_t('Installieren geht nur auf dem PC, auf dem das PLM läuft.')}</div>` : ''}
       ${u.fetched ? '' : `<div class="c-t4">${_t('Das Remote war gerade nicht erreichbar — Stand vom letzten Abruf.')}</div>`}
@@ -319,8 +319,8 @@ function _updateCheckoutBadge() {
   const btn = document.getElementById('tb-checkout-btn');
   if (!btn) return;
   let badges = '';
-  if (total > 0) badges += `<span class="fs-xs mono tag" style="background:var(--teal);color:var(--bg0);margin-left:3px">${total}</span>`;
-  if (newCount > 0) badges += `<span class="fs-xs mono tag" style="background:var(--amber);color:var(--bg0);margin-left:3px">+${newCount} ${_t('neu')}</span>`;
+  if (total > 0) badges += `<span class="fs-xs tag" style="background:var(--teal);color:var(--bg0);margin-left:3px">${total}</span>`;
+  if (newCount > 0) badges += `<span class="fs-xs tag" style="background:var(--amber);color:var(--bg0);margin-left:3px">+${newCount} ${_t('neu')}</span>`;
   btn.innerHTML = `⬆ Checkouts${badges}`;
   // Oben nur, solange etwas ausgecheckt ist oder neue Dateien warten — sonst im Menü ☰
   btn.style.display = total > 0 || newCount > 0 ? '' : 'none';
@@ -437,7 +437,7 @@ function _classChip(cls, size) {
   if (!cls) return '';
   const [color, bg] = _classColor(cls);
   const fs = size || 11;
-  return `<span class="tag mono shrink-0" style="font-size:${fs}px;background:${bg};color:${_ink(color)}">${esc(cls)}</span>`;
+  return `<span class="tag shrink-0" style="font-size:${fs}px;background:${bg};color:${_ink(color)}">${esc(cls)}</span>`;
 }
 
 // ── INIT ──────────────────────────────────────────────────────
@@ -470,7 +470,7 @@ function _renderRecent() {
     return `<button class="nav-item fs-md gap-6" style="padding:4px 12px 4px 16px" onclick="_openRecent(${JSON.stringify(r).replace(/"/g,'&quot;')})">
       <span class="fs-md shrink-0">${icon}</span>
       <span class="ellipsis ta-l grow">${esc(r.label)}</span>
-      ${r.sub ? `<span class="fs-md mono c-t4 shrink-0">${esc(r.sub)}</span>` : ''}
+      ${r.sub ? `<span class="fs-md code c-t4 shrink-0">${esc(r.sub)}</span>` : ''}
     </button>`;
   }).join('');
 }

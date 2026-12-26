@@ -102,8 +102,8 @@ function _dashStats(st) {
   };
   const fresh = st.last_backup && Date.now() - new Date(st.last_backup) < 36 * 3600000;
   const v = st.version || {};
-  const cell = (val, label, color) => `<div class="db-stat"><span class="db-mono"${color ? ` style="color:${color}"` : ''}>${val}</span><span>${label}</span></div>`;
-  const line = (k, val, color) => `<div class="db-line"><span>${k}</span><span class="db-mono"${color ? ` style="color:${color}"` : ''}>${val ?? '—'}</span></div>`;
+  const cell = (val, label, color) => `<div class="db-stat"><span class="db-num"${color ? ` style="color:${color}"` : ''}>${val}</span><span>${label}</span></div>`;
+  const line = (k, val, color) => `<div class="db-line"><span>${k}</span><span class="db-num"${color ? ` style="color:${color}"` : ''}>${val ?? '—'}</span></div>`;
   return _dbCard(_t('Datenbank'), `<div class="db-grid3">
       <div class="db-inset"><div class="db-label">PLM</div><div class="db-stats3">
         ${cell(num(st.projects), _t('Projekte'))}${cell(num(st.assemblies), _t('Baugruppen'))}${cell(num(st.parts), _t('Teile'))}
@@ -181,9 +181,9 @@ async function renderDashboard() {
   // ── Werkstatt: drei Spalten, fälligste oben
   const wsCol = st => {
     const list = (d.openDeliveries || []).filter(x => x.status === st);
-    return `<div class="db-ws-col"><div class="db-ws-head"><span class="status ${DELIVERY_ST_MAP[st]}">${esc(DELIVERY_ST_LABEL[st])}</span><span class="db-mono db-sub">${list.length}</span></div>
+    return `<div class="db-ws-col"><div class="db-ws-head"><span class="status ${DELIVERY_ST_MAP[st]}">${esc(DELIVERY_ST_LABEL[st])}</span><span class="db-num db-sub">${list.length}</span></div>
       ${list.slice(0, 3).map(x => `<button type="button" class="db-ws-card" onclick="gotoView('deliveries').then(()=>openDeliveryDetail(${x.id}))">
-          <span class="db-ws-top"><span class="db-mono c-blue">${esc(x.number)}</span>${x.delivery_date ? _dashDue(x.delivery_date, 'delivery') : ''}</span>
+          <span class="db-ws-top"><span class="code c-blue">${esc(x.number)}</span>${x.delivery_date ? _dashDue(x.delivery_date, 'delivery') : ''}</span>
           <span class="db-ws-title">${esc(x.title)}</span>
           <span class="db-sub">${[x.customer_name ? esc(x.customer_name) : (x.order_id ? '' : _t('eigenständig')), _t(x.item_count === 1 ? '1 Pos.' : '{n} Pos.', { n: x.item_count || 0 })].filter(Boolean).join(' · ')}</span>
         </button>`).join('') || `<div class="db-ws-empty">${_t('leer')}</div>`}
@@ -205,9 +205,9 @@ async function renderDashboard() {
   const stepLabel = o => typeof _orderFlow === 'function' ? (_FLOW_STEPS[Math.min(_orderFlow({ ...o, deliveries: o.deliveries || [] }).cur, _FLOW_STEPS.length - 1)] || '') : ORDER_ST_LABEL[o.status];
   // Kompakt für eine Kachel: Nummer und Titel, Kunde und Termin; rechts Betrag und Fortschritt
   const auftraege = _dbCard(_t('Aufträge & Angebote'), ords.length ? ords.slice(0, 5).map(o => `<div class="db-row" onclick="gotoView('orders');openOrderDetail(${o.id})">
-      <div class="db-row-text"><div><span class="db-mono c-blue fs-md">${esc(o.number)}</span> ${esc(o.title)}</div>
+      <div class="db-row-text"><div><span class="code c-blue fs-md">${esc(o.number)}</span> ${esc(o.title)}</div>
         <div class="db-sub">${esc(o.customer_name || '—')}${o.status === 'QUOTE' && o.valid_until ? ' · ' + _dashDue(o.valid_until, 'quote') : o.delivery_date ? ' · ' + _dashDue(o.delivery_date, 'order') : ''}</div></div>
-      <div class="db-row-right"><span class="db-mono">${fmtCHF(o.total || 0)}</span>${progress(o)}<span class="db-step">${esc(stepLabel(o))}</span></div>
+      <div class="db-row-right"><span class="db-num">${fmtCHF(o.total || 0)}</span>${progress(o)}<span class="db-step">${esc(stepLabel(o))}</span></div>
     </div>`).join('') + (ords.length > 5 ? `<div class="db-more">${_t('+ {n} weitere', { n: ords.length - 5 })}</div>` : '')
     : `<div class="db-ws-empty">${_t('Keine offenen Aufträge')}</div>`,
     { sub: _t('offen'), link: `gotoView('orders')`, linkLabel: _t('Alle →') });
@@ -215,19 +215,19 @@ async function renderDashboard() {
   // ── Geld
   const moneyRow = (label, amount, due, onclick, fmt = fmtCHF) => {
     const n = due ? _daysFrom(due) : null;
-    return `<div class="db-line db-click" onclick="${onclick}"><span>${label}</span><span class="db-mono" style="color:${n == null ? 'var(--t1)' : n < 0 ? 'var(--red)' : n <= 7 ? 'var(--amber)' : 'var(--t1)'}">${fmt(amount)}</span></div>`;
+    return `<div class="db-line db-click" onclick="${onclick}"><span>${label}</span><span class="db-num" style="color:${n == null ? 'var(--t1)' : n < 0 ? 'var(--red)' : n <= 7 ? 'var(--amber)' : 'var(--t1)'}">${fmt(amount)}</span></div>`;
   };
   const rec = pay.receivable || [], pyb = pay.payable || [];
   // Summen klein über der Liste: wer schuldet, was ist zu bezahlen — Überfälliges rot
   const sumRow = (label, total, overdue, onclick, fmt) => `<div class="db-line db-click" onclick="${onclick}"><span>${label}</span>
-    <span class="db-mono">${fmt(total || 0)}${overdue ? ` <span class="c-red">· ${_t('{amount} überfällig', { amount: fmt(overdue) })}</span>` : ''}</span></div>`;
+    <span class="db-num">${fmt(total || 0)}${overdue ? ` <span class="c-red">· ${_t('{amount} überfällig', { amount: fmt(overdue) })}</span>` : ''}</span></div>`;
   const geld = _dbCard(_t('Geld'), `
     ${sumRow(_t('Kunden schulden'), pay.receivable_total, pay.receivable_overdue, `_orderFilter={text:'',status:'',dateFrom:'',dateTo:'',pay:'open'};gotoView('orders')`, fmtPay)}
     ${sumRow(_t('Zu bezahlen'), pay.payable_total, pay.payable_overdue, `_poFilter={text:'',status:'',pay:'open'};_setPurchasingTab('orders',false);gotoView('purchasing')`, fmtCHF)}
     ${rec.length ? `<div class="db-label mt-10">${_t('Offene Rechnungen')}</div>${rec.slice(0, 3).map(r => moneyRow(`${esc(r.number)} · ${esc(r.customer_name || '—')}`, r.total, r.due_date, `gotoView('orders');openOrderDetail(${r.id})`, fmtPay)).join('')}` : ''}
     ${pyb.length ? `<div class="db-label mt-10">${_t('Zu bezahlen')}${nextDue ? ` <span class="normal-case">· ${_t('nächste in {n} T.', { n: _daysFrom(nextDue.due_date) })}</span>` : ''}</div>${pyb.slice(0, 3).map(p => moneyRow(`${esc(p.number)} · ${esc(p.supplier_name || '—')}`, p.total, p.due_date, `_gotoPo(${p.id})`)).join('')}` : ''}
     <div class="db-revenue"><span>${_t('Umsatz {month}', { month: monthName })}</span>${spark}
-      <span class="db-mono">${fmtCHF(cur)}</span>${delta != null ? `<span class="c-t3">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)} %</span>` : ''}</div>`);
+      <span class="db-num">${fmtCHF(cur)}</span>${delta != null ? `<span class="c-t3">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)} %</span>` : ''}</div>`);
 
   // ── Lager
   const low = d.lowStock || [];
@@ -237,7 +237,7 @@ async function renderDashboard() {
     const col = i.stock_qty < i.min_qty ? 'var(--red)' : 'var(--amber)';
     const open = i.kind === 'rm' ? `gotoView('rawmaterials').then(()=>openRawMatDetail(${i.id}))` : `gotoView('inventory');openInventoryDetail(${i.id})`;
     return `<div class="db-stock db-click" onclick="${open}">
-      <div class="db-line"><span>${i.kind === 'rm' ? '🧵 ' : ''}${esc(i.name)}</span><span class="db-mono" style="color:${col}">${fmtN(i.stock_qty, 1).replace(/\.0$/, '')} / ${fmtN(i.min_qty, 1).replace(/\.0$/, '')}</span></div>
+      <div class="db-line"><span>${i.kind === 'rm' ? '🧵 ' : ''}${esc(i.name)}</span><span class="db-num" style="color:${col}">${fmtN(i.stock_qty, 1).replace(/\.0$/, '')} / ${fmtN(i.min_qty, 1).replace(/\.0$/, '')}</span></div>
       <div class="db-bar" aria-hidden="true"><span style="width:${pct}%;background:${col}"></span></div>
       ${i.open_po ? `<span class="db-sub">🛒 ${_t('bestellt')} · ${esc(i.open_po.number)}</span>` : ''}
     </div>`;
@@ -247,7 +247,7 @@ async function renderDashboard() {
 
   // ── PLM
   const newFiles = newInCheckout.reduce((s, n) => s + (n.kind === 'item' ? n.new_files.length : 1), 0);
-  const tile = (n, label, onclick, color) => `<button type="button" class="db-tile" onclick="${onclick}"><span class="db-mono"${n && color ? ` style="color:${color}"` : ''}>${n}</span><span>${label}</span></button>`;
+  const tile = (n, label, onclick, color) => `<button type="button" class="db-tile" onclick="${onclick}"><span class="db-num"${n && color ? ` style="color:${color}"` : ''}>${n}</span><span>${label}</span></button>`;
   const plm = _dbCard('PLM', `<div class="db-tiles">
     ${tile((d.inReview || []).length, _t('zur Freigabe'), (d.inReview || []).length ? `gotoPlmItem(${d.inReview[0].id})` : `gotoView('projects')`, 'var(--amber)')}
     ${tile((d.openEcrs || []).length, _t('Änderungen offen'), `gotoView('ecr')`)}
@@ -368,12 +368,12 @@ async function renderChangelog(kind = 'plm') {
           <div class="grow min-w-0">
             <div class="flex wrap items-c gap-6">
               <span class="fs-md fw-medium">${esc(_histAction(r.action))}</span>${_clUser(r)}
-              ${r.ref ? `<span class="fs-md mono c-blue pointer" onclick="${_historyOpen(r)}">${r.item_type ? itemTypeIcon(r.item_type) : ({ project: '📁', order: '📋', delivery: '🚚', customer: '👤', ecr: '🛠', supplier: '🏭', purchase_order: '🛒' }[r.entity_type] || '')} ${esc(r.ref)}</span>` : ''}
+              ${r.ref ? `<span class="fs-md code c-blue pointer" onclick="${_historyOpen(r)}">${r.item_type ? itemTypeIcon(r.item_type) : ({ project: '📁', order: '📋', delivery: '🚚', customer: '👤', ecr: '🛠', supplier: '🏭', purchase_order: '🛒' }[r.entity_type] || '')} ${esc(r.ref)}</span>` : ''}
             </div>
             ${r.details ? `<div class="fs-md c-t3 mt-2" style="${erp ? 'line-height:1.5' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:380px'}">${esc(r.details)}</div>` : ''}
             ${r.label ? `<div class="fs-md c-t2 mt-2">${esc(r.label)}</div>` : ''}
           </div>
-          <div class="fs-xs mono nowrap c-t3 shrink-0 mt-2">${r.created_at ? parseDbDate(r.created_at).toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit'}) : ''}</div>
+          <div class="fs-xs nowrap c-t3 shrink-0 mt-2">${r.created_at ? parseDbDate(r.created_at).toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit'}) : ''}</div>
         </div>`).join('')}
     </div>`).join('');
 

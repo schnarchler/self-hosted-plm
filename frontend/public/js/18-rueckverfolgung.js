@@ -7,7 +7,7 @@
 const INSPECTION_LABEL = { OK: [_t('✓ in Ordnung'), 'var(--green)'], NOK: [_t('✗ nicht in Ordnung'), 'var(--red)'] };
 
 function _lotLine(l) {
-  return `${esc(l.material)} · ${_t('Charge')} <strong class="mono">${esc(l.lot_number || _t('ohne Nr.'))}</strong>
+  return `${esc(l.material)} · ${_t('Charge')} <strong class="code">${esc(l.lot_number || _t('ohne Nr.'))}</strong>
     <span class="c-t3">· ${fmtN(l.qty, 2)} ${esc(_unit(l.unit))}</span>`;
 }
 
@@ -36,11 +36,11 @@ function _deliveryTraceHtml(t) {
       <div class="flex items-c gap-8 mb-8">
         ${p.item_type ? _itemChip(p.item_type, 16) : ''}
         <span class="ellipsis fs-md fw-medium grow min-w-0">${esc(p.description)}</span>
-        <span class="fs-md mono c-t3">${fmtN(p.quantity, 0)} ${esc(_unit(p.unit))}</span>
+        <span class="fs-md c-t3">${fmtN(p.quantity, 0)} ${esc(_unit(p.unit))}</span>
       </div>
       <div class="fs-md grid items-b" style="grid-template-columns:90px 1fr;gap:6px 10px">
         ${row(_t('Teil'), p.item_number
-          ? `<span class="mono c-blue pointer" onclick="gotoPlmItem(${p.item_id})">${esc(p.item_number)}</span>
+          ? `<span class="code c-blue pointer" onclick="gotoPlmItem(${p.item_id})">${esc(p.item_number)}</span>
              ${p.revision ? `<span class="status st-${esc(p.revision.status)} fs-xs">${p.revision.fixed ? '🔒 ' : ''}rev${esc(p.revision.rev)}</span>` : ''}`
           : '<span class="c-t3">' + _t('kein PLM-Teil') + '</span>')}
         ${row(_t('Material'), p.lots.length ? p.lots.map(_lotLine).join('<br>') : `<span class="c-t3">${noLot}</span>`)}
@@ -78,15 +78,15 @@ function _rawMaterialTraceHtml(rows) {
   return `<div class="fs-md c-t3 mb-6">${_t('Je Charge: in welchen Produktionsaufträgen, bei welchen Kunden und in welchen Teilen sie steckt.')}</div>
     ${[...byLot].map(([lot, list]) => {
       const customers = new Set(list.map(r => r.customer_name).filter(Boolean)).size;
-      return `<div class="sep-label">${_t('Charge')} <span class="mono normal-case">${esc(lot || _t('ohne Nr.'))}</span>
+      return `<div class="sep-label">${_t('Charge')} <span class="code normal-case">${esc(lot || _t('ohne Nr.'))}</span>
           <span class="fs-xs fw-normal c-t4 normal-case ml-6">${_t(list.length === 1 ? '1 Verwendung' : '{n} Verwendungen', { n: list.length })}${customers ? ' · ' + _t(customers === 1 ? '1 Kunde' : '{n} Kunden', { n: customers }) : ''}</span></div>
         <div class="flex col gap-3">
           ${list.map(r => `<div onclick="gotoView('deliveries').then(() => openDeliveryDetail(${r.delivery_id}))" title="${_t('Produktionsauftrag öffnen')}"
               style="display:flex;align-items:center;gap:8px;padding:6px 9px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-xs);cursor:pointer;font-size:var(--fs-md)">
-              <span class="mono c-blue shrink-0">${esc(r.delivery_number)}</span>
+              <span class="code c-blue shrink-0">${esc(r.delivery_number)}</span>
               <span class="ellipsis grow min-w-0">${esc(r.customer_name || '—')} · ${esc(r.description || r.delivery_title || '')}</span>
-              ${r.item_number ? `<span class="mono c-t3 shrink-0">${esc(r.item_number)}${r.revision ? ' rev' + esc(r.revision.rev) : ''}</span>` : ''}
-              <span class="mono c-t3 shrink-0">${fmtN(r.qty, 2)}</span>
+              ${r.item_number ? `<span class="code c-t3 shrink-0">${esc(r.item_number)}${r.revision ? ' rev' + esc(r.revision.rev) : ''}</span>` : ''}
+              <span class="c-t3 shrink-0">${fmtN(r.qty, 2)}</span>
               ${stBadge('delivery', r.delivery_status, 'font-size:var(--fs-xs);flex-shrink:0')}
             </div>`).join('')}
         </div>`;
@@ -111,8 +111,8 @@ function _rawMaterialStockHtml(rows) {
       ${rows.map(r => `<div onclick="gotoView('inventory').then(() => openInventoryDetail(${r.id}))" title="${_t('Lagerartikel öffnen')}"
           style="display:flex;align-items:center;gap:8px;padding:6px 9px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-xs);cursor:pointer;font-size:var(--fs-md)">
           <span class="ellipsis grow min-w-0">📦 ${esc(r.name)}</span>
-          <span class="mono c-t3 shrink-0">${r.lot_number ? _t('Lot') + ' ' + esc(r.lot_number) : '—'}</span>
-          <span class="mono c-t3 shrink-0">${fmtN(r.stock_qty, 2).replace(/\.00$/, '')} ${esc(_unit(r.unit))}</span>
+          <span class="code c-t3 shrink-0">${r.lot_number ? _t('Lot') + ' ' + esc(r.lot_number) : '—'}</span>
+          <span class="c-t3 shrink-0">${fmtN(r.stock_qty, 2).replace(/\.00$/, '')} ${esc(_unit(r.unit))}</span>
         </div>`).join('')}
     </div>`;
 }

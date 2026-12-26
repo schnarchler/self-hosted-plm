@@ -108,7 +108,7 @@ function _renderPartsRows() {
           ${code ? `<span class="tree-revno" title="Kurzcode · rev${esc(i.rev ?? '')}">${esc(code)}</span>`
             : i.rev ? `<span class="tree-revno">rev${esc(i.rev)}</span>` : ''}
           <span class="tree-right">
-            <span class="fs-sm mono c-t4" title="Projekt ${esc(i.project_number)} · ${esc(i.project_name)}">${esc(i.project_number)}</span>
+            <span class="fs-sm code c-t4" title="Projekt ${esc(i.project_number)} · ${esc(i.project_name)}">${esc(i.project_number)}</span>
             ${co ? '<span class="tree-co" title="' + _t('Ausgecheckt — wird gerade bearbeitet') + '">CO</span>' : ''}
             ${i.status ? `<span class="status st-${i.status} tree-rev" title="${esc(PLM_ST_LABEL[i.status] || '')}">${i.status}</span>` : ''}
           </span></span>
@@ -330,7 +330,7 @@ function renderProjectTree(p) {
 
   setLeftBody(`
     <div class="bd-b flex items-c gap-8 mb-10" style="padding-bottom:10px">
-      <span class="fs-md mono c-t4">${_t('{n} Items', { n: items.length })}</span>
+      <span class="fs-md c-t4">${_t('{n} Items', { n: items.length })}</span>
       <button onclick="toggleBomFilter()" class="fs-md r-xs pointer sans" style="padding:3px 9px;border:1px solid ${filterOn?'var(--blue-line)':'var(--line2)'};background:${filterOn?'var(--blue-glow)':'transparent'};color:${filterOn?'var(--blue)':'var(--t3)'}">
         ${filterOn ? _t('BOM ausgeblendet') : _t('BOM sichtbar')}${filterOn && hiddenCount ? ` (${hiddenCount})` : ''}
       </button>
@@ -460,11 +460,11 @@ function openProjectDetail(p) {
   const docCount = (p.documents||[]).length;
   const orderCount = (p.orders||[]).length;
   document.getElementById('dp-title').innerHTML =
-    `<span class="fs-md mono c-blue shrink-0" style="margin-right:6px">${p.number}</span><strong class="ellipsis min-w-0" title="${esc(p.name)}">${esc(p.name)}</strong>`;
+    `<span class="fs-md code c-blue shrink-0" style="margin-right:6px">${p.number}</span><strong class="ellipsis min-w-0" title="${esc(p.name)}">${esc(p.name)}</strong>`;
   document.getElementById('dp-tabs').innerHTML = `
     <button class="tab active" onclick="switchTab(this,'pt-info')">Info</button>
     <button class="tab" onclick="switchTab(this,'pt-files')">${_t('Struktur')}</button>
-    <button class="tab" onclick="switchTab(this,'pt-docs')">${_t('Dokumente')}${docCount?` <span class="fs-xs mono tag" style="background:var(--blue);color:var(--bg0);margin-left:3px">${docCount}</span>`:''}</button>
+    <button class="tab" onclick="switchTab(this,'pt-docs')">${_t('Dokumente')}${docCount?` <span class="fs-xs tag" style="background:var(--blue);color:var(--bg0);margin-left:3px">${docCount}</span>`:''}</button>
     <button class="tab" onclick="switchTab(this,'pt-orders')">${_t('Aufträge')}${orderCount ? _partnerTabCount(orderCount) : ''}</button>
     <button class="tab" onclick="switchTab(this,'pt-time');loadProjectTimeEntries(${p.id})">${_t('Zeiten')}${p.time_hours > 0 ? _partnerTabCount(_fmtDur(p.time_hours)) : ''}</button>
     <button class="tab" onclick="switchTab(this,'pt-log')">Log</button>`;
@@ -487,16 +487,16 @@ function openProjectDetail(p) {
     const childHtml = hasKids ? bomKids.map(b => {
       const ci = dpMap[b.child_item_id];
       if (!ci) return '';
-      const qtyBadge = (b.quantity && b.quantity !== 1) ? ` <span class="fs-xs mono c-t4 bg-3 tag">×${b.quantity}</span>` : '';
+      const qtyBadge = (b.quantity && b.quantity !== 1) ? ` <span class="fs-xs c-t4 bg-3 tag">×${b.quantity}</span>` : '';
       return renderItemFiles(ci, depth + 1) + (qtyBadge ? `<div style="padding:0 0 2px ${28 + depth*16}px">${qtyBadge}</div>` : '');
     }).join('') : '';
     return `<div>
       <div class="flex items-c gap-8 r-xs pointer" style="padding:5px ${depth>0?'6px':'4px'};transition:background .1s;${co?'background:var(--teal-tint);box-shadow:inset 2px 0 0 var(--teal);':''}" onclick="openItemDetail(${item.id})"${_thumbAttr(item.thumb_id)} onmouseover="this.style.background='${co?'var(--teal-soft)':'var(--bg3)'}'" onmouseout="this.style.background='${co?'var(--teal-tint)':''}'" >
         ${hasKids ? `<span onclick="event.stopPropagation();const e=document.getElementById('${nid}');const open=e.style.display!=='none';e.style.display=open?'none':'';this.style.transform=open?'':'rotate(90deg)'" class="fs-xs c-t4 shrink-0 pointer" style="transition:transform .15s">▶</span>` : '<span class="shrink-0" style="width:11px"></span>'}
         ${_itemChip(item.item_type, 18)}
-        <span class="fs-md mono c-blue shrink-0">${item.item_number}</span>${_phantomTag(item)}
+        <span class="fs-md code c-blue shrink-0">${item.item_number}</span>${_phantomTag(item)}
         <span class="ellipsis fs-md c-t1 grow">${esc(item.name)}</span>
-        ${co ? `<span class="fs-xs mono c-teal shrink-0 tag" style="background:var(--teal-soft);border:1px solid var(--teal-line)" title="${_t('Ausgecheckt')}">CO</span>` : ''}
+        ${co ? `<span class="fs-xs c-teal shrink-0 tag" style="background:var(--teal-soft);border:1px solid var(--teal-line)" title="${_t('Ausgecheckt')}">CO</span>` : ''}
         ${rev ? `<span class="status st-${rev.status} fs-xs shrink-0">rev${rev.rev}</span>` : ''}
       </div>
       ${datasets.length ? `<div class="flex col gap-2" style="padding:2px 6px 4px ${28 + depth*16}px">
@@ -522,9 +522,9 @@ function openProjectDetail(p) {
   document.getElementById('dp-body').innerHTML = `
     <div id="pt-files" style="display:none">
       <div class="bd-b flex gap-10 mb-10" style="padding-bottom:8px">
-        ${asmCount?`<span class="fs-md mono c-blue">${asmCount} <span class="sans c-t4">asm</span></span>`:''}
-        ${prtCount?`<span class="fs-md mono c-teal">${prtCount} <span class="sans c-t4">prt</span></span>`:''}
-        ${docCount2?`<span class="fs-md mono c-purple">${docCount2} <span class="sans c-t4">doc</span></span>`:''}
+        ${asmCount?`<span class="fs-md c-blue">${asmCount} <span class="sans c-t4">asm</span></span>`:''}
+        ${prtCount?`<span class="fs-md c-teal">${prtCount} <span class="sans c-t4">prt</span></span>`:''}
+        ${docCount2?`<span class="fs-md c-purple">${docCount2} <span class="sans c-t4">doc</span></span>`:''}
       </div>
       ${filesHtml}
     </div>
@@ -541,7 +541,7 @@ function openProjectDetail(p) {
       <div class="grid gap-8 mb-14" style="grid-template-columns:1fr 1fr">
         <div class="box">
           <div class="ps-label">${_t('Nummer')}</div>
-          <div class="fs-md mono c-blue mt-4">${p.number}</div>
+          <div class="fs-md code c-blue mt-4">${p.number}</div>
         </div>
         <div class="box">
           <div class="ps-label">${_t('Kunde')}</div>
@@ -705,8 +705,8 @@ function renderItemDetail(item, activeRevId) {
       : `<button class="btn btn-teal btn-sm" onclick="openCheckoutModal(${item.id},'${esc(item.item_number)}','${item.item_type}',${(item.revisions||[]).some(r=>r.status==='REL')})">${_t('⬇ Auschecken')}</button>`;
   }
   _detailHead({
-    meta: `<span class="tag mono fs-xs fw-bold shrink-0" style="background:${typeBg};color:${typeColor}">${typeLabel}</span>`
-      + `<span class="mono fs-md fw-normal shrink-0" style="color:${typeColor}">${item.item_number}</span>`
+    meta: `<span class="tag fs-xs fw-bold shrink-0" style="background:${typeBg};color:${typeColor}">${typeLabel}</span>`
+      + `<span class="code fs-md fw-normal shrink-0" style="color:${typeColor}">${item.item_number}</span>`
       + (item.project ? `<span class="fs-md fw-normal c-t3 ellipsis">· ${esc(item.project.number)} ${esc(item.project.name)}</span>` : '')
       + _phantomTag(item),
     // Daneben die gewählte Revision und wo es ausgecheckt ist
@@ -800,7 +800,7 @@ function _sheetCell(label, value, opts = {}) {
   const dim = (v === '—') ? ';color:var(--t3)' : '';
   return `<div class="ps-cell">
     <div class="ps-label">${esc(label)}</div>
-    <div class="ps-val" style="word-break:break-word${dim}${opts.mono ? ';font-family:var(--mono)' : ''}">${opts.raw ? v : esc(v)}</div>
+    <div class="ps-val" style="word-break:break-word${dim}">${opts.raw ? v : esc(v)}</div>
   </div>`;
 }
 
@@ -934,7 +934,7 @@ function showItemQr() {
       <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
     <div class="modal-body flex col items-c gap-10">
       <div class="r-sm" style="background:#f4f6f8;padding:10px;line-height:0">${qrSvg(n, 240, { dark: '#0d0f14', light: '#f4f6f8' })}</div>
-      <div class="fs-lg mono c-t2">${esc(n)}</div>
+      <div class="fs-lg c-t2">${esc(n)}</div>
     </div>
   </div>`);
 }
@@ -985,7 +985,7 @@ function renderItemSheet(item, activeRevId) {
              class="fs-md break-all c-blue" style="text-decoration:underline">${esc(item.source_url)}</a>
           <span class="chip">${esc(host)}</span>
         </div>`
-      : `<div class="fs-md mono break-all c-t2">${esc(item.source_url)}
+      : `<div class="fs-md break-all c-t2">${esc(item.source_url)}
           <span class="chip c-amber" style="border-color:var(--amber-line)">${_t('kein Web-Link')}</span>
         </div>`;
   } else {
@@ -1104,10 +1104,10 @@ function renderItemSheet(item, activeRevId) {
           ${renderBomList(rev, item, true, { sheet: true })}
         </div>
         <div class="ps-grid">
-          ${_sheetCell(_t('Teilesumme'), bomTotal ? fmtCHF(bomTotal) : null, { mono: true })}
-          ${_sheetCell(_t('Normteilsumme'), stdTotal ? fmtCHF(stdTotal) : null, { mono: true })}
-          ${_sheetCell(_t('Gesamt'), (bomTotal + stdTotal) ? fmtCHF(bomTotal + stdTotal) : null, { mono: true })}
-          ${_sheetCell(_t('Gewicht'), bw.total_g != null ? fmtN(bw.total_g, 1) + ' g' : null, { mono: true })}
+          ${_sheetCell(_t('Teilesumme'), bomTotal ? fmtCHF(bomTotal) : null)}
+          ${_sheetCell(_t('Normteilsumme'), stdTotal ? fmtCHF(stdTotal) : null)}
+          ${_sheetCell(_t('Gesamt'), (bomTotal + stdTotal) ? fmtCHF(bomTotal + stdTotal) : null)}
+          ${_sheetCell(_t('Gewicht'), bw.total_g != null ? fmtN(bw.total_g, 1) + ' g' : null)}
         </div>
         ${(() => {
           const pinned = bom.filter(x => x.child_pinned_rev);
@@ -1141,7 +1141,7 @@ function renderItemSheet(item, activeRevId) {
           return `<div class="ds-row" style="padding:6px 10px;margin:0">
             <span class="ds-type ${low ? 'dt-PDF' : 'dt-GCODE'}">${low ? _t('KNAPP') : _t('LAGER')}</span>
             <div class="ds-info">
-              <div class="ds-name">${esc(l.name)}${l.sku ? ` <span class="fs-xs mono c-t3">${esc(l.sku)}</span>` : ''}</div>
+              <div class="ds-name">${esc(l.name)}${l.sku ? ` <span class="fs-xs code c-t3">${esc(l.sku)}</span>` : ''}</div>
               <div class="ds-meta">${fmtN(l.stock_qty || 0, 1)} ${esc(_unit(l.unit))}${
                 l.min_qty != null ? ` · ${_t('Min')} ${fmtN(l.min_qty, 1)}` : ''}${
                 l.unit_cost != null ? ` · ${fmtCHF(l.unit_cost)}/${esc(_unit(l.unit))}` : ''}</div>
@@ -1165,8 +1165,8 @@ function renderItemSheet(item, activeRevId) {
       ${Object.entries(groups).map(([label, g]) => `
         <div class="ds-row gap-8" style="padding:5px 9px;margin:0">
           <span class="ds-type ${g.cls}">${esc(label)}</span>
-          <span class="fs-md mono c-t2">${g.n}×</span>
-          <span class="fs-md mono c-t3">${fmtSize(g.bytes)}</span>
+          <span class="fs-md c-t2">${g.n}×</span>
+          <span class="fs-md c-t3">${fmtSize(g.bytes)}</span>
         </div>`).join('')}
     </div>
     <div class="fs-md c-t4 mt-8">
@@ -1223,7 +1223,7 @@ function renderItemSheet(item, activeRevId) {
   const ecrBanner = (item.ecrs || []).length ? `<div class="fs-md r-sm flex wrap items-c gap-8 mb-12" style="padding:8px 11px;background:var(--amber-soft);border:1px solid var(--amber-line)">
       <span class="fw-semi c-amber">${_t('🛠 In Änderung')}</span>
       ${item.ecrs.map(e => `<span class="inline-flex items-c pointer gap-6" onclick="gotoView('ecr').then(() => openEcrDetail(${e.id}))">
-        <span class="mono c-blue">${esc(e.number)}</span>${esc(e.title)} ${ecrBadge(e.status)}</span>`).join('')}
+        <span class="code c-blue">${esc(e.number)}</span>${esc(e.title)} ${ecrBadge(e.status)}</span>`).join('')}
     </div>` : '';
 
   // Eigenschaften der Klassifizierung (Einstellungen → Klassifizierungen)
@@ -1349,7 +1349,7 @@ async function openBomRevPicker(bomId, childItemId, parentItemId, parentRevId) {
     <div class="modal-head">
       <div class="modal-title flex items-c min-w-0 gap-8">
         <span>${_t('Revision in der Stückliste')}</span>
-        <span class="ellipsis fs-md mono fw-normal c-t3">${esc(child.item_number)}</span>
+        <span class="ellipsis fs-md code fw-normal c-t3">${esc(child.item_number)}</span>
       </div>
     </div>
     <div class="modal-body">
@@ -1386,7 +1386,7 @@ function renderVariantsSection(item) {
     `<div class="bg-3 bd-2 r-sm inline-flex items-c pointer gap-5" style="padding:3px 8px"
        onclick="openItemDetail(${v.id})">
       ${_itemChip(v.item_type, 14)}
-      <span class="fs-md mono c-blue">${esc(v.item_number)}</span>
+      <span class="fs-md code c-blue">${esc(v.item_number)}</span>
       <span class="fs-md c-t2">${esc(v.name)}</span>
       <button onclick="event.stopPropagation();unlinkVariant(${item.id})" title="${_t('Aus Variantengruppe entfernen')}"
         class="fs-md c-t4 pointer" style="background:none;border:none;padding:0 0 0 4px;line-height:1" hidden>✕</button>
@@ -1604,7 +1604,7 @@ function _bomRevBadge(b, locked, itemId, parentRevId) {
 
   const inner = `<span class="status st-${eff.status} fs-xs shrink-0">`
     + `${pinned ? '🔒 ' : ''}rev${eff.rev}</span>`
-    + (outdated ? `<span class="fs-2xs mono c-amber shrink-0">↑${newest}</span>` : '');
+    + (outdated ? `<span class="fs-2xs c-amber shrink-0">↑${newest}</span>` : '');
 
   if (locked) return `<span class="inline-flex items-c shrink-0 gap-4" title="${esc(title)}">${inner}</span>`;
   return `<span class="inline-flex items-c shrink-0 pointer gap-4"
@@ -1613,7 +1613,7 @@ function _bomRevBadge(b, locked, itemId, parentRevId) {
 
 // Stückgewicht einer Position — fehlt es, zählt die Position nicht ins Baugruppengewicht
 const _bomWeightTag = b => b.weight_g != null
-  ? `<span class="fs-xs mono c-t4 shrink-0" title="${_t('Gewicht pro Stück')}">⚖ ${fmtN(b.weight_g, 1)} g</span>`
+  ? `<span class="fs-xs c-t4 shrink-0" title="${_t('Gewicht pro Stück')}">⚖ ${fmtN(b.weight_g, 1)} g</span>`
   : `<span class="fs-xs c-t4 shrink-0 dim" title="${_t('Kein Gewicht — zählt nicht ins Baugruppengewicht')}">⚖ —</span>`;
 
 // Menge einer Position: gesperrt als Text, sonst als ganzzahliges Feld
@@ -1621,7 +1621,7 @@ function _bomQtyHtml(b, locked, onchange) {
   if (locked) return `<span class="bom-qty">${b.quantity} ${_unit(b.unit)}</span>`;
   return `<span class="bom-qty flex items-c gap-4">
       <input type="number" value="${Math.round(b.quantity)}" min="1" step="1"
-        class="mono ta-r fi-sm" style="width:52px"
+        class="ta-r fi-sm" style="width:52px"
         onkeydown="if(event.key==='.'||event.key===','||event.key==='-')event.preventDefault()"
         onchange="${onchange}" onclick="event.stopPropagation()">
       <span class="fs-md c-t3">${_unit(b.unit)}</span>
@@ -1651,7 +1651,7 @@ function renderBomList(rev, item, locked, { sheet = false } = {}) {
       <span class="bom-num">${esc(b.item_number)}</span>${_phantomTag(b)}
       <span class="ellipsis fs-md grow">${esc(b.name)}</span>
       ${_bomRevBadge(b, locked, item.id, rev.id)}
-      ${(b.dev_hours||0) > 0 ? `<span class="fs-xs mono c-amber shrink-0" title="${_t('Entwicklungszeit')}">⏱ ${fmtN(b.dev_hours,2)} h</span>` : ''}
+      ${(b.dev_hours||0) > 0 ? `<span class="fs-xs c-amber shrink-0" title="${_t('Entwicklungszeit')}">⏱ ${fmtN(b.dev_hours,2)} h</span>` : ''}
       ${_bomWeightTag(b)}
       ${_bomQtyHtml(b, locked, `saveBomQty(${b.id},'${rev.id}',this.value,'${b.unit||'pcs'}',${item.id})`)}
       ${locked ? '' : `<button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delBom(${b.id},${item.id},${rev.id})">✕</button>`}
@@ -1680,8 +1680,8 @@ function renderBomList(rev, item, locked, { sheet = false } = {}) {
     return `<div class="fs-md bd-t flex items-c gap-10" style="padding:7px 12px;background:var(--amber-tint)">
       <span class="c-amber">⏱</span>
       <span class="c-t3">${_t('Entwicklungszeit Total:')}</span>
-      <span class="mono fw-semi c-amber">${fmtN(totalDevHours,2)} h</span>
-      ${cost !== null ? `<span class="c-t4">·</span><span class="mono c-t2">${fmtCHF(cost)}</span>` : ''}
+      <span class="fw-semi c-amber">${fmtN(totalDevHours,2)} h</span>
+      ${cost !== null ? `<span class="c-t4">·</span><span class="c-t2">${fmtCHF(cost)}</span>` : ''}
     </div>`;
   })() : '';
 
@@ -1771,7 +1771,7 @@ function renderRevDetail(rev, item) {
       <div class="min-w-0">
         <div class="fw-semi c-t1">${_t('Geliefert — rev{rev} ist fixiert', { rev: esc(rev.rev) })}</div>
         <div class="c-t2 mt-2 lh-relaxed">
-          ${delivered.map(d => `<span class="mono c-blue pointer" onclick="gotoView('deliveries');openDeliveryDetail(${d.id})">${esc(d.number)}</span>${d.customer_name ? ' · ' + esc(d.customer_name) : ''}${d.delivery_date ? ' · ' + fmtD(d.delivery_date) : ''}`).join('<br>')}
+          ${delivered.map(d => `<span class="code c-blue pointer" onclick="gotoView('deliveries');openDeliveryDetail(${d.id})">${esc(d.number)}</span>${d.customer_name ? ' · ' + esc(d.customer_name) : ''}${d.delivery_date ? ' · ' + fmtD(d.delivery_date) : ''}`).join('<br>')}
         </div>
         <div class="c-t3 mt-4">${_t('Dateien, Stückliste und Druckparameter bleiben so, wie sie geliefert wurden. Änderungen gehen in eine neue Revision.')}</div>
       </div>
@@ -1852,7 +1852,7 @@ function renderRevDetail(rev, item) {
 
     <!-- Dateien -->
     <div class="sep-label mt-12">Dateien
-      ${locked ? '<span class="fs-md mono c-t3 ml-auto">&#128274; '+lockLabel+'</span>'
+      ${locked ? '<span class="fs-md c-t3 ml-auto">&#128274; '+lockLabel+'</span>'
                : '<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="openUploadModal('+rev.id+',\''+item.item_number+'\',\''+rev.rev+'\')">' + _t('+ Datei') + '</button>'}
     </div>
     <div id="ds-list-${rev.id}">
@@ -1871,7 +1871,7 @@ function renderRevDetail(rev, item) {
     <div class="bd-t flex wrap items-c gap-6 mt-12" style="padding-top:12px">
       ${itemIsEditable(item) && !item.delivered
         ? `<button class="btn btn-red btn-sm" onclick="deleteItem(${item.id})">${_t('🗑 Item löschen')}</button>`
-        : `<span class="fs-md mono c-t3">🔒 ${_t('Item löschen nur unter Einstellungen → Datensätze löschen')}${item.delivered ? ' ' + _t('(geliefert)') : ''}</span>`}
+        : `<span class="fs-md c-t3">🔒 ${_t('Item löschen nur unter Einstellungen → Datensätze löschen')}${item.delivered ? ' ' + _t('(geliefert)') : ''}</span>`}
       ${rev.status === 'DFT' && !delivered.length
         ? `<button class="btn btn-ghost btn-sm c-red" style="border-color:var(--red)" onclick="deleteRevision(${rev.id},${item.id})">${_t('Revision löschen')}</button>`
         : ''}

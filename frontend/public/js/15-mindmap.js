@@ -108,15 +108,15 @@ function _mmNodeSvg(n) {
       style="fill:var(--bg2);stroke:${isRoot ? col : 'var(--line2)'};stroke-width:${isRoot ? 2 : 1}"/>
     <rect x="${n._x}" y="${n._y}" width="3" height="${_MM.NODE_H}" rx="1.5" style="fill:${col}"/>
     <text x="${n._x + 11}" y="${n._y + 17}"
-      class="mono fs-sm fw-medium" style="fill:${col}">${esc(num)}</text>
+      class="fs-sm fw-medium" style="fill:${col}">${esc(num)}</text>
     <text x="${n._x + 11}" y="${n._y + 33}"
       class="sans fs-sm" style="fill:var(--t2)">${esc(name)}</text>
     ${n.status ? `<circle cx="${n._x + _MM.NODE_W - 11}" cy="${n._y + 13}" r="4"
       style="fill:${_mmStatusColor(n.status)}"><title>rev${esc(n.rev)} · ${esc(n.status)}</title></circle>` : ''}
     ${n.kind === 'std' ? `<text x="${n._x + _MM.NODE_W - 9}" y="${n._y + 17}" text-anchor="end"
-      class="mono fs-2xs" style="fill:var(--t4)">${_t('NORM')}</text>` : ''}
+      class="fs-2xs" style="fill:var(--t4)">${_t('NORM')}</text>` : ''}
     ${n.variant ? `<text x="${n._x + _MM.NODE_W - 21}" y="${n._y + 17}" text-anchor="end"
-      class="mono fs-2xs" style="fill:var(--purple)">${_t('VAR')}<title>${_t('Variante')}</title></text>` : ''}
+      class="fs-2xs" style="fill:var(--purple)">${_t('VAR')}<title>${_t('Variante')}</title></text>` : ''}
   </g>`;
 }
 
@@ -192,7 +192,7 @@ function _mmEdgeSvg(e, L) {
     ${label ? `<g><rect x="${lx - lw / 2}" y="${ly - 7}" width="${lw}" height="14" rx="3"
         style="fill:var(--bg0);opacity:.9"/>
       <text x="${lx}" y="${ly + 3.5}" text-anchor="middle"
-        class="fs-2xs mono" style="fill:var(--t3)">${esc(qty)}${
+        class="fs-2xs" style="fill:var(--t3)">${esc(qty)}${
           pin ? `${qty ? ' · ' : ''}<tspan style="fill:var(--amber)">${esc(pin)}</tspan>` : ''}</text></g>` : ''}
   </g>`;
 }
@@ -398,21 +398,21 @@ function openItemMindmap(itemId) {
     <div class="modal-head wrap gap-12">
       <div class="modal-title flex items-c min-w-0 gap-8">
         <span>${_t('⌗ Mindmap')}</span>
-        <span id="mm-title" class="ellipsis fs-md mono fw-normal c-t3">${esc(title)}</span>
+        <span id="mm-title" class="ellipsis fs-md fw-normal c-t3">${esc(title)}</span>
       </div>
       <div class="flex wrap items-c ml-auto gap-6">
         <span class="caps">${_t('Verwendung')}</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmSetDepth('up',-1)">−</button>
-        <span id="mm-up" class="fs-md mono ta-c" style="min-width:14px">${_MM.up}</span>
+        <span id="mm-up" class="fs-md ta-c" style="min-width:14px">${_MM.up}</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmSetDepth('up',1)">+</button>
         <span class="c-line">│</span>
         <span class="caps">${_t('Bestandteile')}</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmSetDepth('down',-1)">−</button>
-        <span id="mm-down" class="fs-md mono ta-c" style="min-width:14px">${_MM.down}</span>
+        <span id="mm-down" class="fs-md ta-c" style="min-width:14px">${_MM.down}</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmSetDepth('down',1)">+</button>
         <span class="c-line">│</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmZoom(1/1.2)">−</button>
-        <span id="mm-zoom" class="fs-md mono ta-c c-t3" style="min-width:38px">100%</span>
+        <span id="mm-zoom" class="fs-md ta-c c-t3" style="min-width:38px">100%</span>
         <button class="btn btn-ghost btn-sm" onclick="_mmZoom(1.2)">+</button>
         <button class="btn btn-ghost btn-sm" onclick="_mmFit()">${_t('Einpassen')}</button>
         <button class="btn btn-ghost btn-sm" onclick="_mmClose()">✕</button>
@@ -425,7 +425,7 @@ function openItemMindmap(itemId) {
         ${[[_t('Baugruppe'),'var(--blue)'],[_t('Bauteil'),'var(--teal)'],[_t('Dokument'),'var(--purple)'],[_t('Normteil'),'var(--amber)']]
           .map(([l,c]) => `<span class="inline-flex items-c gap-5"><span style="width:8px;height:8px;border-radius:2px;background:${c}"></span>${l}</span>`).join('')}
         <span class="c-line">│</span>
-        <span class="inline-flex items-c gap-5"><span class="mono c-amber">rev1</span> ${_t('feste Revision')}</span>
+        <span class="inline-flex items-c gap-5"><span class="code c-amber">rev1</span> ${_t('feste Revision')}</span>
         <span class="inline-flex items-c gap-5"><span style="width:16px;border-top:1.5px dashed var(--purple)"></span>${_t('Variante')}</span>
         <span class="c-line">│</span>
         <span>${_t('Ziehen zum Verschieben · Rad zum Zoomen · Klick: Mindmap dieses Teils · Doppelklick: Teil öffnen')}</span>

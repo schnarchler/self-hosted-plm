@@ -294,10 +294,10 @@ function renderLineItems(items, orderId, discountPct, extra = []) {
           return `<tr class="li-row" onclick="openLineItemModal(${orderId},${i.id})">
             <td class="li-move" onclick="event.stopPropagation()">${_liMoveBtns(i.id, orderId, isFirst, isLast)}</td>
             <td>${esc(i.description)}${i.notes?`<div class="fs-sm c-t3">${esc(i.notes)}</div>`:''}</td>
-            <td class="mono ta-r nowrap">${i.quantity} ${_unit(i.unit)}</td>
-            <td class="mono ta-r nowrap">${fmtCHF(i.unit_price)}</td>
-            ${showDiscount?`<td class="mono ta-r c-amber">${i.discount_pct||0}%</td>`:''}
-            <td class="mono ta-r nowrap">${fmtCHF(lineTotal)}</td>
+            <td class="ta-r nowrap">${i.quantity} ${_unit(i.unit)}</td>
+            <td class="ta-r nowrap">${fmtCHF(i.unit_price)}</td>
+            ${showDiscount?`<td class="ta-r c-amber">${i.discount_pct||0}%</td>`:''}
+            <td class="ta-r nowrap">${fmtCHF(lineTotal)}</td>
             <td class="ta-r nowrap">${mc
               ? `<button class="li-margin" style="color:${_marginColor(m)}" aria-expanded="false" title="${_t('Kosten aufschlüsseln')}"
                   onclick="event.stopPropagation();_toggleLiCost(this)">${m?.pct != null ? fmtN(m.pct, 0) + ' %' : '—'} ▾</button>`
@@ -311,10 +311,10 @@ function renderLineItems(items, orderId, discountPct, extra = []) {
         ${extra.map(x => `<tr class="li-row li-work"${x.onclick ? ` onclick="${x.onclick}"` : ' style="cursor:default"'}${x.title ? ` title="${esc(x.title)}"` : ''}>
             <td></td>
             <td>${esc(x.label)}${x.sub ? `<div class="fs-sm c-t3">${x.sub}</div>` : ''}</td>
-            <td class="mono ta-r nowrap">${x.qty}</td>
-            <td class="mono ta-r nowrap">${x.price}</td>
+            <td class="ta-r nowrap">${x.qty}</td>
+            <td class="ta-r nowrap">${x.price}</td>
             ${showDiscount ? '<td></td>' : ''}
-            <td class="mono ta-r nowrap${x.muted ? ' c-t4' : ''}">${x.total}</td>
+            <td class="ta-r nowrap${x.muted ? ' c-t4' : ''}">${x.total}</td>
             <td></td><td></td>
           </tr>`).join('')}
       </tbody>
@@ -343,10 +343,10 @@ function _liCostHtml(i, mc, m) {
     ? `<span class="chip fs-2xs c-green" title="${_t('Preis aus dem Rechner')}">${_t('kalkuliert')}</span>`
     : `<span class="chip fs-2xs c-t3" title="${_t('Vorschlag {price}', { price: fmtCHF(ci.suggested_price) })}">${_t('manuell')}</span>`) : '';
   return `<div class="li-cost-box">
-    <span>${_t('Herst./Stk.:')} <span class="mono">${fmtCHF(mc.total)}</span></span>
+    <span>${_t('Herst./Stk.:')} <span class="c-t1">${fmtCHF(mc.total)}</span></span>
     ${parts.map(p => `<span>${p}</span>`).join('')}
-    ${i.quantity > 1 ? `<span>${_t('Total:')} <span class="mono">${fmtCHF(mc.total * i.quantity)}</span></span>` : ''}
-    ${m ? `<span>${_t('Marge:')} <span class="mono fw-semi" style="color:${_marginColor(m)}">${fmtCHF(m.margin * i.quantity)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</span></span>` : ''}
+    ${i.quantity > 1 ? `<span>${_t('Total:')} <span class="c-t1">${fmtCHF(mc.total * i.quantity)}</span></span>` : ''}
+    ${m ? `<span>${_t('Marge:')} <span class="fw-semi" style="color:${_marginColor(m)}">${fmtCHF(m.margin * i.quantity)}${m.pct != null ? ` (${m.pct.toFixed(0)}%)` : ''}</span></span>` : ''}
     ${priceTag}${ci?.locked ? ` <span title="${_t('Kalkulation steht fest — Plan für die Nachkalkulation')}">🔒</span>` : ''}
   </div>`;
 }
@@ -378,10 +378,10 @@ function _designRow(i, orderId, isFirst, isLast, showDiscount, lineTotal) {
       ${i.brief ? `<div class="design-brief">${esc(i.brief)}</div>` : ''}
       ${_designSollIst(i, orderId)}
     </td>
-    <td class="mono ta-r nowrap">${i.quantity} ${_unit(i.unit)}</td>
-    <td class="mono ta-r nowrap">${muted(fmtCHF(i.unit_price))}</td>
-    ${showDiscount ? `<td class="mono ta-r nowrap c-amber">${muted((i.discount_pct||0) + '%')}</td>` : ''}
-    <td class="mono ta-r nowrap">${muted(fmtCHF(lineTotal))}</td>
+    <td class="ta-r nowrap">${i.quantity} ${_unit(i.unit)}</td>
+    <td class="ta-r nowrap">${muted(fmtCHF(i.unit_price))}</td>
+    ${showDiscount ? `<td class="ta-r nowrap c-amber">${muted((i.discount_pct||0) + '%')}</td>` : ''}
+    <td class="ta-r nowrap">${muted(fmtCHF(lineTotal))}</td>
     <td></td>
     <td class="nowrap ta-r">
       <button class="btn btn-icon btn-ghost btn-sm" onclick="event.stopPropagation();delLineItem(${i.id},${orderId})" title="${_t('Position löschen')}">✕</button>
@@ -403,9 +403,9 @@ function _designSollIst(i, orderId) {
   return `<div class="design-si">
     <span>⏱ ${_t('Zeit an')}</span>
     <span class="design-si-link" onclick="${stop}${open}" title="${l.type === 'item' ? _t('Item öffnen') : _t('Projekt öffnen')}">${
-      l.type === 'item' ? _itemChip(l.item_type, 14) : '📁'} <span class="mono">${esc(l.number)}</span> ${esc(l.name)}</span>
-    <span>· ${_t('Soll')} <strong class="mono">${_fmtDur(soll)}</strong></span>
-    <span>· ${_t('Ist')} <strong class="mono" style="color:${over ? 'var(--amber)' : 'var(--green)'}">${_fmtDur(ist)}</strong></span>
+      l.type === 'item' ? _itemChip(l.item_type, 14) : '📁'} <span class="code">${esc(l.number)}</span> ${esc(l.name)}</span>
+    <span>· ${_t('Soll')} <strong>${_fmtDur(soll)}</strong></span>
+    <span>· ${_t('Ist')} <strong style="color:${over ? 'var(--amber)' : 'var(--green)'}">${_fmtDur(ist)}</strong></span>
     <span class="design-si-bar" title="${soll > 0 ? Math.round(ist / soll * 100) + '%' : ''}"><span style="width:${pct}%;background:${over ? 'var(--amber)' : 'var(--green)'}"></span></span>
     ${ist > 0 && diff ? `<button class="btn btn-ghost btn-sm" onclick="${stop}_designUseHours(${i.id},${orderId},'actual')" title="${_t('Stunden der Position auf das gebuchte Ist setzen — so kommt es auf die Rechnung')}">${_t('Ist übernehmen')}</button>` : ''}
     ${i.actual_taken_at && i.planned_hours != null ? `<button class="btn btn-ghost btn-sm" onclick="${stop}_designUseHours(${i.id},${orderId},'planned')" title="${_t('Wieder die offerierten Stunden verrechnen')}">${_t('Zurück auf Soll')}</button>` : ''}
@@ -534,7 +534,7 @@ async function selectLinkedItem(itemId) {
   if (!item) return;
   set('li-linked-plm-id', item.id);
   const sel = document.getElementById('li-plm-selected');
-  document.getElementById('li-plm-badge').innerHTML = _itemChip(item.item_type, 15) + ' <span class="mono">' + esc(item.item_number) + '</span>';
+  document.getElementById('li-plm-badge').innerHTML = _itemChip(item.item_type, 15) + ' <span class="code">' + esc(item.item_number) + '</span>';
   const dispWeight = item.effective_weight_g ?? item.weight_g;
   const extras = [];
   if (dispWeight != null) extras.push(`⚖ ${fmtN(dispWeight, 1)} g${item.effective_weight_g != null && item.weight_g == null ? ' ' + _t('(BOM)') : ''}`);
@@ -580,7 +580,7 @@ async function openBomImport(orderId) {
         <div id="bqm-results" class="pick-results" style="display:none"></div>
       </div>
       <div id="bqm-asm-badge" class="fs-md bg-3 r-md items-c gap-8 mb-14" style="display:none;border:1px solid var(--blue);padding:7px 12px">
-        <span id="bqm-asm-label" class="mono c-blue"></span>
+        <span id="bqm-asm-label" class="c-blue"></span>
         <span id="bqm-asm-name" class="grow"></span>
       </div>
       <div class="form-row mb-12">
@@ -638,9 +638,9 @@ function _bqmRenderParts() {
     <div class="box">
       <div class="flex items-c gap-8 mb-6">
         <span>${_itemChip(b.item_type, 15)}</span>
-        <span class="fs-md mono c-blue">${esc(b.item_number)}</span>
+        <span class="fs-md code c-blue">${esc(b.item_number)}</span>
         <span class="fs-md grow">${esc(b.name)}</span>
-        <span class="fs-xs mono c-t4">${fmtN(b.quantity,0)} ${_unit(b.unit)}</span>
+        <span class="fs-xs c-t4">${fmtN(b.quantity,0)} ${_unit(b.unit)}</span>
         ${b.weight_g!=null ? `<span class="fs-xs c-t4">⚖ ${fmtN(b.weight_g,1)}g</span>` : ''}
       </div>
       <div class="flex items-c gap-8">
@@ -648,7 +648,7 @@ function _bqmRenderParts() {
         <input type="number" id="bqm-h-${i}" value="" min="0" step="0.25" placeholder="0"
           class="fi-sm r-xs" style="width:70px"
           oninput="_bqmCalcAll()">
-        <span id="bqm-cost-${i}" class="fs-md mono c-t3 ml-auto"></span>
+        <span id="bqm-cost-${i}" class="fs-md c-t3 ml-auto"></span>
       </div>
     </div>`).join('');
 }
@@ -680,11 +680,11 @@ async function _bqmCalcAll() {
   const tot = document.getElementById('bqm-total');
   if (tot) tot.innerHTML = `<div class="flex items-c jc-between">
     <span class="c-t3">${_t('Herstellkosten (alle Teile):')}</span>
-    <span class="mono">${fmtCHF(costTotal)}</span>
+    <span>${fmtCHF(costTotal)}</span>
   </div>
   <div class="flex items-c jc-between mt-4">
     <span class="c-t3">${_t('Angebotspreis (Aufschlag {pct} %):', { pct: fmtN(r.params.markup_pct, 0) })}</span>
-    <strong class="mono c-blue fs-base">${fmtCHF(priceTotal)}</strong>
+    <strong class="c-blue fs-base">${fmtCHF(priceTotal)}</strong>
   </div>`;
 }
 
@@ -810,7 +810,7 @@ function _liCalcHtml(c, params, pos, orderDiscPct = 0, opt = {}) {
   const m = _liMargin(pos.unit_price, pos.discount_pct, per, orderDiscPct);
   const line = (l, v, d) => `<div class="flex items-b jc-between gap-8">
       <span class="c-t4">${l}${d ? ` <span class="fs-xs">(${d})</span>` : ''}</span>
-      <span class="mono">${fmtCHF(v)}</span></div>`;
+      <span>${fmtCHF(v)}</span></div>`;
   const price = parseFloat(pos.unit_price);
   const itemPrice = c.item_price;
   return `<div class="flex col gap-4">
@@ -819,18 +819,18 @@ function _liCalcHtml(c, params, pos, orderDiscPct = 0, opt = {}) {
     ${warns.map(w => `<div class="fs-xs c-amber">⚠ ${w}</div>`).join('')}
     ${per > 0 ? `<div class="flex items-b jc-between gap-8 mt-2" style="border-top:1px solid var(--line2);padding-top:6px">
       <span class="c-t3">${_t('Herstellkosten / Stk')}${qty > 1 ? ` (× ${fmtN(qty, 0)} = ${_t('{price} total', { price: fmtCHF(res.total) })})` : ''}</span>
-      <strong class="mono">${fmtCHF(per)}</strong></div>` : ''}
+      <strong>${fmtCHF(per)}</strong></div>` : ''}
     ${c.suggested_price != null ? `<div class="flex items-c jc-between gap-8">
       <span class="c-t3">${_t('Vorschlag / Stk')} <span class="fs-xs c-t4">(${_t('Aufschlag {pct} %', { pct: fmtN(I.markup_pct, 0) })}${(pos.discount_pct || orderDiscPct) ? ' · ' + _t('Rabatt eingerechnet') : ''})</span></span>
       <div class="flex items-c gap-8">
-        <strong class="mono c-blue">${fmtCHF(c.suggested_price)}</strong>
+        <strong class="c-blue">${fmtCHF(c.suggested_price)}</strong>
         ${Math.abs(price - c.suggested_price) >= 0.005 || !Number.isFinite(price) ? `<button class="btn btn-primary btn-sm" onclick="set('${priceId}','${c.suggested_price.toFixed(2)}');${recalc}">${_t('Übernehmen')}</button>` : `<span class="fs-sm c-green">✓</span>`}
       </div></div>` : ''}
     ${m ? `<div class="flex items-b jc-between gap-8">
       <span class="c-t3">${_t('Marge / Stk')}${qty > 1 ? ` (× ${fmtN(qty, 0)} = ${_t('{price} total', { price: fmtCHF(m.margin * qty) })})` : ''}</span>
-      <strong class="mono" style="color:${_marginColor(m)}">${fmtCHF(m.margin)}${m.pct != null ? ` (${m.pct.toFixed(0)} %)` : ''}</strong></div>` : ''}
+      <strong style="color:${_marginColor(m)}">${fmtCHF(m.margin)}${m.pct != null ? ` (${m.pct.toFixed(0)} %)` : ''}</strong></div>` : ''}
     ${pos.item_id && opt.itemRow !== false ? `<div class="flex items-c jc-between gap-8 mt-2" style="border-top:1px solid var(--line2);padding-top:6px">
-      <span class="c-t3">${_t('Artikelpreis')}: <span class="mono">${itemPrice != null ? fmtCHF(itemPrice) : '—'}</span></span>
+      <span class="c-t3">${_t('Artikelpreis')}: <span>${itemPrice != null ? fmtCHF(itemPrice) : '—'}</span></span>
       ${Number.isFinite(price) && price > 0 && (itemPrice == null || Math.abs(itemPrice - price) >= 0.005) ? `<label class="fs-sm flex items-c pointer gap-6">
         <input type="checkbox" id="li-save-item-price" class="check"> ${_t('Preis als Artikelpreis speichern')}</label>` : ''}
     </div>` : ''}
@@ -894,7 +894,7 @@ function openLineItemModal(orderId, itemId) {
     document.getElementById('li-unit').value = li.unit||'pcs';
     if (li.item_id && li.item_number) {
       set('li-linked-plm-id', li.item_id);
-      document.getElementById('li-plm-badge').innerHTML = _itemChip(li.item_type, 18) + ' <span class="mono">' + esc(li.item_number) + '</span>';
+      document.getElementById('li-plm-badge').innerHTML = _itemChip(li.item_type, 18) + ' <span class="code">' + esc(li.item_number) + '</span>';
       document.getElementById('li-plm-name').textContent = li.description;
       _liShowLinked(true);
     } else {

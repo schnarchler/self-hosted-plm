@@ -27,9 +27,9 @@ async function renderEcrList() {
   setLeftBody(`<div class="tbl-wrap"><table>
     <thead><tr><th>${_t('Nummer')}</th><th>${_t('Titel')}</th><th>${_t('Teile')}</th><th>Status</th><th>${_t('Angelegt')}</th></tr></thead>
     <tbody>${list.map(e => `<tr data-id="${e.id}" onclick="openEcrDetail(${e.id})">
-      <td class="fs-md mono c-blue">${esc(e.number)}</td>
+      <td class="fs-md code c-blue">${esc(e.number)}</td>
       <td class="fw-medium">${esc(e.title)}</td>
-      <td class="fs-md mono c-t3">${e.item_count}</td>
+      <td class="fs-md c-t3">${e.item_count}</td>
       <td>${ecrBadge(e.status)}</td>
       <td class="fs-md c-t3">${_ecrDate(e.created_at)}${e.created_by ? ' · ' + esc(e.created_by) : ''}</td>
     </tr>`).join('')}</tbody></table></div>`);
@@ -47,7 +47,7 @@ async function openEcrDetail(id) {
 
 // Ein Teil im Antrag: Stand vorher → Revision der Änderung, und was davon abhängt
 function _ecrItemHtml(x) {
-  const link = (onclick, txt) => `<span class="mono c-blue pointer" onclick="${onclick}">${esc(txt)}</span>`;
+  const link = (onclick, txt) => `<span class="c-blue pointer" onclick="${onclick}">${esc(txt)}</span>`;
   const revTag = r => r ? `<span class="status st-${esc(r.status)} fs-xs">rev${esc(r.rev)}</span>` : '—';
   const im = x.impact || {};
   const line = (label, list, render) => list?.length
@@ -100,7 +100,7 @@ function _ecrDetailHtml(e, mayDecide) {
     <div class="fs-md pre-wrap c-t2 lh-relaxed">${e.reason ? esc(e.reason) : '<span class="c-t3">—</span>'}</div>
     ${e.description ? `<div class="sep-label">${_t('Was wird geändert')}</div>
       <div class="fs-md pre-wrap c-t2 lh-relaxed">${esc(e.description)}</div>` : ''}
-    <div class="sep-label">${_t('Betroffene Teile')} <span class="mono c-t3 normal-case">${e.items.length}</span></div>
+    <div class="sep-label">${_t('Betroffene Teile')} <span class="c-t3 normal-case">${e.items.length}</span></div>
     ${e.items.map(_ecrItemHtml).join('')}`;
 }
 
@@ -145,7 +145,7 @@ function _renderEcrItems() {
   el.innerHTML = _ecrDraft.items.map((x, i) => `<div class="box">
       <div class="flex items-c gap-8">
         ${_itemChip(x.item_type, 14)}
-        <span class="fs-md mono c-blue">${esc(x.item_number)}</span>
+        <span class="fs-md code c-blue">${esc(x.item_number)}</span>
         <span class="ellipsis fs-md grow min-w-0">${esc(x.name)}</span>
         <button class="btn btn-icon btn-ghost btn-sm" title="${_t('Entfernen')}" onclick="_ecrDraft.items.splice(${i},1);_renderEcrItems()">✕</button>
       </div>
