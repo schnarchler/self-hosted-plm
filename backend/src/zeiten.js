@@ -181,6 +181,9 @@ const _timerKey = req => req.plmUser?.id ?? 0;
 function _timerOf(req) {
   const t = get('SELECT * FROM time_timers WHERE user_key=?', [_timerKey(req)]);
   if (!t) return null;
+  // Ohne Zuordnung gestartet: das Ziel wird erst beim Stoppen gewählt
+  if (!t.item_id && !t.project_id && !t.order_id)
+    return { id: t.id, kind: 'none', target_id: null, started_at: t.started_at, description: t.description || '', target: null, missing: false };
   const target = t.item_id
     ? get('SELECT id, item_number AS number, name, item_type, project_id FROM items WHERE id=?', [t.item_id])
     : t.project_id ? get('SELECT id, number, name FROM projects WHERE id=?', [t.project_id])
@@ -190,17 +193,34 @@ function _timerOf(req) {
     description: t.description || '', target: target || null, missing: !target };
 }
 router.get('/api/timer', (req, res) => res.json(_timerOf(req)));
+// Ziel aus dem Body prüfen: { item_id | project_id | order_id }; unassigned: true = ohne Ziel
+function _timerTarget(body, res) {
+  const item_id = +body.item_id || null;
+  const project_id = item_id ? null : +body.project_id || null;
+  const order_id = item_id || project_id ? null : +body.order_id || null;
+  if (!item_id && !project_id && !order_id) {
+    if (body.unassigned) return { item_id: null, project_id: null, order_id: null };
+    res.status(400).json({ error: 'Auftrag, Projekt oder Item fehlt' }); return null;
+  }
+  if (item_id && !get('SELECT 1 AS y FROM items WHERE id=?', [item_id])) { res.status(400).json({ error: 'Item nicht gefunden' }); return null; }
+  if (project_id && !get('SELECT 1 AS y FROM projects WHERE id=?', [project_id])) { res.status(400).json({ error: 'Projekt nicht gefunden' }); return null; }
+  if (order_id && !get('SELECT 1 AS y FROM orders WHERE id=?', [order_id])) { res.status(400).json({ error: 'Auftrag nicht gefunden' }); return null; }
+  return { item_id, project_id, order_id };
+}
 router.post('/api/timer', (req, res) => {
   if (_timerOf(req)) return res.status(409).json({ error: 'Es läuft schon eine Stoppuhr — erst stoppen', timer: _timerOf(req) });
-  const item_id = +req.body.item_id || null;
-  const project_id = item_id ? null : +req.body.project_id || null;
-  const order_id = item_id || project_id ? null : +req.body.order_id || null;
-  if (!item_id && !project_id && !order_id) return res.status(400).json({ error: 'Auftrag, Projekt oder Item fehlt' });
-  if (item_id && !get('SELECT 1 AS y FROM items WHERE id=?', [item_id])) return res.status(400).json({ error: 'Item nicht gefunden' });
-  if (project_id && !get('SELECT 1 AS y FROM projects WHERE id=?', [project_id])) return res.status(400).json({ error: 'Projekt nicht gefunden' });
-  if (order_id && !get('SELECT 1 AS y FROM orders WHERE id=?', [order_id])) return res.status(400).json({ error: 'Auftrag nicht gefunden' });
+  const t = _timerTarget(req.body, res);
+  if (!t) return;
   run('INSERT INTO time_timers (user_key, item_id, project_id, order_id, started_at, description) VALUES (?,?,?,?,?,?)',
-    [_timerKey(req), item_id, project_id, order_id, new Date().toISOString(), String(req.body.description || '').slice(0, 500)]);
+    [_timerKey(req), t.item_id, t.project_id, t.order_id, new Date().toISOString(), String(req.body.description || '').slice(0, 500)]);
+  res.json(_timerOf(req));
+});
+// Laufende Uhr nachträglich zuordnen (z. B. sobald das Teil angelegt ist) — sie läuft weiter
+router.put('/api/timer', (req, res) => {
+  if (!_timerOf(req)) return res.status(404).json({ error: 'Keine Stoppuhr läuft' });
+  const t = _timerTarget({ ...req.body, unassigned: false }, res);
+  if (!t) return;
+  run('UPDATE time_timers SET item_id=?, project_id=?, order_id=? WHERE user_key=?', [t.item_id, t.project_id, t.order_id, _timerKey(req)]);
   res.json(_timerOf(req));
 });
 router.delete('/api/timer', (req, res) => {

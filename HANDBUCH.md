@@ -670,13 +670,21 @@ Projekts (6.1) und eines Auftrags (11).
   **Verwerfen** löscht die Zeit. Die Uhr gehört zur Person und liegt in der Datenbank: Sie läuft
   nach dem Neuladen und an einem anderen PC weiter. Es läuft immer nur eine Uhr pro Person; lief
   sie über 20 Stunden, schlägt PLM keine Uhrzeiten vor (wohl vergessen) — Dauer eintragen.
+- **Stoppuhr ohne Zuordnung:** Entsteht die Nummer erst beim Konstruieren, in der Schnellerfassung
+  **⏳ Später zuordnen** wählen → **▶ Stoppuhr starten**. Oben steht dann **⏱ … ohne Zuordnung**.
+  Beim Stoppen wählst du unter **Zuordnen** das Teil, Projekt oder den Auftrag — das gerade geöffnete
+  und die zuletzt geöffneten stehen zur Auswahl, **Anderes suchen** findet den Rest. Schon vorher
+  zuordnen: im Tab **Zeiten** des neuen Teils **▶ Stoppuhr** — PLM fragt, ob die laufende Uhr dorthin
+  gehört; sie läuft weiter. Wird während der Uhr ohne Zuordnung ein Teil eingecheckt, kommt statt
+  **Arbeitszeit erfassen?** gleich **Stoppuhr stoppen** mit diesem Teil vorgewählt. Ist das Ziel
+  einer Uhr inzwischen gelöscht, lässt sie sich beim Stoppen ebenso neu zuordnen.
 - **Nach dem Einchecken** (siehe 9) fragt PLM **Arbeitszeit erfassen?** für das eingecheckte Teil.
   Oben steht, **von wann bis wann** das Teil ausgecheckt war, die Zeitspanne und — wenn Dateien
   geändert wurden — wann **zuletzt gespeichert** wurde. So lässt sich die Zeit abschätzen, auch
   ohne auf die Uhr geschaut zu haben. Heute ausgecheckt: vorgeschlagen ist Auschecken bis jetzt;
   früher ausgecheckt: Dauer eintragen.
   **Überspringen** lässt es sein, **Nicht mehr fragen** schaltet die Frage in diesem Browser ab —
-  wieder einschalten in der Schnellerfassung **⏱**. Läuft die Stoppuhr für dieses Teil, kommt
+  wieder einschalten unter **Einstellungen → Zeiterfassung**. Läuft die Stoppuhr für dieses Teil, kommt
   stattdessen **Stoppuhr stoppen**. Bei **⬆ Alle einchecken** und wenn der Ordner noch geöffnet
   ist, fragt PLM nicht.
 - **Erinnerung an vergessene Tage:** Beim Öffnen und nach dem Wechseln der Person zeigt PLM
@@ -686,8 +694,8 @@ Projekts (6.1) und eines Auftrags (11).
   als Vorschlag (Dokumente zählen für ihr Projekt); danach erscheinen die übrigen Tage.
   **Ignorieren** erinnert in diesem Browser nicht mehr an den Tag, **Später** beim nächsten Öffnen
   wieder. Ein Tag gilt als erledigt, sobald irgendeine Zeit der Person an dem Tag erfasst ist.
-  **Nicht mehr erinnern** schaltet es in diesem Browser ab — wieder einschalten in der
-  Schnellerfassung **⏱**. Aufträge und andere ERP-Änderungen zählen nicht.
+  **Nicht mehr erinnern** schaltet es in diesem Browser ab — wieder einschalten unter
+  **Einstellungen → Zeiterfassung**. Aufträge und andere ERP-Änderungen zählen nicht.
 
 **Person:** Jeder Eintrag gehört zu einer Person. Vorgewählt ist, wer gerade dran ist; im Feld
 **Person** lässt sie sich ändern. Die Person steht mit ihrer Funktion unter der Beschreibung.
@@ -898,7 +906,7 @@ bearbeiten kann. Check-in holt die Änderungen zurück ins PLM.
 
 ### Ablauf
 
-**Auschecken:** Item → **⬇ Auschecken** → Dateitypen wählen → **⬇ Auschecken**. Die Dateien landen in `<checkout-pfad>/<item-nummer>/` (ohne Zeitstempel, Pfad bleibt bei jedem Checkout identisch). **📂 Ordner öffnen** öffnet ihn im Dateimanager.
+**Auschecken:** Item → **⬇ Auschecken** → Dateitypen wählen → **⬇ Auschecken**. Die Dateien landen in `<checkout-pfad>/<item-nummer>/` (ohne Zeitstempel, Pfad bleibt bei jedem Checkout identisch). **📂 Ordner öffnen** (oder einfach **Enter**) öffnet ihn im Dateimanager und schliesst das Fenster, **Esc** schliesst es nur.
 
 Die Dateinamen sind fest: `<item-nummer>_<name>.<endung>`, z. B. `0028-prt-004_Bolzen.par` — ohne
 Revision. Eine Baugruppe findet ihre Teile im CAD so auch nach einer neuen Revision unter
@@ -944,6 +952,9 @@ Bei der Rückfrage: **Als neue Revision hochladen**, **Änderungen verwerfen** (
 **Neue Dateien:** PLM erkennt sie automatisch beim Öffnen der Checkout-Übersicht (**⬆ Checkouts**):
 - Im Unterordner eines Items → **⬇ Zum Item hinzufügen**
 - Im Hauptordner → **+ Als neues Item anlegen (mit Datei)** oder **+ An Item anhängen**
+- Nicht gebraucht (Zwischenstand, Export, Sicherungsdatei des CAD …) → **🗑 Löschen**: löscht die
+  Datei nach einer Rückfrage aus dem Checkout-Verzeichnis. Die ausgecheckten Dateien eines Items
+  bleiben dabei immer stehen. Nur auf dem PC, auf dem PLM läuft.
 
 Beim Anlegen eines neuen Items wählt **Nach dem Anlegen im PLM öffnen**, ob das neue Item gleich
 geöffnet wird oder ob man in der Checkout-Übersicht bleibt. PLM merkt sich die letzte Wahl.
@@ -1647,11 +1658,12 @@ diese Seite speichert. Listen wie Drucker, Personen oder Sicherungen ändern sic
 nächsten Öffnen erscheint die zuletzt gewählte Seite.
 
 > Arbeiten mehrere Personen mit PLM, sehen **User** und **Superuser** hier nur ihre persönlichen
-> Einstellungen: Darstellung, Person wechseln, eigene PIN und Version. Alle übrigen Seiten verwaltet ein Admin.
+> Einstellungen: Darstellung, Zeiterfassung, Person wechseln, eigene PIN und Version. Alle übrigen Seiten verwaltet ein Admin.
 
 | Gruppe | Seite | Inhalt |
 |---|---|---|
 | Allgemein | **Darstellung** | Sprache, Schriftgrösse, Farbdesign |
+| | **Zeiterfassung** | ob PLM nach dem Einchecken nach der Zeit fragt und an Tage ohne Zeit erinnert (pro Browser) |
 | | **Benutzer** | wer mit PLM arbeitet, Rollen, PIN, Funktion, Stundensatz, Zeiten pro Person |
 | | **Version** | laufende Version, nach Updates suchen, Änderungen |
 | Daten | **Datenbestand** | wie viel in PLM steckt: Projekte, Items, Aufträge, Dateien, Grösse der Datenbank, letzte Sicherung (siehe 5) |
@@ -1671,6 +1683,11 @@ nächsten Öffnen erscheint die zuletzt gewählte Seite.
 ### Darstellung
 Sprache der Oberfläche, Schriftgrösse (Klein bis Sehr gross) und Farbdesign (**Standard** oder
 **Helleres Design**). Wird auf dem Server gespeichert und gilt für alle.
+
+### Zeiterfassung
+**Nach dem Einchecken nach der Arbeitszeit fragen** und **An Tage ohne erfasste Zeit erinnern**
+(siehe 6.14). Beide gelten in diesem Browser und wirken sofort; **Nicht mehr fragen** bzw.
+**Nicht mehr erinnern** in den Dialogen schaltet dasselbe Häkchen ab.
 
 ### Benutzer
 Wer was gemacht hat — für die Nachvollziehbarkeit, nicht als Schutz. Ohne Passwort.

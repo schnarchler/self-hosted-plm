@@ -25,7 +25,7 @@ const { log } = require('./historie');
 const { _contentInPlm, startEco } = require('./revisionen');
 const { assignShortCode } = require('./kurzcode');
 const { _thisPc, _isThisPc, _isDir } = require('./sperre');
-const { launchProgram } = require('./programme');
+const { openFolder } = require('./programme');
 const { apply3mfPrintSettings } = require('./datensaetze');
 const { thumbPath, meshPath } = require('./vorschau');
 
@@ -515,6 +515,29 @@ router.post('/api/checkout/cleanup', (req, res) => {
   res.json({ deleted, folders, failed, slicer, production });
 });
 
+// Neu erkannte Dateien löschen, die nicht gebraucht werden (Zwischenstände, Exporte
+// aus dem CAD …): auf oberster Ebene oder neu im Ordner eines Items. Ausgecheckte
+// Dateien (in .checkout.json) bleiben in jedem Fall — die gehören zum Check-in.
+router.post('/api/checkout/discard', (req, res) => {
+  if (!_isLocalRequest(req)) return res.status(403).json({ error: 'Dateien im Checkout-Verzeichnis lassen sich nur auf dem PC löschen, auf dem das PLM läuft.' });
+  // Ohne Ordner: oberste Ebene des Checkout-Verzeichnisses
+  const folder = req.body?.folder ? checkoutFolderFrom(req.body.folder, { allowRoot: true }) : checkoutFolderFrom(getCheckoutDir(), { allowRoot: true });
+  if (!folder) return res.status(400).json({ error: 'Kein Ordner im Checkout-Verzeichnis' });
+  const meta = folder === getCheckoutDir() ? null : _readMeta(folder);
+  const tracked = new Set((meta?.files || []).map(f => f.name));
+  const deleted = [], failed = [], kept = [];
+  for (const name of Array.isArray(req.body?.files) ? req.body.files : []) {
+    const p = checkoutFileIn(folder, name);
+    if (!p) continue;
+    if (tracked.has(name)) { kept.push(name); continue; }
+    try { fs.unlinkSync(p); deleted.push(name); } catch { failed.push(name); }
+  }
+  if (meta?.item_id && deleted.length && get('SELECT id FROM items WHERE id=?', [meta.item_id])) {
+    log('item', meta.item_id, 'Checkout-Dateien gelöscht', deleted.join(', '));
+  }
+  res.json({ deleted, failed, kept });
+});
+
 router.get('/api/checkout/list', (req, res) => {
   const checkoutDir = getCheckoutDir();
   if (!fs.existsSync(checkoutDir)) return res.json([]);
@@ -804,8 +827,7 @@ router.post('/api/checkout/open', (req, res) => {
   if (!_isLocalRequest(req)) return res.status(403).json({ error: 'Ordner lassen sich nur auf dem PC öffnen, auf dem das PLM läuft.' });
   const folder = checkoutFolderFrom(req.body.folder, { allowRoot: true });
   if (!folder) return res.status(400).json({ error: 'Kein Ordner im Checkout-Verzeichnis' });
-  const opener = process.platform === 'win32' ? 'explorer' : process.platform === 'darwin' ? 'open' : 'xdg-open';
-  launchProgram({ cmd: opener, args: [] }, folder).catch(e => console.error('Ordner öffnen:', e.message));
+  openFolder(folder).catch(e => console.error('Ordner öffnen:', e.message));
   res.json({ success: true });
 });
 

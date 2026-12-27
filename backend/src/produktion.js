@@ -627,9 +627,7 @@ router.post('/api/deliveries/:id/print-files', async (req, res) => {
 
   let opened = false;
   if (req.body?.open && files.length && require('./zugriff')._isLocalRequest(req)) {
-    const { launchProgram } = require('./programme');
-    const opener = process.platform === 'win32' ? 'explorer' : process.platform === 'darwin' ? 'open' : 'xdg-open';
-    launchProgram({ cmd: opener, args: [] }, dir).catch(e => console.error('Ordner öffnen:', e.message));
+    require('./programme').openFolder(dir).catch(e => console.error('Ordner öffnen:', e.message));
     opened = true;
   }
   res.json({ dir, files, missing, opened });

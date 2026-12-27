@@ -604,6 +604,50 @@ test('Arbeitszeit direkt am Projekt: Liste, Übersicht samt Teilen, Auswertung, 
   assert.ok(gone.items.some(i => i.project_level && i.hours === 2));
 });
 
+test('Checkout: neu erkannte Dateien lassen sich löschen, ausgecheckte nicht', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Verwerfen' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Lasche', item_type: 'prt' });
+  await uploadText(await firstRev(teil.id), 'lasche.stl', 'solid l\nendsolid l\n');
+  const co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  const ausgecheckt = fs.readdirSync(co.folder).find(n => n.endsWith('.stl'));
+  fs.writeFileSync(path.join(co.folder, 'zwischenstand.stl'), 'solid z\nendsolid z\n');
+  const root = path.dirname(co.folder);
+  fs.writeFileSync(path.join(root, 'export-unnoetig.step'), 'ISO-10303-21;');
+  const scan = await api('/api/checkout/scan');
+  assert.ok(scan.item_files.some(g => g.item_id === teil.id && g.new_files.some(f => f.name === 'zwischenstand.stl')));
+  assert.ok(scan.root_files.some(f => f.name === 'export-unnoetig.step'));
+
+  // Im Ordner des Items: nur die neue Datei geht, die ausgecheckte bleibt
+  const r = await api('/api/checkout/discard', 'POST', { folder: co.folder, files: ['zwischenstand.stl', ausgecheckt, '../plm.db'] });
+  assert.deepStrictEqual([r.deleted, r.kept], [['zwischenstand.stl'], [ausgecheckt]]);
+  assert.ok(fs.existsSync(path.join(co.folder, ausgecheckt)));
+  // Oberste Ebene: ohne Ordner
+  assert.deepStrictEqual((await api('/api/checkout/discard', 'POST', { files: ['export-unnoetig.step'] })).deleted, ['export-unnoetig.step']);
+  assert.ok(!fs.existsSync(path.join(root, 'export-unnoetig.step')));
+  // Ausserhalb des Checkout-Verzeichnisses: abgelehnt
+  assert.strictEqual((await apiFails('/api/checkout/discard', 'POST', { folder: os.tmpdir(), files: ['x'] })).status, 400);
+  const neu = await api('/api/checkout/scan');
+  assert.ok(!neu.item_files.some(g => g.item_id === teil.id) && !neu.root_files.some(f => f.name === 'export-unnoetig.step'));
+  await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+});
+
+test('Stoppuhr ohne Zuordnung: läuft ohne Ziel, wird unterwegs oder beim Stoppen zugeordnet', async () => {
+  await api('/api/timer', 'DELETE');
+  assert.strictEqual((await apiFails('/api/timer', 'PUT', { item_id: 1 })).status, 404, 'keine Uhr läuft');
+  const t = await api('/api/timer', 'POST', { unassigned: true, description: 'Neues Teil skizzieren' });
+  assert.deepStrictEqual([t.kind, t.target_id, t.target, t.missing, t.description], ['none', null, null, false, 'Neues Teil skizzieren']);
+  assert.strictEqual((await api('/api/timer')).kind, 'none', 'auch nach dem Neuladen');
+  // Teil entsteht erst jetzt — die laufende Uhr wird ihm zugeordnet und läuft weiter
+  const proj = await api('/api/projects', 'POST', { name: 'Später zugeordnet' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Neu', item_type: 'prt' });
+  assert.strictEqual((await apiFails('/api/timer', 'PUT', {})).status, 400, 'ohne Ziel nicht zuordnen');
+  assert.strictEqual((await apiFails('/api/timer', 'PUT', { item_id: 999999 })).status, 400);
+  const u = await api('/api/timer', 'PUT', { item_id: teil.id });
+  assert.deepStrictEqual([u.kind, u.target_id, u.target.number, u.started_at, u.description],
+    ['item', teil.id, teil.item_number, t.started_at, 'Neues Teil skizzieren']);
+  await api('/api/timer', 'DELETE');
+});
+
 test('Zeit leichter erfassen: Check-in kennt die Checkout-Zeit, Stoppuhr läuft auf dem Server', async () => {
   const proj = await api('/api/projects', 'POST', { name: 'Stoppuhr' });
   const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Hebel', item_type: 'prt' });

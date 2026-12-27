@@ -622,9 +622,11 @@ function _showCheckoutResult(r) {
       <button class="btn btn-red btn-sm" onclick="_coIn(0,this)">${_t('⬆ Einchecken')}</button>
       <div class="grow"></div>
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Schliessen')}</button>
-      <button class="btn btn-teal" onclick="_coOpen(0)">${_t('📂 Ordner öffnen')}</button>
+      <button class="btn btn-teal" id="co-open-btn" onclick="_coOpen(0);_hideDynModal()">${_t('📂 Ordner öffnen')}</button>
     </div>
   </div>`);
+  // Enter öffnet den Ordner, Esc schliesst (wie jedes Fenster)
+  document.getElementById('co-open-btn')?.focus();
 }
 
 // Einchecken: übernommen wird nur, was geändert wurde. Betrifft eine Änderung
@@ -906,8 +908,12 @@ async function showCheckoutList() {
                 In <span class="code c-t2">${esc(g.item_number)}</span> – ${esc(g.item_name)}
               </div>
               <div class="fs-md c-t3 mb-6">${g.new_files.map(f=>`${esc(f.name)} <span class="c-t4">[${f.ds_type}]</span>`).join(' · ')}</div>
-              <button class="btn btn-sm c-amber" style="background:var(--amber-soft);border:1px solid var(--amber-line)"
-                onclick="importCheckoutFiles(_scanResult.item_files[${gi}])">${_t('⬇ Zum Item hinzufügen')}</button>
+              <div class="flex wrap gap-6">
+                <button class="btn btn-sm c-amber" style="background:var(--amber-soft);border:1px solid var(--amber-line)"
+                  onclick="importCheckoutFiles(_scanResult.item_files[${gi}])">${_t('⬇ Zum Item hinzufügen')}</button>
+                <button class="btn btn-sm btn-ghost" title="${_t('Nicht benötigt: die Dateien aus dem Checkout-Ordner löschen')}"
+                  onclick="discardCheckoutFiles(_scanResult.item_files[${gi}].folder, _scanResult.item_files[${gi}].new_files.map(f => f.name))">${_t('🗑 Löschen')}</button>
+              </div>
             </div>`).join('')}
           ${_scanResult.root_files.map((f, fi) => `
             <div class="r-sm" style="background:var(--amber-soft);border:1px solid var(--amber-line);padding:10px 12px">
@@ -920,6 +926,8 @@ async function showCheckoutList() {
                   onclick="importNewItem(_scanResult.root_files[${fi}])">${_t('+ Als neues Item anlegen (mit Datei)')}</button>
                 <button class="btn btn-sm btn-ghost"
                   onclick="attachCheckoutFileToItem(_scanResult.root_files[${fi}])">${_t('+ An Item anhängen')}</button>
+                <button class="btn btn-sm btn-ghost" title="${_t('Nicht benötigt: die Datei aus dem Checkout-Verzeichnis löschen')}"
+                  onclick="discardCheckoutFiles(null, [_scanResult.root_files[${fi}].name])">${_t('🗑 Löschen')}</button>
               </div>
             </div>`).join('')}
         </div>
@@ -974,6 +982,20 @@ async function showCheckoutList() {
       ${list.length ? `<button class="btn btn-red" onclick="doCheckinAll()">${_t('⬆ Alle einchecken ({n})', { n: list.length })}</button>` : ''}
     </div>
   </div>`);
+}
+
+// Neu erkannte Dateien, die nicht gebraucht werden, löschen — mit Rückfrage.
+// folder null = oberste Ebene des Checkout-Verzeichnisses
+async function discardCheckoutFiles(folder, names) {
+  if (!names.length) return;
+  if (!confirm(_t(names.length === 1 ? 'Datei löschen?' : '{n} Dateien löschen?', { n: names.length }) + '\n\n' + names.join('\n') + '\n\n'
+    + _t('Sie sind nicht in PLM. Das lässt sich nicht rückgängig machen.'))) return;
+  let r;
+  try { r = await api('/api/checkout/discard', 'POST', { folder, files: names }); }
+  catch (e) { toast(_t('Löschen fehlgeschlagen:') + ' ' + (e.message || ''), 'err'); return; }
+  if (r.failed?.length) toast(_t('Nicht gelöscht (noch geöffnet?): {list}', { list: r.failed.join(', ') }), 'err');
+  else toast(_t(r.deleted.length === 1 ? '1 Datei gelöscht' : '{n} Dateien gelöscht', { n: r.deleted.length }), 'ok');
+  showCheckoutList();
 }
 
 async function importCheckoutFiles(g) {

@@ -4,10 +4,10 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const router = express.Router();
 
-module.exports = { router, launchProgram, migrateCadPath };
+module.exports = { router, launchProgram, openFolder, migrateCadPath };
 
 const konfig = require('./konfig');
 const { loadConfig, saveConfig } = require('./konfig');
@@ -135,6 +135,75 @@ function launchProgram(found, file = null) {
     child.once('error', reject);
     child.once('spawn', () => { child.unref(); resolve(); });
   });
+}
+
+// Ordner im Dateimanager öffnen — und zwar sichtbar im Vordergrund. Ein vom
+// Server (Hintergrundprozess) gestartetes Fenster lassen Windows und Linux sonst
+// hinter dem Browser aufgehen.
+// Windows: PowerShell öffnet den Ordner über die Shell, sucht sein Fenster (ein
+// schon offenes Fenster mit demselben Ordner wird nur nach vorne geholt) und
+// holt es nach vorne. Der kurze Alt-Tastendruck hebt die Sperre auf, mit der
+// Windows Hintergrundprozessen das Nach-vorne-Holen verbietet.
+const _WIN_OPEN_FOLDER = `
+$p = $env:PLM_OPEN_FOLDER.TrimEnd('\\')
+$sh = New-Object -ComObject Shell.Application
+function Find-Win { $sh.Windows() | Where-Object { try { $_.Document.Folder.Self.Path.TrimEnd('\\') -eq $p } catch { $false } } | Select-Object -First 1 }
+$w = Find-Win
+if (-not $w) { $sh.Open($p) }
+Add-Type -Namespace PLM -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+'@
+for ($i = 0; $i -lt 40 -and -not $w; $i++) { Start-Sleep -Milliseconds 100; $w = Find-Win }
+if ($w) {
+  $h = [IntPtr]$w.HWND
+  if ([PLM.Win]::IsIconic($h)) { [PLM.Win]::ShowWindow($h, 9) | Out-Null }
+  [PLM.Win]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
+  [PLM.Win]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+  [PLM.Win]::SetForegroundWindow($h) | Out-Null
+}`;
+
+function _spawnQuiet(cmd, args, env) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true, env });
+    child.once('error', reject);
+    child.once('spawn', () => { child.unref(); resolve(); });
+  });
+}
+
+async function openFolder(folder) {
+  if (process.platform === 'win32') {
+    const env = { ...process.env, PLM_OPEN_FOLDER: folder };
+    const script = Buffer.from(_WIN_OPEN_FOLDER, 'utf16le').toString('base64');
+    try { return await _spawnQuiet('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', script], env); }
+    catch { return launchProgram({ cmd: 'explorer', args: [] }, folder); }   // ohne PowerShell wie früher
+  }
+  if (process.platform === 'darwin') return launchProgram({ cmd: 'open', args: [] }, folder);   // macOS holt den Finder selbst nach vorne
+  await launchProgram({ cmd: 'xdg-open', args: [] }, folder);
+  // Linux mit X11: das Fenster des Dateimanagers nach vorne holen, sobald es da ist.
+  // Unter Wayland erlaubt das der Desktop fremden Programmen nicht; ohne wmctrl bleibt es beim Öffnen.
+  const env = { ...process.env };
+  if (!env.DISPLAY && !env.WAYLAND_DISPLAY) env.DISPLAY = ':0';
+  if (!env.DISPLAY || env.WAYLAND_DISPLAY || env.XDG_SESSION_TYPE === 'wayland') return;
+  const name = path.basename(folder);
+  let done = false;
+  for (const ms of [400, 900, 1800]) setTimeout(() => {
+    if (done) return;
+    execFile('wmctrl', ['-l'], { env, timeout: 2000 }, (err, out) => {
+      if (err || done) return;
+      const id = _fileManagerWindow(String(out), name);
+      if (id) { done = true; _spawnQuiet('wmctrl', ['-i', '-a', id], env).catch(() => {}); }
+    });
+  }, ms);
+}
+// Fenster aus `wmctrl -l`, dessen Titel der Ordner ist („name“, „name — Dolphin“,
+// „name - Thunar“) — nicht etwa das CAD mit „name_rev1.step“ im Titel. Das jüngste zuerst.
+function _fileManagerWindow(list, name) {
+  const rows = list.split('\n').map(l => l.match(/^(0x[0-9a-f]+)\s+\S+\s+\S+\s+(.*)$/i)).filter(Boolean);
+  const hit = rows.reverse().find(([, , title]) => title === name || title.startsWith(name + ' — ') || title.startsWith(name + ' - '));
+  return hit ? hit[1] : null;
 }
 
 router.get('/api/slicers', (req, res) => {

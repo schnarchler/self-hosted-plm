@@ -7,7 +7,7 @@
 // Funktionen lesen ihre Felder per ID, auch die von anderen Seiten.
 const ST_PAGE_KEY = 'plm.settingsPage';
 const ST_NAV = () => [
-  [_t('Allgemein'), [['darstellung', _t('Darstellung')], ['benutzer', _t('Benutzer')], ['version', _t('Version')]]],
+  [_t('Allgemein'), [['darstellung', _t('Darstellung')], ['zeiterfassung', _t('Zeiterfassung')], ['benutzer', _t('Benutzer')], ['version', _t('Version')]]],
   [_t('Daten'), [['datenbestand', _t('Datenbestand')], ['sicherung', _t('Sicherung & Export')], ['speicherort', _t('Speicherort')]]],
   [_t('Firma & Belege'), [['firma', _t('Firma')], ['belege', _t('Belege & Preise')], ['bon', _t('Bon & Etiketten')], ['nummern', _t('Nummerierung')]]],
   ['PLM', [['klass', _t('Klassifizierungen')], ['freigabe', _t('Freigabe')], ['pruef', _t('Prüfprotokoll')]]],
@@ -62,6 +62,13 @@ function _appearanceHtml(s) {
     + _stRow(_t('Farbdesign'), pick('theme-preset-btn', [['',_t('Standard')],['angepasst',_t('Helleres Design')],['hell',_t('Helles Design')]], s.theme || '', 'setTheme', 'data-theme'));
 }
 
+// Fragen zur Zeiterfassung — gespeichert in diesem Browser, wirken sofort
+function _timePromptsHtml() {
+  return `<label class="st-check"><input type="checkbox" ${_checkinAsk() ? 'checked' : ''} onchange="_setCheckinAsk(this.checked)">${_t('Nach dem Einchecken nach der Arbeitszeit fragen')}</label>
+    <label class="st-check"><input type="checkbox" ${_remindOn() ? 'checked' : ''} onchange="_setRemindOn(this.checked)">${_t('An Tage ohne erfasste Zeit erinnern')}</label>`;
+}
+const _timePromptsCard = () => _stCard(_t('Nachfragen'), _t('Gilt in diesem Browser und wirkt sofort.'), _timePromptsHtml());
+
 // User und Superuser im Team: nur, was sie selbst ändern können. Firma,
 // Kalkulation, Drucker, PLM-Vorgaben, Daten und Sicherungen verwaltet ein Admin.
 function _renderPersonalSettings() {
@@ -72,6 +79,7 @@ function _renderPersonalSettings() {
       <div class="st-notice">${_t('Gewählt ist {name} ({role}).', { name: esc(u?.name || _t('niemand')), role: esc(ROLE_LABEL[u?.role] || '—') })}
         ${_t('Firmen-, Druck-, PLM- und Dateneinstellungen verwaltet ein Admin.')}</div>
       ${_stCard(_t('Darstellung'), '', _appearanceHtml(state.settings))}
+      ${_stCard(_t('Zeiterfassung'), _t('Gilt in diesem Browser und wirkt sofort.'), _timePromptsHtml())}
       ${_stCard(_t('Person'), _t('Arbeitet jemand anderes an diesem Gerät, hier oder oben über den Namen wechseln.'),
         `<button class="btn btn-ghost btn-sm" onclick="askWhoIsThere('switch')">${_t('Person wechseln')}</button>`)}
       ${_stCard(_t('PIN'), u?.has_pin
@@ -115,6 +123,8 @@ async function renderSettings(page) {
     // ── Allgemein
     _stPage('darstellung', _t('Darstellung'), _t('Gilt für alle, die mit diesem PLM arbeiten.'),
       _stCard('', '', _appearanceHtml(s))),
+
+    _stPage('zeiterfassung', _t('Zeiterfassung'), _t('Wann PLM nach der Arbeitszeit fragt.'), _timePromptsCard()),
 
     _stPage('benutzer', _t('Benutzer'), _t('Wer mit PLM arbeitet und was die Person darf.'),
       _stCard('', '', `<div id="st-users-box" class="st-muted">${_t('Lädt…')}</div>`)),
