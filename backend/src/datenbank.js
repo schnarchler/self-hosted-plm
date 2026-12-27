@@ -16,7 +16,7 @@ module.exports = {
 };
 
 const konfig = require('./konfig');
-const { autoBackupDb } = require('./sicherungen');
+const { autoBackupDb, recoverFilesFromTrash, _filesInBackups } = require('./sicherungen');
 const { applySchema } = require('./schema');
 const { _replaceFile, purgeTrash } = require('./dateien');
 const { migrateCheckoutDir } = require('./checkout');
@@ -195,7 +195,7 @@ async function initDb(olderOk = false) {
   SQL = SQL || await initSqlJs();
   try { autoBackupDb(); }
   catch (err) { console.error('DB-Backup fehlgeschlagen:', err.message); }
-  try { purgeTrash(); }
+  try { purgeTrash(_filesInBackups); }
   catch (err) { console.error('Papierkorb aufräumen fehlgeschlagen:', err.message); }
   let next, st = null, fileBuffer = null;
   if (fs.existsSync(konfig.DB_PATH)) {
@@ -244,6 +244,12 @@ function _recordStand() {
 function afterDbLoaded() {
   migrateCadPath();
   migrateCheckoutDir();
+  // Absturz zwischen „Datei in den Papierkorb“ und dem Speichern der Datenbank
+  // (bis 5 s): plm.db verweist dann noch auf die alte Datei — zurückholen
+  try {
+    const r = recoverFilesFromTrash();
+    if (r.restored_from_trash) console.log(`  Papierkorb: ${r.restored_from_trash} Datei(en) zurückgeholt, auf die die Datenbank noch verweist`);
+  } catch (err) { console.error('Dateien aus dem Papierkorb holen fehlgeschlagen:', err.message); }
 }
 
 function getSetting(key, def='') { return get('SELECT value FROM settings WHERE key=?', [key])?.value ?? def; }

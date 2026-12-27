@@ -110,7 +110,7 @@ ihn sich — die Adresse steht dann in der Adresszeile des Browsers auf dem PLM-
 > Einige Dinge gehen nur am PLM-PC selbst: Checkout-Verzeichnis ändern, Update installieren,
 > CAD-Programm und Slicer starten. Die Dateien eines Checkouts liegen ebenfalls dort.
 
-**Server beenden:** Oben rechts **■ Beenden**, dann mit **Enter** bestätigen. Bei aktiven Checkouts wird gefragt ob zuerst eingecheckt werden soll (Enter wählt dann **Einchecken & Beenden**). Danach ist PLM für alle im Netz geschlossen.
+**Server beenden:** Oben rechts **■ Beenden**, dann mit **Enter** bestätigen. Bei aktiven Checkouts wird gefragt ob zuerst eingecheckt werden soll (Enter wählt dann **Einchecken & Beenden**). Ist die letzte Kopie auf die externe Festplatte länger her, erinnert der Dialog daran (siehe 21). Danach ist PLM für alle im Netz geschlossen.
 
 ### Daten auf einem Netzlaufwerk (mehrere PCs)
 
@@ -678,6 +678,12 @@ Projekts (6.1) und eines Auftrags (11).
   gehört; sie läuft weiter. Wird während der Uhr ohne Zuordnung ein Teil eingecheckt, kommt statt
   **Arbeitszeit erfassen?** gleich **Stoppuhr stoppen** mit diesem Teil vorgewählt. Ist das Ziel
   einer Uhr inzwischen gelöscht, lässt sie sich beim Stoppen ebenso neu zuordnen.
+- **Beim Auschecken** startet die Stoppuhr für das ausgecheckte Teil, wenn noch keine läuft — das
+  Fenster nach dem Auschecken nennt die Startzeit. Beim Einchecken kommt dann **Stoppuhr stoppen**:
+  **Speichern** legt den Eintrag an, **Verwerfen** löscht die Zeit ohne Rückfrage und ohne Spur
+  (kein Eintrag, nichts in der Historie). Wurde nichts geändert, steht das im Dialog, und **Enter**
+  verwirft. Beim Auschecken eines freigegebenen Stands (nur ansehen) startet keine Uhr; läuft schon
+  eine für etwas anderes, bleibt sie. Abschalten unter **Einstellungen → Zeiterfassung**.
 - **Nach dem Einchecken** (siehe 9) fragt PLM **Arbeitszeit erfassen?** für das eingecheckte Teil.
   Oben steht, **von wann bis wann** das Teil ausgecheckt war, die Zeitspanne und — wenn Dateien
   geändert wurden — wann **zuletzt gespeichert** wurde. So lässt sich die Zeit abschätzen, auch
@@ -685,7 +691,7 @@ Projekts (6.1) und eines Auftrags (11).
   früher ausgecheckt: Dauer eintragen.
   **Überspringen** lässt es sein, **Nicht mehr fragen** schaltet die Frage in diesem Browser ab —
   wieder einschalten unter **Einstellungen → Zeiterfassung**. Läuft die Stoppuhr für dieses Teil, kommt
-  stattdessen **Stoppuhr stoppen**. Bei **⬆ Alle einchecken** und wenn der Ordner noch geöffnet
+  stattdessen **Stoppuhr stoppen** — auch wenn die Frage abgeschaltet ist. Bei **⬆ Alle einchecken** und wenn der Ordner noch geöffnet
   ist, fragt PLM nicht.
 - **Erinnerung an vergessene Tage:** Beim Öffnen und nach dem Wechseln der Person zeigt PLM
   **Zeit nachtragen?**, wenn du in den letzten 7 Tagen (ohne heute) an einem Tag Teile, Revisionen
@@ -936,6 +942,8 @@ richtig ein: die Dateien der Teile landen in deren Revision.
 
 **Einchecken:** **⬆ Einchecken** am Item oder in der Übersicht **⬆ Checkouts** (dort auch **⬆ Alle einchecken**) → übernommen werden nur **geänderte** Dateien, danach wird der Ordner gelöscht (Eintrag in der Historie). Unveränderte Dateien (gleiches Änderungsdatum oder gleicher Inhalt) bleiben in PLM unangetastet — so kann nichts versehentlich überschrieben werden. Eine geänderte Datei ersetzt genau die Datei, aus der sie ausgecheckt wurde, und behält deren Namen und Platz — auch wenn ein Item mehrere Dateien gleicher Endung hat (`…_rev1.par`, `…_rev1_2.par`); beim nächsten Auschecken heisst jede wieder gleich. Eine neue Datei im Ordner kommt mit eigenem Namen dazu und ersetzt nichts. Danach fragt PLM, ob du die Arbeitszeit erfassen willst (siehe 6.14).
 
+**Nichts geht verloren:** Bevor PLM den Ordner löscht, legt es alles, was nicht in PLM ist, in den **Papierkorb** (siehe 21) — Dateien in Unterordnern, versteckte Dateien, verworfene Änderungen und Dateien eines Items, das inzwischen gelöscht wurde. Ihr Name beginnt dort mit Datum und Uhrzeit, z. B. `2026-12-27_1430_0028-prt-001_Halter.par`; die Meldung nach dem Einchecken nennt die Anzahl. Lässt sich eine Datei nicht in den Papierkorb legen, bleibt der Ordner stehen.
+
 Entscheidend ist der **heutige** Stand in PLM, nicht der beim Auschecken:
 
 | Stand des Teils | Geänderte Dateien |
@@ -945,15 +953,15 @@ Entscheidend ist der **heutige** Stand in PLM, nicht der beim Auschecken:
 | In Review (REV) | Rückfrage — hochladen: die Revision geht zurück auf Entwurf |
 | Veraltet (OBS) oder geliefert | Rückfrage — hochladen: neue Revision mit dem bisherigen Inhalt |
 
-Bei der Rückfrage: **Als neue Revision hochladen**, **Änderungen verwerfen** (löscht sie mit dem Ordner) oder **Abbrechen** (der Ordner bleibt, in PLM ändert sich nichts).
+Bei der Rückfrage: **Als neue Revision hochladen**, **Änderungen verwerfen** (die geänderten Dateien kommen in den Papierkorb, in PLM bleibt der bisherige Stand) oder **Abbrechen** (der Ordner bleibt, in PLM ändert sich nichts).
 
 **Datei noch geöffnet:** Ist eine Datei im Checkout beim Einchecken noch in einem Programm geöffnet (unter Windows meist im CAD), lässt sie sich nicht löschen. Die Änderungen sind dann trotzdem in PLM, der Ordner bleibt aber als Checkout in der Liste — die Meldung nennt die Datei. Programm schliessen und nochmals **⬆ Einchecken**: Schon Übernommenes wird nicht doppelt hochgeladen, der Ordner wird gelöscht.
 
 **Neue Dateien:** PLM erkennt sie automatisch beim Öffnen der Checkout-Übersicht (**⬆ Checkouts**):
 - Im Unterordner eines Items → **⬇ Zum Item hinzufügen**
 - Im Hauptordner → **+ Als neues Item anlegen (mit Datei)** oder **+ An Item anhängen**
-- Nicht gebraucht (Zwischenstand, Export, Sicherungsdatei des CAD …) → **🗑 Löschen**: löscht die
-  Datei nach einer Rückfrage aus dem Checkout-Verzeichnis. Die ausgecheckten Dateien eines Items
+- Nicht gebraucht (Zwischenstand, Export, Sicherungsdatei des CAD …) → **🗑 Löschen**: legt die
+  Datei nach einer Rückfrage in den Papierkorb. Die ausgecheckten Dateien eines Items
   bleiben dabei immer stehen. Nur auf dem PC, auf dem PLM läuft.
 
 Beim Anlegen eines neuen Items wählt **Nach dem Anlegen im PLM öffnen**, ob das neue Item gleich
@@ -974,8 +982,12 @@ auf diesem PC von Hand gelöscht wurden, trägt PLM beim nächsten Öffnen der �
 **Slicer-Ordner:** «Im Slicer öffnen» legt Arbeitskopien in den Ordner `Slicer` im Checkout-Verzeichnis.
 Unveränderte Arbeitskopien und alles, was inhaltlich schon in PLM liegt, löscht **🧹 Aufräumen** mit.
 Was der Slicer dort selbst gespeichert hat (G-Code, Slicer-Projekte mit angeordneten Teilen), ist
-nicht in PLM und bleibt. Die Übersicht listet es separat; **Slicer-Ordner leeren…** löscht nach einer
-Rückfrage mit allen Dateinamen auch diese Dateien — nur am PC, auf dem PLM läuft. Unterordner bleiben.
+nicht in PLM und bleibt. Die Übersicht listet es separat; **Slicer-Ordner leeren…** legt nach einer
+Rückfrage mit allen Dateinamen auch diese Dateien in den Papierkorb — nur am PC, auf dem PLM läuft. Unterordner bleiben.
+
+**Auschecken in einen vorhandenen Ordner:** Liegt im Ordner eines Items schon eine Datei mit demselben
+Namen (Ordner ohne laufenden Checkout, z. B. ein Rest oder von Hand angelegt), überschreibt PLM sie nicht
+einfach: Hat PLM ihren Inhalt nicht, kommt sie vorher in den Papierkorb.
 
 ---
 
@@ -1331,8 +1343,8 @@ sonst aus dem Filamentgewicht der Position, sonst aus den Druckparametern des It
 - **Aufräumen:** Unter **Checkouts** löscht **🧹 Aufräumen** jeden Produktionsordner, der nur
   unveränderte Druckdateien enthält (samt `_Inhalt.txt`) — sie lassen sich jederzeit neu ausgeben.
   Ordner mit eigenen Dateien (im Slicer gespeichertes Projekt, G-Code) bleiben und stehen mit diesen
-  Dateien darunter; **Produktionsordner leeren…** löscht nach Rückfrage alle (nur auf dem PC, auf dem
-  das PLM läuft). Ist danach nichts mehr da, verschwindet auch der Ordner `Produktion`.
+  Dateien darunter; **Produktionsordner leeren…** löscht nach Rückfrage alle; die eigenen Dateien kommen
+  dabei in den Papierkorb (nur auf dem PC, auf dem das PLM läuft). Ist danach nichts mehr da, verschwindet auch der Ordner `Produktion`.
 - **Ordner danach öffnen** zeigt ihn im Explorer (nur auf dem PC, auf dem das PLM läuft).
 
 ### 12.5 Thermodrucker (Pipsta)
@@ -1667,7 +1679,7 @@ nächsten Öffnen erscheint die zuletzt gewählte Seite.
 | | **Benutzer** | wer mit PLM arbeitet, Rollen, PIN, Funktion, Stundensatz, Zeiten pro Person |
 | | **Version** | laufende Version, nach Updates suchen, Änderungen |
 | Daten | **Datenbestand** | wie viel in PLM steckt: Projekte, Items, Aufträge, Dateien, Grösse der Datenbank, letzte Sicherung (siehe 5) |
-| | **Sicherung & Export** | Sicherungen, Export, Datei-Index (siehe 21) |
+| | **Sicherung & Export** | Sicherungen, Papierkorb, Export, Datei-Index (siehe 21) |
 | | **Speicherort** | Speicherbelegung, Datenpfad, Daten verschieben |
 | Firma & Belege | **Firma** | Briefkopf, Logo, Bankangaben |
 | | **Belege & Preise** | MwSt., Angebotsgültigkeit, Zahlungsbedingungen, Standard-Stundensatz, Sprache der Belege, Fusszeilen |
@@ -1685,8 +1697,8 @@ Sprache der Oberfläche, Schriftgrösse (Klein bis Sehr gross) und Farbdesign (*
 **Helleres Design**). Wird auf dem Server gespeichert und gilt für alle.
 
 ### Zeiterfassung
-**Nach dem Einchecken nach der Arbeitszeit fragen** und **An Tage ohne erfasste Zeit erinnern**
-(siehe 6.14). Beide gelten in diesem Browser und wirken sofort; **Nicht mehr fragen** bzw.
+**Beim Auschecken die Stoppuhr starten**, **Nach dem Einchecken nach der Arbeitszeit fragen** und
+**An Tage ohne erfasste Zeit erinnern** (siehe 6.14). Alle gelten in diesem Browser und wirken sofort; **Nicht mehr fragen** bzw.
 **Nicht mehr erinnern** in den Dialogen schaltet dasselbe Häkchen ab.
 
 ### Benutzer
@@ -1810,14 +1822,39 @@ direkt —, löscht PLM die Zeiten nicht mit. Sie gelten als geleistete Arbeit u
 - **💾 Jetzt sichern** legt eine zusätzliche Sicherung an — z. B. vor grösseren Änderungen.
 - **Wiederherstellen** bei einer Sicherung: der Dialog zeigt, was sich ändert (Projekte, Items, Aufträge … jetzt gegen Sicherung). Vorher sichert PLM den jetzigen Stand als „vor Wiederherstellung“ — du kannst also zurück. Danach lädt die Oberfläche neu.
 - **⬆ Aus Datei wiederherstellen…** nimmt eine Sicherung (`.db`) oder einen Gesamtexport (`.zip`).
-- Gelöschte Dateien bleiben 30 Tage im **Papierkorb**; eine wiederhergestellte Sicherung holt sie von dort zurück. Fehlt eine Datei, nennt der Abschlussdialog sie.
+- Gelöschte und ersetzte Dateien kommen in den **Papierkorb**; eine wiederhergestellte Sicherung holt sie von dort zurück. Fehlt eine Datei, nennt der Abschlussdialog sie. Endgültig gelöscht wird eine Datei frühestens nach 30 Tagen — und erst, wenn keine Sicherung mehr auf sie verweist. Auch eine Monats- oder Jahressicherung findet ihre Dateien also wieder; der Papierkorb wächst dafür, solange es solche Sicherungen gibt.
+- Stürzt PLM ab oder fällt der Strom aus, fehlen höchstens die Änderungen der letzten Sekunden (PLM speichert nach 0.5 s, spätestens nach 5 s). Beim Einchecken speichert PLM sofort, bevor es den Ordner löscht. Verweist die Datenbank nach einem Absturz auf eine Datei im Papierkorb, holt PLM sie beim nächsten Start zurück.
+- Die Sicherungen enthalten nur die Datenbank, die Dateien liegen im Datenverzeichnis. Gegen einen Defekt der Festplatte hilft nur eine Kopie an einem anderen Ort — siehe **Kopie auf externe Festplatte** unten.
+- **📂 Papierkorb öffnen** (Einstellungen → Sicherung & Export) öffnet den Ordner im Dateimanager — für einen Stand, der ersetzt oder gelöscht wurde. Dateien aus PLM heissen dort nach dem Zeitpunkt des Hochladens (`1798361234567-ab12cd34.par`), Dateien aus dem Checkout-Ordner beginnen mit Datum und Uhrzeit (`2026-12-27_1430_…`); nach Änderungsdatum sortiert stehen alle in der Reihenfolge, in der sie im Papierkorb landeten. Herauskopieren, nicht verschieben, und im Teil wieder hochladen. Öffnen geht nur auf dem PC, auf dem PLM läuft; sonst kopiert der Knopf den Pfad.
 - **nicht gespeichert:** Hat ein anderes PLM die Daten übernommen oder wurde `plm.db` von aussen geändert, bevor alles gespeichert war, legt PLM den Stand von hier als Sicherung ab, statt die Datei zu überschreiben (siehe 2, Daten auf einem Netzlaufwerk). Sie enthält die Änderungen von hier, aber nicht die des anderen — zum Nachschauen, nicht zum blinden Wiederherstellen.
 
-**Gesamtexport:** Einstellungen → Sicherung & Export → Export → ZIP mit `plm.db` + `files/`, lässt sich über „Aus Datei wiederherstellen“ komplett zurückspielen.
+### Kopie auf externe Festplatte
 
-> Die Sicherungen liegen im Datenordner, also auf demselben Datenträger wie die Daten. Gegen einen
-> Festplattenschaden hilft nur eine Kopie auf einem anderen Datenträger — dafür regelmässig den
-> Gesamtexport ablegen.
+Die Sicherungen liegen im Datenordner, also auf derselben Festplatte wie die Daten. Gegen einen
+Festplattenschaden, Diebstahl oder Brand hilft nur eine Kopie, die woanders liegt. So geht's:
+
+1. Externe Festplatte anschliessen.
+2. **Einstellungen → Sicherung & Export → Kopie auf externe Festplatte**. Beim ersten Mal den Ordner
+   wählen: Angeschlossene Laufwerke stehen unter **Angeschlossen** zum Anklicken (oder den Pfad
+   eintippen, z. B. `E:\` oder `/run/media/name/Backup`). PLM merkt sich den Ordner.
+3. **💽 Jetzt kopieren** — ein Balken zeigt den Fortschritt. Weiterarbeiten geht dabei.
+4. Bei **✓ Fertig** die Festplatte auswerfen und abziehen.
+
+PLM legt auf der Festplatte den Ordner `PLM-Kopie` an: Datenbank, alle Dateien, Sicherungen und
+Papierkorb — ein vollständiges Datenverzeichnis. Das erste Mal dauert es je nach Datenmenge, danach
+kopiert PLM nur, was neu oder geändert ist. Auf der Festplatte wird **nie etwas gelöscht**: Auch eine
+Datei, die in PLM inzwischen gelöscht ist, bleibt dort. Die Datenbank kommt zuletzt, nachdem alle
+Dateien kopiert und geprüft sind; wird die Festplatte mittendrin abgezogen, bleibt die vorige Kopie
+brauchbar. Ordner und Zeitpunkt der letzten Kopie stehen in `plm.config` dieses PCs. Den
+Checkout-Ordner kopiert PLM nicht — dort liegt nur, was noch eingecheckt wird.
+
+**Erinnerung:** Ist die letzte Kopie 7 Tage oder länger her, steht das beim **■ Beenden** im Dialog,
+mit **💽 Jetzt kopieren** (öffnet die Seite und startet die Kopie). Danach nochmals **■ Beenden**.
+
+**Im Notfall:** `PLM-Kopie` auf den neuen PC kopieren, in `plm.config` `data_dir=` auf diesen
+Ordner setzen und PLM starten. Die Anleitung liegt auch als `LIESMICH.txt` in der Kopie.
+
+**Gesamtexport:** Einstellungen → Sicherung & Export → Export → ZIP mit `plm.db` + `files/`, lässt sich über „Aus Datei wiederherstellen“ komplett zurückspielen — praktisch, um die Daten weiterzugeben.
 
 ---
 

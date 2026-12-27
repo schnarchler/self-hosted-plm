@@ -559,6 +559,12 @@ async function shutdownServer() {
   const newCount = _scanNewCount();
   const newItemFiles = _scanResult.item_files;
   const newRootFiles = _scanResult.root_files;
+  // Länger keine Kopie auf die externe Festplatte: daran erinnern (nur wer kopieren darf)
+  const ext = isAdmin() ? await api('/api/external-copy').catch(() => null) : null;
+  const extHint = ext?.remind ? `<div class="box fs-md flex items-c gap-8 wrap">
+      <span class="c-amber grow">💽 ${ext.last ? _t('Letzte Kopie auf die externe Festplatte: {ago}', { ago: _extAgo(ext.days_since) })
+        : _t('Noch keine Kopie auf eine externe Festplatte.')}</span>
+      <button class="btn btn-ghost btn-sm" onclick="_extCopyNow()">${_t('💽 Jetzt kopieren')}</button></div>` : '';
 
   if (checkouts.length > 0) {
     _showDynModal(`<div class="modal">
@@ -573,6 +579,7 @@ async function shutdownServer() {
           </div>`).join('')}
         </div>
         <div class="fs-md c-t3" style="padding-top:4px">${_t('Vor dem Beenden einchecken (Checkout-Ordner werden gelöscht)?')}</div>
+        ${extHint}
       </div>
       <div class="modal-foot wrap gap-6">
         <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -595,6 +602,7 @@ async function shutdownServer() {
           ${allFiles.map(f => `<div class="fs-md c-t3">${f}</div>`).join('')}
         </div>
         <div class="fs-md c-t3">${_t('Jetzt erfassen oder später?')}</div>
+        ${extHint}
       </div>
       <div class="modal-foot gap-6">
         <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
@@ -610,6 +618,7 @@ async function shutdownServer() {
       <div class="modal-body" style="padding:14px 16px">
         <div class="fs-md c-t2">${_t('PLM-Server wirklich beenden?')}</div>
         <div class="fs-md c-t3 mt-6">${_t('Die Weboberfläche ist danach nicht mehr erreichbar.')}</div>
+        ${extHint ? `<div class="mt-10">${extHint}</div>` : ''}
       </div>
       <div class="modal-foot">
         <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>

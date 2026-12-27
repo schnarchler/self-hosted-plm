@@ -10,7 +10,7 @@ const os = require('os');
 const router = express.Router();
 
 module.exports = {
-  router, autoBackupDb, startAutoBackupTimer, timestampName,
+  router, autoBackupDb, startAutoBackupTimer, timestampName, recoverFilesFromTrash, _filesInBackups,
   get BACKUP_NAME_RE() { return BACKUP_NAME_RE; },
 };
 
@@ -118,13 +118,9 @@ function currentStats() {
 
 // Dateien, auf die die Datenbank verweist, die aber im Dateiordner fehlen:
 // aus dem Papierkorb zurückholen, den Rest melden.
+const FILE_TABLES = ['datasets', 'documents', 'standard_part_files', 'purchase_order_files'];
 function recoverFilesFromTrash() {
-  const refs = [
-    ...all('SELECT filename, original_name FROM datasets'),
-    ...all('SELECT filename, original_name FROM documents'),
-    ...all('SELECT filename, original_name FROM standard_part_files'),
-    ...all('SELECT filename, original_name FROM purchase_order_files'),
-  ].filter(f => f.filename);
+  const refs = FILE_TABLES.flatMap(t => all(`SELECT filename, original_name FROM ${t}`)).filter(f => f.filename);
   let restored = 0;
   const missing = [];
   for (const f of refs) {
@@ -138,6 +134,24 @@ function recoverFilesFromTrash() {
     missing.push(f.original_name || f.filename);
   }
   return { restored_from_trash: restored, missing: missing.length, missing_names: missing.slice(0, 20) };
+}
+
+// Dateien, auf die irgendeine Sicherung verweist: Die bleiben im Papierkorb,
+// auch wenn sie älter als TRASH_KEEP_DAYS sind (siehe purgeTrash).
+function _filesInBackups() {
+  const names = new Set();
+  let list = [];
+  try { list = fs.readdirSync(konfig.BACKUP_DIR).filter(f => BACKUP_NAME_RE.test(f)); } catch {}
+  for (const f of list) {
+    let tmp;
+    try { tmp = new datenbank.SQL.Database(fs.readFileSync(path.join(konfig.BACKUP_DIR, f))); } catch { continue; }
+    try {
+      for (const t of FILE_TABLES) {
+        try { for (const [n] of tmp.exec(`SELECT filename FROM ${t}`)[0]?.values || []) if (n) names.add(n); } catch {}
+      }
+    } finally { tmp.close(); }
+  }
+  return names;
 }
 
 // Ablauf: prüfen → aktuellen Stand sichern → Dateien aus dem ZIP ergänzen →

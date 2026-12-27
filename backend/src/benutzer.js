@@ -129,14 +129,15 @@ const ADMIN_ONLY = [
   /^PUT \/api\/settings$/,
   /^(PUT|DELETE) \/api\/feedback\/\d+$/,
   /^(POST|PUT) \/api\/users(\/\d+)?$/,
-  /^(PUT|POST) \/api\/data-path(\/move)?$/, /^PUT \/api\/checkout-dir$/,
+  /^(PUT|POST) \/api\/data-path(\/move|\/open-trash)?$/, /^PUT \/api\/checkout-dir$/,
+  /^(PUT|POST) \/api\/external-copy$/,
   /^POST \/api\/backups\/(restore-upload|[^/]+\/restore)$/, /^DELETE \/api\/backups\/[^/]+$/,
   /^POST \/api\/classifications\/rename$/,
   /^(POST|PUT|DELETE) \/api\/(printers|nozzles|material-presets)(\/\d+)?$/,
   /^DELETE \/api\/(projects|items|customers|suppliers|standard-parts)\/\d+$/,
 ];
 // Lesen nur für Admins: ganze Datenbank, Sicherungen, Dateiablage auf der Platte
-const ADMIN_READ = [/^GET \/api\/(export|export-named|backups|file-index|feedback)$/, /^GET \/api\/backups\/[^/]+\/download$/,
+const ADMIN_READ = [/^GET \/api\/(export|export-named|backups|file-index|feedback|external-copy)$/, /^GET \/api\/backups\/[^/]+\/download$/,
   /^GET \/api\/users\/(\d+|none)\/time-report$/];
 function requiredRole(req) {
   const key = req.method + ' ' + req.path;

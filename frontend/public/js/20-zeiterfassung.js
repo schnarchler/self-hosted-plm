@@ -103,7 +103,9 @@ function _ztRefreshTabs() {
 
 const _ztHHMM = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 // preselect: Ziel, das bei einer Uhr ohne Zuordnung vorgewählt ist (z. B. das eben eingecheckte Teil)
-function openTimerStop(preselect = null) {
+// checkin: nach dem Einchecken — { changed }: wurde etwas hochgeladen? Wer nicht
+// daran gearbeitet hat, verwirft die Zeit mit einem Klick, ohne Rückfrage.
+function openTimerStop(preselect = null, checkin = null) {
   const t = state.timer;
   if (!t) return;
   // Ohne Zuordnung gestartet oder Ziel inzwischen gelöscht: jetzt zuordnen, wie in der Schnellerfassung
@@ -145,15 +147,17 @@ function openTimerStop(preselect = null) {
             <input id="ts-desc" type="text" class="fi" value="${esc(t.description || '')}" placeholder="${_t('Was hast du gemacht?')}"></div>
           <label id="qt-billable-row" class="fs-md items-c pointer gap-8" style="display:${isOrder ? 'flex' : 'none'}">
             <input type="checkbox" id="ts-billable" class="check"> ${_t('Zeit verrechnen')}</label>
+          ${checkin ? `<div class="fs-sm c-t3">${checkin.changed ? '' : _t('Nichts geändert.') + ' '}${_t('Nicht daran gearbeitet? Verwerfen — die Zeit wird nirgends vermerkt.')}</div>` : ''}
     </div>
     <div class="modal-foot">
-      <button class="btn btn-red" onclick="_discardTimer()">${_t('Verwerfen')}</button>
+      <button class="btn btn-red" id="ts-discard" onclick="_discardTimer(${checkin ? 'true' : 'false'})">${_t('Verwerfen')}</button>
       <div class="grow"></div>
       <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Weiterlaufen lassen')}</button>
       <button class="btn btn-primary" onclick="_saveTimer()">${_t('Speichern')}</button>
     </div>
   </div>`);
-  document.getElementById(assign && !_qtTarget ? 'qt-search' : 'ts-desc')?.focus();
+  // Nach dem Einchecken ohne Änderung ist Verwerfen das Wahrscheinliche: Enter verwirft
+  document.getElementById(checkin && !checkin.changed ? 'ts-discard' : assign && !_qtTarget ? 'qt-search' : 'ts-desc')?.focus();
 }
 async function _saveTimer() {
   const t = state.timer;
@@ -172,8 +176,8 @@ async function _saveTimer() {
   await _ztAfterSaved(target);
   _ztRefreshTabs();
 }
-async function _discardTimer() {
-  if (!confirm(_t('Stoppuhr verwerfen? Die Zeit wird nicht gespeichert.'))) return;
+async function _discardTimer(sure = false) {
+  if (!sure && !confirm(_t('Stoppuhr verwerfen? Die Zeit wird nicht gespeichert.'))) return;
   await api('/api/timer', 'DELETE');
   state.timer = null;
   _hideDynModal();
@@ -290,6 +294,23 @@ async function _qtStartTimer() {
   await startTimer(t.kind, t.kind === 'none' ? null : t.id, desc);
 }
 
+// ── BEIM AUSCHECKEN ───────────────────────────────────────────
+// Die Stoppuhr startet für das ausgecheckte Teil, wenn noch keine läuft. Beim
+// Einchecken kommt der Dialog zum Stoppen: speichern oder verwerfen (ohne Spur).
+// Pro Browser abschaltbar unter Einstellungen → Zeiterfassung.
+const _checkoutTimerOn = () => { try { return localStorage.getItem('plm.checkoutTimer') !== '0'; } catch { return true; } };
+const _setCheckoutTimer = on => { try { localStorage.setItem('plm.checkoutTimer', on ? '1' : '0'); } catch {} };
+// Liefert 'started', 'running' (läuft schon für dieses Teil) oder null
+async function startTimerOnCheckout(itemId) {
+  if (!itemId || !_checkoutTimerOn()) return null;
+  await loadTimer();
+  if (state.timer) return state.timer.kind === 'item' && state.timer.target_id === itemId ? 'running' : null;
+  try { state.timer = await api('/api/timer', 'POST', { item_id: itemId }); } catch { return null; }
+  _renderTimeButton();
+  _ztRefreshTabs();
+  return 'started';
+}
+
 // ── NACH DEM CHECK-IN ─────────────────────────────────────────
 // Wer im CAD arbeitet, checkt aus und wieder ein: Beim Einchecken fragt PLM nach
 // der Zeit, vorgeschlagen ist Auschecken bis jetzt (wenn heute ausgecheckt).
@@ -316,10 +337,13 @@ function _checkoutSpanHtml(since, now, last) {
   </div>`;
 }
 
-function askTimeAfterCheckin(co) {
-  if (!co?.item_id || !_checkinAsk()) return;
-  // Läuft die Stoppuhr für dieses Teil, ist sie die genauere Quelle
-  if (state.timer?.kind === 'item' && state.timer.target_id === co.item_id) return openTimerStop();
+// changed: wurde beim Einchecken etwas hochgeladen?
+function askTimeAfterCheckin(co, changed = true) {
+  if (!co?.item_id) return;
+  // Läuft die Stoppuhr für dieses Teil (z. B. beim Auschecken gestartet), ist sie die
+  // genauere Quelle — stoppen, speichern oder verwerfen, auch wenn sonst nicht gefragt wird
+  if (state.timer?.kind === 'item' && state.timer.target_id === co.item_id) return openTimerStop(null, { changed });
+  if (!_checkinAsk()) return;
   // Läuft die Stoppuhr ohne Zuordnung, gehört die Zeit wohl zu diesem Teil: dort vorgewählt
   if (state.timer?.kind === 'none') return openTimerStop({ kind: 'item', id: co.item_id, number: co.item_number, name: co.item_name });
   const since = co.since ? new Date(co.since) : null;

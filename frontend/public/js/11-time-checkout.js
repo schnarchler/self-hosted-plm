@@ -566,6 +566,8 @@ async function doCheckout(itemId) {
     }
     _hideDynModal();
     if (r.warning) { toast(r.warning, 'err'); return; }
+    // Freigegebenen Stand nur ansehen: keine Arbeitszeit
+    r.timer = mode === 'released' ? null : await startTimerOnCheckout(itemId);
     await loadCheckouts();
     if (document.getElementById('project-tree')) renderProjectTree(state.project);
     if (state.item) renderItemDetail(state.item, state.activeRevId);
@@ -602,6 +604,8 @@ function _showCheckoutResult(r) {
         <div class="caps mb-4">${_t('Ordner')}</div>
         <div class="fs-md break-all select-all c-t1">${esc(r.folder)}</div>
       </div>
+      ${r.timer && state.timer ? `<div class="fs-md c-t2 mb-10">⏱ ${_t(r.timer === 'started' ? 'Stoppuhr gestartet um {time}.' : 'Stoppuhr läuft seit {time}.', { time: _ztHHMM(new Date(state.timer.started_at)) })}
+        <span class="c-t3">${_t('Beim Einchecken speichern oder verwerfen.')}</span></div>` : ''}
       ${r.parts ? `<div class="fs-md c-t2 mb-10">${_t(r.parts === 1 ? '1 Teil liegt in seinem eigenen Ordner daneben.' : '{n} Teile liegen in ihren eigenen Ordnern daneben.', { n: r.parts })}</div>` : ''}
       ${(r.folders || []).some(f => f.reused) ? `<div class="fs-md c-t3 mb-10">${_t('Schon ausgecheckt, unverändert gelassen:')}
         <span class="code">${r.folders.filter(f => f.reused && f.folder !== r.folder).map(f => esc(f.item_number)).join(', ') || esc(r.folders[0].item_number)}</span></div>` : ''}
@@ -673,7 +677,7 @@ function _askRelChanged(r) {
         <div class="fs-md c-t2">${_t(n === 1 ? 'Im Checkout wurde eine Datei geändert, deren Stand in PLM gesperrt ist.' : 'Im Checkout wurden Dateien geändert, deren Stand in PLM gesperrt ist.')}
           ${_t('Die Dateien in PLM bleiben unangetastet, bis du entscheidest.')}</div>
         <div class="flex col scroll-y gap-6" style="max-height:260px">${groups}</div>
-        <div class="c-t3 fs-md">${_t('<strong class="c-t2">Verwerfen</strong> löscht die geänderten Dateien mit dem Checkout-Ordner.')}
+        <div class="c-t3 fs-md">${_t('<strong class="c-t2">Verwerfen</strong> legt die geänderten Dateien in den Papierkorb, in PLM bleibt der bisherige Stand.')}
           ${_t('<strong class="c-t2">Abbrechen</strong> lässt den Ordner stehen.')}</div>
       </div>
       <div class="modal-foot">
@@ -687,6 +691,11 @@ function _askRelChanged(r) {
 }
 
 function _checkinMessage(r) {
+  const trashed = r.trashed?.length || 0;
+  return _checkinBaseMessage(r) + (trashed ? ' · ' + _t(trashed === 1 ? '1 Datei, die nicht in PLM ist, liegt jetzt im Papierkorb'
+    : '{n} Dateien, die nicht in PLM sind, liegen jetzt im Papierkorb', { n: trashed }) : '');
+}
+function _checkinBaseMessage(r) {
   const count = r.uploaded?.length || 0;
   // Teil einer noch ausgecheckten Baugruppe: hochgeladen, der Ordner bleibt
   if (r.kept_for?.length) return (r.discarded ? _t('Änderungen verworfen, Stand aus PLM zurückgeholt') : count
@@ -735,7 +744,7 @@ async function doCheckin(folder, btn) {
     toast(_checkinMessage(r), r.folder_left ? 'err' : 'ok');
     await _refreshOpenViews(null, r.revisions?.length ? null : state.activeRevId);
     // Noch geöffnet oder nur hochgeladen: es wird weitergearbeitet, gefragt wird beim nächsten Check-in
-    if (!r.folder_left && !r.kept_for) askTimeAfterCheckin(r.checked_out);
+    if (!r.folder_left && !r.kept_for) askTimeAfterCheckin(r.checked_out, (r.uploaded?.length || 0) > 0);
   } catch (e) {
     if (btn) { btn.innerHTML = orig; btn.disabled = false; }
     toast(_t('Fehler beim Einchecken:') + ' ' + (e.message||''), 'err');
@@ -801,7 +810,7 @@ async function emptySlicerDir(btn) {
   const files = [...(_scanResult.slicer?.in_plm || []), ...(_scanResult.slicer?.other || [])].map(f => f.name);
   if (!files.length) return;
   if (!confirm(_t('Alle {n} Dateien im Slicer-Ordner löschen?', { n: files.length }) + '\n\n' + files.join('\n') + '\n\n'
-    + _t('Auch G-Code und im Slicer gespeicherte Projekte, die nicht in PLM liegen. Das lässt sich nicht rückgängig machen.'))) return;
+    + _t('Auch G-Code und im Slicer gespeicherte Projekte, die nicht in PLM liegen — die kommen in den Papierkorb.'))) return;
   if (btn) btn.disabled = true;
   let r;
   try { r = await api('/api/checkout/cleanup', 'POST', { slicer_all: true }); }
@@ -819,7 +828,7 @@ async function emptyProductionDirs(btn) {
   const list = own.map(p => `Produktion/${p.name}: ${p.own.join(', ')}`);
   if (!confirm(_t('Alle {n} Produktionsordner löschen?', { n: (_scanResult.production || []).length }) + '\n\n'
     + _t('Darin auch Dateien, die nicht in PLM liegen:') + '\n' + list.join('\n') + '\n\n'
-    + _t('Das lässt sich nicht rückgängig machen.'))) return;
+    + _t('Was nicht in PLM liegt, kommt in den Papierkorb.'))) return;
   if (btn) btn.disabled = true;
   let r;
   try { r = await api('/api/checkout/cleanup', 'POST', { production_all: true }); }
@@ -989,12 +998,12 @@ async function showCheckoutList() {
 async function discardCheckoutFiles(folder, names) {
   if (!names.length) return;
   if (!confirm(_t(names.length === 1 ? 'Datei löschen?' : '{n} Dateien löschen?', { n: names.length }) + '\n\n' + names.join('\n') + '\n\n'
-    + _t('Sie sind nicht in PLM. Das lässt sich nicht rückgängig machen.'))) return;
+    + _t('Sie sind nicht in PLM und kommen in den Papierkorb.'))) return;
   let r;
   try { r = await api('/api/checkout/discard', 'POST', { folder, files: names }); }
   catch (e) { toast(_t('Löschen fehlgeschlagen:') + ' ' + (e.message || ''), 'err'); return; }
   if (r.failed?.length) toast(_t('Nicht gelöscht (noch geöffnet?): {list}', { list: r.failed.join(', ') }), 'err');
-  else toast(_t(r.deleted.length === 1 ? '1 Datei gelöscht' : '{n} Dateien gelöscht', { n: r.deleted.length }), 'ok');
+  else toast(_t(r.deleted.length === 1 ? '1 Datei in den Papierkorb gelegt' : '{n} Dateien in den Papierkorb gelegt', { n: r.deleted.length }), 'ok');
   showCheckoutList();
 }
 

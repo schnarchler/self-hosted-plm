@@ -76,6 +76,7 @@ app.use(require('./src/dateiformate').router);
 app.use(require('./src/bon').router);
 app.use(require('./src/export').router);
 app.use(require('./src/sicherungen').router);
+app.use(require('./src/externkopie').router);     // Kopie auf eine externe Festplatte
 app.use(require('./src/lieferanten').router);
 app.use(require('./src/einkauf').router);
 app.use(require('./src/lager').router);

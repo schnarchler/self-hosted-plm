@@ -210,3 +210,118 @@ test('Sicherung herunterladen', async () => {
   assert.strictEqual((await fetch(`${BASE}/api/backups/plm-fehlt.db/download`)).status, 404);
   assert.notStrictEqual((await fetch(`${BASE}/api/backups/${encodeURIComponent('../plm.db')}/download`)).status, 200);
 });
+
+// Eigener Server für einen Neustart: Papierkorb leeren und Zurückholen laufen beim Start
+async function startServer(dir, port) {
+  const proc = spawn('node', [path.join(__dirname, '..', 'server.js')], {
+    env: { ...process.env, PLM_DATA_DIR: dir, PLM_PORT: String(port), PLM_CONFIG: path.join(dir, 'plm.config') }, stdio: 'ignore',
+  });
+  for (let i = 0; i < 60; i++) {
+    try { await fetch(`http://127.0.0.1:${port}/api/stats`); return proc; }
+    catch { await new Promise(r => setTimeout(r, 200)); }
+  }
+  proc.kill();
+  throw new Error('Server startet nicht');
+}
+async function stopServer(proc) {
+  if (proc.exitCode !== null || proc.signalCode !== null) return;
+  const exited = new Promise(r => proc.once('exit', r));
+  proc.kill();
+  await exited;
+}
+
+test('Papierkorb: was eine Sicherung braucht, bleibt; nach einem Absturz holt PLM Dateien zurück', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plm-trash-'));
+  const port = PORT + 10, base = `http://127.0.0.1:${port}`;
+  const call = async (url, method = 'GET', body = null) => {
+    const r = await fetch(base + url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    if (!r.ok) throw new Error(`${method} ${url} → ${r.status}`);
+    return r.json();
+  };
+  const upload = async (revId, name, text) => {
+    const form = new FormData();
+    form.append('file', new Blob([text]), name);
+    return (await fetch(`${base}/api/revisions/${revId}/datasets`, { method: 'POST', body: form })).json();
+  };
+  let proc = await startServer(dir, port);
+  try {
+    const proj = await call('/api/projects', 'POST', { name: 'Papierkorb' });
+    const it = await call(`/api/projects/${proj.id}/items`, 'POST', { name: 'Teil', item_type: 'prt' });
+    const rev = (await call(`/api/items/${it.id}`)).revisions[0];
+    const alt = await upload(rev.id, 'alt.stl', 'solid alt');      // steht in der Sicherung
+    await call('/api/backups', 'POST');
+    const nie = await upload(rev.id, 'nie.stl', 'solid nie');      // in keiner Sicherung
+    const lebt = await upload(rev.id, 'lebt.stl', 'solid lebt');
+    await call(`/api/datasets/${alt.id}`, 'DELETE');
+    await call(`/api/datasets/${nie.id}`, 'DELETE');
+    await stopServer(proc);
+
+    const trash = path.join(dir, 'papierkorb'), files = path.join(dir, 'files');
+    // Beide vor 40 Tagen gelöscht
+    const old = new Date(Date.now() - 40 * 86400000);
+    for (const f of [alt.filename, nie.filename]) fs.utimesSync(path.join(trash, f), old, old);
+    // Absturz nach dem Verschieben in den Papierkorb, bevor plm.db gespeichert war
+    fs.renameSync(path.join(files, lebt.filename), path.join(trash, lebt.filename));
+
+    proc = await startServer(dir, port);
+    assert.ok(fs.existsSync(path.join(trash, alt.filename)), 'die Sicherung braucht sie noch');
+    assert.ok(!fs.existsSync(path.join(trash, nie.filename)), 'keine Sicherung braucht sie');
+    assert.ok(fs.existsSync(path.join(files, lebt.filename)), 'zurückgeholt');
+    assert.strictEqual(await (await fetch(`${base}/api/datasets/${lebt.id}/download`)).text(), 'solid lebt');
+  } finally {
+    await stopServer(proc);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Kopie auf externe Festplatte: vollständig, danach nur Neues, löscht nie etwas', async () => {
+  const ext = fs.mkdtempSync(path.join(os.tmpdir(), 'plm-extern-'));
+  try {
+    let info = await api('/api/external-copy');
+    assert.deepStrictEqual([info.dir, info.last, info.remind], ['', null, false], 'ohne Ordner keine Erinnerung');
+    const post = async body => {
+      const r = await fetch(BASE + '/api/external-copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { status: r.status, body: await r.json() };
+    };
+    assert.strictEqual((await post({ dir: path.join(ext, 'nicht-angeschlossen') })).status, 400);
+    assert.strictEqual((await post({ dir: path.join(dataDir, 'files') })).status, 400, 'nicht in den Datenordner');
+    const done = async () => {
+      for (let i = 0; i < 100; i++) {
+        const d = await api('/api/external-copy');
+        if (!d.state.running) return d;
+        await new Promise(r => setTimeout(r, 100));
+      }
+      throw new Error('Kopie wird nicht fertig');
+    };
+
+    const proj = await api('/api/projects', 'POST', { name: 'Extern' });
+    const it = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Teil', item_type: 'prt' });
+    const rev = (await api(`/api/items/${it.id}`)).revisions[0];
+    const form = new FormData();
+    form.append('file', new Blob(['solid extern']), 'extern.stl');
+    const ds = await (await fetch(`${BASE}/api/revisions/${rev.id}/datasets`, { method: 'POST', body: form })).json();
+
+    assert.strictEqual((await post({ dir: ext })).status, 200);
+    info = await done();
+    assert.strictEqual(info.state.phase, 'done', info.message);
+    const dest = path.join(ext, 'PLM-Kopie');
+    assert.strictEqual(info.target, dest);
+    assert.strictEqual(fs.readFileSync(path.join(dest, 'files', ds.filename), 'utf8'), 'solid extern');
+    assert.strictEqual(fs.readFileSync(path.join(dest, 'plm.db')).subarray(0, 15).toString(), 'SQLite format 3');
+    assert.ok(fs.existsSync(path.join(dest, 'LIESMICH.txt')) && fs.existsSync(path.join(dest, 'kopie.json')));
+    assert.ok(fs.readdirSync(path.join(dest, 'backups')).length > 0, 'Sicherungen kommen mit');
+    assert.ok(info.state.result.copied_files > 0);
+    assert.deepStrictEqual([info.dir, info.days_since, info.remind], [ext, 0, false], 'Ordner und Zeitpunkt gemerkt');
+
+    // Nochmals, ohne Ordner (der gemerkte): nichts Neues; gelöscht wird auf der Festplatte nichts
+    await api(`/api/datasets/${ds.id}`, 'DELETE');
+    assert.strictEqual((await post({})).status, 200);
+    info = await done();
+    assert.strictEqual(info.state.phase, 'done', info.message);
+    assert.strictEqual(info.state.result.copied_files, 1, 'nur die Datei im Papierkorb ist neu');
+    assert.ok(fs.existsSync(path.join(dest, 'files', ds.filename)), 'bleibt auf der Festplatte');
+    assert.strictEqual(fs.readFileSync(path.join(dest, 'papierkorb', ds.filename), 'utf8'), 'solid extern');
+  } finally {
+    fs.rmSync(ext, { recursive: true, force: true });
+  }
+});

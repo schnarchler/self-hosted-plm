@@ -18,7 +18,7 @@ const ST_NAV = () => [
 const ST_ON_SHOW = {
   benutzer: () => _renderUsersSettings(),
   version: () => _renderVersionPage(),
-  sicherung: () => loadBackupList(),
+  sicherung: () => { loadBackupList(); loadExternalCopy(); },
   datenbestand: () => _renderDbStats(),
   loeschen: () => _loadDelTab(),
 };
@@ -64,7 +64,8 @@ function _appearanceHtml(s) {
 
 // Fragen zur Zeiterfassung — gespeichert in diesem Browser, wirken sofort
 function _timePromptsHtml() {
-  return `<label class="st-check"><input type="checkbox" ${_checkinAsk() ? 'checked' : ''} onchange="_setCheckinAsk(this.checked)">${_t('Nach dem Einchecken nach der Arbeitszeit fragen')}</label>
+  return `<label class="st-check"><input type="checkbox" ${_checkoutTimerOn() ? 'checked' : ''} onchange="_setCheckoutTimer(this.checked)">${_t('Beim Auschecken die Stoppuhr starten')}</label>
+    <label class="st-check"><input type="checkbox" ${_checkinAsk() ? 'checked' : ''} onchange="_setCheckinAsk(this.checked)">${_t('Nach dem Einchecken nach der Arbeitszeit fragen')}</label>
     <label class="st-check"><input type="checkbox" ${_remindOn() ? 'checked' : ''} onchange="_setRemindOn(this.checked)">${_t('An Tage ohne erfasste Zeit erinnern')}</label>`;
 }
 const _timePromptsCard = () => _stCard(_t('Nachfragen'), _t('Gilt in diesem Browser und wirkt sofort.'), _timePromptsHtml());
@@ -92,6 +93,15 @@ function _renderPersonalSettings() {
       ${_versionCards()}
     </div>`);
   _renderVersionPage();
+}
+
+// Papierkorb im Dateimanager — nur auf dem PC, auf dem PLM läuft; sonst den Pfad kopieren
+async function openTrashFolder() {
+  try { await api('/api/data-path/open-trash', 'POST'); toast(_t('Papierkorb wird geöffnet…'), 'ok'); }
+  catch {
+    const dir = document.querySelector('#st-trash-dir code')?.textContent;
+    if (dir) copyText(dir, _t('Pfad zum Papierkorb kopiert'));
+  }
 }
 
 async function renderSettings(page) {
@@ -124,7 +134,7 @@ async function renderSettings(page) {
     _stPage('darstellung', _t('Darstellung'), _t('Gilt für alle, die mit diesem PLM arbeiten.'),
       _stCard('', '', _appearanceHtml(s))),
 
-    _stPage('zeiterfassung', _t('Zeiterfassung'), _t('Wann PLM nach der Arbeitszeit fragt.'), _timePromptsCard()),
+    _stPage('zeiterfassung', _t('Zeiterfassung'), _t('Wann PLM die Arbeitszeit mitlaufen lässt oder danach fragt.'), _timePromptsCard()),
 
     _stPage('benutzer', _t('Benutzer'), _t('Wer mit PLM arbeitet und was die Person darf.'),
       _stCard('', '', `<div id="st-users-box" class="st-muted">${_t('Lädt…')}</div>`)),
@@ -133,7 +143,23 @@ async function renderSettings(page) {
 
     // ── Daten
     _stPage('sicherung', _t('Sicherung & Export'), '',
-      _stCard(_t('Sicherungen'),
+      _stCard(_t('Kopie auf externe Festplatte'),
+        _t('Festplatte anschliessen und kopieren. PLM kopiert Datenbank, Dateien, Sicherungen und Papierkorb in den Ordner PLM-Kopie — nur, was neu oder geändert ist. Auf der Festplatte wird nie etwas gelöscht.'),
+        `<div id="st-ext-status" class="fs-md">${_t('Lädt…')}</div>
+        <div class="fg mt-10" style="max-width:520px"><label class="fl">${_t('Ordner auf der Festplatte')}</label>
+          <input class="fi" id="st-ext-dir" placeholder="${_t('z. B. E:\\ oder /run/media/name/Backup')}"></div>
+        <div id="st-ext-drives" class="flex wrap items-c gap-6 mt-6"></div>
+        <div class="st-btns mt-10">
+          <button class="btn btn-primary" id="st-ext-btn" onclick="startExternalCopy()">${_t('💽 Jetzt kopieren')}</button>
+        </div>
+        <div id="st-ext-progress" class="mt-10" style="display:none;max-width:420px">
+          <div class="bg-2 bd clip" style="height:6px;border-radius:4px">
+            <div id="st-ext-bar" class="h-full" style="width:0;background:var(--blue);transition:width .3s"></div>
+          </div>
+          <div id="st-ext-detail" class="fs-sm c-t4 mt-6"></div>
+        </div>
+        <div id="st-ext-result" class="fs-md mt-8"></div>`)
+      + _stCard(_t('Sicherungen'),
         _t('PLM sichert täglich automatisch: 7 Tage lang jede Sicherung, danach eine pro Monat (6 Monate) und eine pro Jahr (bis du sie löschst).'),
         `<div class="st-btns">
           <button class="btn btn-ghost" onclick="createBackupNow()">${_t('💾 Jetzt sichern')}</button>
@@ -145,7 +171,13 @@ async function renderSettings(page) {
         </div>
         <div id="st-backup-list" class="st-muted mt-12">${_t('Lädt Sicherungen…')}</div>
         <div id="st-backup-dir" class="st-note"></div>
-        <div class="st-note">${_t('Vor jedem Wiederherstellen sichert PLM den jetzigen Stand. Gelöschte Dateien bleiben 30 Tage im Papierkorb, damit eine ältere Sicherung sie wiederfindet.')}</div>`)
+        <div class="st-note">${_t('Vor jedem Wiederherstellen sichert PLM den jetzigen Stand. Gelöschte Dateien bleiben im Papierkorb, solange eine Sicherung sie braucht, damit sie beim Wiederherstellen nicht fehlen.')}</div>`)
+      + _stCard(_t('Papierkorb'), _t('Ersetzte und gelöschte Dateien bleiben hier mindestens 30 Tage, und solange eine Sicherung sie noch braucht — z. B. ein Stand, den ein Check-in ersetzt hat. Dazu Dateien aus dem Checkout-Ordner, die PLM nicht hat; deren Name beginnt mit Datum und Uhrzeit. Nach Änderungsdatum sortiert stehen alle in der Reihenfolge, in der sie hier landeten.'),
+        `<div class="st-btns">
+          <button class="btn btn-ghost" onclick="openTrashFolder()">${_t('📂 Papierkorb öffnen')}</button>
+          ${stor?.trash_bytes ? `<span class="st-msg">${fmtSize(stor.trash_bytes)}</span>` : ''}
+        </div>
+        <div id="st-trash-dir" class="st-note"></div>`)
       + _stCard(_t('Export'), _t('Alle Daten als ZIP. Ein Gesamtexport lässt sich oben über „Aus Datei wiederherstellen“ komplett zurückspielen.'),
         `<div class="st-btns">
           <a class="btn btn-ghost" href="/api/export" download>${_t('&#x1F4E6; Gesamtexport (Rohdaten)')}</a>
@@ -386,6 +418,8 @@ async function renderSettings(page) {
     document.getElementById('st-datapath-info').innerHTML = row(_t('Datenbank'), d.db_path) + row(_t('Dateien'), d.files_dir)
       + (d.config_file ? row(_t('Konfigdatei'), d.config_file) : '');
     document.getElementById('st-data-dir').value = d.data_dir;
+    const trash = document.getElementById('st-trash-dir');
+    if (trash && d.trash_dir) trash.innerHTML = _t('Ordner: {dir}', { dir: `<code class="st-code select-all">${esc(d.trash_dir)}</code>` });
     if (!d.configured) _showFirstRunModal(d.data_dir, d.config_file);
   });
   _loadCheckoutDir();
@@ -535,6 +569,86 @@ async function loadBackupList() {
       <button class="btn btn-ghost btn-icon btn-sm" title="${_t('Sicherung löschen')}" onclick="deleteBackup(${i})">✕</button>
     </div>`;
   }).join('')}</div>`;
+}
+
+// ── KOPIE AUF EXTERNE FESTPLATTE ──────────────────────────────
+// Von Hand: Festplatte anschliessen → „Jetzt kopieren“. Beim Beenden erinnert
+// PLM, wenn die letzte Kopie länger her ist (siehe shutdownServer).
+let _extPollTimer = null, _extWatching = false;
+const _extAgo = days => days === 0 ? _t('heute') : days === 1 ? _t('gestern') : _t('vor {n} Tagen', { n: days });
+function _extStatusHtml(d) {
+  if (!d.last) return `<span class="c-amber">${_t('Noch keine Kopie auf eine externe Festplatte.')}</span>`;
+  return `<span class="${d.remind ? 'c-amber' : 'c-green'}">${_t('Letzte Kopie: {when} ({ago})', { when: fmtDate(d.last), ago: _extAgo(d.days_since) })}</span>`
+    + (d.target ? `<div class="fs-sm c-t3 mt-2">${_t('Ordner: {dir}', { dir: `<code class="st-code select-all">${esc(d.target)}</code>` })}</div>` : '');
+}
+async function loadExternalCopy() {
+  const el = document.getElementById('st-ext-status');
+  if (!el) return;
+  let d;
+  try { d = await api('/api/external-copy'); } catch { el.textContent = '—'; return; }
+  el.innerHTML = _extStatusHtml(d);
+  const inp = document.getElementById('st-ext-dir');
+  if (inp && !inp.value) inp.value = d.dir || '';
+  // Angeschlossene Laufwerke: ein Klick setzt den Ordner
+  const drives = document.getElementById('st-ext-drives');
+  if (drives) drives.innerHTML = d.drives.length
+    ? `<span class="fs-sm c-t3">${_t('Angeschlossen:')}</span>` + d.drives.map(p =>
+      `<button class="btn btn-ghost btn-sm" data-dir="${esc(p)}" onclick="document.getElementById('st-ext-dir').value=this.dataset.dir">💽 ${esc(p)}</button>`).join('')
+    : '';
+  _extShow(d);
+}
+function _extShow(d) {
+  const s = d.state, prog = document.getElementById('st-ext-progress'), res = document.getElementById('st-ext-result');
+  const btn = document.getElementById('st-ext-btn');
+  if (!prog || !res) return;
+  if (btn) btn.disabled = !!s.running;
+  prog.style.display = s.running ? '' : 'none';
+  if (s.running) {
+    const pct = s.total_bytes ? Math.min(100, Math.round(s.done_bytes / s.total_bytes * 100)) : 0;
+    document.getElementById('st-ext-bar').style.width = pct + '%';
+    document.getElementById('st-ext-detail').textContent = _t('{done} von {total} Dateien · {size} neu kopiert',
+      { done: s.done_files, total: s.total_files, size: fmtSize(s.copied_bytes) });
+    res.innerHTML = '';
+    clearTimeout(_extPollTimer);
+    _extPollTimer = setTimeout(_extPoll, 600);
+    return;
+  }
+  if (s.phase === 'error') res.innerHTML = `<span class="c-red">⚠ ${esc(d.message || s.error || '')}</span>`;
+  else if (s.phase === 'done' && s.result) res.innerHTML = `<span class="c-green">✓ ${_t(s.result.copied_files === 1
+    ? 'Fertig — 1 Datei neu kopiert ({size}), {files} Dateien auf der Festplatte. Die Festplatte kann jetzt ab.'
+    : 'Fertig — {n} Dateien neu kopiert ({size}), {files} Dateien auf der Festplatte. Die Festplatte kann jetzt ab.',
+    { n: s.result.copied_files, size: fmtSize(s.result.copied_bytes), files: s.result.files })}</span>`;
+  else res.innerHTML = '';
+  if (_extWatching) {
+    _extWatching = false;
+    if (s.phase === 'done') toast(_t('Kopie auf die externe Festplatte fertig'), 'ok');
+    else if (s.phase === 'error') toast(d.message || s.error || _t('Fehler'), 'err');
+  }
+}
+async function _extPoll() {
+  if (!document.getElementById('st-ext-progress')) return;
+  let d;
+  try { d = await api('/api/external-copy'); } catch { return; }
+  const el = document.getElementById('st-ext-status');
+  if (el) el.innerHTML = _extStatusHtml(d);
+  _extShow(d);
+}
+async function startExternalCopy() {
+  const dir = V('st-ext-dir').trim();
+  if (!dir) { toast(_t('Bitte einen Ordner auf der externen Festplatte angeben.'), 'err'); document.getElementById('st-ext-dir')?.focus(); return; }
+  try { await api('/api/external-copy', 'POST', { dir }); } catch { return; }
+  _extWatching = true;
+  document.getElementById('st-ext-result').innerHTML = '';
+  _extPoll();
+}
+// Aus dem Beenden-Dialog: zur Seite Sicherung & Export und gleich kopieren
+async function _extCopyNow() {
+  _hideDynModal();
+  try { localStorage.setItem(ST_PAGE_KEY, 'sicherung'); } catch {}
+  await gotoView('settings');
+  try { await api('/api/external-copy', 'POST', {}); } catch { return; }   // gemerkter Ordner
+  _extWatching = true;
+  _extPoll();
 }
 
 async function createBackupNow() {

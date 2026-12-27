@@ -29,7 +29,17 @@ router.use((req, res, next) => {
 // -- DATA PATH -------------------------------------------------
 router.get('/api/data-path', (req, res) => {
   const cfg = loadConfig();
-  res.json({ data_dir: konfig.DATA_DIR, db_path: konfig.DB_PATH, files_dir: konfig.FILES_DIR, config_file: PLM_CONFIG_PATH, configured: !!cfg.data_dir });
+  res.json({ data_dir: konfig.DATA_DIR, db_path: konfig.DB_PATH, files_dir: konfig.FILES_DIR, trash_dir: konfig.TRASH_DIR,
+    config_file: PLM_CONFIG_PATH, configured: !!cfg.data_dir });
+});
+
+// Papierkorb im Dateimanager öffnen: ersetzte und gelöschte Dateien der letzten 30 Tage
+router.post('/api/data-path/open-trash', (req, res) => {
+  if (!require('./zugriff')._isLocalRequest(req)) return res.status(403).json({ error: 'Ordner lassen sich nur auf dem PC öffnen, auf dem das PLM läuft.' });
+  try { fs.mkdirSync(konfig.TRASH_DIR, { recursive: true }); }
+  catch (e) { return res.status(500).json({ error: 'Papierkorb nicht verfügbar: ' + e.message }); }
+  require('./programme').openFolder(konfig.TRASH_DIR).catch(e => console.error('Ordner öffnen:', e.message));
+  res.json({ success: true, dir: konfig.TRASH_DIR });
 });
 
 router.put('/api/data-path', (req, res) => {

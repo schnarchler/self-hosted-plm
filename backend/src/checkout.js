@@ -11,8 +11,8 @@ module.exports = { router, getCheckoutDir, slicerDir, migrateCheckoutDir, _draft
 
 const konfig = require('./konfig');
 const { PLM_CONFIG_PATH, loadConfig, saveConfig } = require('./konfig');
-const { run, get, all, runGetId, getSetting } = require('./datenbank');
-const { trashFile, guessType } = require('./dateien');
+const { run, get, all, runGetId, getSetting, flushDb } = require('./datenbank');
+const { trashFile, trashExternal, guessType } = require('./dateien');
 const {
   nextRev, firstRevLabel, nextItemNumber
 } = require('./nummern');
@@ -142,6 +142,8 @@ function _makeWritable(p) {
 // nichts verliert — leer oder jede Datei liegt inhaltlich schon im PLM.
 // Ordner, die keinem Item gehören (Slicer, eigene), bleiben unberührt.
 const _IGNORED_LEFTOVER = new Set(['thumbs.db', 'desktop.ini', '.ds_store']);
+// Vom System oder einem Programm angelegt, ohne eigenen Inhalt (Sperrdateien)
+const _isJunk = name => _IGNORED_LEFTOVER.has(name.toLowerCase()) || name.startsWith('~$') || /^\.~lock\..*#$/.test(name);
 function _leftoverFiles(dir, out = []) {
   for (const e of fs.readdirSync(dir)) {
     const p = path.join(dir, e);
@@ -167,6 +169,35 @@ function _checkinLeftovers() {
     } catch {}
   }
   return result;
+}
+
+// Bevor ein Checkout-Ordner gelöscht wird: Was PLM nicht hat, in den
+// Papierkorb — Dateien in Unterordnern, versteckte, verworfene Änderungen,
+// Dateien eines inzwischen gelöschten Items, Neues, das sich keinem Teil
+// zuordnen liess. Unverändert Ausgechecktes, eben Hochgeladenes (done) und
+// Inhalte, die schon im PLM liegen, nicht. failed: liess sich nicht sichern
+// — dann darf der Ordner nicht weg.
+function _rescueUnsaved(dir, meta, done = new Set()) {
+  const known = new Map((meta?.files || []).map(f => [f.name, f]));
+  const own = path.basename(dir), trashed = [], failed = [];
+  const walk = (d, rel) => {
+    let entries = [];
+    try { entries = fs.readdirSync(d); } catch { return; }
+    for (const e of entries) {
+      const p = path.join(d, e), r = rel ? rel + '/' + e : e;
+      let st;
+      try { st = fs.lstatSync(p); } catch { continue; }
+      if (st.isDirectory()) { walk(p, r); continue; }
+      if (!st.isFile() || _isJunk(e) || done.has(p) || (!rel && e === '.checkout.json')) continue;
+      const k = !rel && known.get(e);
+      if (k && k.mtime === st.mtimeMs && k.size === st.size) continue;
+      if (_contentInPlm(p, st)) continue;
+      const label = (r.startsWith(own) ? r : own + '_' + r).replace(/\//g, '_');
+      (trashExternal(p, label) ? trashed : failed).push(r);
+    }
+  };
+  walk(dir, '');
+  return { trashed, failed };
 }
 
 // Slicer-Ordner: „Im Slicer öffnen“ legt dort Arbeitskopien ab (programme.js),
@@ -267,6 +298,14 @@ function _copyNodeFiles(node, dir) {
     if (!fs.existsSync(src)) continue;
     const name = _checkoutFileName(node.item, path.extname(ds.original_name), used);
     const dest = path.join(dir, name);
+    // Liegt dort schon eine Datei (Ordner ohne .checkout.json: Rest eines
+    // früheren Checkouts oder von Hand angelegt), nicht einfach überschreiben:
+    // Hat PLM ihren Inhalt nicht, kommt sie zuerst in den Papierkorb
+    let old = null;
+    try { old = fs.lstatSync(dest); } catch {}
+    if (old && !(old.isFile() && _contentInPlm(dest, old)) && !(old.isFile() && trashExternal(dest, `${path.basename(dir)}_${name}`))) {
+      throw new Error(`${name} liegt schon in ${dir} und liess sich nicht in den Papierkorb legen.`);
+    }
     _makeWritable(dest);   // Rest eines früheren Checkouts, schreibgeschützt
     fs.copyFileSync(src, dest);
     if (readonly) { try { fs.chmodSync(dest, 0o444); } catch {} }
@@ -298,6 +337,7 @@ router.post('/api/items/:id/checkout', (req, res) => {
     const rootDir = path.join(checkoutDir, rootName);
     const at = new Date().toISOString();
     const files = [], folders = [], parts = [];
+    let rootFresh = false;
     for (const node of tree) {
       const isRoot = node.item.id === item.id;
       const name = _safeFolder(node.item.item_number), dir = path.join(checkoutDir, name);
@@ -312,9 +352,11 @@ router.post('/api/items/:id/checkout', (req, res) => {
         continue;
       }
       if (!isRoot && !node.datasets.length) continue;   // Unterbaugruppe ohne eigene Dateien: nur ihre Teile
+      const fresh = !fs.existsSync(dir);   // nur selbst angelegte Ordner wieder entfernen
+      if (isRoot) rootFresh = fresh;
       fs.mkdirSync(dir, { recursive: true });
       const copied = _copyNodeFiles(node, dir);
-      if (!copied.length && !isRoot) { _removeCheckoutFolder(dir, null); continue; }
+      if (!copied.length && !isRoot) { if (fresh) _removeCheckoutFolder(dir, null); continue; }
       _writeMeta(dir, { item_id: node.item.id, item_number: node.item.item_number, item_name: node.item.name,
         item_type: node.item.item_type, rev: node.rev.rev, checked_out: at, files: copied,
         rev_status: getActiveRevision(node.item.id)?.status || null, ...(isRoot ? { own: true } : { with: [rootName] }) });
@@ -324,7 +366,8 @@ router.post('/api/items/:id/checkout', (req, res) => {
     }
 
     if (!files.length && !folders.some(f => f.reused)) {
-      _removeCheckoutFolder(rootDir, null);
+      if (rootFresh) _removeCheckoutFolder(rootDir, null);
+      else try { fs.unlinkSync(path.join(rootDir, '.checkout.json')); } catch {}
       return res.json({ folder: null, files: [], warning: 'Keine Dateien vorhanden (Quelldateien fehlen im Datenverzeichnis)' });
     }
     const rootMeta = _readMeta(rootDir);
@@ -425,13 +468,15 @@ router.post('/api/checkout/import', (req, res) => {
           let n = 2; while (chkExisting.some(d => d.original_name === `${chkBase}_${n}${chkExt}`)) n++;
           chkDisplay = `${chkBase}_${n}${chkExt}`;
         }
-        runGetId('INSERT INTO datasets (revision_id,ds_type,filename,original_name,file_size,version,notes) VALUES (?,?,?,?,?,?,?)',
+        const dsId = runGetId('INSERT INTO datasets (revision_id,ds_type,filename,original_name,file_size,version,notes) VALUES (?,?,?,?,?,?,?)',
           [rev.id, f.ds_type || guessType(f.name), storedName, chkDisplay, stat.size, '1', 'Importiert aus Checkout']);
-        // Track in .checkout.json so it's not flagged again
+        // In .checkout.json merken: gilt nicht mehr als neu, und ein späterer
+        // Check-in ersetzt genau diesen Datensatz (auch wenn es ein anderes Teil ist)
         const metaPath = path.join(folder, '.checkout.json');
         try {
           const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-          meta.files = [...(meta.files || []), { name: f.name, ds_type: f.ds_type }];
+          meta.files = [...(meta.files || []).filter(x => x.name !== f.name),
+            { name: f.name, ds_type: f.ds_type, ds_id: dsId, item_number: item.item_number, rev: rev.rev }];
           fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
         } catch {}
         imported.push(f.name);
@@ -492,13 +537,18 @@ router.post('/api/checkout/cleanup', (req, res) => {
   const deleted = [], folders = [], failed = [], slicer = [], production = [];
   for (const f of _productionFolders()) {
     if (f.own.length && !prodAll) continue;
+    // Eigene Dateien (G-Code, Slicer-Projekte) in den Papierkorb, der Rest liegt im PLM
+    const lost = f.own.filter(rel => !trashExternal(path.join(f.p, rel), `Produktion_${f.name}_${rel.replace(/[\\/]/g, '_')}`));
+    if (lost.length) { failed.push('Produktion/' + f.name); continue; }
     try { fs.rmSync(f.p, { recursive: true }); production.push(f.name); } catch { failed.push('Produktion/' + f.name); }
   }
   try { if (_isDir(productionDir()) && !fs.readdirSync(productionDir()).length) fs.rmdirSync(productionDir()); } catch {}
   const sl = _slicerFiles();
-  for (const f of all_ ? [...sl.in_plm, ...sl.other] : sl.in_plm) {
+  for (const f of sl.in_plm) {
     try { fs.unlinkSync(f.p); slicer.push(f.name); } catch { failed.push('Slicer/' + f.name); }
   }
+  // Was PLM nicht hat, kommt in den Papierkorb
+  if (all_) for (const f of sl.other) (trashExternal(f.p, 'Slicer_' + f.name) ? slicer : failed).push(f.name);
   for (const l of _checkinLeftovers()) {
     if (_removeCheckoutFolder(l.folder, null).length) failed.push(l.name); else folders.push(l.name);
   }
@@ -516,8 +566,9 @@ router.post('/api/checkout/cleanup', (req, res) => {
 });
 
 // Neu erkannte Dateien löschen, die nicht gebraucht werden (Zwischenstände, Exporte
-// aus dem CAD …): auf oberster Ebene oder neu im Ordner eines Items. Ausgecheckte
-// Dateien (in .checkout.json) bleiben in jedem Fall — die gehören zum Check-in.
+// aus dem CAD …): auf oberster Ebene oder neu im Ordner eines Items. Sie kommen in
+// den Papierkorb. Ausgecheckte Dateien (in .checkout.json) bleiben in jedem Fall —
+// die gehören zum Check-in.
 router.post('/api/checkout/discard', (req, res) => {
   if (!_isLocalRequest(req)) return res.status(403).json({ error: 'Dateien im Checkout-Verzeichnis lassen sich nur auf dem PC löschen, auf dem das PLM läuft.' });
   // Ohne Ordner: oberste Ebene des Checkout-Verzeichnisses
@@ -530,10 +581,11 @@ router.post('/api/checkout/discard', (req, res) => {
     const p = checkoutFileIn(folder, name);
     if (!p) continue;
     if (tracked.has(name)) { kept.push(name); continue; }
-    try { fs.unlinkSync(p); deleted.push(name); } catch { failed.push(name); }
+    if (trashExternal(p, folder === getCheckoutDir() ? name : `${path.basename(folder)}_${name}`)) deleted.push(name);
+    else failed.push(name);
   }
   if (meta?.item_id && deleted.length && get('SELECT id FROM items WHERE id=?', [meta.item_id])) {
-    log('item', meta.item_id, 'Checkout-Dateien gelöscht', deleted.join(', '));
+    log('item', meta.item_id, 'Checkout-Dateien in den Papierkorb', deleted.join(', '));
   }
   res.json({ deleted, failed, kept });
 });
@@ -749,7 +801,9 @@ function _restoreFromPlm(folder, meta, name) {
   const ds = f?.ds_id && get('SELECT filename FROM datasets WHERE id=?', [f.ds_id]);
   if (!ds) return;
   const dest = path.join(folder, name);
-  try { _makeWritable(dest); fs.copyFileSync(path.join(konfig.FILES_DIR, ds.filename), dest); if (f.readonly) fs.chmodSync(dest, 0o444); } catch {}
+  // Die verworfene Fassung nicht überschreiben, sondern in den Papierkorb
+  if (fs.existsSync(dest) && !trashExternal(dest, `${path.basename(folder)}_${name}`)) return;
+  try { fs.copyFileSync(path.join(konfig.FILES_DIR, ds.filename), dest); if (f.readonly) fs.chmodSync(dest, 0o444); } catch {}
 }
 
 router.post('/api/checkout/checkin', (req, res) => {
@@ -792,6 +846,7 @@ router.post('/api/checkout/checkin', (req, res) => {
         files: locked.flatMap(p => p.names.map(n => ({ name: n, item_number: p.item.item_number, rev: p.rev, status: p.status }))) });
     }
     const uploaded = [], revisions = [], nowInPlm = new Map();   // Dateiname im Ordner → Datensatz in PLM
+    const done = new Set();   // hochgeladene Dateien (Pfad im Ordner)
     let discarded = 0;
     for (const p of plan) {
       if (!p.open && choice === 'discard') {
@@ -804,6 +859,7 @@ router.post('/api/checkout/checkin', (req, res) => {
       for (const n of p.names) {
         const shown = _checkinFile(rev, p.item, path.join(p.folder, n), (p.meta?.files || []).find(f => f.name === n));
         uploaded.push(shown);
+        done.add(path.join(p.folder, n));
         nowInPlm.set(n, { ds_id: get('SELECT id FROM datasets WHERE revision_id=? AND original_name=?', [rev.id, shown])?.id, rev: rev.rev });
       }
       revisions.push({ item_number: p.item.item_number, rev: rev.rev, was: p.status });
@@ -831,10 +887,17 @@ router.post('/api/checkout/checkin', (req, res) => {
     // Check-in nach dem Schliessen übernimmt nichts doppelt und räumt auf.
     // Seit wann ausgecheckt — für den Vorschlag „Arbeitszeit erfassen?“ nach dem Check-in
     const since = get('SELECT MIN(created_at) AS t FROM checkouts WHERE host=? AND folder=?', [_thisPc(), name])?.t || null;
-    const left = [];
+    // Erst die Datenbank schreiben: Stürzt PLM danach ab, ist das Hochgeladene
+    // trotzdem in plm.db — der Ordner ist dann ja weg
+    flushDb();
+    const left = [], trashed = [];
     for (const t of targets) {
+      const where = x => t.dir === folder ? x : `${path.basename(t.dir)}/${x}`;
+      const r = _rescueUnsaved(t.dir, t.meta, done);
+      trashed.push(...r.trashed.map(where));
+      if (r.failed.length) { left.push(...r.failed.map(where)); continue; }   // bleibt als Checkout
       const l = _removeCheckoutFolder(t.dir);
-      if (l.length) left.push(...l.map(x => t.dir === folder ? x : `${path.basename(t.dir)}/${x}`));
+      if (l.length) left.push(...l.map(where));
       else run('DELETE FROM checkouts WHERE host=? AND folder=?', [_thisPc(), path.basename(t.dir)]);
     }
     // Teile, die bleiben, gehören nicht mehr zu dieser Baugruppe
@@ -842,12 +905,13 @@ router.post('/api/checkout/checkin', (req, res) => {
     if (meta) log('item', meta.item_id, 'Eingecheckt', `${uploaded.length} Datei(en) hochgeladen, `
       + (discarded ? `${discarded} geänderte verworfen, ` : '')
       + (withParts.length ? `mit ${withParts.length} Teile-Ordnern, ` : '')
+      + (trashed.length ? `${trashed.length} nicht in PLM in den Papierkorb (${trashed.join(', ')}), ` : '')
       + (left.length ? `Ordner nicht gelöscht (noch geöffnet: ${left.join(', ')})` : 'Ordner gelöscht'));
     for (const t of withParts) log('item', t.meta.item_id, 'Eingecheckt', `mit Baugruppe ${meta.item_number}`);
     const checked_out = meta?.item_id && get('SELECT id FROM items WHERE id=?', [meta.item_id])
       ? { item_id: meta.item_id, item_number: meta.item_number, item_name: meta.item_name, since,
           last_change: lastChange ? new Date(lastChange).toISOString() : null } : null;
-    res.json({ success: true, uploaded, revisions, discarded, folder_left: left.length ? left : undefined, checked_out,
+    res.json({ success: true, uploaded, revisions, discarded, trashed, folder_left: left.length ? left : undefined, checked_out,
       parts_checked_in: withParts.length, parts_kept: staying.map(st => st.meta.item_number) });
   } catch (err) {
     res.status(500).json({ error: 'Einchecken fehlgeschlagen: ' + err.message });

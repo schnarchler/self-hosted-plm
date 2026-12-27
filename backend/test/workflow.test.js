@@ -582,9 +582,10 @@ test('Check-in: hängt eine Datei, bleibt der Ordner als Checkout; Reste früher
   fs.writeFileSync(path.join(sperre, 'lock.tmp'), 'x');
   fs.chmodSync(sperre, 0o555);
   let r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
-  assert.deepStrictEqual([r.success, r.uploaded.length, r.folder_left], [true, 1, ['cad-temp']], 'hochgeladen, Ordner bleibt');
-  assert.ok(fs.existsSync(path.join(co.folder, '.checkout.json')), 'Merker bleibt zuletzt stehen');
-  assert.ok(!fs.existsSync(file), 'was ging, ist gelöscht');
+  // lock.tmp ist nicht in PLM und lässt sich nicht in den Papierkorb legen: der Ordner bleibt ganz
+  assert.deepStrictEqual([r.success, r.uploaded.length, r.folder_left], [true, 1, ['cad-temp/lock.tmp']], 'hochgeladen, Ordner bleibt');
+  assert.ok(fs.existsSync(path.join(co.folder, '.checkout.json')), 'Merker bleibt stehen');
+  assert.ok(fs.existsSync(path.join(sperre, 'lock.tmp')), 'nichts verloren');
   assert.ok((await api('/api/checkout/list')).some(c => c.folder === co.folder), 'weiter als Checkout gelistet');
 
   // Programm geschlossen: nochmals einchecken übernimmt nichts doppelt und räumt auf
@@ -671,6 +672,76 @@ test('Checkout: neu erkannte Dateien lassen sich löschen, ausgecheckte nicht', 
   const neu = await api('/api/checkout/scan');
   assert.ok(!neu.item_files.some(g => g.item_id === teil.id) && !neu.root_files.some(f => f.name === 'export-unnoetig.step'));
   await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  // Gelöscht heisst: im Papierkorb, mit Datum und Herkunft im Namen
+  assert.strictEqual(inTrash('_' + path.basename(co.folder) + '_zwischenstand.stl'), 'solid z\nendsolid z\n');
+  assert.strictEqual(inTrash('_export-unnoetig.step'), 'ISO-10303-21;');
+});
+
+// Inhalt der Datei im Papierkorb, deren Name so endet (die neuste)
+function inTrash(suffix) {
+  const dir = path.join(dataDir, 'papierkorb');
+  const hit = fs.readdirSync(dir).filter(n => n.endsWith(suffix)).sort().pop();
+  return hit ? fs.readFileSync(path.join(dir, hit), 'utf8') : null;
+}
+
+test('Check-in: was nicht in PLM ist, kommt vor dem Löschen des Ordners in den Papierkorb', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Nichts verlieren' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Deckel', item_type: 'prt' });
+  const rev = await firstRev(teil.id);
+  await uploadText(rev, 'deckel.par', 'deckel v1');
+  // Unterordner, versteckte Datei, Sperrdatei und Thumbs.db: nur die ersten beiden zählen
+  let co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  const tag = path.basename(co.folder);
+  fs.mkdirSync(path.join(co.folder, 'Varianten'));
+  fs.writeFileSync(path.join(co.folder, 'Varianten', 'deckel-lang.par'), 'deckel lang');
+  fs.writeFileSync(path.join(co.folder, '.notiz.txt'), 'nicht vergessen');
+  fs.writeFileSync(path.join(co.folder, 'Thumbs.db'), 'x');
+  fs.writeFileSync(path.join(co.folder, '~$deckel.par'), 'sperre');
+  let r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.deepStrictEqual(r.trashed.sort(), ['.notiz.txt', 'Varianten/deckel-lang.par']);
+  assert.ok(!fs.existsSync(co.folder), 'Ordner ist weg');
+  assert.strictEqual(inTrash(`${tag}_Varianten_deckel-lang.par`), 'deckel lang');
+  assert.strictEqual(inTrash(`${tag}_.notiz.txt`), 'nicht vergessen');
+
+  // Freigegeben, Änderung verworfen: die geänderte Fassung liegt im Papierkorb
+  await release(rev);
+  co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  const datei = path.join(co.folder, co.files[0].name);
+  edit(datei, 'deckel v2 verworfen');
+  r = await api('/api/checkout/checkin', 'POST', { folder: co.folder, rel_changes: 'discard' });
+  assert.strictEqual(r.discarded, 1);
+  assert.deepStrictEqual(r.trashed, [co.files[0].name]);
+  assert.strictEqual(inTrash(co.files[0].name), 'deckel v2 verworfen');
+
+  // Item während des Checkouts gelöscht: die Änderung bleibt im Papierkorb
+  const weg = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Wegwerf', item_type: 'prt' });
+  await uploadText(await firstRev(weg.id), 'weg.par', 'weg v1');
+  co = await api(`/api/items/${weg.id}/checkout`, 'POST', {});
+  edit(path.join(co.folder, co.files[0].name), 'weg v2 ungesichert');
+  await api(`/api/items/${weg.id}`, 'DELETE');
+  r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.deepStrictEqual([r.uploaded, r.trashed], [[], [co.files[0].name]]);
+  assert.strictEqual(inTrash(co.files[0].name), 'weg v2 ungesichert');
+});
+
+test('Auschecken überschreibt keine Datei, die PLM nicht hat', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Fremder Ordner' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Halter', item_type: 'prt' });
+  await uploadText(await firstRev(teil.id), 'halter.par', 'halter aus plm');
+  let co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  const name = co.files[0].name, folder = co.folder;
+  await api('/api/checkout/checkin', 'POST', { folder });
+  // Ordner gleichen Namens von Hand angelegt, darin eine eigene Fassung
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, name), 'eigene fassung');
+  fs.writeFileSync(path.join(folder, 'skizze.txt'), 'bleibt');
+  co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  assert.strictEqual(fs.readFileSync(path.join(folder, name), 'utf8'), 'halter aus plm');
+  assert.strictEqual(inTrash(`${path.basename(folder)}_${name}`), 'eigene fassung', 'vorher in den Papierkorb');
+  assert.strictEqual(fs.readFileSync(path.join(folder, 'skizze.txt'), 'utf8'), 'bleibt');
+  // Die eigene Datei im Ordner kommt beim Einchecken als neue Datei ins Teil
+  const r = await api('/api/checkout/checkin', 'POST', { folder });
+  assert.deepStrictEqual([r.uploaded.length, r.trashed], [1, []]);
 });
 
 test('Stoppuhr ohne Zuordnung: läuft ohne Ziel, wird unterwegs oder beim Stoppen zugeordnet', async () => {

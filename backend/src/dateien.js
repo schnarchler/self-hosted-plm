@@ -7,7 +7,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 module.exports = {
-  _replaceFile, trashFile, purgeTrash, mimeType, guessType,
+  _replaceFile, trashFile, trashExternal, purgeTrash, mimeType, guessType,
   get TRASH_KEEP_DAYS() { return TRASH_KEEP_DAYS; },
   get upload() { return upload; },
   get _samePath() { return _samePath; },
@@ -61,15 +61,49 @@ function trashFile(filename) {
     try { fs.unlinkSync(src); } catch {}
   }
 }
-function purgeTrash() {
+// Datei ausserhalb des Datenordners (Checkout, Slicer, Produktion), die PLM
+// nicht hat, in den Papierkorb legen statt löschen: Name mit Zeitstempel und
+// Herkunft, z. B. 2026-12-27_1430_0028-prt-001_Entwurf.par. Liefert false,
+// wenn das nicht ging — dann bleibt die Datei, wo sie ist.
+function trashExternal(src, label = path.basename(src)) {
+  try {
+    fs.mkdirSync(konfig.TRASH_DIR, { recursive: true });
+    const now = new Date();
+    const two = n => String(n).padStart(2, '0');   // Ortszeit, wie im Dateimanager
+    const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}_${two(now.getHours())}${two(now.getMinutes())}`;
+    const safe = String(label).replace(/[\\/:*?"<>|]+/g, '_');
+    let dest = path.join(konfig.TRASH_DIR, `${stamp}_${safe}`);
+    for (let n = 2; fs.existsSync(dest); n++) dest = path.join(konfig.TRASH_DIR, `${stamp}_${n}_${safe}`);
+    try { fs.renameSync(src, dest); }
+    catch { fs.copyFileSync(src, dest); try { fs.chmodSync(src, 0o666); } catch {} fs.unlinkSync(src); }   // anderes Laufwerk
+    try { fs.chmodSync(dest, 0o666); } catch {}   // ausgecheckt schreibgeschützt
+    fs.utimesSync(dest, now, now);
+    return true;
+  } catch (err) {
+    console.error('Papierkorb nicht verfügbar, Datei bleibt:', src, err.message);
+    return false;
+  }
+}
+// Endgültig gelöscht wird nach TRASH_KEEP_DAYS — ausser eine Sicherung verweist
+// noch auf die Datei (keep): Sonst fehlte sie, wenn jemand eine Monats- oder
+// Jahressicherung zurückspielt.
+function purgeTrash(keep = () => new Set()) {
   if (!fs.existsSync(konfig.TRASH_DIR)) return;
   const limit = Date.now() - TRASH_KEEP_DAYS * 86400000;
-  let removed = 0;
+  const old = [];
   for (const f of fs.readdirSync(konfig.TRASH_DIR)) {
     const p = path.join(konfig.TRASH_DIR, f);
-    try { if (fs.statSync(p).mtimeMs < limit) { fs.unlinkSync(p); removed++; } } catch {}
+    try { const st = fs.statSync(p); if (st.isFile() && st.mtimeMs < limit) old.push({ f, p }); } catch {}
+  }
+  if (!old.length) return;
+  const needed = keep();
+  let removed = 0;
+  for (const { f, p } of old) {
+    if (needed.has(f)) continue;
+    try { fs.unlinkSync(p); removed++; } catch {}
   }
   if (removed) console.log(`  Papierkorb: ${removed} Datei(en) älter als ${TRASH_KEEP_DAYS} Tage entfernt`);
+  if (old.length - removed) console.log(`  Papierkorb: ${old.length - removed} ältere Datei(en) bleiben, Sicherungen brauchen sie noch`);
 }
 
 function mimeType(filename) {
