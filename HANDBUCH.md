@@ -1013,7 +1013,9 @@ Phasen: `Angebot → Bestätigt → Geliefert → Fakturiert` (oder `Angebot →
 1. **PLM-Item verknüpfen** — suche nach Item-Nummer oder Name
 2. **Rohmaterial wählen** — bei mehreren aktiven Lots erscheint ein Picker zur Lot-Auswahl
 3. **Arbeitszeit pro Stk (h)** — geschätzte Stunden pro Stück
-4. **Drucker + Druckzeit pro Stk (h)** — für Druckkosten
+4. **Drucker + Druckzeit pro Stk (h:min)** — für Druckkosten. Eingabe wie in der Zeiterfassung:
+   `1:30`, `1h30`, `90 min` oder `1.5` (Stunden). Leer rechnet PLM mit der Druckzeit aus der .3mf.
+   Ebenso in der Preiskalkulation am Teil und in der Produktion (Druckzeit, Druckdauer)
 5. **Rüstzeit (h)** — Drucker vorbereiten, Platten einrichten, Slicen: zählt **einmal** für die
    ganze Position, nicht pro Stück. Bei mehreren Platten die Rüstzeit aller Platten zusammen eintragen.
 6. System zeigt **Kostenaufstellung** live (pro Stück):
@@ -1258,10 +1260,10 @@ Tabs: **Positionen**, **Details**, **Rückverfolgung**, **Verlauf**.
 **+ Position**:
 - **PLM-Item** verknüpfen
 - **Rohmaterial** und **Lot-Nr.** — woraus das Teil gedruckt wird (statt Farbe in die Notiz). Zur Wahl stehen die Lots mit Restbestand, die älteste zuerst; die Lot-Nr. kann auch offen bleiben und erst beim Liefern gewählt werden. Das Rohmaterial füllt die manuellen Druckparameter vor (Material, Farbe, Temperaturen) und bietet den Einkaufspreis an. Kommt die Position aus einem Auftrag, ist das Rohmaterial der Auftragsposition schon eingetragen. Ist das Material abgebucht (12.4), stehen Rohmaterial und Lot-Nr. fest
-- **3MF-Import** oder manuelle Druckparameter (Schichthöhe, Füllung, Stützen, Düse, Temperaturen, Filamentgewicht, Druckdauer)
+- **3MF-Import** oder manuelle Druckparameter (Schichthöhe, Füllung, Stützen, Düse, Temperaturen, Filamentgewicht, Druckdauer in h:min)
 - **Drucker** und **Düse** separat wählen
 - **Effektive Herstellung** — was die Position wirklich gebraucht hat, als **Total für alle Stück**:
-  **Druckzeit (h)**, **Filament (g)** und **Arbeitszeit (h)** (Rüsten, Entfernen, Nacharbeit). Darunter steht der
+  **Druckzeit (h:min)**, **Filament (g)** und **Arbeitszeit (h)** (Rüsten, Entfernen, Nacharbeit). Darunter steht der
   Wert pro Stück und der Plan. Leer gilt der Plan (Druckparameter der Position, sonst des Teils). Die Werte lassen
   sich jederzeit ändern, auch nach der Lieferung; jede Änderung steht im Verlauf.
 

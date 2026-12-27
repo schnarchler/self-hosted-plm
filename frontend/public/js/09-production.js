@@ -502,7 +502,7 @@ function _dimFilamentsHtml(list) {
 }
 function _dimActReset(item = null) {
   _dimAct = { slice: null, auto: {}, filaments: item?.actual_filaments || [] };
-  set('dim-act-print', item?.actual_print_h ?? '');
+  set('dim-act-print', hoursFmt(item?.actual_print_h));
   set('dim-act-fil', item?.actual_filament_g ?? '');
   set('dim-act-work', item?.actual_work_h ?? '');
   _dimActHint();
@@ -515,7 +515,7 @@ function _dimActEdited(k) {
 function _dimQtyChanged() {
   if (_dimAct.slice) {
     const sc = _dimSliceScale(_dimAct.slice, V('dim-qty'));
-    if (_dimAct.auto.print && sc.print_h != null) set('dim-act-print', sc.print_h);
+    if (_dimAct.auto.print && sc.print_h != null) set('dim-act-print', hoursFmt(sc.print_h));
     if (_dimAct.auto.fil && sc.filament_g != null) { set('dim-act-fil', sc.filament_g); _dimAct.filaments = sc.filaments; }
   }
   _dimActHint();
@@ -523,7 +523,7 @@ function _dimQtyChanged() {
 function _dimApplySlice(slice) {
   _dimAct.slice = slice;
   const sc = _dimSliceScale(slice, V('dim-qty'));
-  if (sc.print_h != null) { set('dim-act-print', sc.print_h); _dimAct.auto.print = true; }
+  if (sc.print_h != null) { set('dim-act-print', hoursFmt(sc.print_h)); _dimAct.auto.print = true; }
   if (sc.filament_g != null) { set('dim-act-fil', sc.filament_g); _dimAct.auto.fil = true; _dimAct.filaments = sc.filaments; }
   _dimActHint();
 }
@@ -533,9 +533,9 @@ function _dimActHint() {
   if (forEl) forEl.textContent = _t('Total für alle {n} Stück — leer: der Plan gilt', { n: fmtN(qty, 0) });
   const el = document.getElementById('dim-act-hint');
   if (!el) return;
-  const p = parseFloat(V('dim-act-print')), g = parseFloat(V('dim-act-fil')), w = parseFloat(V('dim-act-work'));
+  const p = hoursVal('dim-act-print'), g = parseFloat(V('dim-act-fil')), w = parseFloat(V('dim-act-work'));
   const per = [p > 0 && _fmtDur(p / qty) + ' ' + _t('Druck'), g > 0 && fmtN(g / qty, 1) + ' g', w > 0 && _fmtDur(w / qty) + ' ' + _t('Arbeit')].filter(Boolean);
-  const planP = parseFloat(V('dim-man-dur')), planG = parseFloat(V('dim-man-fw'));
+  const planP = hoursVal('dim-man-dur'), planG = parseFloat(V('dim-man-fw'));
   const plan = [planP > 0 && _fmtDur(planP) + ' ' + _t('Druck'), planG > 0 && fmtN(planG, 1) + ' g'].filter(Boolean);
   const s = _dimAct.slice;
   el.innerHTML = [
@@ -622,7 +622,7 @@ async function selectDimLinkedItem(itemId) {
   const ps = item.revisions?.[0]?.print_settings;
   if (ps) {
     if (ps.filament_weight_total && !V('dim-man-fw')) set('dim-man-fw', ps.filament_weight_total);
-    if (ps.print_duration && !V('dim-man-dur')) set('dim-man-dur', ps.print_duration);
+    if (ps.print_duration && !V('dim-man-dur')) set('dim-man-dur', hoursFmt(ps.print_duration));
     if (ps.material && !V('dim-man-mat')) set('dim-man-mat', ps.material);
     if (ps.print_temp && !V('dim-man-temp')) set('dim-man-temp', ps.print_temp);
     if (ps.bed_temp && !V('dim-man-bed')) set('dim-man-bed', ps.bed_temp);
@@ -775,7 +775,7 @@ async function saveDeliveryItem() {
     const sup = document.getElementById('dim-man-sup').value;
     const nozzle = document.getElementById('dim-man-nozzle').value;
     const printer = document.getElementById('dim-man-printer').value;
-    const fw = V('dim-man-fw'); const dur = V('dim-man-dur'); const notes = V('dim-man-notes');
+    const fw = V('dim-man-fw'); const dur = hoursVal('dim-man-dur'); const notes = V('dim-man-notes');
     const color = V('dim-man-color');
     if (mat || temp || bed || layer || infill) {
       const obj = {};
@@ -789,7 +789,7 @@ async function saveDeliveryItem() {
       if (nozzle) obj.nozzle_diameter = nozzle;
       if (printer) obj.print_settings_id = printer;
       if (fw) obj._filament_weight = fw + ' g';
-      if (dur) obj._duration = dur + ' h';
+      if (dur) obj._duration = Math.round(dur * 10000) / 10000 + ' h';
       if (notes) obj._notes = notes;
       settingsJson = JSON.stringify(obj);
     } else { settingsJson = null; }
@@ -804,7 +804,7 @@ async function saveDeliveryItem() {
     notes: V('dim-notes'),
     raw_material_id: rmVal ? parseInt(rmVal) : null,
     lot_number: rmVal ? (document.getElementById('dim-lot')?.value || null) : null,
-    actual_print_h: V('dim-act-print'), actual_filament_g: V('dim-act-fil'), actual_work_h: V('dim-act-work'),
+    actual_print_h: hoursVal('dim-act-print') ?? '', actual_filament_g: V('dim-act-fil'), actual_work_h: V('dim-act-work'),
     actual_filaments: _dimAct.filaments,
   };
   try {

@@ -1114,6 +1114,8 @@ tr.row-active { outline: 1px solid var(--blue-line); outline-offset: -1px; }
 }
 .fi:hover, .fs:hover, .ft:hover { border-color: var(--line3); }
 .fi:focus, .fs:focus, .ft:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-glow); }
+/* Eingabe lässt sich nicht lesen (z. B. Dauer „1:75“) */
+.fi.fi-bad, .fi.fi-bad:focus { border-color: var(--red); }
 .fi::placeholder { color: var(--t4); }
 .ft { resize: vertical; min-height: 70px; font-family: var(--sans); }
 .fs { cursor: pointer; }
@@ -1399,8 +1401,9 @@ a { color: inherit; text-decoration: none; }
   #workspace:has(#detail-panel:not(.hidden)) .cmp-tbl .cmp { display: table-cell; max-width: 0; padding: 9px 12px; }
 }
 /* Dort bekommt das offene Detail den Platz, aber höchstens 1100px — auf
-   grossen Bildschirmen bleibt der Rest der Liste (am Rand ziehen ändert es) */
-#workspace:has(.cmp-tbl, .cmp-list, .tree-row) #detail-panel:not(.hidden) { width: var(--detail-w, min(1100px, max(620px, calc(100% - 380px)))); }
+   grossen Bildschirmen bleibt der Rest der Liste (am Rand ziehen ändert es).
+   Die Tafel der Produktion ebenso, wie die Aufträge */
+#workspace:has(.cmp-tbl, .cmp-list, .tree-row, .kb-board) #detail-panel:not(.hidden) { width: var(--detail-w, min(1100px, max(620px, calc(100% - 380px)))); }
 /* Liste aus zweizeiligen Zeilen in einem Kasten wie die Auftragsliste (Teile, Bestellungen): passt breit und schmal */
 .cmp-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg1); overflow: hidden; }
 .cmp-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); cursor: pointer;

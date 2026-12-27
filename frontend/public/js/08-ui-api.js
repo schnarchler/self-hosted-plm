@@ -502,6 +502,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 
 // ── UTILS ─────────────────────────────────────────────────────
 const V = id => document.getElementById(id)?.value||'';
+// Stunden eingeben wie in der Zeiterfassung: 1:30, 1h30, 90 min oder 1.5 (Stunden).
+// hoursVal: Stunden oder null (leer oder nicht lesbar) · hoursFmt: 1.5 → "1:30"
+function hoursVal(id) { const v = V(id).trim(); const m = v ? _teParseDuration(v) : null; return m == null ? null : m / 60; }
+function hoursFmt(h) { const n = parseFloat(h); return h === '' || h == null || !(n >= 0) ? '' : _teHM(Math.round(n * 60)); }
+// Rot umrandet, solange sich die Eingabe nicht lesen lässt
+function hoursCheck(el) { el.classList.toggle('fi-bad', !!el.value.trim() && _teParseDuration(el.value) == null); }
 const set = (id,v) => { const el=document.getElementById(id); if(el) el.value=v??''; };
 const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 // SQLite schreibt Zeitpunkte mit datetime('now') in UTC und ohne Zonenangabe

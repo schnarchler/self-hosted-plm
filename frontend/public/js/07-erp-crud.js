@@ -721,7 +721,7 @@ function _liPosition() {
     order_item_id: +V('li-item-id') || null, item_id: +V('li-linked-plm-id') || null,
     quantity: parseFloat(V('li-qty')) || 1, raw_material_id: +(document.getElementById('li-rawmat')?.value) || null,
     printer_name: document.getElementById('li-printer')?.value || '',
-    estimated_print_hours: _numOrNull(V('li-print-hours')), estimated_hours: _numOrNull(V('li-hours')),
+    estimated_print_hours: hoursVal('li-print-hours'), estimated_hours: _numOrNull(V('li-hours')),
     setup_hours: _numOrNull(V('li-setup-hours')), discount_pct: parseFloat(V('li-disc')) || 0, unit_price: V('li-price'),
     calc: { grams: _numOrNull(V('li-grams')), external: _numOrNull(V('li-external')), markup_pct: _numOrNull(V('li-markup')) },
   };
@@ -740,7 +740,8 @@ async function _doCalcLiCost() {
   // Automatische Werte als Platzhalter: leer lassen = so rechnen
   const ph = (id, v, src) => { const el = document.getElementById(id); if (el) el.placeholder = src !== 'manual' && v > 0 ? fmtN(v, v < 10 ? 2 : 0) : '0'; };
   ph('li-grams', c.inputs.grams, c.sources.grams);
-  ph('li-print-hours', c.inputs.print_h, c.sources.print_h);
+  const phH = (id, v, src) => { const el = document.getElementById(id); if (el) el.placeholder = src !== 'manual' && v > 0 ? hoursFmt(v) : '0:00'; };
+  phH('li-print-hours', c.inputs.print_h, c.sources.print_h);
   const mk = document.getElementById('li-markup'); if (mk) mk.placeholder = fmtN(r.params.markup_pct, 0);
   const order = state.orderDetail?.id === +V('li-parent-id') ? state.orderDetail : null;
   const html = _liCalcHtml(c, r.params, pos, order?.discount_pct || 0);
@@ -907,7 +908,7 @@ function openLineItemModal(orderId, itemId) {
     set('li-disc',li.discount_pct||0); set('li-notes',li.notes||'');
     set('li-hours', li.estimated_hours||'');
     set('li-setup-hours', li.setup_hours||'');
-    set('li-print-hours', li.estimated_print_hours||'');
+    set('li-print-hours', li.estimated_print_hours ? hoursFmt(li.estimated_print_hours) : '');
     // Werte von Hand aus der Kalkulation
     const over = li.calc_info?.over || {};
     set('li-grams', over.grams ?? ''); set('li-external', over.external ?? ''); set('li-markup', over.markup_pct ?? '');
