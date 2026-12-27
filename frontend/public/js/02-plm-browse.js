@@ -849,7 +849,8 @@ function _stlFiles(rev, item) {
 // Vorschau der STL-Dateien einer Revision. key trennt Datenblatt und
 // Revisionen-Tab, die dieselbe Revision gleichzeitig enthalten. url: woher das
 // Netz kommt — Standard sind die Dateien einer Revision (Normteile: eigene).
-function _stlPreview(key, stls, top = '12px', url = d => `${API}/api/datasets/${d.id}/${_isStep(d) ? 'mesh' : 'download'}`) {
+// ?v= wie beim Hover-Bild (_previewV): nach dem Einchecken sicher die neue Datei
+function _stlPreview(key, stls, top = '12px', url = d => `${API}/api/datasets/${d.id}/${_isStep(d) ? 'mesh' : 'download'}${_previewV ? '?v=' + _previewV : ''}`) {
   if (!stls.length) return '';
   const sel = stls.length > 1
     ? `<select class="ml-auto fi-sm" onchange="switchSTLViewer('${key}', this.value)">

@@ -638,10 +638,14 @@ function _showCheckoutResult(r) {
 // geliefert), fragt PLM nach: als neue Revision hochladen, verwerfen oder
 // abbrechen. null = abgebrochen, der Checkout-Ordner bleibt.
 async function _checkin(folder) {
-  const r = await api('/api/checkout/checkin', 'POST', { folder });
-  if (r.ask !== 'rel_changed') return r;
-  const choice = await _askRelChanged(r);
-  return choice ? api('/api/checkout/checkin', 'POST', { folder, rel_changes: choice }) : null;
+  let r = await api('/api/checkout/checkin', 'POST', { folder });
+  if (r.ask === 'rel_changed') {
+    const choice = await _askRelChanged(r);
+    r = choice ? await api('/api/checkout/checkin', 'POST', { folder, rel_changes: choice }) : null;
+  }
+  // Neue Dateien unter alten Adressen: Vorschauen neu laden (08-ui-api.js)
+  if (r?.uploaded?.length) _previewV++;
+  return r;
 }
 
 // Was mit einer Änderung passiert, je nach heutigem Stand des Teils

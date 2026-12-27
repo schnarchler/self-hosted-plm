@@ -38,6 +38,7 @@ function installGlobals() {
   global.dtClass = (n, t) => 'dt-' + t;
   global.itemIsEditable = i => !(i.revisions || []).some(r => ['REL', 'OBS', 'ECO'].includes(r.status));
   global.state = { checkouts: [], item: null, settings: {} };
+  global._previewV = 0;   // Version der Vorschau-Adressen (08-ui-api.js), steigt nach dem Einchecken
   global._classFields = {};   // Eigenschaften je Klassifizierung, pro Test gesetzt
   global.classFieldsOf = name => global._classFields[name] || [];
   global.TextEncoder = require('node:util').TextEncoder;

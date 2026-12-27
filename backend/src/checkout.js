@@ -741,7 +741,9 @@ function _checkinFile(rev, item, src, from) {
     trashFile(target.filename);
     try { fs.unlinkSync(thumbPath(target)); } catch {}
     try { fs.unlinkSync(meshPath(target)); } catch {}
-    run('UPDATE datasets SET filename=?, file_size=?, sha1=NULL, dims=NULL, notes=?, version=? WHERE id=?',
+    // thumb=NULL: ob es ein Vorschaubild gibt, gilt für die alte Datei — eine
+    // vorher unlesbare STEP bekäme sonst nie wieder eine Vorschau
+    run('UPDATE datasets SET filename=?, file_size=?, sha1=NULL, dims=NULL, thumb=NULL, notes=?, version=? WHERE id=?',
       [stored, stat.size, 'Check-in', String((parseInt(target.version, 10) || 1) + 1), target.id]);
     displayName = target.original_name;
   } else {

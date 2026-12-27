@@ -50,6 +50,10 @@ function closeDetail() { document.getElementById('detail-panel').classList.add('
 // Nach kurzem Verweilen erscheint das Bild neben der Maus; fehlt es doch,
 // bleibt die Vorschau einfach weg.
 let _thumbRow = null, _thumbTimer = null, _thumbImg = null, _thumbXY = [0, 0];
+// Steigt nach jedem Check-in mit hochgeladenen Dateien: Der Browser hält Bilder
+// einer offenen Seite im Speicher und fragt für dieselbe Adresse nicht nach —
+// ein Datensatz behält beim Einchecken seine ID, bekommt aber eine neue Datei.
+let _previewV = 0;
 // Die Schriftgrösse zoomt die ganze Seite (zoom am <html>): Mausposition und
 // Fenstergrösse kommen ungezoomt, left/top wirken gezoomt. Der Massstab steckt
 // im Verhältnis von sichtbarer zu eigener Breite des Bildes.
@@ -79,7 +83,7 @@ document.addEventListener('mouseover', e => {
       _thumbImg.onload = () => { if (_thumbRow) { _thumbImg.hidden = false; _thumbPlace(); } };
       document.body.appendChild(_thumbImg);
     }
-    _thumbImg.src = `${API}/api/datasets/${row.dataset.thumb}/thumb`;
+    _thumbImg.src = `${API}/api/datasets/${row.dataset.thumb}/thumb${_previewV ? '?v=' + _previewV : ''}`;
   }, 700);
 });
 document.addEventListener('mousemove', e => { _thumbXY = [e.clientX, e.clientY]; _thumbPlace(); });

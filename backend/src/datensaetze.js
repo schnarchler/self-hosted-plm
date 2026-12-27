@@ -126,6 +126,9 @@ router.get('/api/datasets/:id/download', (req, res) => {
   if (!ds) return res.status(404).json({ error: 'Nicht gefunden' });
   const fp = path.join(konfig.FILES_DIR, ds.filename);
   if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Datei fehlt' });
+  // Die 3D-Vorschau einer STL lädt von hier; nach dem Einchecken liegt unter
+  // derselben Adresse eine neue Datei — nicht ungefragt die alte aus dem Cache
+  res.setHeader('Cache-Control', 'private, no-cache');
   res.download(fp, ds.original_name);
 });
 

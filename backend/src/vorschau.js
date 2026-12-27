@@ -291,7 +291,10 @@ router.get('/api/datasets/:id/thumb', async (req, res) => {
     if (ds.thumb !== (fp ? 1 : 0)) run('UPDATE datasets SET thumb=? WHERE id=?', [fp ? 1 : 0, ds.id]);
   }
   if (!fp || !fs.existsSync(fp)) return res.status(404).json({ error: 'Kein Vorschaubild' });
-  res.setHeader('Cache-Control', 'private, max-age=3600');
+  // no-cache: Der Browser fragt jedes Mal nach (ETag, sonst 304). Beim Einchecken
+  // bekommt der Datensatz eine neue Datei unter derselben Adresse — mit max-age
+  // zeigte der Browser bis zu einer Stunde lang noch die alte Vorschau.
+  res.setHeader('Cache-Control', 'private, no-cache');
   res.sendFile(fp);
 });
 
@@ -307,7 +310,7 @@ async function sendMesh(res, file, onStep) {
     if (fp && onStep) onStep(fp);
   }
   if (!fp || !fs.existsSync(fp)) return res.status(404).json({ error: 'Kein 3D-Modell lesbar' });
-  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('Cache-Control', 'private, no-cache');   // wie beim Vorschaubild: nach dem Einchecken neu
   res.type('model/stl').sendFile(fp);
 }
 router.get('/api/datasets/:id/mesh', async (req, res) => {
