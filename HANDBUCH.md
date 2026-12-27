@@ -692,7 +692,8 @@ Projekts (6.1) und eines Auftrags (11).
   **Überspringen** lässt es sein, **Nicht mehr fragen** schaltet die Frage in diesem Browser ab —
   wieder einschalten unter **Einstellungen → Zeiterfassung**. Läuft die Stoppuhr für dieses Teil, kommt
   stattdessen **Stoppuhr stoppen** — auch wenn die Frage abgeschaltet ist. Bei **⬆ Alle einchecken** und wenn der Ordner noch geöffnet
-  ist, fragt PLM nicht.
+  ist, fragt PLM nicht — läuft aber die Stoppuhr für das Teil, kommt **Stoppuhr stoppen** trotzdem,
+  ebenso wenn das Einchecken mit einem Fehler abbricht. Wer weiterarbeitet: **Weiterlaufen lassen**.
 - **Erinnerung an vergessene Tage:** Beim Öffnen und nach dem Wechseln der Person zeigt PLM
   **Zeit nachtragen?**, wenn du in den letzten 7 Tagen (ohne heute) an einem Tag Teile, Revisionen
   oder Projekte geändert, aber keine Zeit erfasst hast. Pro Tag: wie viele Änderungen und woran.

@@ -147,7 +147,7 @@ function openTimerStop(preselect = null, checkin = null) {
             <input id="ts-desc" type="text" class="fi" value="${esc(t.description || '')}" placeholder="${_t('Was hast du gemacht?')}"></div>
           <label id="qt-billable-row" class="fs-md items-c pointer gap-8" style="display:${isOrder ? 'flex' : 'none'}">
             <input type="checkbox" id="ts-billable" class="check"> ${_t('Zeit verrechnen')}</label>
-          ${checkin ? `<div class="fs-sm c-t3">${checkin.changed ? '' : _t('Nichts geändert.') + ' '}${_t('Nicht daran gearbeitet? Verwerfen — die Zeit wird nirgends vermerkt.')}</div>` : ''}
+          ${checkin ? `<div class="fs-sm c-t3">${checkin.changed === false ? _t('Nichts geändert.') + ' ' : ''}${_t('Nicht daran gearbeitet? Verwerfen — die Zeit wird nirgends vermerkt.')}</div>` : ''}
     </div>
     <div class="modal-foot">
       <button class="btn btn-red" id="ts-discard" onclick="_discardTimer(${checkin ? 'true' : 'false'})">${_t('Verwerfen')}</button>
@@ -157,7 +157,7 @@ function openTimerStop(preselect = null, checkin = null) {
     </div>
   </div>`);
   // Nach dem Einchecken ohne Änderung ist Verwerfen das Wahrscheinliche: Enter verwirft
-  document.getElementById(checkin && !checkin.changed ? 'ts-discard' : assign && !_qtTarget ? 'qt-search' : 'ts-desc')?.focus();
+  document.getElementById(checkin?.changed === false ? 'ts-discard' : assign && !_qtTarget ? 'qt-search' : 'ts-desc')?.focus();
 }
 async function _saveTimer() {
   const t = state.timer;
@@ -312,6 +312,25 @@ async function startTimerOnCheckout(itemId) {
 }
 
 // ── NACH DEM CHECK-IN ─────────────────────────────────────────
+// Items eines Checkout-Ordners (Baugruppe samt Teilen) — vor dem Einchecken
+// merken, danach ist der Ordner weg
+function _checkoutItems(folder) {
+  const list = state.checkouts || [];
+  const c = list.find(x => x.folder === folder);
+  return c ? [c, ...(c.parts || []).map(p => list.find(x => x.folder_name === p)).filter(Boolean)] : [];
+}
+// Läuft die Stoppuhr für eines dieser Teile, kommt der Dialog zum Stoppen — auch
+// wenn das Einchecken scheiterte, der Ordner noch offen ist oder alle auf einmal
+// eingecheckt wurden. Wer weiterarbeitet, lässt sie weiterlaufen.
+// changed: true/false, wenn bekannt. Liefert true, wenn der Dialog kam.
+async function stopTimerAfterCheckin(items, changed) {
+  await loadTimer();
+  const t = state.timer;
+  if (t?.kind !== 'item' || !items.some(c => c.item_id === t.target_id)) return false;
+  openTimerStop(null, { changed });
+  return true;
+}
+
 // Wer im CAD arbeitet, checkt aus und wieder ein: Beim Einchecken fragt PLM nach
 // der Zeit, vorgeschlagen ist Auschecken bis jetzt (wenn heute ausgecheckt).
 // Abschalten pro Browser — wieder einschalten unter Einstellungen → Zeiterfassung.

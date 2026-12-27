@@ -732,6 +732,7 @@ async function doCheckin(folder, btn) {
   if (!confirm(_checkinConfirmText(folder))) return;
   const orig = btn?.innerHTML;
   if (btn) { btn.innerHTML = '⏳…'; btn.disabled = true; }
+  const items = _checkoutItems(folder);   // für die Stoppuhr, falls etwas schiefgeht
   try {
     const r = await _checkin(folder);
     await loadCheckouts();
@@ -743,11 +744,15 @@ async function doCheckin(folder, btn) {
     }
     toast(_checkinMessage(r), r.folder_left ? 'err' : 'ok');
     await _refreshOpenViews(null, r.revisions?.length ? null : state.activeRevId);
-    // Noch geöffnet oder nur hochgeladen: es wird weitergearbeitet, gefragt wird beim nächsten Check-in
-    if (!r.folder_left && !r.kept_for) askTimeAfterCheckin(r.checked_out, (r.uploaded?.length || 0) > 0);
+    const changed = (r.uploaded?.length || 0) > 0;
+    // Läuft die Stoppuhr für das Teil (oder eines der Baugruppe): stoppen — sonst fragen.
+    // Noch geöffnet oder nur hochgeladen: nicht fragen, es wird wohl weitergearbeitet.
+    if (await stopTimerAfterCheckin(items, changed)) return;
+    if (!r.folder_left && !r.kept_for) askTimeAfterCheckin(r.checked_out, changed);
   } catch (e) {
     if (btn) { btn.innerHTML = orig; btn.disabled = false; }
     toast(_t('Fehler beim Einchecken:') + ' ' + (e.message||''), 'err');
+    await stopTimerAfterCheckin(items);
   }
 }
 
@@ -756,6 +761,7 @@ async function doCheckinAll() {
   if (!roots.length) return;
   if (!confirm(_t('Alle {n} Checkouts einchecken und Ordner löschen?', { n: roots.length }))) return;
   let kept = 0;
+  const items = roots.flatMap(c => _checkoutItems(c.folder));
   for (const c of roots) {   // eine Baugruppe nimmt ihre Teile mit
     try { const r = await _checkin(c.folder); if (!r || r.folder_left) kept++; } catch {}
   }
@@ -763,6 +769,7 @@ async function doCheckinAll() {
   _hideDynModal();
   toast(kept ? _t(kept === 1 ? 'Eingecheckt — 1 Checkout bleibt bestehen' : 'Eingecheckt — {n} Checkouts bleiben bestehen', { n: kept }) : _t('Alle Checkouts eingecheckt'), 'ok');
   await _refreshOpenViews(null, state.activeRevId);
+  await stopTimerAfterCheckin(items);
 }
 
 // Nach Einchecken oder Import: Projektbaum und offenes Item frisch vom Server.
