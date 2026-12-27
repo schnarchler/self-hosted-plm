@@ -110,7 +110,7 @@ ihn sich — die Adresse steht dann in der Adresszeile des Browsers auf dem PLM-
 > Einige Dinge gehen nur am PLM-PC selbst: Checkout-Verzeichnis ändern, Update installieren,
 > CAD-Programm und Slicer starten. Die Dateien eines Checkouts liegen ebenfalls dort.
 
-**Server beenden:** Oben rechts **■ Beenden**. Bei aktiven Checkouts wird gefragt ob zuerst eingecheckt werden soll. Danach ist PLM für alle im Netz geschlossen.
+**Server beenden:** Oben rechts **■ Beenden**, dann mit **Enter** bestätigen. Bei aktiven Checkouts wird gefragt ob zuerst eingecheckt werden soll (Enter wählt dann **Einchecken & Beenden**). Danach ist PLM für alle im Netz geschlossen.
 
 ### Daten auf einem Netzlaufwerk (mehrere PCs)
 
@@ -279,7 +279,7 @@ Damit ist der Ablauf einmal komplett durchlaufen.
 | Name | Wer gerade arbeitet; Klick wechselt die Person (ab zwei Personen) |
 | **⬆ Checkouts** | Übersicht aller ausgecheckten Items (siehe 9) — nur sichtbar, solange etwas ausgecheckt ist |
 | **☰** | Weitere Aktionen: **🖥 CAD starten** (wenn eingerichtet, siehe 20, CAD & Checkout) und **⬆ Checkouts** |
-| **■ Beenden** | Server beenden |
+| **■ Beenden** | Server beenden (Enter bestätigt) |
 
 **Befehlszeile im Suchfeld:** Mit zwei Buchstaben ohne Maus überall hin — wie die
 Transaktionscodes in SAP. **Ctrl+K** springt ins Suchfeld.
@@ -671,7 +671,10 @@ Projekts (6.1) und eines Auftrags (11).
   nach dem Neuladen und an einem anderen PC weiter. Es läuft immer nur eine Uhr pro Person; lief
   sie über 20 Stunden, schlägt PLM keine Uhrzeiten vor (wohl vergessen) — Dauer eintragen.
 - **Nach dem Einchecken** (siehe 9) fragt PLM **Arbeitszeit erfassen?** für das eingecheckte Teil.
-  Heute ausgecheckt: vorgeschlagen ist Auschecken bis jetzt; früher ausgecheckt: Dauer eintragen.
+  Oben steht, **von wann bis wann** das Teil ausgecheckt war, die Zeitspanne und — wenn Dateien
+  geändert wurden — wann **zuletzt gespeichert** wurde. So lässt sich die Zeit abschätzen, auch
+  ohne auf die Uhr geschaut zu haben. Heute ausgecheckt: vorgeschlagen ist Auschecken bis jetzt;
+  früher ausgecheckt: Dauer eintragen.
   **Überspringen** lässt es sein, **Nicht mehr fragen** schaltet die Frage in diesem Browser ab —
   wieder einschalten in der Schnellerfassung **⏱**. Läuft die Stoppuhr für dieses Teil, kommt
   stattdessen **Stoppuhr stoppen**. Bei **⬆ Alle einchecken** und wenn der Ordner noch geöffnet
@@ -1054,6 +1057,10 @@ Status: `Angebot → Bestätigt → Geliefert → Fakturiert`, ohne vorheriges A
 
 **Tabs im Auftrag:** **Positionen**, **Produktion**, **Zeiten**, **Details**, **Nachkalkulation**, **Verlauf**.
 
+**Teil öffnen:** Ist eine Position mit einem PLM-Teil verknüpft, steht dessen Nummer blau vorne in
+der Beschreibung. Ein Klick auf die Nummer öffnet das Teil; ein Klick daneben bearbeitet wie bisher
+die Position. Dasselbe gilt für die Positionen in der Produktion.
+
 **Nachkalkulation** — hat sich der Auftrag gelohnt? Oben **Erlös netto** (ohne MwSt., nach allen
 Rabatten, mit verrechneter Arbeitszeit), **Kosten** und **Marge** (in % vom Erlös), jeweils mit dem
 Plan darunter. Die Tabelle zeigt pro Position Erlös, Kosten Plan, Kosten Ist und Marge:
@@ -1190,7 +1197,7 @@ Arbeitszeit nichts. Rechnung, Auftrags-PDF, Bon und der Tab **Zeiten** zeigen di
 
 Navigation → **Produktion** — Liste der Produktionsaufträge (`LS-…`). **Alle** (Standard) zeigt alle, **Eigenständig** nur die ohne Auftrag. Produktionsaufträge zu einem Auftrag bearbeitest du im Auftrag unter **Produktion**; ein Klick in der Liste springt dorthin.
 
-**Neuer Produktionsauftrag (ohne Auftrag):** **+ Produktionsauftrag** → Bezeichnung, Kunde, Lieferdatum, Herstellungsdatum, Status.
+**Neuer Produktionsauftrag (ohne Auftrag):** **+ Produktionsauftrag** → Bezeichnung, Kunde (Name oder Nummer suchen, sonst als Freitext), Lieferdatum, Herstellungsdatum, Status.
 
 Status: `Geplant → In Produktion → Hergestellt → Geliefert`
 
@@ -1416,7 +1423,7 @@ springt in den Tab **Aufträge**. Ein Klick auf eine Zeile öffnet den Auftrag.
 **Kopf:** **+ Auftrag** rechts; im Menü **⋯** **+ Angebot**, **+ Projekt** (legt ein Projekt für
 diesen Kunden an), **✏️ Bearbeiten** und **🗑 Löschen**.
 
-Bei Aufträgen, Angeboten und Projekten kann der Kunde per Suchfeld gefunden oder als Freitext eingegeben werden.
+Bei Aufträgen, Angeboten, Projekten und Produktionsaufträgen kann der Kunde per Suchfeld gefunden oder als Freitext eingegeben werden.
 
 **Kunde löschen** (**🗑 Löschen**) behält die Belege: Der Name wandert in Aufträge und Projekte als Freitext, Rechnungen bleiben vollständig nachdruckbar.
 

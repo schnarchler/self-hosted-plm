@@ -321,10 +321,10 @@ function renderDeliveryItems(items, deliveryId, delivered = false) {
           <button class="btn btn-icon btn-ghost btn-sm p-0 fs-xs" style="height:13px;opacity:${isFirst?0.2:1}" ${isFirst?'disabled':''} onclick="moveDeliveryItem(${item.id},${deliveryId},'up')">▲</button>
           <button class="btn btn-icon btn-ghost btn-sm p-0 fs-xs" style="height:13px;opacity:${isLast?0.2:1}" ${isLast?'disabled':''} onclick="moveDeliveryItem(${item.id},${deliveryId},'down')">▼</button>
         </div>
-        ${item.item_number?`<span class="fs-md code c-t2">${item.item_number}</span>`:''}
+        ${item.item_number ? (item.item_id ? _itemLink(item.item_id, item.item_number, 'fs-md shrink-0') : `<span class="fs-md code c-t2">${esc(item.item_number)}</span>`) : ''}
         ${_deliveryRevBadge(item, deliveryId, delivered)}
         ${item.short_code?`<span class="chip shrink-0" title="${_t('Kurzcode auf dem Teil')}">${esc(item.short_code + (item.effective_rev ? '-' + item.effective_rev.rev : ''))}</span>`:''}
-        <span class="fs-md fw-medium grow">${esc(item.description)}</span>
+        <span class="fs-md fw-medium grow">${esc(item.item_id ? _withoutItemNo(item.description, item.item_number) || item.description : item.description)}</span>
         ${item.rm_name?`<span class="fs-xs c-blue shrink-0 tag" style="background:var(--blue-glow)" title="${esc([_t('Rohmaterial'), item.rm_type, item.rm_color].filter(Boolean).join(' · '))}">🧵 ${esc(item.rm_name)}${item.lot_number ? ` · ${_t('Lot')} ${esc(item.lot_number)}` : ''}</span>`:''}
         <span class="fs-md c-t2">${item.quantity} ${_unit(item.unit)}</span>
         ${_deliveryPriceHtml(item)}
@@ -645,22 +645,21 @@ function clearDimLinkedItem() {
 let editingDeliveryId = null;
 async function openDeliveryModal(id) {
   editingDeliveryId = id||null;
-  const customers = await api('/api/customers');
-  const orders = await api('/api/orders');
-  const cSel = document.getElementById('dm-customer');
+  let orders;
+  [state.customers, orders] = await Promise.all([api('/api/customers'), api('/api/orders')]);   // Kundensuche wie im Auftrag
   const oSel = document.getElementById('dm-order');
-  cSel.innerHTML = '<option value="">' + _t('— keiner —') + '</option><option value="__free__">' + _t('✏ Name eingeben...') + '</option>' + customers.map(c=>`<option value="${c.id}">${c.number} ${esc(c.name)}${c.internal ? ' · ' + _t('Intern') : ''}</option>`).join('');
+  clearCustomerFor('dm');
   oSel.innerHTML = '<option value="">' + _t('— keiner —') + '</option>' + orders.map(o=>`<option value="${o.id}">${o.number} – ${esc(o.title)}</option>`).join('');
   if (id) {
     const d = await api(`/api/deliveries/${id}`);
-    set('dm-title-f', d.title); setCustFields('dm',d.customer_id,d.customer_name_free); oSel.value = d.order_id||'';
+    set('dm-title-f', d.title); setCustomerFor('dm', d.customer_id, d.customer_name_free); oSel.value = d.order_id||'';
     document.getElementById('dm-status').value = d.status||'DRAFT';
     set('dm-date', d.delivery_date||''); set('dm-manufacture-date', d.manufacture_date||''); set('dm-notes', d.notes||'');
     document.getElementById('dm-title').textContent = _t('Produktionsauftrag bearbeiten');
   } else {
     ['dm-title-f','dm-date','dm-manufacture-date','dm-notes'].forEach(f=>set(f,''));
     document.getElementById('dm-status').value = 'DRAFT';
-    cSel.value = ''; oSel.value = '';
+    oSel.value = '';
     document.getElementById('dm-title').textContent = _t('Neuer Produktionsauftrag');
   }
   set('dm-id', id||''); openModal('deliveryModal');

@@ -727,6 +727,10 @@ router.post('/api/checkout/checkin', (req, res) => {
     // Hochgeladen wird nur, was sich geändert hat — Unverändertes bleibt in PLM,
     // wie es ist, damit nichts versehentlich überschrieben wird.
     const plan = targets.flatMap(t => t.meta?.item_id ? _checkinPlan(t.dir, t.meta) : []);
+    // Wann zuletzt an den Dateien gespeichert wurde — hilft beim Schätzen der Arbeitszeit
+    const lastChange = plan.flatMap(p => p.names.map(n => {
+      try { return fs.statSync(path.join(p.folder, n)).mtimeMs; } catch { return 0; }
+    })).reduce((a, b) => Math.max(a, b), 0);
     const locked = plan.filter(p => !p.open);
     const choice = req.body.rel_changes;
     if (locked.length && choice !== 'new_revision' && choice !== 'discard') {
@@ -787,7 +791,8 @@ router.post('/api/checkout/checkin', (req, res) => {
       + (left.length ? `Ordner nicht gelöscht (noch geöffnet: ${left.join(', ')})` : 'Ordner gelöscht'));
     for (const t of withParts) log('item', t.meta.item_id, 'Eingecheckt', `mit Baugruppe ${meta.item_number}`);
     const checked_out = meta?.item_id && get('SELECT id FROM items WHERE id=?', [meta.item_id])
-      ? { item_id: meta.item_id, item_number: meta.item_number, item_name: meta.item_name, since } : null;
+      ? { item_id: meta.item_id, item_number: meta.item_number, item_name: meta.item_name, since,
+          last_change: lastChange ? new Date(lastChange).toISOString() : null } : null;
     res.json({ success: true, uploaded, revisions, discarded, folder_left: left.length ? left : undefined, checked_out,
       parts_checked_in: withParts.length, parts_kept: staying.map(st => st.meta.item_number) });
   } catch (err) {

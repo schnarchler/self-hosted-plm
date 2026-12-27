@@ -614,6 +614,15 @@ test('Zeit leichter erfassen: Check-in kennt die Checkout-Zeit, Stoppuhr läuft 
   assert.deepStrictEqual([ci.checked_out.item_id, ci.checked_out.item_number], [teil.id, teil.item_number]);
   const since = Date.parse(ci.checked_out.since);
   assert.ok(since >= vorher - 1000 && since <= Date.now(), 'Zeitpunkt des Auscheckens');
+  assert.strictEqual(ci.checked_out.last_change, null, 'nichts geändert — kein Zeitpunkt der letzten Änderung');
+  // Geänderte Datei: wann zuletzt gespeichert wurde, kommt mit
+  const co2 = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  const datei = path.join(co2.folder, fs.readdirSync(co2.folder).find(n => n.endsWith('.stl')));
+  fs.chmodSync(datei, 0o644);
+  fs.writeFileSync(datei, 'solid h2\nendsolid h2\n');
+  const gespeichert = fs.statSync(datei).mtimeMs;
+  const ci2 = await api('/api/checkout/checkin', 'POST', { folder: co2.folder });
+  assert.ok(Math.abs(Date.parse(ci2.checked_out.last_change) - gespeichert) < 1000, 'Zeitpunkt der letzten Änderung');
 
   // Stoppuhr: eine pro Person, Ziel wird geprüft
   await api('/api/timer', 'DELETE');

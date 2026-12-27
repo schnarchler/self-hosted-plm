@@ -263,6 +263,26 @@ async function _qtStartTimer() {
 // Abschalten pro Browser — in der Schnellerfassung ⏱ wieder einschalten.
 const _checkinAsk = () => { try { return localStorage.getItem('plm.checkinTime') !== '0'; } catch { return true; } };
 const _setCheckinAsk = on => { try { localStorage.setItem('plm.checkinTime', on ? '1' : '0'); } catch {} };
+// Von wann bis wann das Teil ausgecheckt war, und wann zuletzt gespeichert —
+// damit sich die Arbeitszeit auch ohne Blick auf die Uhr abschätzen lässt
+const _coWhen = d => `${d.toLocaleDateString(LOCALE, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })} ${_ztHHMM(d)}`;
+function _coSpan(ms) {
+  const min = Math.max(1, Math.round(ms / 60000));
+  if (min < 24 * 60) return _fmtDur(min / 60);
+  const d = Math.floor(min / 1440), h = Math.round((min % 1440) / 60);
+  return _t('{d} T {h} h', { d, h });
+}
+function _checkoutSpanHtml(since, now, last) {
+  const row = (label, val, sub = '') => `<span class="c-t3">${label}</span><span class="c-t1">${val}${sub ? `<div class="fs-sm c-t3">${sub}</div>` : ''}</span>`;
+  const lastOk = last && last >= since && last <= now;
+  return `<div class="box fs-md grid gap-4 mt-6 mb-6" style="grid-template-columns:auto 1fr;column-gap:14px">
+    ${row(_t('Ausgecheckt'), _coWhen(since))}
+    ${row(_t('Eingecheckt'), _coWhen(now))}
+    ${row(_t('Zeitspanne'), _coSpan(now - since))}
+    ${lastOk ? row(_t('Zuletzt gespeichert'), _coWhen(last), _t('({span} nach dem Auschecken)', { span: _coSpan(last - since) })) : ''}
+  </div>`;
+}
+
 function askTimeAfterCheckin(co) {
   if (!co?.item_id || !_checkinAsk()) return;
   // Läuft die Stoppuhr für dieses Teil, ist sie die genauere Quelle
@@ -279,10 +299,10 @@ function askTimeAfterCheckin(co) {
   openItemTimeModal(entry, {
     title: _t('Arbeitszeit erfassen?'),
     intro: `<div class="fs-md"><strong>${esc(co.item_number)}</strong> ${esc(co.item_name || '')}</div>
-      <div class="fs-sm c-t3">${since ? (today
-        ? _t('Eingecheckt — ausgecheckt um {time}. Vorschlag: bis jetzt, bitte anpassen.', { time: _ztHHMM(since) })
-        : _t('Eingecheckt — ausgecheckt seit {date} {time}. Bitte die Dauer eintragen.', { date: fmtD(since.toLocaleDateString('sv-SE')), time: _ztHHMM(since) }))
-        : _t('Eingecheckt. Bitte die Dauer eintragen.')}</div>`,
+      ${since ? _checkoutSpanHtml(since, now, co.last_change ? new Date(co.last_change) : null) : ''}
+      <div class="fs-sm c-t3">${since && today
+        ? _t('Vorschlag: vom Auschecken bis jetzt — bitte anpassen.')
+        : _t('Bitte die Dauer eintragen.')}</div>`,
     cancel: _t('Überspringen'),
     foot: `<label class="fs-sm c-t3 flex items-c pointer gap-6" style="margin-right:auto">
       <input type="checkbox" onchange="_setCheckinAsk(!this.checked)" class="check"> ${_t('Nicht mehr fragen')}</label>`,

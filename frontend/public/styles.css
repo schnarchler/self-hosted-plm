@@ -588,6 +588,9 @@ body {
 .design-pos .design-si { margin-top: 5px; padding-left: 22px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--fs-sm); color: var(--t3); }
 .design-pos .design-si-link { display: inline-flex; align-items: center; gap: 4px; color: var(--blue); cursor: pointer; }
 .design-pos .design-si-link:hover { text-decoration: underline; }
+/* Item-Nummer als Link in Positionen (Auftrag, Produktion): öffnet das Teil */
+.item-link { color: var(--blue); cursor: pointer; }
+.item-link:hover { text-decoration: underline; }
 .design-pos .design-si-bar { display: inline-block; width: 60px; height: 5px; border-radius: 3px; background: var(--bg3); overflow: hidden; }
 .design-pos .design-si-bar > span { display: block; height: 100%; }
 .design-pos .design-si .btn { font-size: var(--fs-xs); padding: 1px 7px; }

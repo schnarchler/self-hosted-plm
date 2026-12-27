@@ -521,9 +521,12 @@ const I18N_EN = {
   'Bitte ein Teil, Projekt oder Auftrag wählen': 'Please choose a part, project or order',
   'Zeit erfasst: {time} auf {name}': 'Time logged: {time} on {name}',
   'Arbeitszeit erfassen?': 'Log working time?',
-  'Eingecheckt — ausgecheckt um {time}. Vorschlag: bis jetzt, bitte anpassen.': 'Checked in — checked out at {time}. Suggested: until now, please adjust.',
-  'Eingecheckt — ausgecheckt seit {date} {time}. Bitte die Dauer eintragen.': 'Checked in — checked out since {date} {time}. Please enter the duration.',
-  'Eingecheckt. Bitte die Dauer eintragen.': 'Checked in. Please enter the duration.',
+  'Vorschlag: vom Auschecken bis jetzt — bitte anpassen.': 'Suggested: from check-out until now — please adjust.',
+  'Bitte die Dauer eintragen.': 'Please enter the duration.',
+  'Zeitspanne': 'Time span',
+  'Zuletzt gespeichert': 'Last saved',
+  '({span} nach dem Auschecken)': '({span} after check-out)',
+  '{d} T {h} h': '{d} d {h} h',
   'Überspringen': 'Skip',
   'Nicht mehr fragen': 'Don\'t ask again',
   'Wieder die offerierten Stunden verrechnen': 'Bill the quoted hours again',
@@ -621,7 +624,6 @@ const I18N_EN = {
 
   // ── index.html: Produktion ────────────────────────────────────
   'Neuer Produktionsauftrag': 'New production order',
-  '✏ Name eingeben...': '✏ Enter name...',
   'Verknüpfter Auftrag': 'Linked order',
   'Herstellungsdatum': 'Production date',
   'z.B. Roboterarm – 2 Stück': 'e.g. Robot arm – 2 pieces',

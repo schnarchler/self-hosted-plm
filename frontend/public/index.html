@@ -802,8 +802,16 @@
       </div>
       <div class="form-row cols2">
         <div class="fg"><label class="fl">Kunde</label>
-          <select class="fs" id="dm-customer" onchange="onCustChange('dm')"><option value="">— keiner —</option><option value="__free__">✏ Name eingeben...</option></select>
+          <div class="rel">
+            <input class="fi" id="dm-customer-search" placeholder="Name oder Nummer suchen…" oninput="searchCustomerFor('dm',this.value)" autocomplete="off">
+            <div id="dm-customer-results" class="pick-results" style="display:none"></div>
+          </div>
+          <input type="hidden" id="dm-customer">
           <input class="fi mt-4" id="dm-customer-free" placeholder="Kundenname (Freitext)" style="display:none">
+          <div id="dm-customer-selected" class="pick-selected" style="display:none">
+            <span id="dm-customer-name"></span>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="clearCustomerFor('dm')">✕</button>
+          </div>
         </div>
         <div class="fg"><label class="fl">Verknüpfter Auftrag</label>
           <select class="fs" id="dm-order"><option value="">— keiner —</option></select>

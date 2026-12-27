@@ -151,6 +151,18 @@ document.addEventListener('keydown', e => {
   items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
 });
 
+// Item-Nummer als Link: öffnet das Teil, ohne den Klick auf die Zeile
+// (Position bearbeiten) mitauszulösen
+// „Nummer – Name“ ohne die Nummer, wenn sie schon als Link davor steht
+const _withoutItemNo = (desc, number) => {
+  const d = String(desc || '');
+  return number && d.startsWith(number) ? d.slice(number.length).replace(/^\s*[–—-]\s*/, '') : d;
+};
+function _itemLink(id, number, cls = '') {
+  return `<a href="#" class="code item-link${cls ? ' ' + cls : ''}" onclick="event.preventDefault();event.stopPropagation();gotoPlmItem(${id})"
+    title="${esc(_t('{number} öffnen', { number }))}">${esc(number)}</a>`;
+}
+
 // ── KOPF DES DETAILS ──────────────────────────────────────────
 // Gleicher Aufbau für Auftrag, Teil, Produktionsauftrag, Bestellung, Kunde,
 // Lieferant und Lagerartikel: oben klein Nummer und Bezug (meta), darunter
@@ -605,6 +617,8 @@ async function shutdownServer() {
       </div>
     </div>`);
   }
+  // Enter bestätigt: der Knopf ganz rechts (Beenden bzw. der empfohlene Schritt) hat den Fokus
+  document.querySelector('#dynModal .modal-foot .btn:last-child')?.focus();
 }
 
 async function _doShutdown(checkinFirst) {

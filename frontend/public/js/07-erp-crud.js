@@ -44,23 +44,7 @@ async function delCustomer(id) {
 
 // ── ORDERS CRUD ───────────────────────────────────────────────
 let editingOrderId = null;
-function onCustChange(pfx) {
-  const sel = document.getElementById(pfx+'-customer');
-  const inp = document.getElementById(pfx+'-customer-free');
-  if (inp) inp.style.display = sel.value === '__free__' ? '' : 'none';
-}
-function setCustFields(pfx, customer_id, customer_name_free) {
-  const sel = document.getElementById(pfx+'-customer');
-  const inp = document.getElementById(pfx+'-customer-free');
-  if (customer_name_free && !customer_id) {
-    sel.value = '__free__';
-    if (inp) { inp.style.display = ''; inp.value = customer_name_free; }
-  } else {
-    sel.value = customer_id || '';
-    if (inp) { inp.style.display = 'none'; inp.value = ''; }
-  }
-}
-// Kunde suchen und wählen (Auftrag 'om', Projekt 'pm'): Treffer aus der
+// Kunde suchen und wählen (Auftrag 'om', Projekt 'pm', Produktion 'dm'): Treffer aus der
 // Kundenliste oder der eingegebene Name als Freitext
 const _pickEl = (pfx, kind, part = '') => document.getElementById(`${pfx}-${kind}${part ? '-' + part : ''}`);
 const _pickRow = (onclick, html) => `<div class="pick-row" onclick="${onclick}">${html}</div>`;
@@ -150,15 +134,8 @@ function clearOrderProject() {
   _pickShow('om', 'project', '');
 }
 function getCustBody(pfx) {
-  if (pfx === 'om') {
-    const c = _pickedCustomer('om');
-    return { customer_id: c.id, customer_name_free: c.free };
-  }
-  const sel = document.getElementById(pfx+'-customer');
-  if (sel.value === '__free__') {
-    return { customer_id: null, customer_name_free: document.getElementById(pfx+'-customer-free').value.trim() || null };
-  }
-  return { customer_id: sel.value || null, customer_name_free: null };
+  const c = _pickedCustomer(pfx);
+  return { customer_id: c.id, customer_name_free: c.free };
 }
 
 // preset: { customerId, projectId, status } — z.B. "+ Angebot" direkt aus dem
@@ -270,6 +247,14 @@ function _delOrderMsg(r) {
 // Die Kosten einer Position stehen nicht in der Zeile: ein Klick auf die Marge
 // klappt sie darunter auf. extra: weitere Zeilen in denselben Spalten
 // (Arbeitszeit, erfasste Zeit) — [{ label, sub, qty, price, total, muted, onclick, title }]
+// Beschreibung einer Position; mit PLM-Teil steht die Nummer vorne als Link.
+// Die übliche Beschreibung „Nummer – Name“ verliert dabei die doppelte Nummer.
+function _liDescHtml(i) {
+  if (!i.item_id || !i.item_number) return esc(i.description || '');
+  const rest = _withoutItemNo(i.description, i.item_number);
+  return `${_itemLink(i.item_id, i.item_number)}${rest ? ' ' + esc(rest) : ''}`;
+}
+
 function renderLineItems(items, orderId, discountPct, extra = []) {
   const hasLineDiscount = items.some(i=>(i.discount_pct||0)>0);
   const showDiscount = hasLineDiscount || discountPct > 0;
@@ -295,7 +280,7 @@ function renderLineItems(items, orderId, discountPct, extra = []) {
           const m = mc ? _liMargin(i.unit_price, i.discount_pct, mc.total, discountPct) : null;
           return `<tr class="li-row" onclick="openLineItemModal(${orderId},${i.id})">
             <td class="li-move" onclick="event.stopPropagation()">${_liMoveBtns(i.id, orderId, isFirst, isLast)}</td>
-            <td>${esc(i.description)}${i.notes?`<div class="fs-sm c-t3">${esc(i.notes)}</div>`:''}</td>
+            <td>${_liDescHtml(i)}${i.notes?`<div class="fs-sm c-t3">${esc(i.notes)}</div>`:''}</td>
             <td class="ta-r nowrap">${i.quantity} ${_unit(i.unit)}</td>
             <td class="ta-r nowrap">${fmtCHF(i.unit_price)}</td>
             ${showDiscount?`<td class="ta-r c-t3">${i.discount_pct||0}%</td>`:''}
