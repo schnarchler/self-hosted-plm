@@ -336,6 +336,48 @@ test('Check-in freigegebene Baugruppe: geändertes Unterteil bekommt seine eigen
   assert.deepStrictEqual(await revStates(bg.id), ['1:REL'], 'Baugruppe bleibt freigegeben');
 });
 
+test('Check-in: mehrere Dateien gleicher Endung — jede ersetzt ihre eigene, nichts wird überschrieben', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Mehrere Parts' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Gehäuse', item_type: 'prt' });
+  const r1 = await firstRev(teil.id);
+  for (const n of ['a', 'b', 'c']) await uploadText(r1, `${n}.par`, `part ${n} v1`);
+  const files = async () => {
+    const rev = (await api(`/api/items/${teil.id}`)).revisions.reduce((a, b) => (b.id > a.id ? b : a));   // die neuste
+    const out = [];
+    for (const d of [...rev.datasets].sort((x, y) => x.id - y.id))
+      out.push([d.original_name, await (await fetch(`${BASE}/api/datasets/${d.id}/download`)).text()]);
+    return out;
+  };
+  const n = teil.item_number;
+  assert.deepStrictEqual(await files(), [[`${n}_rev1.par`, 'part a v1'], [`${n}_rev1_2.par`, 'part b v1'], [`${n}_rev1_3.par`, 'part c v1']]);
+
+  // Alle drei geändert, dazu eine neue Datei im Ordner
+  let co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  const inhalt = name => fs.readFileSync(path.join(co.folder, name), 'utf8');
+  const names = co.files.map(f => f.name);
+  assert.deepStrictEqual(names.map(inhalt), ['part a v1', 'part b v1', 'part c v1']);
+  names.forEach(name => edit(path.join(co.folder, name), inhalt(name).replace('v1', 'v2')));
+  fs.writeFileSync(path.join(co.folder, 'neu.par'), 'part d v1');
+  await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.deepStrictEqual(await files(), [[`${n}_rev1.par`, 'part a v2'], [`${n}_rev1_2.par`, 'part b v2'],
+    [`${n}_rev1_3.par`, 'part c v2'], [`${n}_rev1_4.par`, 'part d v1']], 'jede Datei an ihrem Platz, die neue dazu');
+
+  // Erneut ausgecheckt: gleiche Namen für gleiche Teile — das CAD findet seine Verweise
+  co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  assert.deepStrictEqual(co.files.map(f => f.name), [...names, names[0].replace('.par', '_4.par')]);
+  assert.deepStrictEqual(co.files.map(f => inhalt(f.name)), ['part a v2', 'part b v2', 'part c v2', 'part d v1']);
+  await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+
+  // Freigegeben: die Änderung an der zweiten Datei kommt in die neue Revision, an ihren Platz
+  await release(r1);
+  co = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  fs.chmodSync(path.join(co.folder, names[1]), 0o644);
+  edit(path.join(co.folder, names[1]), 'part b v3');
+  await api('/api/checkout/checkin', 'POST', { folder: co.folder, rel_changes: 'new_revision' });
+  assert.deepStrictEqual(await files(), [[`${n}_rev2.par`, 'part a v2'], [`${n}_rev2_2.par`, 'part b v3'],
+    [`${n}_rev2_3.par`, 'part c v2'], [`${n}_rev2_4.par`, 'part d v1']]);
+});
+
 test('Check-in: nur Geändertes wird übernommen, entscheidend ist der heutige Stand', async () => {
   const proj = await api('/api/projects', 'POST', { name: 'Check-in Stand' });
   const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Riegel', item_type: 'prt' });

@@ -934,7 +934,7 @@ richtig ein: die Dateien der Teile landen in deren Revision.
 
 **Arbeiten im CAD:** Dateien bearbeiten oder neue erstellen.
 
-**Einchecken:** **⬆ Einchecken** am Item oder in der Übersicht **⬆ Checkouts** (dort auch **⬆ Alle einchecken**) → übernommen werden nur **geänderte** Dateien, danach wird der Ordner gelöscht (Eintrag in der Historie). Unveränderte Dateien (gleiches Änderungsdatum oder gleicher Inhalt) bleiben in PLM unangetastet — so kann nichts versehentlich überschrieben werden. Danach fragt PLM, ob du die Arbeitszeit erfassen willst (siehe 6.14).
+**Einchecken:** **⬆ Einchecken** am Item oder in der Übersicht **⬆ Checkouts** (dort auch **⬆ Alle einchecken**) → übernommen werden nur **geänderte** Dateien, danach wird der Ordner gelöscht (Eintrag in der Historie). Unveränderte Dateien (gleiches Änderungsdatum oder gleicher Inhalt) bleiben in PLM unangetastet — so kann nichts versehentlich überschrieben werden. Eine geänderte Datei ersetzt genau die Datei, aus der sie ausgecheckt wurde, und behält deren Namen und Platz — auch wenn ein Item mehrere Dateien gleicher Endung hat (`…_rev1.par`, `…_rev1_2.par`); beim nächsten Auschecken heisst jede wieder gleich. Eine neue Datei im Ordner kommt mit eigenem Namen dazu und ersetzt nichts. Danach fragt PLM, ob du die Arbeitszeit erfassen willst (siehe 6.14).
 
 Entscheidend ist der **heutige** Stand in PLM, nicht der beim Auschecken:
 

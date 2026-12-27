@@ -671,26 +671,57 @@ function _draftRevision(itemId, reason) {
   return get('SELECT * FROM revisions WHERE id=?', [id]);
 }
 
-// Datei aus dem Checkout in eine Revision übernehmen — eine gleichnamige wird ersetzt
-function _checkinFile(rev, item, src) {
+// Datei aus dem Checkout in eine Revision übernehmen. Kam sie aus PLM, ersetzt sie
+// genau den Datensatz, aus dem sie stammt (in einer neuen Revision dessen Kopie) —
+// an Ort und Stelle: Name, Reihenfolge und Verweise bleiben, auch wenn ein Teil
+// mehrere Dateien gleicher Endung hat (…_rev1.par, …_rev1_2.par). Beim nächsten
+// Auschecken heisst so jede Datei wieder gleich, das CAD findet seine Teile.
+// Eine neue Datei im Ordner kommt mit freiem Namen dazu und ersetzt nie etwas.
+// from = Eintrag der Datei in .checkout.json (fehlt bei neuen Dateien)
+function _checkinFile(rev, item, src, from) {
   const ext = path.extname(src).toLowerCase();
   const stored = Date.now() + '-' + crypto.randomBytes(4).toString('hex') + ext;
   fs.copyFileSync(src, path.join(konfig.FILES_DIR, stored));
   const stat = fs.statSync(src);
-  const displayName = (item ? `${item.item_number}_rev${rev.rev}` : path.basename(src, ext)) + ext;
-  const existingDs = get('SELECT * FROM datasets WHERE revision_id=? AND original_name=?', [rev.id, displayName]);
-  if (existingDs) {
-    trashFile(existingDs.filename);
-    try { fs.unlinkSync(thumbPath(existingDs)); } catch {}
-    try { fs.unlinkSync(meshPath(existingDs)); } catch {}
-    run('DELETE FROM datasets WHERE id=?', [existingDs.id]);
+  const target = _checkinTarget(rev, from, ext);
+  let displayName;
+  if (target) {
+    trashFile(target.filename);
+    try { fs.unlinkSync(thumbPath(target)); } catch {}
+    try { fs.unlinkSync(meshPath(target)); } catch {}
+    run('UPDATE datasets SET filename=?, file_size=?, sha1=NULL, dims=NULL, notes=?, version=? WHERE id=?',
+      [stored, stat.size, 'Check-in', String((parseInt(target.version, 10) || 1) + 1), target.id]);
+    displayName = target.original_name;
+  } else {
+    const base = item ? `${item.item_number}_rev${rev.rev}` : path.basename(src, ext);
+    const taken = new Set(all('SELECT original_name FROM datasets WHERE revision_id=?', [rev.id]).map(d => String(d.original_name).toLowerCase()));
+    let n = 1;
+    displayName = base + ext;
+    while (taken.has(displayName.toLowerCase())) displayName = `${base}_${++n}${ext}`;
+    runGetId('INSERT INTO datasets (revision_id,ds_type,filename,original_name,file_size,version,notes) VALUES (?,?,?,?,?,?,?)',
+      [rev.id, guessType(src), stored, displayName, stat.size, '1', 'Check-in']);
   }
-  runGetId('INSERT INTO datasets (revision_id,ds_type,filename,original_name,file_size,version,notes) VALUES (?,?,?,?,?,?,?)',
-    [rev.id, guessType(src), stored, displayName, stat.size, '1', 'Check-in']);
   // Geänderte 3MF: Druckparameter wie beim Hochladen auslesen — die neue Datei
   // gilt, also auch schon gefüllte Werte aktualisieren
   if (ext === '.3mf') apply3mfPrintSettings(rev.id, path.join(konfig.FILES_DIR, stored), displayName, { overwrite: true });
   return displayName;
+}
+// Welcher Datensatz der Revision zur ausgecheckten Datei gehört: der, aus dem sie
+// kam, oder in einer neuen Revision seine Kopie (gleicher Name, andere Revision).
+// Ältere Checkouts ohne Herkunft: nur eindeutig, wenn die Revision genau eine Datei
+// dieser Endung hat. Sonst keiner — dann kommt die Datei neu dazu statt zu ersetzen.
+function _checkinTarget(rev, from, ext) {
+  if (!from) return null;
+  const ds = from.ds_id && get('SELECT d.*, r.rev AS rev_label FROM datasets d JOIN revisions r ON r.id=d.revision_id WHERE d.id=?', [from.ds_id]);
+  if (ds) {
+    if (ds.revision_id === rev.id) return ds;
+    const name = String(ds.original_name).replace(`_rev${ds.rev_label}`, `_rev${rev.rev}`);
+    const copy = get('SELECT * FROM datasets WHERE revision_id=? AND original_name=?', [rev.id, name]);
+    if (copy) return copy;
+  }
+  if (from.ds_id) return null;   // Herkunft bekannt, aber in dieser Revision nicht (mehr) da
+  const same = all('SELECT * FROM datasets WHERE revision_id=?', [rev.id]).filter(d => path.extname(String(d.original_name)).toLowerCase() === ext);
+  return same.length === 1 ? same[0] : null;
 }
 
 // Was beim Einchecken eines Ordners hochzuladen ist: die geänderten Dateien,
@@ -709,7 +740,7 @@ function _checkinPlan(folder, meta) {
     const last = item && getLatestRevision(item.id);
     const delivered = !!last && deliveriesOfRevision(last.id).length > 0;
     const status = !last ? null : delivered ? 'DELIVERED' : last.status;
-    return { folder, item, names, rev: last?.rev, status, open: status === 'DFT' };
+    return { folder, meta, item, names, rev: last?.rev, status, open: status === 'DFT' };
   }).filter(p => p.item);
 }
 // Verworfene Änderung in einem Ordner, der bleibt: wieder den Stand aus PLM hinlegen
@@ -771,7 +802,7 @@ router.post('/api/checkout/checkin', (req, res) => {
       const rev = _draftRevision(p.item.id, 'Beim Einchecken geändert');
       if (!rev) continue;
       for (const n of p.names) {
-        const shown = _checkinFile(rev, p.item, path.join(p.folder, n));
+        const shown = _checkinFile(rev, p.item, path.join(p.folder, n), (p.meta?.files || []).find(f => f.name === n));
         uploaded.push(shown);
         nowInPlm.set(n, { ds_id: get('SELECT id FROM datasets WHERE revision_id=? AND original_name=?', [rev.id, shown])?.id, rev: rev.rev });
       }
