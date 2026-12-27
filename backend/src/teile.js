@@ -48,8 +48,15 @@ router.get('/api/items/:id', (req, res) => {
     rev.print_settings = get(`SELECT ps.*, rm.name AS raw_material_name FROM print_settings ps
       LEFT JOIN raw_materials rm ON rm.id=ps.raw_material_id WHERE ps.revision_id=?`, [rev.id]) || null;
     // Letzte Kalkulation des Verkaufspreises (Preisdialog) — fürs Datenblatt
-    rev.price_calc = get(`SELECT c.created_at, c.per_piece, c.suggested_price, c.price, c.quantity, u.name AS user_name
+    rev.price_calc = get(`SELECT c.created_at, c.per_piece, c.suggested_price, c.price, c.quantity, c.form_json, u.name AS user_name
       FROM revision_price_calcs c LEFT JOIN users u ON u.id=c.user_id WHERE c.revision_id=? ORDER BY c.id DESC LIMIT 1`, [rev.id]) || null;
+    // Geplante Losgrösse samt eingerechneter Konstruktionszeit — fürs Datenblatt
+    if (rev.price_calc) {
+      let form = {};
+      try { form = JSON.parse(rev.price_calc.form_json || '{}') || {}; } catch {}
+      rev.price_calc.design_hours = form.design_hours ?? null;
+      delete rev.price_calc.form_json;
+    }
     // Gelieferte Revisionen sind fixiert (siehe revisionsstand.js)
     rev.delivered = deliveriesOfRevision(rev.id);
     if (item.item_type === 'asm') {

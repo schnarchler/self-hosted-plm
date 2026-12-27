@@ -32,7 +32,9 @@ function roundMoney(v) { return v == null ? null : Math.round(v * 100) / 100; }
 
 // ── Rechenkern (rein, ohne Datenbank) ─────────────────────────
 // i: qty; Stückwerte grams, print_h, work_h, std_parts, external; setup_h pro
-// Position; Sätze price_per_g, machine_rate, labor_rate; scrap_pct.
+// Position; design_h: Konstruktion, einmal für das ganze Los (nur im Rechner
+// beim Teil — im Auftrag ist sie eine eigene Position); Sätze price_per_g,
+// machine_rate, labor_rate; scrap_pct.
 // i.actual: effektive Totale der Position (grams, print_h, work_h) — sie
 // ersetzen den Plan; auf effektive Werte kommt kein Ausschuss (er steckt drin).
 function calculate(i) {
@@ -47,12 +49,13 @@ function calculate(i) {
   const machine = printH * num(i.machine_rate);
   const scrap = ((aG ? 0 : material) + (aP ? 0 : machine)) * num(i.scrap_pct) / 100;
   const rate = num(i.labor_rate);
-  const work = workH * rate, setup = setupH * rate;
+  const designH = qty > 0 ? num(i.design_h) : 0;
+  const work = workH * rate, setup = setupH * rate, design = designH * rate;
   const std_parts = num(i.std_parts) * qty, external = num(i.external) * qty;
-  const total = material + machine + scrap + work + setup + std_parts + external;
+  const total = material + machine + scrap + work + setup + design + std_parts + external;
   return {
-    qty, grams, print_h: printH, work_h: workH + setupH, setup_h: setupH,
-    material, machine, scrap, work, setup, std_parts, external, total,
+    qty, grams, print_h: printH, work_h: workH + setupH, setup_h: setupH, design_h: designH,
+    material, machine, scrap, work, setup, design, std_parts, external, total,
     per_piece: qty > 0 ? total / qty : null,
     actual: aG || aP || aW,
   };
@@ -212,6 +215,8 @@ function orderItemInputs(oi, o, over = {}) {
   const inputs = {
     grams: grams ?? 0, print_h: printH ?? 0,
     work_h: num(oi.estimated_hours), setup_h: num(oi.setup_hours),
+    // Nur wenn angegeben: festgehaltene Kalkulationen ohne Konstruktion bleiben gleich
+    ...(num(oi.design_hours) > 0 ? { design_h: num(oi.design_hours) } : {}),
     std_parts: it?.std_parts || 0, external: num(over.external),
     price_per_g: ppg.value, machine_rate: machine.value, labor_rate: labor.value,
     scrap_pct: params.scrap_pct, markup_pct: markup,
@@ -309,7 +314,8 @@ function previewOne(p, o, params, showRate, userId) {
   const revId = !order && +p.revision_id && +p.item_id
     && get('SELECT id FROM revisions WHERE id=? AND item_id=?', [+p.revision_id, +p.item_id]) ? +p.revision_id : null;
   const oi = { item_id: +p.item_id || null, revision_id: revId, raw_material_id: +p.raw_material_id || null, printer_name: p.printer_name || '',
-    estimated_print_hours: p.estimated_print_hours, estimated_hours: p.estimated_hours, setup_hours: p.setup_hours };
+    estimated_print_hours: p.estimated_print_hours, estimated_hours: p.estimated_hours, setup_hours: p.setup_hours,
+    design_hours: order ? null : p.design_hours };   // Konstruktion im Auftrag: eigene Position
   const live = orderItemInputs(oi, order || (userId ? { contact_user_id: userId } : null), p.calc || {});
   const { inputs, sources } = locked ? cur : live;
   const qty = num(p.quantity) || 1;
@@ -324,7 +330,7 @@ function previewOne(p, o, params, showRate, userId) {
     ...shown, locked, calc: cur && { created_at: cur.created_at, suggested_price: cur.suggested_price },
     result: { qty, grams: r.grams / qty, print_h: r.print_h / qty, total: roundMoney(r.total), per_piece: r.per_piece,
       lines: { material: per('material'), machine: per('machine'), scrap: per('scrap'), work: per('work'),
-        setup: per('setup'), std_parts: per('std_parts'), external: per('external') } },
+        setup: per('setup'), design: per('design'), std_parts: per('std_parts'), external: per('external') } },
     suggested_price: suggestPrice(r.per_piece, { markup_pct: inputs.markup_pct, round_to: params.round_to, discounts }),
     margin: marginOf(p.unit_price, r.per_piece, discounts),
     item_price: rev ? rev.default_price ?? null : null,
@@ -342,6 +348,7 @@ function priceCalcForm(f = {}) {
   return { quantity: num(f.quantity) > 0 ? num(f.quantity) : 1, raw_material_id: +f.raw_material_id || null,
     printer_name: String(f.printer_name || '').slice(0, 200), estimated_print_hours: opt(f.estimated_print_hours),
     estimated_hours: opt(f.estimated_hours), setup_hours: opt(f.setup_hours),
+    ...(opt(f.design_hours) > 0 ? { design_hours: opt(f.design_hours) } : {}),
     calc: { grams: opt(c.grams), external: opt(c.external), markup_pct: opt(c.markup_pct) } };
 }
 function recordPriceCalc(revId, form, price, userId) {

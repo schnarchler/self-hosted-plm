@@ -12,8 +12,10 @@
 // Kürzel aus genau zwei Buchstaben, damit sie keine Kurzcodes (3–6 Zeichen)
 // verdecken. „PA“, „PC“, „PE“ … bleiben frei: das sind Werkstoffe.
 
-// Eine Funktion statt einer Konstante: _t() übersetzt beim Aufruf
-function _cmdList() {
+// Eine Funktion statt einer Konstante: _t() übersetzt beim Aufruf.
+// _cmdAll: alle Befehle (auch fürs Cheatsheet), _cmdList: die man nutzen darf.
+function _cmdList() { return _cmdAll().filter(c => !c.admin || isAdmin()); }
+function _cmdAll() {
   return [
     { code: 'DB', label: _t('Dashboard'), view: 'dashboard' },
     { code: 'KZ', label: _t('Kennzahlen'), view: 'kpi', admin: true },
@@ -47,7 +49,7 @@ function _cmdList() {
     { code: 'ES', label: _t('Einstellungen'), view: 'settings' },
     { code: 'SU', label: _t('Suche'), view: 'search' },
     { code: 'HB', label: _t('Handbuch'), run: () => openHelp() },
-  ].filter(c => !c.admin || isAdmin());
+  ];
 }
 
 // Beleg öffnen, den /api/lookup gefunden hat
@@ -134,6 +136,7 @@ function _cmdPal() {
     // mousedown statt click: das Suchfeld behält den Fokus und schliesst die Liste nicht vorher
     el.addEventListener('mousedown', e => {
       e.preventDefault();
+      if (e.target.closest('[data-cheat]')) { _cmdClose(); return openCheatsheet(); }
       const row = e.target.closest('[data-i]');
       if (row) _cmdRun(_cmd.items[+row.dataset.i]);
     });
@@ -148,7 +151,8 @@ function _cmdRender() {
   el.innerHTML = _cmd.items.map((x, i) => `<div class="cmd-row${i === _cmd.sel ? ' active' : ''}" data-i="${i}">
       <span class="cmd-code">${x.search ? '🔍' : esc(x.code)}</span><span class="cmd-text">${esc(x.text)}</span>
       ${x.extra ? `<span class="cmd-extra">${esc(x.extra)}</span>` : ''}</div>`).join('')
-    + `<div class="cmd-foot">${_t('↑↓ wählen · Enter ausführen · Esc schliessen · / zeigt alle Befehle')}</div>`;
+    + `<div class="cmd-foot"><span>${_t('↑↓ wählen · Enter ausführen · Esc schliessen · / zeigt alle Befehle')}</span>
+      <span class="cmd-cheat" data-cheat title="${_t('Alle Kürzel zum Nachschlagen und Ausdrucken')}">${_t('Alle Kürzel ↗')}</span></div>`;
   el.style.display = 'block';
   el.querySelector('.cmd-row.active')?.scrollIntoView({ block: 'nearest' });
 }
@@ -209,4 +213,73 @@ function _cmdFocus(v) {
   _cmd.items = _cmdEntries(v);
   _cmd.sel = 0;
   _cmdRender();
+}
+
+// ── CHEATSHEET (kuerzel.html) ─────────────────────────────────
+// Alle Kürzel auf einer A4-Seite zum Ausdrucken. Die Tabelle entsteht aus
+// _cmdAll() — ein neues Kürzel steht damit automatisch drin.
+function openCheatsheet() {
+  window.open('/kuerzel.html', 'plm-kuerzel', 'width=900,height=950');
+}
+
+function _cmdCheatsheetHtml() {
+  const all = _cmdAll();
+  const groups = [
+    [_t('Übersicht'), ['DB', 'KZ', 'KA']],
+    ['PLM', ['PR', 'TE', 'NT', 'AE', 'KO']],
+    [_t('Verkauf'), ['KU', 'AN', 'AU']],
+    [_t('Produktion und Lager'), ['PD', 'LA', 'RM']],
+    [_t('Einkauf'), ['EK', 'LF']],
+    [_t('Programm'), ['HI', 'ES', 'SU', 'HB']],
+  ];
+  // Was in keiner Gruppe steht, kommt unter „Weitere“ — nichts geht verloren
+  const placed = new Set(groups.flatMap(g => g[1]));
+  const rest = all.filter(c => !placed.has(c.code)).map(c => c.code);
+  if (rest.length) groups.push([_t('Weitere'), rest]);
+  const byCode = new Map(all.map(c => [c.code, c]));
+  const kbd = s => `<kbd>${esc(s)}</kbd>`;
+  const row = c => `<tr>
+      <td class="ks-code">${kbd(c.code)}${(c.alias || []).map(a => ' ' + kbd(a)).join('')}</td>
+      <td>${esc(c.label)}${c.admin ? ` <span class="ks-note">${_t('nur Admin')}</span>` : ''}${
+        c.code === 'SU' ? ` <span class="ks-note">${_t('mit Suchwort: sucht danach')}</span>` : ''}</td>
+      <td>${c.find ? `${kbd(c.code + ' 15')} ${esc(c.one)}` : '<span class="ks-none">—</span>'}</td>
+      <td>${c.create ? `${kbd(c.code + '+')} ${esc(c.create[0])}` : '<span class="ks-none">—</span>'}</td>
+    </tr>`;
+  const table = groups.map(([name, codes]) => {
+    const rows = codes.map(k => byCode.get(k)).filter(Boolean);
+    return rows.length ? `<tr class="ks-group"><th colspan="4">${esc(name)}</th></tr>${rows.map(row).join('')}` : '';
+  }).join('');
+  const line = (keys, text) => `<div class="ks-line"><span class="ks-keys">${keys}</span><span>${text}</span></div>`;
+  return `
+    <header class="ks-head">
+      <img src="/favicon.png" alt="">
+      <div><h1>${_t('Kürzel — Cheatsheet')}</h1>
+        <div class="ks-sub">${_t('Befehle im Suchfeld oben: zwei Buchstaben, dann Enter')}</div></div>
+      <button class="btn btn-primary btn-sm ks-print" onclick="window.print()">${_t('🖨 Drucken')}</button>
+    </header>
+    <section class="ks-basics">
+      ${line(kbd('Ctrl') + '+' + kbd('K'), _t('ins Suchfeld springen'))}
+      ${line(kbd('AU'), _t('Bereich öffnen, hier die Aufträge'))}
+      ${line(kbd('AU 15'), _t('Beleg öffnen: 15, 2026-15 oder die volle Nummer AUF-2026-015 — bei mehreren Jahren der neuste'))}
+      ${line(kbd('AU+'), _t('neu anlegen'))}
+      ${line(kbd('TE K7M-2'), _t('Teil über den Kurzcode öffnen, mit Revision'))}
+      ${line(kbd('/'), _t('alle Befehle auflisten; /a oder /lief filtert'))}
+    </section>
+    <table class="ks-table">
+      <thead><tr><th>${_t('Kürzel')}</th><th>${_t('Bereich')}</th><th>${_t('mit Nummer öffnet')}</th><th>${_t('mit + legt an')}</th></tr></thead>
+      <tbody>${table}</tbody>
+    </table>
+    <section class="ks-basics ks-keys-more">
+      ${line(kbd('↑') + ' ' + kbd('↓'), _t('in der Liste unter dem Suchfeld wählen'))}
+      ${line(kbd('Enter'), _t('ausführen — der letzte Eintrag sucht stattdessen normal'))}
+      ${line(kbd('Esc'), _t('Liste, Dialog oder Detailansicht schliessen'))}
+      ${line(kbd('F1'), _t('Handbuch zur aktuellen Ansicht'))}
+    </section>
+    <footer class="ks-foot">${_t('Kurzcodes, Nummern und Suchwörter funktionieren wie immer. Werkstoffe wie PA 12 sind bewusst kein Befehl.')}</footer>`;
+}
+
+// Läuft allein in kuerzel.html
+function cheatsheetStandalone() {
+  document.title = _t('Kürzel — Cheatsheet') + ' – PLM & ERP';
+  document.getElementById('ks-body').innerHTML = _cmdCheatsheetHtml();
 }

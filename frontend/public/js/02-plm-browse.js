@@ -1050,6 +1050,11 @@ function renderItemSheet(item, activeRevId) {
       // Preis gehört zur Revision, braucht aber keine neue — ✏ auch bei freigegebenen Teilen
       [_t('Verkaufspreis'), priceVal != null ? fmtCHF(priceVal) : null, false,
         btnEdit('openPriceModal', _t('Verkaufspreis dieser Revision ändern (ohne neue Revision)')) + bomPriceBtn + _priceCalcNote(item, rev)],
+      // Losgrösse der letzten Kalkulation: für so viele Stück ist der Preis gerechnet
+      [_t('Geplante Losgrösse'), rev?.price_calc ? _t('{n} Stk', { n: fmtN(rev.price_calc.quantity || 1, 0) }) : null, false,
+        rev?.price_calc ? ` <span class="fs-sm c-t3">${[_t('Herst. {price}/Stk', { price: fmtCHF(rev.price_calc.per_piece) }),
+          rev.price_calc.design_hours > 0 ? _t('Konstruktion {h} ÷ {n} Stk', { h: _fmtDur(rev.price_calc.design_hours), n: fmtN(rev.price_calc.quantity || 1, 0) }) : ''
+        ].filter(Boolean).join(' · ')}</span>` + btnEdit('openPriceModal', _t('Losgrösse in der Kalkulation ändern')) : ''],
       [_t('Entwicklungszeit'), _fmtHours(item.dev_hours)],
       // Nur mit Stundensatz (Person oder Standard); Stunden ohne Satz als Hinweis
       ...(item.dev_cost != null ? [[_t('Entwicklungskosten'), fmtCHF(item.dev_cost), false,

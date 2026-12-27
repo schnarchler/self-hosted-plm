@@ -221,6 +221,29 @@ test('Kalkulation des Verkaufspreises bleibt als Verlauf der Revision', async ()
   assert.deepStrictEqual(await api(`/api/revisions/${emptyRev.id}/price-calcs`, 'POST', { form: {}, price: 5 }), { id: null, calcs: [] });
 });
 
+test('Preis beim Teil: Konstruktionszeit verteilt sich auf die Losgrösse, im Auftrag nicht', async () => {
+  const pos = extra => ({ item_id: S.part.id, raw_material_id: S.rm.id, estimated_hours: 0.1, ...extra });
+  const one = async (extra, body = {}) => (await api('/api/calc/preview', 'POST', { ...body, positions: [pos(extra)] })).positions[0];
+  const base = await one({ quantity: 10 });
+  const ten = await one({ quantity: 10, design_hours: 4 }), twenty = await one({ quantity: 20, design_hours: 4 });
+  // Satz 40/h (Arbeit 0.1 h = 4): 4 h × 40 = 160, auf 10 Stück 16, auf 20 Stück 8
+  near(ten.result.lines.design, 16, '10 Stk');
+  near(twenty.result.lines.design, 8, '20 Stk');
+  near(ten.result.per_piece, base.result.per_piece + 16, 'in den Herstellkosten');
+  assert.ok(ten.suggested_price > base.suggested_price, 'und im Vorschlag');
+  assert.strictEqual(base.result.lines.design, 0);
+  // Im Auftrag ist die Konstruktion eine eigene Position: hier zählt sie nicht
+  assert.strictEqual((await one({ quantity: 10, design_hours: 4 }, { order_id: S.quote.id })).result.lines.design, 0);
+  // Mit der Kalkulation gespeichert und wieder geladen
+  const rev = (await api(`/api/items/${S.part.id}`)).revisions[0];
+  const saved = await api(`/api/revisions/${rev.id}/price-calcs`, 'POST', { form: { ...pos({ quantity: 10, design_hours: 4 }), item_id: undefined }, price: 40 });
+  assert.strictEqual(saved.calcs[0].form.design_hours, 4);
+  near(saved.calcs[0].per_piece, ten.result.per_piece);
+  // Im Datenblatt: geplante Losgrösse und die eingerechnete Konstruktion
+  const shown = (await api(`/api/items/${S.part.id}`)).revisions.find(r => r.id === rev.id).price_calc;
+  assert.deepStrictEqual([shown.quantity, shown.design_hours, 'form_json' in shown], [10, 4, false]);
+});
+
 test('Löschen räumt den Inhalt der Revision weg: Kalkulationen und Normteile der Stückliste', async () => {
   const { part, rev2, project } = S.deckel;
   await api(`/api/revisions/${rev2.id}/price-calcs`, 'POST', { form: {}, price: 3 });

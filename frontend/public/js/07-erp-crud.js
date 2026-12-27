@@ -789,7 +789,8 @@ function _liCalcHtml(c, params, pos, orderDiscPct = 0, opt = {}) {
   const who = Src.labor_rate?.source === 'user' ? (Src.labor_rate.label ? ` (${esc(Src.labor_rate.label)})` : '') : Src.labor_rate?.source === 'std' ? ` (${_t('Standard')})` : '';
   row(_t('Arbeit'), L.work, `${fmtN(I.work_h, 2)} h${rate}${who}`);
   row(_t('Rüsten'), L.setup, `${fmtN(I.setup_h, 2)} h${rate}` + (qty > 1 ? ` ÷ ${fmtN(qty, 0)} ${_t('Stk')}` : ''));
-  if ((I.work_h > 0 || I.setup_h > 0) && Src.labor_rate && !Src.labor_rate.source) warns.push(_t('Kein Stundensatz: beim Benutzer oder unter Einstellungen eintragen'));
+  row(_t('Konstruktion'), L.design, `${fmtN(I.design_h, 2)} h${rate}` + (qty > 1 ? ` ÷ ${fmtN(qty, 0)} ${_t('Stk')}` : ''));
+  if ((I.work_h > 0 || I.setup_h > 0 || I.design_h > 0) && Src.labor_rate && !Src.labor_rate.source) warns.push(_t('Kein Stundensatz: beim Benutzer oder unter Einstellungen eintragen'));
   row(_t('Normteile'), L.std_parts, _t('{n} Stk aus der Stückliste', { n: fmtN(Src.std_parts?.count || 0, 0) }));
   if (Src.std_parts?.unpriced > 0) warns.push(_t('{n} Normteile ohne Preis', { n: fmtN(Src.std_parts.unpriced, 0) }));
   if (Src.missing_parts > 0) warns.push(_t('{n} Teile ohne Filament oder Gewicht', { n: Src.missing_parts }));

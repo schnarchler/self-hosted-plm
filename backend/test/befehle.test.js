@@ -109,7 +109,7 @@ function loadCmd({ admin = false } = {}) {
   for (const f of ['gotoView', 'openOrderModal', 'openProjectAndItem', 'onSearch', 'onSearchEnter', 'openHelp'])
     ctx[f] = (...a) => { calls.push([f, ...a]); return Promise.resolve(); };
   vm.createContext(ctx);
-  vm.runInContext(read('js/24-befehle.js') + '; this._cmdParse = _cmdParse; this._cmdEntries = _cmdEntries;', ctx);
+  vm.runInContext(read('js/24-befehle.js') + '; this._cmdParse = _cmdParse; this._cmdEntries = _cmdEntries; this._cmdAll = _cmdAll; this._cmdCheatsheetHtml = _cmdCheatsheetHtml;', ctx);
   return ctx;
 }
 
@@ -181,4 +181,52 @@ test('Suche: nach einem geöffneten Projekt baut die nächste Suche die Liste ne
   const op = read('js/02-plm-browse.js');
   const body = op.slice(op.indexOf('async function openProject('), op.indexOf('async function openProjectAndItem'));
   assert.match(body, /state\.view = 'projects'/);
+});
+
+// ── Cheatsheet (kuerzel.html) ──
+test('Cheatsheet: jedes Kürzel steht drin, mit Nummer und Neu, wo es das gibt', () => {
+  const C = loadCmd();   // auch als Nicht-Admin: das Cheatsheet zeigt alle, Kennzahlen markiert
+  const html = C._cmdCheatsheetHtml();
+  const all = JSON.parse(JSON.stringify(C._cmdAll().map(c => ({ code: c.code, find: !!c.find, create: !!c.create, alias: c.alias || [] }))));
+  for (const c of all) {
+    assert.ok(html.includes(`<kbd>${c.code}</kbd>`), `${c.code} fehlt`);
+    assert.strictEqual(html.includes(`<kbd>${c.code} 15</kbd>`), c.find, `${c.code}: Nummer öffnen`);
+    assert.strictEqual(html.includes(`<kbd>${c.code}+</kbd>`), c.create, `${c.code}: Neu`);
+    for (const a of c.alias) assert.ok(html.includes(`<kbd>${a}</kbd>`), `Alias ${a}`);
+  }
+  // Jedes Kürzel genau einmal in der Tabelle — keins doppelt in zwei Gruppen
+  const table = html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>'));
+  const codes = [...table.matchAll(/<td class="ks-code"><kbd>(\w+)<\/kbd>/g)].map(m => m[1]);
+  assert.deepStrictEqual([...codes].sort(), all.map(c => c.code).sort());
+  assert.match(html, /Kennzahlen <span class="ks-note">nur Admin/);
+});
+
+test('Cheatsheet: neues Kürzel ohne Gruppe landet unter „Weitere“', () => {
+  const C = loadCmd();
+  vm.runInContext(`const _orig = _cmdAll; _cmdAll = () => [..._orig(), { code: 'ZZ', label: 'Test' }];`, C);
+  assert.match(C._cmdCheatsheetHtml(), /Weitere<\/th><\/tr><tr>\s*<td class="ks-code"><kbd>ZZ<\/kbd>/);
+});
+
+test('Cheatsheet: kuerzel.html lädt Sprache, Befehle und alles, was sie brauchen', () => {
+  const html = read('kuerzel.html');
+  const order = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  assert.deepStrictEqual(order, ['lang/en.js', 'js/00-i18n.js', 'js/24-befehle.js']);
+  // Im Browser laden: Ohne esc und isAdmin aus der Oberfläche fiele die Seite um
+  let body = '';
+  const ctx = { console, localStorage: { getItem: () => null }, navigator: { language: 'de-CH' },
+    document: { documentElement: {}, body: null, title: '', getElementById: () => ({ set innerHTML(v) { body = v; } }) } };
+  vm.createContext(ctx);
+  for (const m of html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
+    if (/localStorage\.getItem\('plm\.theme'\)/.test(m[2])) continue;   // Farbschema im <head>
+    vm.runInContext(m[1] ? read(m[1]) : m[2], ctx, { filename: m[1] || 'kuerzel.html' });
+  }
+  assert.match(ctx.document.title, /Kürzel/);
+  assert.match(body, /<kbd>AU 15<\/kbd>/);
+  assert.match(body, /window\.print\(\)/);
+});
+
+test('Cheatsheet: Server liefert kuerzel.html aus', async () => {
+  const r = await fetch(BASE + '/kuerzel.html');
+  assert.strictEqual(r.status, 200);
+  assert.match(await r.text(), /cheatsheetStandalone\(\)/);
 });

@@ -295,6 +295,10 @@ Unter dem Feld zeigt eine Liste, was **Enter** tut; **↑ ↓** wählt, **Esc** 
 Eintrag sucht stattdessen normal nach dem Text. Ein `/` davor geht auch (`/AU 15`). Wird die
 Nummer nicht gefunden, zeigt die Suche ähnliche Treffer.
 
+**Cheatsheet zum Ausdrucken:** **Alle Kürzel ↗** unten in dieser Liste öffnet alle Kürzel auf einer
+A4-Seite, mit **🖨 Drucken** (direkt: `http://<PC>:<Port>/kuerzel.html`). Es entsteht aus denselben
+Befehlen wie das Suchfeld und ist damit immer vollständig.
+
 | Kürzel | Bereich | Nummer öffnen | `+` Neu |
 |---|---|---|---|
 | `DB` | Dashboard | | |
@@ -534,6 +538,20 @@ eine Kurzfassung der Stückliste, den Lagerbestand und die letzte Änderung.
   aus dem Tab **Zeiten**, bei Baugruppen samt den Teilen der Stückliste. Die Kosten erscheinen nur,
   wenn ein Stundensatz hinterlegt ist (siehe 6.14). Wer wie lange daran gearbeitet hat, steht nicht
   im Datenblatt — auch nicht im gedruckten. Das zeigt nur der Tab **Zeiten**.
+
+- **Geplante Losgrösse** (unter **Kaufmännisch**, auch im gedruckten Datenblatt) — für wie viele
+  Stück der Verkaufspreis kalkuliert ist, mit den Herstellkosten pro Stück und dem Anteil der
+  Konstruktion, z. B. `20 Stk · Herst. CHF 9.30/Stk · Konstruktion 3 h ÷ 20 Stk`. Die Zeile erscheint,
+  sobald eine Kalkulation gespeichert ist; **✏** öffnet sie.
+
+**Preiskalkulation am Teil** (**✏** neben dem Verkaufspreis): Neben der **Losgrösse (Stk)** steht
+**Konstruktion (h:min, einmal)** — die Konstruktionszeit, die über dieses Los hereinkommen soll.
+Sie zählt einmal und verteilt sich wie das Rüsten auf die Losgrösse: 4 h zu CHF 40/h ergeben bei 10 Stk
+CHF 16 pro Stück, bei 20 Stk CHF 8. Ohne gespeicherte Kalkulation ist das Feld mit der am Teil erfassten
+Zeit vorbelegt (Tab **Zeiten**, bei Baugruppen samt Stückliste). Darunter steht *⏱ Am Teil erfasst: …*;
+weicht das Feld davon ab, trägt **Übernehmen** die erfasste Zeit ein. Leer = keine Konstruktion im Preis.
+In Angeboten und Aufträgen zählt dieses Feld nicht — dort wird Konstruktion als eigene Position
+verrechnet (siehe 10, Konstruktion verrechnen).
 
 - **QR-Code** der Item-Nummer oben rechts — ein Klick zeigt ihn gross
 - **Kurzcode** mit Revision, z. B. `XHJ-1` — **⧉** kopiert ihn (siehe 6.8). Daneben die gewählte

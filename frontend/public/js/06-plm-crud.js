@@ -905,9 +905,11 @@ function openPriceModal(itemId) {
       <div class="li-calc-grid">
         <div class="li-calc-in">
           <div class="form-row cols2">
-            ${num('pm-qty', _t('Losgrösse (Stk)'), { min: 1, step: 1, value: 1, ph: '1', title: _t('Für wie viele Stück gerechnet wird — das Rüsten verteilt sich darauf') })}
-            <div class="fg"></div>
+            ${num('pm-qty', _t('Losgrösse (Stk)'), { min: 1, step: 1, value: 1, ph: '1', title: _t('Für wie viele Stück gerechnet wird — Rüsten und Konstruktion verteilen sich darauf') })}
+            <div class="fg"><label class="fl" title="${esc(_t('Konstruktionszeit, die über dieses Los hereinkommen soll — verteilt sich auf die Losgrösse · 1:30, 1h30, 90 min oder 1.5'))}">${_t('Konstruktion (h:min, einmal)')}</label>
+              <input class="fi" type="text" id="pm-design-h" placeholder="0:00" autocomplete="off" oninput="hoursCheck(this);_calcPmCost()"></div>
           </div>
+          <div id="pm-design-info" class="fs-sm c-t3 mb-8"></div>
           <div class="li-grp">${_t('Druck')}</div>
           <div class="form-row cols2">
             <div class="fg"><label class="fl">${_t('Rohmaterial')}</label>
@@ -977,9 +979,29 @@ function openPriceModal(itemId) {
     // Die zuletzt gespeicherte Rechnung wieder eintragen — so sieht man, was gerechnet wurde
     window._pmCalcs = calcs || [];
     if (window._pmCalcs[0]) _pmLoadCalc(window._pmCalcs[0].id, true);
-    else _calcPmCost();
+    else {
+      // Erste Kalkulation: die erfasste Konstruktionszeit soll sich auszahlen
+      if (item.dev_hours > 0) set('pm-design-h', hoursFmt(item.dev_hours));
+      _calcPmCost();
+    }
     _pmRenderHist();
   });
+}
+
+// Unter Losgrösse und Konstruktion: was am Teil erfasst ist (Zeiterfassung) und
+// was die Konstruktion pro Stück kostet — je grösser das Los, desto weniger
+function _pmDesignInfo(c) {
+  const el = document.getElementById('pm-design-info'), item = state.item;
+  if (!el || !item) return;
+  const dev = Math.round((item.dev_hours || 0) * 60) / 60, h = hoursVal('pm-design-h') || 0;
+  const qty = parseFloat(V('pm-qty')) || 1, per = c?.result?.lines?.design;
+  const parts = [dev > 0
+    ? `⏱ ${_t('Am Teil erfasst')}: <strong class="c-t1">${_fmtDur(dev)}</strong>${item.item_type === 'asm' ? ' (' + _t('samt Stückliste') + ')' : ''}`
+      + (Math.abs(dev - h) > 1 / 120 ? ` <button type="button" class="btn btn-ghost btn-sm" onclick="set('pm-design-h','${hoursFmt(dev)}');_calcPmCost()">${_t('Übernehmen')}</button>` : '')
+    : `⏱ ${_t('Am Teil ist noch keine Zeit erfasst')}`];
+  if (h > 0) parts.push(_t('{h} ÷ {n} Stk = {per} pro Stk', { h: _fmtDur(h), n: fmtN(qty, 0), per: _fmtDur(h / qty) })
+    + (per > 0 ? ` · <strong class="c-t1">${fmtCHF(per)}</strong>` : ''));
+  el.innerHTML = parts.join(' · ');
 }
 
 // Eine gespeicherte Kalkulation in die Felder laden (Verlauf: „Laden“)
@@ -995,6 +1017,7 @@ function _pmLoadCalc(id, quiet) {
   set('pm-grams', val(o.grams)); set('pm-print-hours', hoursFmt(f.estimated_print_hours));
   set('pm-hours', val(f.estimated_hours)); set('pm-setup-hours', val(f.setup_hours));
   set('pm-external', val(o.external)); set('pm-markup', val(o.markup_pct));
+  set('pm-design-h', hoursFmt(f.design_hours));
   window._pmLoaded = c;
   if (!quiet) toast(_t('Kalkulation vom {date} geladen', { date: fmtDate(c.created_at) }), 'ok');
   _pmRenderHist();
@@ -1035,7 +1058,7 @@ function _pmPosition() {
   return {
     item_id: item?.id, revision_id: _selRev(item?.id)?.id || null,
     quantity: parseFloat(V('pm-qty')) || 1, raw_material_id: +V('pm-rawmat') || null, printer_name: V('pm-printer') || '',
-    estimated_print_hours: hoursVal('pm-print-hours'), estimated_hours: _numOrNull(V('pm-hours')),
+    estimated_print_hours: hoursVal('pm-print-hours'), estimated_hours: _numOrNull(V('pm-hours')), design_hours: hoursVal('pm-design-h'),
     setup_hours: _numOrNull(V('pm-setup-hours')), discount_pct: 0, unit_price: V('pm-price'),
     calc: { grams: _numOrNull(V('pm-grams')), external: _numOrNull(V('pm-external')), markup_pct: _numOrNull(V('pm-markup')) },
   };
@@ -1049,7 +1072,7 @@ function _pmChangedHtml(loaded, pos, c) {
   // Druckzeit kommt auf die Minute gerundet aus dem Feld
   const sameH = (a, b) => a == null || b == null ? a == b : Math.abs(a - b) < 1 / 120;
   const same = (f.quantity || 1) === pos.quantity && (f.raw_material_id || null) === pos.raw_material_id
-    && (f.printer_name || '') === pos.printer_name && sameH(n(f.estimated_print_hours), pos.estimated_print_hours)
+    && (f.printer_name || '') === pos.printer_name && sameH(n(f.estimated_print_hours), pos.estimated_print_hours) && sameH(n(f.design_hours), pos.design_hours)
     && n(f.estimated_hours) === pos.estimated_hours && n(f.setup_hours) === pos.setup_hours
     && n(o.grams) === pos.calc.grams && n(o.external) === pos.calc.external && n(o.markup_pct) === pos.calc.markup_pct;
   if (!same) return '';
@@ -1082,6 +1105,7 @@ async function _doCalcPmCost() {
   if (seq !== _pmCalcSeq || !r || !document.getElementById('pm-cost-hint')) return;
   const c = r.positions[0];
   window._pmCalc = c;
+  _pmDesignInfo(c);
   const ph = (id, v, src) => { const el = document.getElementById(id); if (el) el.placeholder = src !== 'manual' && v > 0 ? fmtN(v, v < 10 ? 2 : 0) : '0'; };
   ph('pm-grams', c.inputs.grams, c.sources.grams);
   const phH = (id, v, src) => { const el = document.getElementById(id); if (el) el.placeholder = src !== 'manual' && v > 0 ? hoursFmt(v) : '0:00'; };
