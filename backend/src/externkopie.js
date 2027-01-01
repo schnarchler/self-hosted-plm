@@ -196,18 +196,48 @@ function _info() {
 
 router.get('/api/external-copy', (req, res) => res.json({ ..._info(), drives: _drives() }));
 
-// Zielordner prüfen und merken: ein vorhandener Ordner, nicht im Datenordner
-function _checkDir(raw) {
+// Fehlt der Zielordner, legt „Jetzt kopieren“ ihn an — aber nur auf einem
+// erreichbaren Laufwerk. Unter Linux und macOS ist eine nicht angeschlossene
+// Festplatte bloss ein fehlender (oder leerer) Ordner unter /media, /run/media,
+// /mnt oder /Volumes: Dort anzulegen hiesse, unbemerkt auf die interne Platte zu
+// kopieren. Darum muss unter einem Einhängeort der vorhandene Teil des Pfads auf
+// einem anderen Laufwerk liegen als der Einhängeort selbst. Unter Windows gibt es
+// ein fehlendes Laufwerk (E:\) gar nicht erst — dort scheitert schon das Suchen.
+function _mountPoints() {
+  let user = '';
+  try { user = os.userInfo().username; } catch {}
+  return ['/Volumes', '/run/media', '/media', '/mnt', user && `/run/media/${user}`, user && `/media/${user}`].filter(Boolean);
+}
+function _driveReachable(abs) {
+  let p = abs;
+  while (!fs.existsSync(p)) {
+    const up = path.dirname(p);
+    if (up === p) return false;   // nicht einmal das Laufwerk ist da
+    p = up;
+  }
+  if (process.platform === 'win32') return true;
+  const mount = _mountPoints().find(m => _inside(m, abs) && m !== abs);
+  if (!mount) return true;
+  try { return fs.statSync(p).dev !== fs.statSync(mount).dev; } catch { return false; }
+}
+
+// Zielordner prüfen und merken: ein vorhandener Ordner, nicht im Datenordner.
+// create: einen fehlenden Ordner auf einem erreichbaren Laufwerk anlegen
+function _checkDir(raw, { create = false } = {}) {
   const dir = String(raw || '').trim();
   if (!dir) return { error: 'Bitte einen Ordner auf der externen Festplatte angeben.' };
   if (!path.isAbsolute(dir)) return { error: 'Bitte einen absoluten Pfad angeben.' };
   const abs = path.resolve(dir);
   if (_inside(konfig.DATA_DIR, abs) || _inside(_copyTarget(abs), konfig.DATA_DIR)) return { error: 'Die Kopie darf nicht im Datenverzeichnis liegen.' };
-  let st;
-  try { st = fs.statSync(abs); } catch { return { error: 'Ordner nicht gefunden — ist die Festplatte angeschlossen?', missing: true }; }
+  let st, created = false;
+  try { st = fs.statSync(abs); } catch {
+    if (!create || !_driveReachable(abs)) return { error: 'Ordner nicht gefunden — ist die Festplatte angeschlossen?', missing: true };
+    try { fs.mkdirSync(abs, { recursive: true }); st = fs.statSync(abs); created = true; }
+    catch (e) { return { error: e.code === 'EACCES' || e.code === 'EPERM' || e.code === 'EROFS' ? 'Kein Schreibrecht im Zielordner.' : 'Ordner nicht gefunden — ist die Festplatte angeschlossen?', missing: true }; }
+  }
   if (!st.isDirectory()) return { error: 'Das Ziel ist eine Datei, kein Ordner.' };
   try { fs.accessSync(abs, fs.constants.W_OK); } catch { return { error: 'Kein Schreibrecht im Zielordner.' }; }
-  return { dir: abs };
+  return { dir: abs, created };
 }
 
 router.put('/api/external-copy', (req, res) => {
@@ -220,10 +250,10 @@ router.put('/api/external-copy', (req, res) => {
 
 router.post('/api/external-copy', (req, res) => {
   if (copyState.running) return res.status(409).json({ error: 'Es läuft bereits eine Kopie.' });
-  const c = _checkDir(req.body?.dir || konfig.loadConfig().external_copy_dir);
+  const c = _checkDir(req.body?.dir || konfig.loadConfig().external_copy_dir, { create: true });
   if (c.error) return res.status(400).json({ error: c.error });
   if (konfig.loadConfig().external_copy_dir !== c.dir) konfig.saveConfig({ external_copy_dir: c.dir });
   copyState.running = true;   // sofort, damit ein zweiter Klick abgewiesen wird
   setImmediate(() => runCopy(c.dir));
-  res.json({ started: true, target: _copyTarget(c.dir) });
+  res.json({ started: true, target: _copyTarget(c.dir), created: c.created ? c.dir : null });
 });

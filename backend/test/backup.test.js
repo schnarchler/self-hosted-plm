@@ -283,7 +283,15 @@ test('Kopie auf externe Festplatte: vollständig, danach nur Neues, löscht nie 
       const r = await fetch(BASE + '/api/external-copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       return { status: r.status, body: await r.json() };
     };
-    assert.strictEqual((await post({ dir: path.join(ext, 'nicht-angeschlossen') })).status, 400);
+    // Nicht angeschlossen: unter einem Einhängeort ohne Laufwerk wird nichts angelegt —
+    // sonst landete die Kopie unbemerkt auf der internen Platte
+    if (process.platform !== 'win32') {
+      const weg = '/media/plm-test-nicht-angeschlossen/Backup';
+      const r = await post({ dir: weg });
+      assert.strictEqual(r.status, 400);
+      assert.match(r.body.error, /angeschlossen/);
+      assert.ok(!fs.existsSync(path.dirname(weg)), 'nichts angelegt');
+    }
     assert.strictEqual((await post({ dir: path.join(dataDir, 'files') })).status, 400, 'nicht in den Datenordner');
     const done = async () => {
       for (let i = 0; i < 100; i++) {
@@ -321,6 +329,32 @@ test('Kopie auf externe Festplatte: vollständig, danach nur Neues, löscht nie 
     assert.strictEqual(info.state.result.copied_files, 1, 'nur die Datei im Papierkorb ist neu');
     assert.ok(fs.existsSync(path.join(dest, 'files', ds.filename)), 'bleibt auf der Festplatte');
     assert.strictEqual(fs.readFileSync(path.join(dest, 'papierkorb', ds.filename), 'utf8'), 'solid extern');
+  } finally {
+    fs.rmSync(ext, { recursive: true, force: true });
+  }
+});
+
+test('Kopie auf externe Festplatte: fehlender Ordner wird angelegt, dann kopiert', async () => {
+  const ext = fs.mkdtempSync(path.join(os.tmpdir(), 'plm-extern-neu-'));
+  try {
+    const ziel = path.join(ext, 'Sicherungen', 'PLM');   // zwei Ebenen, die es noch nicht gibt
+    const r = await fetch(BASE + '/api/external-copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dir: ziel }) });
+    const body = await r.json();
+    assert.strictEqual(r.status, 200, body.error);
+    assert.strictEqual(body.created, ziel, 'meldet den angelegten Ordner');
+    let info;
+    for (let i = 0; i < 100; i++) {
+      info = await api('/api/external-copy');
+      if (!info.state.running) break;
+      await new Promise(res => setTimeout(res, 100));
+    }
+    assert.strictEqual(info.state.phase, 'done', info.message);
+    assert.strictEqual(info.dir, ziel, 'gemerkt');
+    assert.strictEqual(fs.readFileSync(path.join(ziel, 'PLM-Kopie', 'plm.db')).subarray(0, 15).toString(), 'SQLite format 3');
+    // Beim nächsten Mal gibt es ihn schon: nichts mehr anzulegen
+    const again = await (await fetch(BASE + '/api/external-copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dir: ziel }) })).json();
+    assert.strictEqual(again.created, null);
+    for (let i = 0; i < 100 && (await api('/api/external-copy')).state.running; i++) await new Promise(res => setTimeout(res, 100));
   } finally {
     fs.rmSync(ext, { recursive: true, force: true });
   }

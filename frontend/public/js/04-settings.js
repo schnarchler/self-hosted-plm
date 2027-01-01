@@ -144,7 +144,8 @@ async function renderSettings(page) {
     // ── Daten
     _stPage('sicherung', _t('Sicherung & Export'), '',
       _stCard(_t('Kopie auf externe Festplatte'),
-        _t('Festplatte anschliessen und kopieren. PLM kopiert Datenbank, Dateien, Sicherungen und Papierkorb in den Ordner PLM-Kopie — nur, was neu oder geändert ist. Auf der Festplatte wird nie etwas gelöscht.'),
+        _t('Festplatte anschliessen und kopieren. PLM kopiert Datenbank, Dateien, Sicherungen und Papierkorb in den Ordner PLM-Kopie — nur, was neu oder geändert ist. Auf der Festplatte wird nie etwas gelöscht.')
+          + ' ' + _t('Einen Ordner, den es noch nicht gibt, legt PLM an.'),
         `<div id="st-ext-status" class="fs-md">${_t('Lädt…')}</div>
         <div class="fg mt-10" style="max-width:520px"><label class="fl">${_t('Ordner auf der Festplatte')}</label>
           <input class="fi" id="st-ext-dir" placeholder="${_t('z. B. E:\\ oder /run/media/name/Backup')}"></div>
@@ -636,7 +637,9 @@ async function _extPoll() {
 async function startExternalCopy() {
   const dir = V('st-ext-dir').trim();
   if (!dir) { toast(_t('Bitte einen Ordner auf der externen Festplatte angeben.'), 'err'); document.getElementById('st-ext-dir')?.focus(); return; }
-  try { await api('/api/external-copy', 'POST', { dir }); } catch { return; }
+  let r;
+  try { r = await api('/api/external-copy', 'POST', { dir }); } catch { return; }
+  if (r.created) toast(_t('Ordner angelegt: {dir}', { dir: r.created }), 'ok');
   _extWatching = true;
   document.getElementById('st-ext-result').innerHTML = '';
   _extPoll();

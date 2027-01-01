@@ -1862,7 +1862,10 @@ Festplattenschaden, Diebstahl oder Brand hilft nur eine Kopie, die woanders lieg
 1. Externe Festplatte anschliessen.
 2. **Einstellungen → Sicherung & Export → Kopie auf externe Festplatte**. Beim ersten Mal den Ordner
    wählen: Angeschlossene Laufwerke stehen unter **Angeschlossen** zum Anklicken (oder den Pfad
-   eintippen, z. B. `E:\` oder `/run/media/name/Backup`). PLM merkt sich den Ordner.
+   eintippen, z. B. `E:\` oder `/run/media/name/Backup`). PLM merkt sich den Ordner. Einen Ordner,
+   den es noch nicht gibt (z. B. `E:\Sicherungen\PLM`), legt **Jetzt kopieren** samt Zwischenordnern an —
+   nur nicht, wenn die Festplatte selbst fehlt: Ist sie nicht angeschlossen, meldet PLM das, statt den
+   Ordner auf der internen Platte anzulegen.
 3. **💽 Jetzt kopieren** — ein Balken zeigt den Fortschritt. Weiterarbeiten geht dabei.
 4. Bei **✓ Fertig** die Festplatte auswerfen und abziehen.
 

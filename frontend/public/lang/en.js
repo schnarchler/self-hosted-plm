@@ -3402,4 +3402,8 @@ const I18N_EN = {
   'Gefertigt wird der aktuelle Stand. Er ist nicht festgehalten und kann sich noch ändern — erst die Freigabe hält ihn fest.': 'The current state is manufactured. It is not recorded and can still change — only the release records it.',
   'Gedruckt wird der aktuelle Stand. Er ist nicht festgehalten: Ändert sich das Teil danach, lässt sich nicht mehr nachvollziehen, was gedruckt wurde. Der Verlauf des Produktionsauftrags vermerkt das.': 'The current state is printed. It is not recorded: if the part changes afterwards, what was printed can no longer be traced. The production order history notes this.',
   'Trotzdem ausgeben': 'Output anyway',
+
+  // ── Kopie auf externe Festplatte: Ordner anlegen ──────────────
+  'Ordner angelegt: {dir}': 'Folder created: {dir}',
+  'Einen Ordner, den es noch nicht gibt, legt PLM an.': 'PLM creates a folder that does not exist yet.',
 };
