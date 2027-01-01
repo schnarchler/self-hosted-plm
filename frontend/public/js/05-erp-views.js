@@ -1389,7 +1389,16 @@ function _orderFlowHtml(o) {
       <span class="c-t3">· ${missing.map(m => esc(m.description)).join(', ')}</span>
       <span class="hint-act"><button class="btn btn-ghost btn-xs" onclick="_fillMissing(${o.id})" title="${_t('Passt eine Position der Produktion zum selben Teil, wird sie verknüpft; die übrigen kommen in den offenen Produktionsauftrag, ohne einen offenen in einen neuen')}">${_t('@prod:Nachtragen')}</button>
         <button class="btn btn-ghost btn-xs" onclick="document.querySelector('#dp-tabs .tab[data-pane=od-fert]')?.click()">${_t('Ansehen')}</button></span></div>` : ''}
-    ${qtyOff.length ? `<div class="hint">⚠ ${_t(qtyOff.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: qtyOff.length })}${goProd}</div>` : ''}`;
+    ${qtyOff.length ? `<div class="hint">⚠ ${_t(qtyOff.length === 1 ? '1 Menge weicht von der Produktion ab' : '{n} Mengen weichen von der Produktion ab', { n: qtyOff.length })}${goProd}</div>` : ''}
+    ${_orderUnreleasedHint(o)}`;
+}
+// Ab „Bestätigt“: nicht freigegebene Teile (auch Unterteile von Baugruppen).
+// Ein Klick öffnet das Teil zum Freigeben — bevor die Produktion beginnt.
+function _orderUnreleasedHint(o) {
+  const u = o.unreleased || [];
+  if (!u.length) return '';
+  return `<div class="hint">⚠ ${_t(u.length === 1 ? '1 Teil ist nicht freigegeben' : '{n} Teile sind nicht freigegeben', { n: u.length })}
+    <span class="c-t3">· ${u.map(p => `<span class="code c-blue pointer" onclick="gotoPlmItem(${p.item_id})" title="${esc(_t('{number} öffnen', { number: p.item_number }) + ' · rev' + p.rev + ' ' + (PLM_ST_LABEL[p.status] || p.status))}">${esc(p.item_number)}</span>`).join(', ')}</span></div>`;
 }
 // Fehlende Positionen nachtragen: zuerst direkt in der Produktion erfasste
 // Positionen (gleiches Teil) verknüpfen, den Rest in den offenen

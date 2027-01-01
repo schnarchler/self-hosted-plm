@@ -1271,6 +1271,10 @@ Tabs: **Positionen**, **Details**, **Rückverfolgung**, **Verlauf**.
   Ablauf oben im Auftrag und der Reiter **Produktion** mit beiden Zahlen. **Menge übernehmen** bringt die Produktion auf
   die Menge des Auftrags. Steht der Grund daneben (z. B. „schon geliefert“), geht das nicht — dann bei Bedarf
   **＋ Produktionsauftrag** für den Rest anlegen.
+- **Teile nicht freigegeben:** Ab **Bestätigt** meldet der Ablauf oben im Auftrag **⚠ … Teile sind nicht
+  freigegeben** mit ihren Nummern — auch Unterteile von Baugruppen, ohne Freitext- und Konstruktionspositionen.
+  Ein Klick auf eine Nummer öffnet das Teil zum Freigeben; zurück im Auftrag ist es aus der Liste verschwunden.
+  So lässt sich alles freigeben, bevor die Produktion beginnt (siehe 12.3).
 
 ### 12.1 Position hinzufügen
 

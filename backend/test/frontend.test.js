@@ -1807,3 +1807,17 @@ test('Kennzahlen: Reiter neben dem Dashboard nur für Admins, mit Hilfe-Anker', 
   assert.match(read('js/01-core.js'), /v === 'kpi'\) await renderKpi\(\)/);
   assert.match(read('index.html'), /<script src="js\/22-kennzahlen.js"><\/script>/);
 });
+
+test('Auftrag: Hinweis „nicht freigegeben“ mit Link zu jedem Teil, ohne Teile nichts', () => {
+  global.PLM_ST_LABEL = { DFT: 'Entwurf', REV: 'In Review' };
+  const { _orderUnreleasedHint } = evalPart('js/05-erp-views.js', 'function _orderUnreleasedHint', '// Fehlende Positionen nachtragen', '({ _orderUnreleasedHint })');
+  assert.strictEqual(_orderUnreleasedHint({ unreleased: [] }), '');
+  assert.strictEqual(_orderUnreleasedHint({}), '');
+  const h = _orderUnreleasedHint({ unreleased: [
+    { item_id: 5, item_number: '001-prt-001', name: 'Lasche', rev: '1', status: 'DFT' },
+    { item_id: 6, item_number: '001-asm-001', name: 'Halterung', rev: '2', status: 'REV' }] });
+  assert.match(h, /2 Teile sind nicht freigegeben/);
+  assert.match(h, /onclick="gotoPlmItem\(5\)"[^>]*>001-prt-001</, 'Klick öffnet das Teil zum Freigeben');
+  assert.match(h, /rev2 In Review/);
+  assert.match(_orderUnreleasedHint({ unreleased: [{ item_id: 5, item_number: 'X', rev: '1', status: 'DFT' }] }), /1 Teil ist nicht freigegeben/);
+});

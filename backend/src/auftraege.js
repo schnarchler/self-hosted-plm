@@ -23,7 +23,7 @@ const {
   log, ORDER_ST_LABEL, _histNum, HIST_FMT, logChanges, _histPos, _histDoc, ORDER_HIST,
   ORDER_ITEM_HIST, erpLog
 } = require('./historie');
-const { setDeliveryStatus, positionCost } = require('./produktion');
+const { setDeliveryStatus, positionCost, unreleasedOfOrder } = require('./produktion');
 const { _today, _addDays, paymentDays } = require('./zahlungen');
 
 // Auftragstotal wie auf dem Beleg: Positionen, Gesamtrabatt, MwSt. falls ausgewiesen
@@ -207,6 +207,8 @@ router.get('/api/orders/:id', (req, res) => {
   o.invoice_total = o.amounts?.total ?? null;
   o.missing_in_production = o.deliveries.length ? orderItemsMissingInProduction(o.id) : [];
   o.quantity_mismatch = o.deliveries.length ? orderQuantityMismatch(o.id) : [];
+  // Ab „Bestätigt“: Teile, die noch nicht freigegeben sind — vor der Produktion freigeben
+  o.unreleased = o.status === 'CONFIRMED' ? unreleasedOfOrder(o.id) : [];
   o.changelog = erpLog(req, 'order', o.id);
   res.json(o);
 });

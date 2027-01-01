@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const router = express.Router();
 
-module.exports = { router, attachDeliveredRevision, setDeliveryStatus, positionCost };
+module.exports = { router, attachDeliveredRevision, setDeliveryStatus, positionCost, unreleasedOfOrder };
 
 const { saveDb, run, tx, get, all, count, runGetId, getSetting } = require('./datenbank');
 const { rejectPhantom, getEffectiveWeight } = require('./kosten');
@@ -558,6 +558,11 @@ const PRINT_TYPES = { '3mf': ['.3mf'], stl: ['.stl'], step: ['.step', '.stp'], o
 const _safeName = s => String(s || '').replace(/[^a-zA-Z0-9äöüÄÖÜß _-]/g, '_').replace(/\s+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
 const _fmtQty = q => String(Math.round(q * 1000) / 1000);
 function collectPrintParts(deliveryId, expand = true) {
+  return collectParts(all('SELECT * FROM delivery_items WHERE delivery_id=? AND item_id IS NOT NULL ORDER BY COALESCE(position,id)', [deliveryId]), expand);
+}
+// Teile zu Positionen { item_id, revision_id?, quantity } — Baugruppen über
+// ihre Stückliste aufgelöst (expand), gleiche Revision einmal mit Gesamtmenge
+function collectParts(positions, expand = true) {
   const parts = new Map();   // revision_id → { item, rev, qty }
   const add = (item, rev, qty, asm) => {
     const k = rev.id;
@@ -575,7 +580,7 @@ function collectPrintParts(deliveryId, expand = true) {
     for (const b of all('SELECT child_item_id, quantity FROM bom WHERE parent_rev_id=? ORDER BY COALESCE(position,id)', [rev.id]))
       walk(b.child_item_id, getActiveRevision(b.child_item_id), qty * (parseFloat(b.quantity) || 1), next);
   };
-  for (const di of all('SELECT * FROM delivery_items WHERE delivery_id=? AND item_id IS NOT NULL ORDER BY COALESCE(position,id)', [deliveryId])) {
+  for (const di of positions) {
     const rev = di.revision_id ? get('SELECT * FROM revisions WHERE id=?', [di.revision_id]) : getActiveRevision(di.item_id);
     walk(di.item_id, rev, parseFloat(di.quantity) || 1, new Set());
   }
@@ -587,10 +592,16 @@ function collectPrintParts(deliveryId, expand = true) {
 // solches Teil fertigt, fertigt einen Stand, der sich danach noch ändern kann.
 // Die Fertigung zeigt das an; Druckdateien gibt es erst nach Bestätigung.
 const RELEASED_STATUS = ['REL', 'ECO', 'OBS'];
-function unreleasedParts(deliveryId, expand = true) {
-  return collectPrintParts(deliveryId, expand)
-    .filter(p => !RELEASED_STATUS.includes(p.rev.status))
-    .map(p => ({ item_id: p.item.id, item_number: p.item.item_number, name: p.item.name, rev: p.rev.rev, status: p.rev.status }));
+const _unreleased = parts => parts
+  .filter(p => !RELEASED_STATUS.includes(p.rev.status))
+  .map(p => ({ item_id: p.item.id, item_number: p.item.item_number, name: p.item.name, rev: p.rev.rev, status: p.rev.status }));
+function unreleasedParts(deliveryId, expand = true) { return _unreleased(collectPrintParts(deliveryId, expand)); }
+// Schon im bestätigten Auftrag, vor der Produktion: so bleibt Zeit, die Teile
+// freizugeben. Positionen, die gefertigt werden — ohne Konstruktion und ohne
+// „gehört nicht in die Produktion“.
+function unreleasedOfOrder(orderId) {
+  return _unreleased(collectParts(all(`SELECT item_id, quantity FROM order_items WHERE order_id=? AND item_id IS NOT NULL
+    AND COALESCE(kind,'')!='design' AND COALESCE(skip_production,0)=0 ORDER BY COALESCE(position,id)`, [orderId])));
 }
 
 router.post('/api/deliveries/:id/print-files', async (req, res) => {

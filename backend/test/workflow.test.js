@@ -1996,3 +1996,23 @@ test('Direkt in der Produktion erfasste Position: zählt bei ihrer Auftragsposit
   assert.strictEqual((await api(`/api/orders/${o.id}`)).missing_in_production.length, 0);
   assert.strictEqual((await api(`/api/orders/${o.id}/link-production`, 'POST', {})).linked, 0);
 });
+
+test('Auftrag: ab „Bestätigt“ zeigt er die nicht freigegebenen Teile, auch Unterteile', async () => {
+  const proj = await api('/api/projects', 'POST', { name: 'Freigabe vor Produktion' });
+  const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Lasche', item_type: 'prt' });
+  const los = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Einzelteil', item_type: 'prt' });
+  const bg = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Halterung', item_type: 'asm' });
+  await api(`/api/revisions/${await firstRev(bg.id)}/bom`, 'POST', { child_item_id: teil.id, quantity: 2, unit: 'Stk' });
+  const o = await api('/api/orders', 'POST', { title: 'Vor Produktion', status: 'QUOTE' });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Halterung', item_id: bg.id, quantity: 1, unit: 'Stk', unit_price: 10 });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Einzelteil', item_id: los.id, quantity: 1, unit: 'Stk', unit_price: 5 });
+  await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Montage', quantity: 1, unit: 'Stk', unit_price: 20 });
+  const names = async () => (await api(`/api/orders/${o.id}`)).unreleased.map(p => p.name).sort();
+
+  assert.deepStrictEqual(await names(), [], 'Angebot: noch kein Hinweis');
+  await api(`/api/orders/${o.id}/status`, 'PUT', { status: 'CONFIRMED' });
+  assert.deepStrictEqual(await names(), ['Einzelteil', 'Halterung', 'Lasche'], 'Bestätigt: Baugruppe, Unterteil und Einzelteil — ohne Freitext');
+  // Vor der Produktion freigegeben: verschwindet aus der Liste
+  await api(`/api/revisions/${await firstRev(teil.id)}/status`, 'PUT', { status: 'REL' });
+  assert.deepStrictEqual(await names(), ['Einzelteil', 'Halterung']);
+});
