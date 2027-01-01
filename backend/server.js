@@ -17,7 +17,8 @@ const express = require('express');
 const path = require('path');
 
 const konfig = require('./src/konfig');
-const { saveConfig, FRONTEND_DIR, PORT_FIXED, PREFERRED_PORT } = require('./src/konfig');
+const { saveConfig, FRONTEND_DIR, PORT_FIXED, PREFERRED_PORT, PLM_CONFIG_PATH } = require('./src/konfig');
+const instanz = require('./src/instanz');
 const { startAutoBackupTimer } = require('./src/sicherungen');
 const { _samePath } = require('./src/dateien');
 const { lockState, openData, startLockBeat } = require('./src/sperre');
@@ -91,6 +92,8 @@ app.get('*', (req, res) => res.sendFile(path.join(FRONTEND_DIR, 'index.html')));
 // -- START ------------------------------------------------------
 // Erst den Port wählen, dann die Datenbank öffnen: Zwei Server auf derselben
 // Datei überschreiben sich gegenseitig.
+// - Läuft diese Installation schon (src/instanz.js), öffnet ein zweiter Start
+//   sie im Browser — auch wenn sie noch lädt oder gerade nicht antwortet.
 // - Läuft PLM mit denselben Daten schon (irgendwo im Portbereich), wird derselbe
 //   Stand weiterbenutzt, ein älterer über „Beenden“ abgelöst.
 // - Ein PLM mit anderen Daten oder ein fremdes Programm bleibt in Ruhe; PLM
@@ -138,29 +141,74 @@ function openBrowser(port) {
   return launchProgram({ cmd, args: [] }, url).catch(e => console.log(`  Browser bitte selbst oeffnen: ${url} (${e.message})`));
 }
 
+const _sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Ein PLM läuft auf Port p (other: seine Angaben, null = antwortet nicht):
+// im Browser öffnen und beenden — oder ein älteres mit denselben Daten über
+// „Beenden“ ablösen, dann kehrt die Funktion zurück.
+async function meetRunning(p, other) {
+  const sameData = !!other?.data_dir && _samePath(other.data_dir, konfig.DATA_DIR);
+  const label = !other ? '' : other.version ? 'Version ' + other.version : 'eine aeltere Version';
+  const identical = other?.version === APP_VERSION.version && other?.commit === APP_VERSION.commit
+    && !other?.dirty && !APP_VERSION.dirty;
+  const newer = !!other?.version && _cmpVersion(other.version, APP_VERSION.version) > 0;
+  // PLM_TAKEOVER: Neustart nach einem Update — der alte Prozess geht immer.
+  // Eine ZIP-Kopie kennt ihre Nummer erst nach der Prüfung bei GitHub.
+  const replace = !!other && (process.env.PLM_TAKEOVER === '1' || (sameData && !identical && !newer));
+  if (!replace) {
+    console.log(`\n  PLM laeuft bereits (${other ? label + (newer ? ', neuer als dieser Start' : '')
+      : 'antwortet gerade nicht'}) auf http://localhost:${p}`);
+    if (other?.data_dir && !sameData) console.log('  Es arbeitet mit den Daten in ' + other.data_dir);
+    console.log('');
+    await openBrowser(p);
+    process.exit(0);
+  }
+  console.log(`\n  Auf Port ${p} laeuft noch PLM ${label} mit denselben Daten - wird beendet und abgeloest.`);
+  try { await fetch(`http://127.0.0.1:${p}/api/shutdown`, { method: 'POST', signal: AbortSignal.timeout(3000) }); } catch {}
+  for (let i = 0; i < 40 && !(await portFree(p)); i++) await _sleep(250);
+  if (!(await portFree(p))) _startFail(`Das laufende PLM auf Port ${p} hat sich nicht beendet. Fenster schliessen oder STOP-PLM ausfuehren.`);
+}
+
+// Läuft diese Installation schon? Dann öffnen statt ein zweites PLM starten.
+// Noch am Starten (Datenbank lädt): warten, bis es lauscht. Antwortet es
+// nicht, obwohl sein Port belegt ist, ist es beschäftigt — trotzdem öffnen.
+// Ist der Port frei, gehört die Prozessnummer inzwischen einem anderen
+// Programm: Die Datei ist verwaist. PLM_PORT (Tests) prüft das nicht.
+async function joinRunning() {
+  if (PORT_FIXED) return;
+  const file = instanz.instanceFile(PLM_CONFIG_PATH);
+  for (let round = 0; round < 5; round++) {
+    let inst = await instanz.claimInstance(file);
+    if (!inst) return;
+    if (!inst.listening) console.log(`\n  PLM startet bereits${inst.port ? ' auf Port ' + inst.port : ''} - warte darauf ...`);
+    for (let i = 0; i < 240 && inst && !inst.listening; i++) {
+      await _sleep(250);
+      const now = instanz.readInstance(file);
+      inst = now?.pid === inst.pid && instanz.pidAlive(inst.pid) ? now : null;
+    }
+    if (!inst) continue;                             // beendet, bevor es lauschte
+    if (!inst.listening) _startFail('PLM startet bereits, lauscht aber nach einer Minute noch nicht. Fenster schliessen oder STOP-PLM ausfuehren.');
+    const other = await runningPlm(inst.port);
+    if (!other && await portFree(inst.port)) {
+      instanz.removeInstance(file, inst);
+      continue;
+    }
+    await meetRunning(inst.port, other);
+    for (let i = 0; i < 40 && instanz.pidAlive(inst.pid); i++) await _sleep(250);   // abgelöst: seine Datei verschwindet mit ihm
+  }
+}
+
 async function choosePort() {
+  await joinRunning();
   const range = PORT_FIXED ? [PORT_FIXED] : Array.from({ length: PORT_RANGE }, (_, i) => PREFERRED_PORT + i);
   const free = new Map();
   for (const p of range) free.set(p, await portFree(p));
 
+  // PLM ohne Startsperre: ältere Stände, andere Installationen mit denselben Daten
   for (const p of range.filter(q => !free.get(q))) {
     const other = await runningPlm(p);
     if (!other?.data_dir || !_samePath(other.data_dir, konfig.DATA_DIR)) continue;
-    const label = other.version ? 'Version ' + other.version : 'eine aeltere Version';
-    const identical = other.version === APP_VERSION.version && other.commit === APP_VERSION.commit
-      && !other.dirty && !APP_VERSION.dirty;
-    const newer = other.version && _cmpVersion(other.version, APP_VERSION.version) > 0;
-    // PLM_TAKEOVER: Neustart nach einem Update — der alte Prozess geht immer.
-    // Eine ZIP-Kopie kennt ihre Nummer erst nach der Prüfung bei GitHub.
-    if ((identical || newer) && process.env.PLM_TAKEOVER !== '1') {
-      console.log(`\n  PLM laeuft bereits (${label}${newer ? ', neuer als dieser Start' : ''}) auf http://localhost:${p}\n`);
-      await openBrowser(p);
-      process.exit(0);
-    }
-    console.log(`\n  Auf Port ${p} laeuft noch PLM ${label} mit denselben Daten - wird beendet und abgeloest.`);
-    try { await fetch(`http://127.0.0.1:${p}/api/shutdown`, { method: 'POST', signal: AbortSignal.timeout(3000) }); } catch {}
-    for (let i = 0; i < 40 && !(await portFree(p)); i++) await new Promise(r => setTimeout(r, 250));
-    if (!(await portFree(p))) _startFail(`Das laufende PLM auf Port ${p} hat sich nicht beendet. Fenster schliessen oder STOP-PLM ausfuehren.`);
+    await meetRunning(p, other);
     free.set(p, true);
   }
 
@@ -179,7 +227,7 @@ async function choosePort() {
 // Die Datenbank lädt erst, wenn der Datenordner da ist, die Sperre diesem
 // PLM gehört und die Daten nicht von einem neueren PLM stammen. Sonst
 // startet der Server trotzdem: Im Browser lässt sich entscheiden.
-choosePort().then(p => { konfig.PORT = p; }).then(() => openData()).then(() => {
+choosePort().then(p => { konfig.PORT = p; instanz.updateInstance({ port: p }); }).then(() => openData()).then(() => {
   startLockBeat();
   startAutoBackupTimer();
   const server = app.listen(konfig.PORT, '0.0.0.0', () => {
@@ -189,6 +237,7 @@ choosePort().then(p => { konfig.PORT = p; }).then(() => openData()).then(() => {
       + (APP_VERSION.source === 'zip' ? ', ZIP-Download' : '') + ')' : ''));
     console.log('  laeuft auf http://localhost:' + konfig.PORT);
     console.log('  Datenpfad: ' + konfig.DATA_DIR);
+    instanz.updateInstance({ listening: true, data_dir: konfig.DATA_DIR });
     const h = lockState.holder;
     if (lockState.mode === 'waiting') {
       console.log(`\n  Die Daten sind in Benutzung: PLM auf ${h.this_pc ? 'diesem PC' : h.host}`

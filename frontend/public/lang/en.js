@@ -3406,4 +3406,9 @@ const I18N_EN = {
   // ── Kopie auf externe Festplatte: Ordner anlegen ──────────────
   'Ordner angelegt: {dir}': 'Folder created: {dir}',
   'Einen Ordner, den es noch nicht gibt, legt PLM an.': 'PLM creates a folder that does not exist yet.',
+
+  // ── js/25-ein-tab.js: nur ein PLM-Tab ─────────────────────────
+  'PLM ist in einem anderen Tab offen': 'PLM is open in another tab',
+  'Damit nicht zwei Tabs Verschiedenes zeigen, ist PLM nur in einem Tab aktiv. Diesen Tab schliessen oder hier weiterarbeiten — dann tritt der andere zurück.':
+    'So that two tabs never show different things, PLM is active in one tab only. Close this tab or continue working here — the other one then steps back.',
 };

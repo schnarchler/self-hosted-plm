@@ -89,6 +89,17 @@ cd PLM && bash start-plm.sh
 Beim ersten Start installiert PLM die nötigen Pakete selbst; das dauert einmalig etwas länger.
 Fragt Windows „Der Herausgeber konnte nicht verifiziert werden“, siehe [24. Häufige Fragen](#24-häufige-fragen).
 
+**Schon gestartet?** PLM läuft nie doppelt: Ein zweiter Start öffnet das laufende PLM im Browser
+und beendet sich gleich wieder — auch wenn das erste noch am Laden ist oder gerade beschäftigt
+(z. B. mit einer STEP-Vorschau). Ein älteres PLM mit denselben Daten, etwa nach einem Update,
+wird beendet und abgelöst.
+
+**Nur ein Tab:** PLM ist im Browser nur in einem Tab aktiv. Öffnet es sich in einem neuen Tab
+(zweiter Start, Strg+Klick, Adresse eingetippt), schliesst sich der bisherige. Ist dort gerade ein
+Dialog offen — oder hat der Browser den Tab nicht von PLM aus geöffnet —, bleibt er stehen und
+zeigt **PLM ist in einem anderen Tab offen**; **Hier weiterarbeiten** macht ihn wieder zum aktiven.
+Das gilt je Browser: Von einem anderen PC aus geöffnet, stört sich nichts.
+
 ### Startbildschirm
 
 Nach dem Start öffnet sich im Browser der Startbildschirm mit **Server läuft**, der Version

@@ -1,7 +1,9 @@
 // Start bei belegtem Port. PLM mit denselben Daten darf nie doppelt laufen:
-// derselbe Stand wird weiterbenutzt, ein älterer abgelöst. Ein PLM mit anderen
-// Daten oder ein fremdes Programm bleibt in Ruhe — PLM nimmt den nächsten
-// freien Port und merkt ihn sich in plm.config. PLM_PORT heisst: genau dieser.
+// derselbe Stand wird weiterbenutzt, ein älterer abgelöst. Ein zweiter Start
+// derselben Installation öffnet die laufende (Startsperre, src/instanz.js).
+// Ein PLM mit anderen Daten oder ein fremdes Programm bleibt in Ruhe — PLM
+// nimmt den nächsten freien Port und merkt ihn sich in plm.config. PLM_PORT
+// heisst: genau dieser.
 //
 // Ausführen:  npm test   (im backend/-Ordner)
 
@@ -136,4 +138,73 @@ test('Start: fester Port (PLM_PORT) belegt — Meldung ohne Stacktrace, Datenban
     assert.ok(!fs.existsSync(path.join(dir, 'plm.db')), 'keine Datenbank angelegt');
     assert.ok(!fs.existsSync(path.join(dir, 'backups')), 'keine Sicherung angelegt');
   } finally { await other.shut(); }
+});
+
+// ── Startsperre je Installation (src/instanz.js) ─────────────
+const instanz = require('../src/instanz');
+const sleepingPid = () => {
+  const p = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)']);
+  procs.push(p);
+  return p;
+};
+
+test('Start: zweimal gleichzeitig gestartet — ein PLM läuft, der zweite Start öffnet es', async () => {
+  const dir = path.join(tmp, 'f');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(cfgOf(dir), `data_dir=${dir}\nport=${BASE_PORT}\n`);
+  const s1 = startServer(dir), s2 = startServer(dir);
+  // Einer lauscht, der andere endet sauber (0) — nie ein Portfehler (1)
+  let up;
+  for (let i = 0; i < 150 && !(up && [s1, s2].some(s => s.code !== undefined)); i++) {
+    up = up || [s1, s2].find(s => /laeuft auf http/.test(s.out) && s.code === undefined);
+    await new Promise(r => setTimeout(r, 100));
+  }
+  const gone = [s1, s2].find(s => s.code !== undefined);
+  assert.ok(gone, 'ein Start hat sich beendet: ' + s1.out + '\n---\n' + s2.out);
+  assert.strictEqual(gone.code, 0, gone.out);
+  const running = gone === s1 ? s2 : s1;
+  const v = await waitUp(running);
+  assert.strictEqual(v.port, BASE_PORT);
+  if (!v.dirty) assert.match(gone.out, /PLM laeuft bereits .* auf http:\/\/localhost:4100/);
+  const inst = instanz.readInstance(instanz.instanceFile(cfgOf(dir)));
+  assert.strictEqual(inst.pid, running.proc.pid);
+  assert.strictEqual(inst.port, BASE_PORT);
+  assert.strictEqual(inst.listening, true);
+  await stop(running);
+  assert.strictEqual(instanz.readInstance(instanz.instanceFile(cfgOf(dir))), null, 'Startsperre beim Beenden entfernt');
+});
+
+test('Start: laufendes PLM antwortet gerade nicht — trotzdem öffnen statt ein zweites starten', async () => {
+  const dir = path.join(tmp, 'g');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(cfgOf(dir), `data_dir=${dir}\nport=${BASE_PORT}\n`);
+  const busy = await fakeServer(() => {});   // nimmt an, antwortet nie
+  const pid = sleepingPid();
+  const file = instanz.instanceFile(cfgOf(dir));
+  fs.writeFileSync(file, JSON.stringify({ pid: pid.pid, port: BASE_PORT, listening: true }));
+  try {
+    const s = startServer(dir);
+    assert.strictEqual(await exitOf(s), 0, s.out);
+    assert.match(s.out, /PLM laeuft bereits \(antwortet gerade nicht\) auf http:\/\/localhost:4100/);
+    assert.ok(!fs.existsSync(path.join(dir, 'plm.db')), 'keine Datenbank angelegt');
+    assert.strictEqual(instanz.readInstance(file).pid, pid.pid, 'die Startsperre bleibt beim laufenden');
+  } finally { pid.kill(); await busy.shut(); fs.rmSync(file, { force: true }); }
+});
+
+test('Start: verwaiste Startsperre (Prozess tot oder Port frei) — normal starten', async () => {
+  const dir = path.join(tmp, 'h');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(cfgOf(dir), `data_dir=${dir}\nport=${BASE_PORT}\n`);
+  const file = instanz.instanceFile(cfgOf(dir));
+  const dead = spawn(process.execPath, ['-e', '']);
+  await new Promise(r => dead.once('exit', r));
+  const alive = sleepingPid();   // Prozessnummer von einem anderen Programm weiterverwendet
+  for (const pid of [dead.pid, alive.pid]) {
+    fs.writeFileSync(file, JSON.stringify({ pid, port: BASE_PORT + 9, listening: true }));
+    const s = startServer(dir);
+    assert.strictEqual((await waitUp(s)).port, BASE_PORT, s.out);
+    assert.strictEqual(instanz.readInstance(file).pid, s.proc.pid);
+    await stop(s);
+  }
+  alive.kill();
 });
