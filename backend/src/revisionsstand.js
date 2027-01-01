@@ -147,8 +147,11 @@ function rejectIfDelivered(res, revId) {
 }
 
 // Inhalt einer Revision (Dateien, Stückliste, Druckparameter) ändern geht nur
-// im Entwurf: In Review wird geprüft, REL/ECO/OBS sind festgeschrieben, und
-// eine Lieferung fixiert auch den Entwurf. true = abgewiesen.
+// im Entwurf: In Review wird geprüft, REL/ECO/OBS sind festgeschrieben.
+// Eine Lieferung sperrt einen Entwurf nicht — festgehalten wird ein Stand nur
+// durch die Freigabe. Die Fertigung warnt vor nicht freigegebenen Teilen
+// (unreleasedParts in produktion.js); wer trotzdem druckt, übersteuert das.
+// true = abgewiesen.
 const LOCKED_STATUS = { REV: 'in Review', REL: 'freigegeben', ECO: 'im ECO', OBS: 'veraltet' };
 function rejectIfLocked(res, revId) {
   if (!revId) return false;
@@ -159,7 +162,7 @@ function rejectIfLocked(res, revId) {
       : `Diese Revision ist ${LOCKED_STATUS[st]} und gesperrt. Änderungen bitte in einer neuen Revision.` });
     return true;
   }
-  return rejectIfDelivered(res, revId);
+  return false;
 }
 
 // Dateien, Druckparameter und Stückliste einer Revision in eine neue

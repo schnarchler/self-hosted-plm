@@ -172,6 +172,7 @@ async function openDeliveryDetail(id) {
     <div id="dd-trace" style="display:none"></div>
     <div id="dd-log" style="display:none">${renderChangelogList(d.changelog)}</div>
     <div id="dd-pos">
+      ${_unreleasedHtml(d)}
       ${renderDeliveryItems(d.items||[], id, d.status === 'DELIVERED')}
       <button class="btn btn-ghost btn-sm mt-8" onclick="openDeliveryItemModal(${id})">${_t('+ Position')}</button>
     </div>
@@ -939,6 +940,23 @@ async function _doConsumeMaterial(deliveryId) {
   _nextMaterialOffer();
 }
 
+// ── NICHT FREIGEGEBENE TEILE ──────────────────────────────────
+// Festgehalten ist nur ein freigegebener Stand. Teile im Entwurf oder in Review
+// (auch Unterteile einer Baugruppe) kann man fertigen — der Hinweis sagt, dass
+// sich dieser Stand danach noch ändern kann. Druckdateien fragen vorher nach.
+const _unreleasedList = parts => parts.map(p =>
+  `<span class="code c-blue pointer" onclick="gotoPlmItem(${p.item_id})">${esc(p.item_number)}</span> rev${esc(p.rev)} ${esc(p.name || '')}
+   <span class="status st-${esc(p.status)}" style="font-size:var(--fs-2xs)">${esc(p.status)}</span>`).join('<br>');
+function _unreleasedHtml(d) {
+  const u = d?.unreleased || [];
+  if (!u.length) return '';
+  return `<div class="st-notice">
+    <div class="fw-semi c-amber mb-4">⚠ ${_t(u.length === 1 ? '1 Teil ist nicht freigegeben' : '{n} Teile sind nicht freigegeben', { n: u.length })}</div>
+    <div class="c-t2 mb-4 lh-relaxed">${_unreleasedList(u)}</div>
+    <div class="c-t3">${_t('Gefertigt wird der aktuelle Stand. Er ist nicht festgehalten und kann sich noch ändern — erst die Freigabe hält ihn fest.')}</div>
+  </div>`;
+}
+
 // ── DRUCKDATEIEN IN EINEN ORDNER ──────────────────────────────
 // Alle Teile des Produktionsauftrags (Baugruppen aufgelöst) als Kopien in
 // <Checkout>/Produktion/<Nummer>/ — statt jedes Teil einzeln zu suchen.
@@ -965,19 +983,38 @@ function openPrintFiles(deliveryId) {
     </div>
   </div>`);
 }
-async function _doPrintFiles(deliveryId) {
-  const types = [...document.querySelectorAll('.pf-type:checked')].map(c => c.value);
-  if (!types.length) return toast(_t('Bitte mindestens einen Dateityp wählen'), 'err');
-  try { localStorage.setItem('plm.printTypes', JSON.stringify(types)); } catch {}
-  const body = { types, expand: document.getElementById('pf-expand').checked, open: document.getElementById('pf-open').checked };
+let _pfBody = null;   // Auswahl aus dem Dialog, für „Trotzdem ausgeben“
+async function _doPrintFiles(deliveryId, allowUnreleased = false) {
+  if (!allowUnreleased) {
+    const types = [...document.querySelectorAll('.pf-type:checked')].map(c => c.value);
+    if (!types.length) return toast(_t('Bitte mindestens einen Dateityp wählen'), 'err');
+    try { localStorage.setItem('plm.printTypes', JSON.stringify(types)); } catch {}
+    _pfBody = { types, expand: document.getElementById('pf-expand').checked, open: document.getElementById('pf-open').checked };
+  }
   let r;
-  try { r = await api(`/api/deliveries/${deliveryId}/print-files`, 'POST', body); } catch { return; }
+  try { r = await api(`/api/deliveries/${deliveryId}/print-files`, 'POST', { ..._pfBody, allow_unreleased: allowUnreleased }); } catch { return; }
   _hideDynModal();
+  if (r.ask === 'unreleased') return _askUnreleased(deliveryId, r.parts);
   if (r.files.length && !r.missing.length && !r.files.some(f => f.kept)) {
     toast(_t('{n} Dateien ausgegeben', { n: r.files.length }) + (r.opened ? '' : ' — ' + r.dir), 'ok');
     return;
   }
   _showDynModal(_printFilesResultHtml(r));
+}
+// Nicht freigegebene Teile: bewusst übersteuern oder abbrechen
+function _askUnreleased(deliveryId, parts) {
+  _showDynModal(`<div class="modal modal-md">
+    <div class="modal-head"><div class="modal-title c-amber">⚠ ${_t(parts.length === 1 ? '1 Teil ist nicht freigegeben' : '{n} Teile sind nicht freigegeben', { n: parts.length })}</div>
+      <button class="btn btn-icon btn-ghost" onclick="_hideDynModal()">✕</button></div>
+    <div class="modal-body fs-md flex col gap-10">
+      <div class="c-t2 lh-relaxed scroll-y" style="max-height:240px">${_unreleasedList(parts)}</div>
+      <div class="c-t3">${_t('Gedruckt wird der aktuelle Stand. Er ist nicht festgehalten: Ändert sich das Teil danach, lässt sich nicht mehr nachvollziehen, was gedruckt wurde. Der Verlauf des Produktionsauftrags vermerkt das.')}</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="_hideDynModal()">${_t('Abbrechen')}</button>
+      <button class="btn btn-primary" onclick="_doPrintFiles(${deliveryId}, true)">${_t('Trotzdem ausgeben')}</button>
+    </div>
+  </div>`);
 }
 function _printFilesResultHtml(r) {
   const kept = r.files.filter(f => f.kept);

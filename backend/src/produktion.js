@@ -102,6 +102,7 @@ router.get('/api/deliveries/:id', (req, res) => {
     item.cost = positionCost(item);
     try { item.actual_filaments = item.actual_filaments_json ? JSON.parse(item.actual_filaments_json) : []; } catch { item.actual_filaments = []; }
   });
+  d.unreleased = unreleasedParts(d.id);
   d.changelog = erpLog(req, 'delivery', d.id);
   res.json(d);
 });
@@ -581,12 +582,26 @@ function collectPrintParts(deliveryId, expand = true) {
   return [...parts.values()];
 }
 
+// Teile, deren Stand nicht freigegeben ist (Entwurf, in Review) — Baugruppen
+// aufgelöst wie beim Drucken. Nur die Freigabe hält einen Stand fest: wer ein
+// solches Teil fertigt, fertigt einen Stand, der sich danach noch ändern kann.
+// Die Fertigung zeigt das an; Druckdateien gibt es erst nach Bestätigung.
+const RELEASED_STATUS = ['REL', 'ECO', 'OBS'];
+function unreleasedParts(deliveryId, expand = true) {
+  return collectPrintParts(deliveryId, expand)
+    .filter(p => !RELEASED_STATUS.includes(p.rev.status))
+    .map(p => ({ item_id: p.item.id, item_number: p.item.item_number, name: p.item.name, rev: p.rev.rev, status: p.rev.status }));
+}
+
 router.post('/api/deliveries/:id/print-files', async (req, res) => {
   const d = get('SELECT * FROM deliveries WHERE id=?', [req.params.id]);
   if (!d) return res.status(404).json({ error: 'Nicht gefunden' });
   const types = (Array.isArray(req.body?.types) ? req.body.types : ['3mf', 'stl', 'step']).filter(t => PRINT_TYPES[t]);
   if (!types.length) return res.status(400).json({ error: 'Bitte mindestens einen Dateityp wählen' });
   const exts = types.flatMap(t => PRINT_TYPES[t]);
+  // Nicht freigegeben: erst nachfragen; „Trotzdem ausgeben“ übersteuert
+  const unreleased = unreleasedParts(d.id, req.body?.expand !== false);
+  if (unreleased.length && !req.body?.allow_unreleased) return res.json({ ask: 'unreleased', parts: unreleased });
   const { getCheckoutDir } = require('./checkout');
   const konfig = require('./konfig');
   const { printCode } = require('./kurzcode');
@@ -623,7 +638,8 @@ router.post('/api/deliveries/:id/print-files', async (req, res) => {
   const head = [`Produktionsauftrag ${d.number}${d.title ? ' – ' + d.title : ''}`,
     `Erstellt ${new Date().toLocaleString('de-CH')} aus dem PLM`, ''];
   try { fs.writeFileSync(path.join(dir, '_Inhalt.txt'), [...head, ...lines, ''].join('\n')); } catch {}
-  log('delivery', d.id, 'Druckdateien ausgegeben', `${files.length} Dateien → ${dir}`);
+  log('delivery', d.id, 'Druckdateien ausgegeben', `${files.length} Dateien → ${dir}`
+    + (unreleased.length ? ` — trotz nicht freigegebener Teile: ${unreleased.map(p => `${p.item_number} rev${p.rev} (${p.status})`).join(', ')}` : ''));
 
   let opened = false;
   if (req.body?.open && files.length && require('./zugriff')._isLocalRequest(req)) {

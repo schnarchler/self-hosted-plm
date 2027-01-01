@@ -76,7 +76,7 @@ async function setup(name) {
   return { proj, teil, bg, d };
 }
 
-test('Gelieferter Stand: Revision wird beim Liefern fixiert und gesperrt', async () => {
+test('Gelieferter Stand: Revision wird beim Liefern fixiert, ein Entwurf bleibt änderbar', async () => {
   const { teil, bg, d } = await setup('Stand');
   const r1 = await firstRev(teil.id);
 
@@ -97,15 +97,17 @@ test('Gelieferter Stand: Revision wird beim Liefern fixiert und gesperrt', async
   assert.strictEqual(detail.delivered, true);
   assert.strictEqual(detail.revisions[0].delivered[0].number, d.number);
 
-  // Gesperrt: Dateien, Druckparameter, Löschen
-  const up = await upload(r1.id, 'neu.stl', 'solid x');
-  assert.strictEqual(up.status, 409, 'kein Upload in eine gelieferte Revision');
-  assert.strictEqual((await apiFails(`/api/revisions/${r1.id}/print-settings`, 'PUT', { material: 'PLA' })).status, 409);
+  // Festgehalten wird nur durch die Freigabe: ein gelieferter Entwurf bleibt
+  // änderbar (die Fertigung hat vorher gewarnt). Löschen bleibt gesperrt —
+  // der Produktionsauftrag verweist auf die Revision.
+  assert.ok((await upload(r1.id, 'neu.stl', 'solid x')).ok, 'Upload in den gelieferten Entwurf');
+  await api(`/api/revisions/${r1.id}/print-settings`, 'PUT', { material: 'PLA' });
   assert.strictEqual((await apiFails(`/api/items/${teil.id}`, 'DELETE')).status, 409, 'gelieferte Items nicht normal löschbar');
   const bgRev = await firstRev(bg.id);
   const other = await api(`/api/projects/${teil.project_id}/items`, 'POST', { name: 'Zusatz', item_type: 'prt' });
-  assert.strictEqual((await apiFails(`/api/revisions/${bgRev.id}/bom`, 'POST', { child_item_id: other.id })).status, 409,
-    'Stückliste einer gelieferten Baugruppe ist gesperrt');
+  await api(`/api/revisions/${bgRev.id}/bom`, 'POST', { child_item_id: other.id });
+  assert.strictEqual((await api(`/api/deliveries/${d.id}`)).items.find(p => p.item_id === bg.id).structure.length, 1,
+    'die beim Liefern festgehaltene Struktur bleibt');
 
   // Weiterarbeiten in einer neuen Revision
   const r2 = await api(`/api/items/${teil.id}/revisions`, 'POST', { description: 'Verstärkt' });
@@ -153,7 +155,7 @@ test('Gelieferter Stand: von Hand gewählte Revision bleibt, nach Lieferung nur 
   assert.strictEqual((await apiFails(`/api/delivery-items/${di.id}/revision`, 'PUT', { rev_id: foreign.id })).status, 400);
 });
 
-test('Gelieferter Stand: Check-in legt eine neue Revision an', async () => {
+test('Gelieferter Entwurf: Check-in übernimmt direkt, freigegeben fragt nach', async () => {
   const { teil, d } = await setup('Checkin');
   const r1 = await firstRev(teil.id);
   assert.ok((await upload(r1.id, 'halter.stl', 'solid rev1')).ok);
@@ -163,15 +165,25 @@ test('Gelieferter Stand: Check-in legt eine neue Revision an', async () => {
   assert.ok(co.folder, 'Checkout-Ordner angelegt');
   const datei = path.join(co.folder, co.files[0].name);
   fs.writeFileSync(datei, 'solid geaendert');
-  const ask = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
-  assert.deepStrictEqual([ask.ask, ask.files[0].status], ['rel_changed', 'DELIVERED'], 'erst nachfragen');
-  await api('/api/checkout/checkin', 'POST', { folder: co.folder, rel_changes: 'new_revision' });
-
+  const r = await api('/api/checkout/checkin', 'POST', { folder: co.folder });
+  assert.ok(!r.ask, 'Entwurf: keine Rückfrage, auch wenn geliefert');
+  assert.strictEqual(r.uploaded.length, 1);
   const fresh = await item(teil.id);
-  assert.strictEqual(fresh.revisions.length, 2, 'neue Revision statt Überschreiben');
-  const old = fresh.revisions.find(r => r.id === r1.id);
-  assert.strictEqual(old.datasets.length, 1, 'rev1 bleibt unverändert');
-  assert.ok(fresh.revisions[0].datasets.length >= 1, 'Dateien landen in rev2');
+  assert.strictEqual(fresh.revisions.length, 1, 'keine neue Revision — der Entwurf nimmt die Änderung');
+  assert.strictEqual(fresh.revisions[0].datasets.length, 1, 'die Datei ersetzt, nicht dazugelegt');
+
+  // Freigegeben und geliefert: wie jede Freigabe erst nachfragen, dann per ECO
+  await api(`/api/revisions/${r1.id}/status`, 'PUT', { status: 'REL' });
+  const co2 = await api(`/api/items/${teil.id}/checkout`, 'POST', {});
+  const f2 = path.join(co2.folder, co2.files[0].name);
+  fs.chmodSync(f2, 0o644);
+  fs.writeFileSync(f2, 'solid nach Freigabe');
+  const ask = await api('/api/checkout/checkin', 'POST', { folder: co2.folder });
+  assert.deepStrictEqual([ask.ask, ask.files[0].status], ['rel_changed', 'REL'], 'freigegeben: erst nachfragen');
+  await api('/api/checkout/checkin', 'POST', { folder: co2.folder, rel_changes: 'new_revision' });
+  const after = await item(teil.id);
+  assert.strictEqual(after.revisions.length, 2, 'neue Revision statt Überschreiben');
+  assert.strictEqual(after.revisions.find(x => x.id === r1.id).datasets.length, 1, 'rev1 bleibt unverändert');
 });
 
 test('Revisionen vergleichen: Stückliste, Druckparameter und Dateien', async () => {

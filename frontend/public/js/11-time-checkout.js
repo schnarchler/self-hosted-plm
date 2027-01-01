@@ -654,7 +654,6 @@ const CHECKIN_LOCKED = {
   REV: [_t('in Review'), _t('die Revision geht zurück auf Entwurf und bekommt die Änderung')],
   OBS: [_t('veraltet'), _t('eine neue Revision bekommt den bisherigen Inhalt und die Änderung')],
   ECO: [_t('im ECO'), _t('eine neue Revision bekommt den bisherigen Inhalt und die Änderung')],
-  DELIVERED: [_t('geliefert'), _t('eine neue Revision bekommt den bisherigen Inhalt und die Änderung')],
 };
 
 function _askRelChanged(r) {

@@ -455,8 +455,7 @@ function generateItemTemplate(type, opts = {}) {
       [_d('Gewicht'), revWeightTxt(item, rev)],
       [_d('Aussenmasse'), !dims.length ? null : dimsOne ? dims[0].txt : dims.map(d => d.name + ': ' + d.txt).join(' · '), !dimsOne],
       [_d('Verkaufspreis'), revPrice(item, rev) != null ? fmtCHF(revPrice(item, rev)) : null],
-      [_d('Geplante Losgrösse'), rev?.price_calc ? _d('{n} Stk', { n: fmtN(rev.price_calc.quantity || 1, 0) })
-        + (rev.price_calc.design_hours > 0 ? ' · ' + _d('Konstruktion {h} ÷ {n} Stk', { h: _fmtDur(rev.price_calc.design_hours), n: fmtN(rev.price_calc.quantity || 1, 0) }) : '') : null],
+      [_d('Geplante Losgrösse'), rev?.price_calc ? _d('{n} Stk', { n: fmtN(rev.price_calc.quantity || 1, 0) }) : null],
       [_d('Entwicklungszeit'), _fmtHours(item.dev_hours)],
       ...(item.dev_cost != null ? [[_d('Entwicklungskosten'), fmtCHF(item.dev_cost)]] : []),
       [_d('Erstellt'), fmtDocD(item.created_at, null)],

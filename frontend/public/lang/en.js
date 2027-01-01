@@ -876,7 +876,6 @@ const I18N_EN = {
   'Verkaufspreis dieser Revision ändern (ohne neue Revision)': 'Change selling price of this revision (without a new revision)',
   'Entwicklungszeit': 'Development time',
   'Geplante Losgrösse': 'Planned batch size',
-  'Konstruktion {h} ÷ {n} Stk': 'Design {h} ÷ {n} pcs',
   'Losgrösse in der Kalkulation ändern': 'Change the batch size in the calculation',
   'Druck': 'Print',
   'Temperatur': 'Temperature',
@@ -929,8 +928,6 @@ const I18N_EN = {
   'Kein Gewicht — zählt nicht ins Baugruppengewicht': 'No weight — not counted in the assembly weight',
   'Entwicklungszeit Total:': 'Total development time:',
   'Gesperrt (in Review)': 'Locked (in review)',
-  'Gesperrt (geliefert)': 'Locked (delivered)',
-  'Dateien, Stückliste und Druckparameter bleiben so, wie sie geliefert wurden. Änderungen gehen in eine neue Revision.': 'Files, BOM and print parameters stay as they were delivered. Changes go into a new revision.',
   '＋ Neue Revision': '＋ New revision',
   'Als veraltet markieren (OBS)': 'Mark as obsolete (OBS)',
   '← Zurück zu Entwurf': '← Back to draft',
@@ -995,7 +992,6 @@ const I18N_EN = {
   'Fest auf rev{rev}. Klicken zum Ändern.': 'Pinned to rev{rev}. Click to change.',
   'Folgt automatisch der aktuellen Revision ({newest}). Klicken zum Fixieren.': 'Automatically follows the current revision ({newest}). Click to pin.',
   'Gesperrt ({status})': 'Locked ({status})',
-  'Geliefert — rev{rev} ist fixiert': 'Delivered — rev{rev} is pinned',
   'rev{rev} – Details': 'rev{rev} – details',
   '+ Datei': '+ File',
   'Item löschen nur unter Einstellungen → Datensätze löschen': 'Delete item only under Settings → Delete records',
@@ -3397,4 +3393,13 @@ const I18N_EN = {
   'Liste, Dialog oder Detailansicht schliessen': 'close the list, dialog or detail view',
   'Handbuch zur aktuellen Ansicht': 'manual for the current view',
   'Kurzcodes, Nummern und Suchwörter funktionieren wie immer. Werkstoffe wie PA 12 sind bewusst kein Befehl.': 'Short codes, numbers and search terms work as always. Materials such as PA 12 are deliberately not commands.',
+
+  // ── Nicht freigegebene Teile: Item und Fertigung ──────────────
+  'Geliefert ohne Freigabe': 'Delivered without release',
+  'Der gelieferte Stand ist nicht festgehalten: Änderungen an Dateien, Stückliste und Druckparametern ändern ihn. Erst die Freigabe hält ihn fest.': 'The delivered state is not recorded: changes to files, BOM and print parameters change it. Only the release records it.',
+  '1 Teil ist nicht freigegeben': '1 part is not released',
+  '{n} Teile sind nicht freigegeben': '{n} parts are not released',
+  'Gefertigt wird der aktuelle Stand. Er ist nicht festgehalten und kann sich noch ändern — erst die Freigabe hält ihn fest.': 'The current state is manufactured. It is not recorded and can still change — only the release records it.',
+  'Gedruckt wird der aktuelle Stand. Er ist nicht festgehalten: Ändert sich das Teil danach, lässt sich nicht mehr nachvollziehen, was gedruckt wurde. Der Verlauf des Produktionsauftrags vermerkt das.': 'The current state is printed. It is not recorded: if the part changes afterwards, what was printed can no longer be traced. The production order history notes this.',
+  'Trotzdem ausgeben': 'Output anyway',
 };

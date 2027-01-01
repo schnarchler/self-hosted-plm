@@ -540,9 +540,8 @@ eine Kurzfassung der Stückliste, den Lagerbestand und die letzte Änderung.
   im Datenblatt — auch nicht im gedruckten. Das zeigt nur der Tab **Zeiten**.
 
 - **Geplante Losgrösse** (unter **Kaufmännisch**, auch im gedruckten Datenblatt) — für wie viele
-  Stück der Verkaufspreis kalkuliert ist, mit den Herstellkosten pro Stück und dem Anteil der
-  Konstruktion, z. B. `20 Stk · Herst. CHF 9.30/Stk · Konstruktion 3 h ÷ 20 Stk`. Die Zeile erscheint,
-  sobald eine Kalkulation gespeichert ist; **✏** öffnet sie.
+  Stück der Verkaufspreis kalkuliert ist, z. B. `20 Stk`. Die Zeile erscheint, sobald eine
+  Kalkulation gespeichert ist; **✏** öffnet sie mit Herstellkosten und Konstruktionsanteil.
 
 **Preiskalkulation am Teil** (**✏** neben dem Verkaufspreis): Neben der **Losgrösse (Stk)** steht
 **Konstruktion (h:min, einmal)** — die Konstruktionszeit, die über dieses Los hereinkommen soll.
@@ -612,7 +611,7 @@ Zeichen, die klein gedruckt leicht verwechselt werden: `0 O Q`, `1 I L`, `2 Z`, 
 
 Das Gewicht eines Parts wird im Tab **Datenblatt** unter **Gewicht & Masse** mit **✏** eingetragen (in Gramm), der Verkaufspreis unter **Kaufmännisch**. Bei einer Baugruppe steht neben dem Preis **BOM … übernehmen**, um die Summe der Stückliste als Preis zu setzen. Es wird für die automatische Materialkostenkalkulation in Angeboten verwendet.
 
-Gewicht und Verkaufspreis gehören zur **Revision**. Eine neue Revision (auch über ECO oder Check-in) übernimmt beide Werte der bisherigen; danach lassen sie sich in der neuen Revision ändern, ohne dass die alte ihren Wert verliert — z. B. wenn ein optimiertes Teil leichter wird. Das **Gewicht** ist nur in der aktuell offenen Revision änderbar: der neusten, solange sie nicht in Review, freigegeben, veraltet oder geliefert ist. Ältere und gesperrte Revisionen zeigen ihr Gewicht mit 🔒 — ein neues Gewicht kommt dort über eine neue Revision. Der **Verkaufspreis** ist kaufmännisch und bleibt in jeder Revision änderbar. Jede Änderung steht in der Historie mit Revision, alt → neu. Angebote, Aufträge, Listen und Kalkulation verwenden die Werte der aktiven Revision (die freigegebene, sonst die neuste). Der **Revisionsvergleich** zeigt Gewicht und Preis mit.
+Gewicht und Verkaufspreis gehören zur **Revision**. Eine neue Revision (auch über ECO oder Check-in) übernimmt beide Werte der bisherigen; danach lassen sie sich in der neuen Revision ändern, ohne dass die alte ihren Wert verliert — z. B. wenn ein optimiertes Teil leichter wird. Das **Gewicht** ist nur in der aktuell offenen Revision änderbar: der neusten, solange sie nicht in Review, freigegeben oder veraltet ist. Ältere und gesperrte Revisionen zeigen ihr Gewicht mit 🔒 — ein neues Gewicht kommt dort über eine neue Revision. Der **Verkaufspreis** ist kaufmännisch und bleibt in jeder Revision änderbar. Jede Änderung steht in der Historie mit Revision, alt → neu. Angebote, Aufträge, Listen und Kalkulation verwenden die Werte der aktiven Revision (die freigegebene, sonst die neuste). Der **Revisionsvergleich** zeigt Gewicht und Preis mit.
 
 Bei einer Baugruppe ohne eigenes Gewicht zählt PLM die Stückliste zusammen: Teile und Normteile mit Gewicht, jeweils mal Menge. Positionen ohne Gewicht zählen nicht mit; das Datenblatt sagt, wie viele das sind. Jede Stücklistenzeile zeigt ihr Stückgewicht. Ein eigenes Gewicht an der Baugruppe geht der Summe vor. Das Gewicht eines Normteils steht im Normteil unter **Gewicht pro Stück**.
 
@@ -967,10 +966,10 @@ Entscheidend ist der **heutige** Stand in PLM, nicht der beim Auschecken:
 
 | Stand des Teils | Geänderte Dateien |
 |---|---|
-| Entwurf (DFT) | direkt übernommen, gleichnamige ersetzt |
+| Entwurf (DFT), auch geliefert | direkt übernommen, gleichnamige ersetzt |
 | Freigegeben (REL) | Rückfrage — hochladen: die Freigabe bleibt, die Änderung kommt per ECO in eine neue Revision |
 | In Review (REV) | Rückfrage — hochladen: die Revision geht zurück auf Entwurf |
-| Veraltet (OBS) oder geliefert | Rückfrage — hochladen: neue Revision mit dem bisherigen Inhalt |
+| Veraltet (OBS) | Rückfrage — hochladen: neue Revision mit dem bisherigen Inhalt |
 
 Bei der Rückfrage: **Als neue Revision hochladen**, **Änderungen verwerfen** (die geänderten Dateien kommen in den Papierkorb, in PLM bleibt der bisherige Stand) oder **Abbrechen** (der Ordner bleibt, in PLM ändert sich nichts).
 
@@ -1250,7 +1249,7 @@ Status: `Geplant → In Produktion → Hergestellt → Geliefert`
 | **Geplant** | angelegt, noch nicht begonnen — nur in diesem Status lässt er sich löschen |
 | **In Produktion** | wird gerade gedruckt oder gefertigt |
 | **Hergestellt** | gefertigt, wartet auf Abholung oder Versand |
-| **Geliefert** | beim Kunden — fixiert die gelieferten Revisionen und bietet den Materialabzug an (12.3, 12.4) |
+| **Geliefert** | beim Kunden — merkt sich die gelieferten Revisionen und bietet den Materialabzug an (12.3, 12.4) |
 
 **Geliefert kommt mit dem Auftrag:** Wird ein Auftrag auf **Geliefert** gesetzt (Status oder Bearbeiten), werden alle seine noch nicht gelieferten Produktionsaufträge mitgeliefert — mit Lieferdatum und fixierten Revisionen; der Materialabzug wird danach für jeden der Reihe nach angeboten. Einzeln auf Geliefert setzen geht weiterhin, z. B. bei einer Teillieferung; sind alle Produktionsaufträge geliefert, wird der Auftrag **Geliefert**.
 
@@ -1330,7 +1329,8 @@ Jede Position mit PLM-Item zeigt neben der Item-Nummer ihre Revision:
 
 - **Vor der Lieferung:** Klick auf das Kennzeichen → „Automatisch“ oder „Fest auf Revision“ wählen.
 - **Beim Status „Geliefert“** fixiert PLM die Revision jeder Position, bei Baugruppen zusätzlich die Revision jedes Unterteils.
-- **Gelieferte Revisionen sind gesperrt** — keine Datei-, Stücklisten- oder Druckparameteränderung, kein Löschen. Im Item steht ein Hinweis „Geliefert — revN ist fixiert“; weiter geht es mit **＋ Neue Revision**.
+- **Festgehalten wird ein Stand nur durch die Freigabe.** Die Lieferung merkt sich, welche Revision geliefert wurde, sperrt sie aber nicht. Eine freigegebene Revision ist ohnehin unveränderlich; im Item steht **Geliefert** mit den Lieferscheinen. Ein gelieferter **Entwurf** bleibt änderbar — im Item steht **Geliefert ohne Freigabe**: Was geliefert wurde, lässt sich danach nicht mehr genau nachvollziehen. Löschen lässt sich eine gelieferte Revision nicht.
+- **Nicht freigegebene Teile in der Fertigung:** Der Produktionsauftrag (auch Tab **Produktion** im Auftrag) zeigt oben **⚠ … nicht freigegeben** mit allen Teilen im Entwurf oder in Review, auch Unterteilen von Baugruppen. **📂 Druckdateien** fragt dann nach; **Trotzdem ausgeben** übersteuert das bewusst und steht im Verlauf des Produktionsauftrags.
 - **Nach der Lieferung:** Klick auf das Kennzeichen zeigt den gelieferten Stand mit Struktur; eine falsch erfasste Revision lässt sich dort korrigieren.
 - **Status zurück** (z. B. auf „Hergestellt“): automatisch fixierte Positionen folgen wieder der aktiven Revision, von Hand gewählte bleiben.
 - Item → Tab **Aufträge** listet alle Produktionsaufträge mit ihrem Stand, auch Lieferungen als Teil einer Baugruppe. So lässt sich beantworten, welcher Kunde welchen Stand hat.
@@ -1349,6 +1349,7 @@ sonst aus dem Filamentgewicht der Position, sonst aus den Druckparametern des It
 
 **📂 Druckdateien:** Im Produktionsauftrag (Produktion oder Tab **Produktion** im Auftrag) kopiert
 **📂 Druckdateien** die Dateien aller Teile in einen Ordner: `<Checkout-Verzeichnis>/Produktion/<Nummer>/`.
+- Ist ein Teil nicht freigegeben, fragt PLM vorher nach (siehe 12.3) — **Trotzdem ausgeben** druckt den aktuellen Stand.
 - Dateitypen wählen: **3MF**, **STL**, **STEP** (die Wahl bleibt gespeichert).
 - **Baugruppen in ihre Teile auflösen** (vorgewählt): Statt der Baugruppe kommen ihre Teile, die
   Menge × Stückliste, auch über mehrere Ebenen; dasselbe Teil zählt einmal mit der Gesamtmenge.
@@ -1923,8 +1924,8 @@ Steht kein solcher Hinweis da: Die Rolle **User** darf nicht freigeben, oder bei
 hat man die Revision selbst in Review gesetzt — dann gibt eine andere Person frei (siehe 8).
 
 **Ich kann keine Datei hochladen, kein „+ Datei“ zu sehen.**
-Die Revision ist gesperrt (freigegeben, in Review oder geliefert). Freigegeben → **⚡ ECO starten**;
-in Review → **← Zurück zu Entwurf**; geliefert → **＋ Neue Revision**.
+Die Revision ist gesperrt (freigegeben oder in Review). Freigegeben → **⚡ ECO starten**;
+in Review → **← Zurück zu Entwurf**.
 
 **Ein Item, Projekt oder Auftrag lässt sich nicht löschen.**
 Freigegebene oder gelieferte Items, Projekte mit Inhalt und abgeschlossene Aufträge löscht nur ein

@@ -17,7 +17,7 @@ const {
   nextRev, firstRevLabel, nextItemNumber
 } = require('./nummern');
 const {
-  getLatestRevision, getActiveRevision, syncItemFromActiveRev, deliveriesOfRevision,
+  getLatestRevision, getActiveRevision, syncItemFromActiveRev,
   copyRevisionContent
 } = require('./revisionsstand');
 const { _isLocalRequest } = require('./zugriff');
@@ -696,16 +696,16 @@ function _changedInCheckout(folder, meta) {
 }
 
 // In welcher Revision wird geändert? Ein offener Entwurf nimmt die Änderung
-// direkt; ist das Item freigegeben, per ECO in eine neue Revision; sonst
-// (veraltet, geliefert) in eine neue Revision mit dem bisherigen Inhalt.
+// direkt — auch wenn er schon geliefert wurde: festgehalten wird ein Stand nur
+// durch die Freigabe. Ist das Item freigegeben, per ECO in eine neue Revision;
+// sonst (veraltet) in eine neue Revision mit dem bisherigen Inhalt.
 // Für den Check-in geänderter Dateien und fürs Umsetzen eines Änderungsantrags.
 function _draftRevision(itemId, reason) {
   const last = getLatestRevision(itemId);
   if (!last) return null;
-  const delivered = deliveriesOfRevision(last.id).length;
-  if (last.status === 'DFT' && !delivered) return last;
+  if (last.status === 'DFT') return last;
   // Geändert, während sie geprüft wird: die Prüfung gilt nicht mehr
-  if (last.status === 'REV' && !delivered) {
+  if (last.status === 'REV') {
     run("UPDATE revisions SET status='DFT', updated_at=datetime('now') WHERE id=?", [last.id]);
     log('revision', last.id, 'Status → DFT', `Zurück aus Review: ${reason}`);
     return get('SELECT * FROM revisions WHERE id=?', [last.id]);
@@ -780,8 +780,8 @@ function _checkinTarget(rev, from, ext) {
 
 // Was beim Einchecken eines Ordners hochzuladen ist: die geänderten Dateien,
 // je Item. Ob eine Änderung direkt übernommen wird, hängt vom heutigen Stand
-// ab, nicht vom Stand beim Auschecken: ein offener Entwurf nimmt sie auf; ist
-// das Teil freigegeben, in Review, veraltet oder geliefert, fragt PLM zuerst —
+// ab, nicht vom Stand beim Auschecken: ein offener Entwurf nimmt sie auf (auch
+// ein gelieferter); ist das Teil freigegeben, in Review oder veraltet, fragt PLM zuerst —
 // neue Revision (bei REL per ECO, in Review zurück auf Entwurf) oder verwerfen.
 function _checkinPlan(folder, meta) {
   const changed = _changedInCheckout(folder, meta);
@@ -792,8 +792,7 @@ function _checkinPlan(folder, meta) {
   return [...byItem].map(([number, names]) => {
     const item = get('SELECT * FROM items WHERE item_number=?', [number]) || get('SELECT * FROM items WHERE id=?', [meta.item_id]);
     const last = item && getLatestRevision(item.id);
-    const delivered = !!last && deliveriesOfRevision(last.id).length > 0;
-    const status = !last ? null : delivered ? 'DELIVERED' : last.status;
+    const status = last ? last.status : null;
     return { folder, meta, item, names, rev: last?.rev, status, open: status === 'DFT' };
   }).filter(p => p.item);
 }

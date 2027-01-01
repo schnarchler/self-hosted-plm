@@ -547,6 +547,30 @@ test('Mindmap: Klick stellt auf das Teil um, Doppelklick öffnet es', async () =
   }
 });
 
+// ── Hinweis „Geliefert“ an der Revision ──
+test('Revision geliefert: Entwurf warnt „ohne Freigabe“, freigegeben nur die Lieferscheine', () => {
+  const src = read('js/02-plm-browse.js');
+  const seg = src.slice(src.indexOf('function renderRevDetail(rev, item) {') + 'function renderRevDetail(rev, item) {'.length,
+                        src.indexOf('  // Im einfachen Workflow (Einstellungen'));
+  const box = (status, delivered) => (0, eval)('(function(rev, item){' + seg + 'return deliveredBox;})')(
+    { status, rev: '2', delivered }, { item_type: 'prt' });
+  const ls = [{ id: 4, number: 'LS-2026-014', customer_name: 'Muster AG', delivery_date: '2026-12-27' }];
+  for (const st of ['DFT', 'REV']) {
+    const h = box(st, ls);
+    assert.match(h, /Geliefert ohne Freigabe/, st);
+    assert.match(h, /LS-2026-014/, `${st}: Lieferschein`);
+    assert.match(h, /nicht festgehalten[^<]*Erst die Freigabe hält ihn fest/, `${st}: nicht gesperrt — das wird gesagt`);
+    assert.ok(!/fixiert|neue Revision/.test(h), `${st}: keine Sperre durch die Lieferung`);
+  }
+  for (const st of ['REL', 'OBS', 'ECO']) {
+    const h = box(st, ls);
+    assert.match(h, />Geliefert</, st);
+    assert.match(h, /LS-2026-014/, `${st}: Lieferschein bleibt`);
+    assert.ok(!/ohne Freigabe|festgehalten/.test(h), `${st}: durch die Freigabe festgehalten, keine Erklärung`);
+  }
+  assert.strictEqual(box('REL', []), '', 'ohne Lieferung kein Hinweis');
+});
+
 // ── Workflow-Umschaltung ──────────────────────────────────────
 test('Workflow: einfacher Modus bietet "Neue Revision", Prüfung nur mit Vier-Augen-Prinzip', t => {
   const src = read('js/02-plm-browse.js');
@@ -580,8 +604,10 @@ test('Workflow: einfacher Modus bietet "Neue Revision", Prüfung nur mit Vier-Au
   assert.match(buttonsFor('simple', 'DFT'), /createNextRevision\(3\)/);
   assert.ok(!buttonsFor('simple', 'DFT').includes('Prüfung'));
   assert.ok(!buttonsFor('full', 'DFT').includes('Neue Revision'), 'ohne Lieferung führt der Weg über die Freigabe');
-  assert.match(buttonsFor('full', 'DFT', [{ id: 1, number: 'LS-2026-0001' }]), /Neue Revision/,
-    'gelieferter Entwurf ist fixiert — weiter geht es mit einer neuen Revision');
+  // Eine Lieferung sperrt den Entwurf nicht: weiter geht es wie ohne Lieferung — über die Freigabe
+  assert.ok(!buttonsFor('full', 'DFT', [{ id: 1, number: 'LS-2026-0001' }]).includes('Neue Revision'),
+    'gelieferter Entwurf bleibt änderbar, keine erzwungene neue Revision');
+  assert.match(buttonsFor('full', 'DFT', [{ id: 1, number: 'LS-2026-0001' }]), /openStatusModal\(7,'REL'\)/);
   assert.strictEqual((buttonsFor('simple', 'DFT', [{ id: 1 }]).match(/Neue Revision/g) || []).length, 1, 'nicht doppelt');
   assert.match(buttonsFor('simple', 'REL'), /ECO starten/, 'freigegebene Stände behalten den ECO-Weg');
   for (const mode of ['full', 'simple']) {
@@ -1067,8 +1093,8 @@ test('Datenblatt: Baugruppe zeigt die Teile der Stückliste, bearbeiten nur im E
   assert.ok(!/draggable|delBom|<input/.test(sec), 'nur lesen — bearbeiten im Tab Revisionen');
   assert.match(sec, /data-pane=it-revs[^>]*>✏ Bearbeiten/, 'Entwurf: ✏ führt zum Tab Revisionen');
   assert.match(sec, /Gesamt/, 'Summen unter der Liste');
-  for (const rev of [{ status: 'REL' }, { status: 'REV' }, { status: 'DFT', delivered: [{ number: 'L1' }] }]) {
-    assert.ok(!sheet(asm(rev)).includes('✏ Bearbeiten'), `gesperrt (${rev.status}${rev.delivered ? ', geliefert' : ''}): kein ✏`);
+  for (const rev of [{ status: 'REL' }, { status: 'REV' }]) {
+    assert.ok(!sheet(asm(rev)).includes('✏ Bearbeiten'), `gesperrt (${rev.status}): kein ✏`);
   }
   assert.match(sheet(asm({ status: 'DFT', bom: [], bom_std: [] })), /Noch keine Positionen in rev1/);
 });

@@ -1900,7 +1900,18 @@ test('Produktion: Druckdateien aller Teile in einen Ordner, Baugruppen aufgelös
   await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Ersatzfuss', item_id: teil.id, quantity: 1, unit: 'Stk', unit_price: 2 });
   const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
 
-  const r = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['stl', 'step'] });
+  // Nichts freigegeben: die Fertigung zeigt es, Ausgeben fragt erst nach
+  const shown = (await api(`/api/deliveries/${d.id}`)).unreleased;
+  assert.deepStrictEqual(shown.map(p => [p.name, p.status]).sort(), [['Fuss', 'DFT'], ['Gestell', 'DFT'], ['Ohne Datei', 'DFT']],
+    'auch die Unterteile der Baugruppe');
+  const ask = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['stl', 'step'] });
+  assert.strictEqual(ask.ask, 'unreleased');
+  assert.strictEqual(ask.parts.length, 3);
+  assert.ok(!fs.existsSync(path.join((await api('/api/checkout-dir')).effective, 'Produktion', d.number)), 'noch nichts ausgegeben');
+  // „Trotzdem ausgeben“ übersteuert — und steht im Verlauf
+  const over = { allow_unreleased: true };
+  const r = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['stl', 'step'], ...over });
+  assert.match(JSON.stringify((await api(`/api/deliveries/${d.id}`)).changelog), /trotz nicht freigegebener Teile: [^"]*-prt-\d+ rev1 \(DFT\)/);
   assert.strictEqual(r.dir, path.join((await api('/api/checkout-dir')).effective, 'Produktion', d.number));
   const names = fs.readdirSync(r.dir).sort();
   assert.deepStrictEqual(names.filter(n => !n.startsWith('_')).map(n => n.replace(/^(\d+x)_.*(\.\w+)$/, '$1$2')), ['7x.step', '7x.stl'],
@@ -1913,13 +1924,13 @@ test('Produktion: Druckdateien aller Teile in einen Ordner, Baugruppen aufgelös
   // Im Slicer geändert: bleibt beim nächsten Ausgeben stehen
   const stl = path.join(r.dir, names.find(n => n.endsWith('.stl')));
   fs.writeFileSync(stl, 'geändert');
-  const r2 = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['stl'] });
+  const r2 = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['stl'], ...over });
   assert.deepStrictEqual(r2.files.map(f => f.kept), [true]);
   assert.strictEqual(fs.readFileSync(stl, 'utf8'), 'geändert');
 
   // Ohne Auflösen: die Baugruppe selbst (mit STEP), der Fuss nur als Ersatzteil
   fs.rmSync(r.dir, { recursive: true });
-  const r3 = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['step'], expand: false });
+  const r3 = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['step'], expand: false, ...over });
   assert.deepStrictEqual(r3.files.map(f => f.name.replace(/^(\d+x)_.*(\.\w+)$/, '$1$2')).sort(), ['1x.step', '3x.step']);
   assert.strictEqual((await apiFails(`/api/deliveries/${d.id}/print-files`, 'POST', { types: [] })).status, 400);
   fs.rmSync(r3.dir, { recursive: true });
@@ -1929,11 +1940,14 @@ test('Aufräumen: Produktionsordner mit unveränderten Druckdateien weg, eigene 
   const proj = await api('/api/projects', 'POST', { name: 'Aufräumen Produktion' });
   const teil = await api(`/api/projects/${proj.id}/items`, 'POST', { name: 'Clip', item_type: 'prt' });
   await uploadText(await firstRev(teil.id), 'clip.stl', 'solid clip-aufraeumen\nendsolid\n');
+  // Freigegeben: keine Rückfrage beim Ausgeben
+  await api(`/api/revisions/${await firstRev(teil.id)}/status`, 'PUT', { status: 'REL' });
   const o = await api('/api/orders', 'POST', { title: 'Aufräumen' });
   await api(`/api/orders/${o.id}/items`, 'POST', { description: 'Clip', item_id: teil.id, quantity: 2, unit: 'Stk', unit_price: 1 });
   const d = await api(`/api/orders/${o.id}/to-delivery`, 'POST', {});
   const prodRoot = path.join((await api('/api/checkout-dir')).effective, 'Produktion');
   const mine = async () => (await api('/api/checkout/scan')).production.find(p => p.name === d.number);
+  assert.deepStrictEqual((await api(`/api/deliveries/${d.id}`)).unreleased, [], 'alles freigegeben: kein Hinweis');
 
   const r = await api(`/api/deliveries/${d.id}/print-files`, 'POST', { types: ['stl'] });
   assert.deepStrictEqual(await mine(), { name: d.number, files: 1, own: [] }, '_Inhalt.txt zählt nicht');

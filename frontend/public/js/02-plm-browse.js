@@ -1051,11 +1051,10 @@ function renderItemSheet(item, activeRevId) {
       // Preis gehört zur Revision, braucht aber keine neue — ✏ auch bei freigegebenen Teilen
       [_t('Verkaufspreis'), priceVal != null ? fmtCHF(priceVal) : null, false,
         btnEdit('openPriceModal', _t('Verkaufspreis dieser Revision ändern (ohne neue Revision)')) + bomPriceBtn + _priceCalcNote(item, rev)],
-      // Losgrösse der letzten Kalkulation: für so viele Stück ist der Preis gerechnet
+      // Losgrösse der letzten Kalkulation: für so viele Stück ist der Preis gerechnet.
+      // Nur die Anzahl — Herstellkosten und Konstruktion zeigt die Kalkulation (✏)
       [_t('Geplante Losgrösse'), rev?.price_calc ? _t('{n} Stk', { n: fmtN(rev.price_calc.quantity || 1, 0) }) : null, false,
-        rev?.price_calc ? ` <span class="fs-sm c-t3">${[_t('Herst. {price}/Stk', { price: fmtCHF(rev.price_calc.per_piece) }),
-          rev.price_calc.design_hours > 0 ? _t('Konstruktion {h} ÷ {n} Stk', { h: _fmtDur(rev.price_calc.design_hours), n: fmtN(rev.price_calc.quantity || 1, 0) }) : ''
-        ].filter(Boolean).join(' · ')}</span>` + btnEdit('openPriceModal', _t('Losgrösse in der Kalkulation ändern')) : ''],
+        rev?.price_calc ? btnEdit('openPriceModal', _t('Losgrösse in der Kalkulation ändern')) : ''],
       [_t('Entwicklungszeit'), _fmtHours(item.dev_hours)],
       // Nur mit Stundensatz (Person oder Standard); Stunden ohne Satz als Hinweis
       ...(item.dev_cost != null ? [[_t('Entwicklungskosten'), fmtCHF(item.dev_cost), false,
@@ -1774,16 +1773,19 @@ function renderRevDetail(rev, item) {
   const delivered = rev.delivered || [];
   const released = rev.status === 'REL' || rev.status === 'OBS' || rev.status === 'ECO';
   const locked = revLocked(rev);
-  const lockLabel = released ? _t('Gesperrt ({status})', { status: rev.status }) : rev.status === 'REV' ? _t('Gesperrt (in Review)') : _t('Gesperrt (geliefert)');
+  const lockLabel = released ? _t('Gesperrt ({status})', { status: rev.status }) : _t('Gesperrt (in Review)');
+  // Wohin diese Revision geliefert wurde. Festgehalten ist ein Stand nur durch
+  // die Freigabe: ein gelieferter Entwurf bleibt änderbar — das sagt der Hinweis.
   const deliveredBox = delivered.length ? `
-    <div class="fs-md r-sm flex items-s gap-10 mb-10" style="padding:9px 11px;background:var(--teal-soft);border:1px solid var(--teal-line)">
+    <div class="fs-md r-sm flex items-s gap-10 mb-10" style="padding:9px 11px;${released
+      ? 'background:var(--teal-soft);border:1px solid var(--teal-line)' : 'background:var(--amber-soft);border:1px solid var(--amber-line)'}">
       <span class="fs-base" style="line-height:1.2">🚚</span>
       <div class="min-w-0">
-        <div class="fw-semi c-t1">${_t('Geliefert — rev{rev} ist fixiert', { rev: esc(rev.rev) })}</div>
+        <div class="fw-semi ${released ? 'c-t1' : 'c-amber'}">${released ? _t('Geliefert') : _t('Geliefert ohne Freigabe')}</div>
         <div class="c-t2 mt-2 lh-relaxed">
           ${delivered.map(d => `<span class="code c-blue pointer" onclick="gotoView('deliveries');openDeliveryDetail(${d.id})">${esc(d.number)}</span>${d.customer_name ? ' · ' + esc(d.customer_name) : ''}${d.delivery_date ? ' · ' + fmtD(d.delivery_date) : ''}`).join('<br>')}
         </div>
-        <div class="c-t3 mt-4">${_t('Dateien, Stückliste und Druckparameter bleiben so, wie sie geliefert wurden. Änderungen gehen in eine neue Revision.')}</div>
+        ${released ? '' : `<div class="c-t3 mt-4">${_t('Der gelieferte Stand ist nicht festgehalten: Änderungen an Dateien, Stückliste und Druckparametern ändern ihn. Erst die Freigabe hält ihn fest.')}</div>`}
       </div>
     </div>` : '';
   // Im einfachen Workflow (Einstellungen → Klassifizierungen) gibt es keine Freigabe:
@@ -1806,13 +1808,7 @@ function renderRevDetail(rev, item) {
     ECO: [{s:'OBS',label:_t('Als veraltet markieren (OBS)'),cls:'btn-ghost'}],
     OBS: []
   };
-  // Eine gelieferte Entwurfs-Revision lässt sich nicht mehr ändern — der Weg
-  // weiter ist eine neue Revision, auch im Workflow mit Freigabe.
   const actions = (wfMap[rev.status] || []).slice();
-  if ((rev.delivered || []).length && (item.revisions || [])[0]?.id === rev.id
-      && (rev.status === 'DFT' || rev.status === 'REV') && !actions.some(a => a.s === '_NEWREV')) {
-    actions.unshift({ s: '_NEWREV', label: _t('＋ Neue Revision'), cls: 'btn-green' });
-  }
   // Freigeben und Veralten dürfen Superuser und Admins (allein: man selbst)
   const missing = rev.release_missing || [];
   // Vier-Augen-Prinzip: wer eingereicht hat, gibt nicht selbst frei — ausser Admins

@@ -1636,6 +1636,7 @@ async function loadOrderProduction(orderId, losId) {
     ${losTabs}
     ${_missingInProductionHtml(o, d)}
     ${_qtyMismatchHtml(o)}
+    ${_unreleasedHtml(d)}
     <div class="flex wrap items-c gap-10 mb-12 box">
       <span class="fs-md code c-t2">${esc(d.number)}</span>
       ${_stSel('delivery', d.id, d.status)}
